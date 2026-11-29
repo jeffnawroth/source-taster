@@ -41,6 +41,8 @@ const switchHref = alternateHref ?? pathFor(other, page);
 const isDocs = page.section === 'docs';
 // aria-current marks only the page itself (the documentation index), as in the prototype.
 const current = (id: string) => page.id === (id === 'docs' ? 'index' : id) ? 'page' : undefined;
+// The accessibility statement names its open items by public issue number.
+const issues = 'https://github.com/jeffnawroth/source-taster/issues/';
 const find = (id: string) => pages[language].find(p => p.id === id)!;
 const limitsHref = pathFor(language, find('availability'));
 const howHref = pathFor(language, find('how-the-check-works'));
@@ -160,7 +162,7 @@ const legalHref = legal ? site(`${page.id.split('/versions/')[0]}/versions/${leg
         ? <div class="faq">{faqItems.map(item => item.question
             ? <details><summary>{item.question}</summary><p>{item.answer}</p></details>
             : <p class="faq-statement">{item.answer}</p>)}</div>
-        : <div class="stack">{page.paragraphs.map(text => <p>{text}</p>)}</div>}
+        : <div class="stack">{page.paragraphs.map(text => <p>{page.id === 'accessibility' ? text.split(/(#\d+)/).map(part => /^#\d+$/.test(part) ? <a href={`${issues}${part.slice(1)}`}>{part}</a> : part) : text}</p>)}</div>}
       <slot />
       <div class="actions end-actions"><a class="btn" href={docsHref}>{t.docs}</a><a class="link" href={limitsHref}>{t.limitations}</a></div>
     </main>}

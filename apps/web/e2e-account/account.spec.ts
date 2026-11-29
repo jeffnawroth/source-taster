@@ -11,6 +11,7 @@ import {
 } from "../../server/test/support/both-programs.ts";
 import { physicsReference } from "../../server/test/support/doi-fixtures.ts";
 import { withOrphanGuard } from "../../server/test/support/orphan-guard.ts";
+import { wcagTags } from "../e2e/support/axe.ts";
 let both: Awaited<ReturnType<typeof bothPrograms>>, vite: ChildProcess;
 const port = process.env.SOURCE_TASTER_ACCOUNT_TEST_WEB_PORT ?? "5274";
 const url = `http://127.0.0.1:${port}`;
@@ -203,11 +204,8 @@ for (const language of ["en", "de"] as const)
         ),
       ).toBe(true);
       expect(
-        (
-          await new AxeBuilder({ page })
-            .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-            .analyze()
-        ).violations,
+        (await new AxeBuilder({ page }).withTags(wcagTags).analyze())
+          .violations,
       ).toEqual([]);
       await page
         .getByRole("button", {

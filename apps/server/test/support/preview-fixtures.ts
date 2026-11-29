@@ -73,6 +73,24 @@ export async function registerPreviewFixtures(
       page: "1-2",
     },
   });
+  // A record that states its language, for the language marks of #316: the
+  // title and the stated language are Russian, the interface is not.
+  fixtures.respond("/api/handles/10.5555/browser-language", 200, {
+    responseCode: 1,
+    handle: "10.5555/browser-language",
+  });
+  fixtures.respond("/works/10.5555/browser-language", 200, {
+    message: {
+      DOI: "10.5555/browser-language",
+      language: "ru",
+      title: ["Проверка источников"],
+      author: [{ family: "Иванов", given: "Иван" }],
+      "container-title": ["Вестник науки"],
+      published: { "date-parts": [[2020]] },
+      volume: "5",
+      page: "11-12",
+    },
+  });
   const held = fixtures.hold("/api/handles/10.5555/browser-held");
   fixtures.respond("/api/handles/10.5555/browser-unavailable", 503, {});
   fixtures.respond("/works/10.5555/browser-invalid", 200, { message: {} });

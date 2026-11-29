@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { langAttribute, referenceLanguage } from "./text-language.ts";
 import { AiProvenance } from "./ai-provenance.tsx";
 import { ManualVerdictActions } from "./manual-verdict.tsx";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -390,34 +391,36 @@ export function ReferenceActions({
                   : m.revision_parser()}
             </p>
             <dl>
-              {Object.entries(revision.reference.csl).map(([key, value]) => (
-                <div key={key}>
-                  <dt className="font-semibold">
-                    {key in fieldLabels
-                      ? m[fieldLabels[key as keyof typeof fieldLabels]]()
-                      : key}
-                  </dt>
-                  <dd>
-                    {typeof value === "string"
-                      ? value
-                      : key === "issued"
-                        ? revision.reference.csl.issued?.literal
-                        : revision.reference.csl.author
-                            ?.map(
-                              (name) =>
-                                name.literal ??
-                                [
-                                  name.given,
-                                  name["non-dropping-particle"],
-                                  name.family,
-                                ]
-                                  .filter(Boolean)
-                                  .join(" "),
-                            )
-                            .join("; ")}
-                  </dd>
-                </div>
-              ))}
+              {Object.entries(revision.reference.csl).map(([key, value]) => {
+                const text =
+                  typeof value === "string"
+                    ? value
+                    : key === "issued"
+                      ? revision.reference.csl.issued?.literal
+                      : revision.reference.csl.author
+                          ?.map(
+                            (name) =>
+                              name.literal ??
+                              [
+                                name.given,
+                                name["non-dropping-particle"],
+                                name.family,
+                              ]
+                                .filter(Boolean)
+                                .join(" "),
+                          )
+                          .join("; ");
+                return (
+                  <div key={key}>
+                    <dt className="font-semibold">
+                      {key in fieldLabels
+                        ? m[fieldLabels[key as keyof typeof fieldLabels]]()
+                        : key}
+                    </dt>
+                    <dd {...langAttribute(referenceLanguage(text))}>{text}</dd>
+                  </div>
+                );
+              })}
             </dl>
           </section>
         ))}

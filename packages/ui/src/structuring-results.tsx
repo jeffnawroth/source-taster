@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { langAttribute, referenceLanguage } from "./text-language.ts";
 import type { AiStructuringResult as StructuringResult } from "@source-taster/contract-verification/ai";
 import { AiProvenance } from "./ai-provenance.tsx";
 import type { ImportResult } from "@source-taster/contract-verification/import";
@@ -112,7 +113,10 @@ export function StructuringResults({
                   <AiProvenance ai={reference.ai} />
                 )}
                 <h3 className="font-semibold">{m.structuring_original()}</h3>
-                <p className="mt-2 whitespace-pre-wrap break-words">
+                <p
+                  className="mt-2 whitespace-pre-wrap break-words"
+                  {...langAttribute(referenceLanguage(reference.originalText))}
+                >
                   {reference.originalText}
                 </p>
                 <dl className="mt-4 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[auto_minmax(0,1fr)]">
@@ -164,6 +168,7 @@ export function StructuringResults({
               <li
                 key={entry.span.start}
                 className="whitespace-pre-wrap break-words"
+                {...langAttribute(referenceLanguage(entry.originalText))}
               >
                 {entry.originalText}
               </li>
@@ -178,7 +183,12 @@ function ReactField({ label, value }: { label: string; value: string }) {
   return (
     <>
       <dt className="font-semibold">{label}</dt>
-      <dd className="min-w-0 whitespace-pre-wrap break-words">{value}</dd>
+      <dd
+        className="min-w-0 whitespace-pre-wrap break-words"
+        {...langAttribute(referenceLanguage(value))}
+      >
+        {value}
+      </dd>
     </>
   );
 }

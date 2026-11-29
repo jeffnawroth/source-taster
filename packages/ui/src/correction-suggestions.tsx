@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ReferenceText } from "./reference-text.tsx";
+import { langAttribute, referenceLanguage } from "./text-language.ts";
 import {
   useEffect,
   useLayoutEffect,
@@ -525,16 +527,18 @@ export function CorrectionSuggestion({
       <p className="tracked-change detail-tc">
         {trackedChanges(originalText, suggestion.text).map((part, index) =>
           part.kind === "same" ? (
-            <span key={index}>{part.text}</span>
+            <span key={index} {...langAttribute(referenceLanguage(part.text))}>
+              {part.text}
+            </span>
           ) : part.kind === "delete" ? (
             <del key={index}>
               <span className="sr-only">{m.correction_deleted()}: </span>
-              {part.text}
+              <ReferenceText text={part.text} />
             </del>
           ) : (
             <ins key={index}>
               <span className="sr-only">{m.correction_inserted()}: </span>
-              {part.text}
+              <ReferenceText text={part.text} />
             </ins>
           ),
         )}

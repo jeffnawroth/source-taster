@@ -7,6 +7,7 @@ import {
   openReference,
 } from "./support/workspace.ts";
 import { readFile } from "node:fs/promises";
+import { wcagTags } from "./support/axe.ts";
 
 // Only Chromium can grant clipboard permissions and read the clipboard back;
 // Firefox and WebKit assert the visible outcome of the same copy gesture.
@@ -191,11 +192,7 @@ for (const language of ["en", "de"] as const)
       expect(html).toMatch(/<(?:i|em)\b/u);
     }
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);

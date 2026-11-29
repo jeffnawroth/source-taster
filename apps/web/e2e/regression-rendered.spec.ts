@@ -16,6 +16,7 @@ import {
   ratioFloor,
   silhouette,
 } from "./support/rendered.ts";
+import { wcagTags } from "./support/axe.ts";
 
 type Language = "en" | "de";
 type Theme = "light" | "dark";
@@ -395,7 +396,7 @@ for (const language of ["en", "de"] as const)
           "strip ends inside the viewport",
         ).toBeLessThanOrEqual(viewport.width + 1);
         const results = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+          .withTags(wcagTags)
           .analyze();
         expect(results.violations).toEqual([]);
       });

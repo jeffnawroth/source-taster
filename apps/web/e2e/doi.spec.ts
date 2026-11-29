@@ -6,6 +6,7 @@ import {
   openEvidence,
   openReference,
 } from "./support/workspace.ts";
+import { wcagTags } from "./support/axe.ts";
 const reference =
   "Aspelmeyer, M. (2008). Measured measurement. Nature Physics, 5, 11–12. https://doi.org/10.1038/nphys1170";
 for (const language of ["en", "de"] as const) {
@@ -70,11 +71,7 @@ for (const language of ["en", "de"] as const) {
         .first(),
     ).toHaveAttribute("href", "https://doi.org/10.1038%2Fnphys1170");
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
     // Language switches preserve the same result and change its explanations.
     await choosePreferences(page, {

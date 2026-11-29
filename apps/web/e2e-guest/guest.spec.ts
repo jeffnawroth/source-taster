@@ -16,6 +16,7 @@ import {
 } from "../../server/test/support/both-programs.ts";
 import { physicsReference } from "../../server/test/support/doi-fixtures.ts";
 import { withOrphanGuard } from "../../server/test/support/orphan-guard.ts";
+import { wcagTags } from "../e2e/support/axe.ts";
 let both: Awaited<ReturnType<typeof bothPrograms>>,
   vite: ChildProcess,
   url: string;
@@ -134,11 +135,7 @@ test("web Guest identity survives a real browser restart, with token and Check c
       )) === id,
     ).toBe(true);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   } finally {
     await context.close();
@@ -189,11 +186,7 @@ for (const language of ["en", "de"] as const)
       )) === id,
     ).toBe(true);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   });
 test("unavailable identity storage gives an explicit message and never falls back to a new Guest", async ({

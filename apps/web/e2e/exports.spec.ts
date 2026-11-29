@@ -9,6 +9,7 @@ import {
   openReference,
 } from "./support/workspace.ts";
 import { readFile } from "node:fs/promises";
+import { wcagTags } from "./support/axe.ts";
 for (const language of ["en", "de"] as const)
   test(`downloads original or selected corrected References in ${language}`, async ({
     page,
@@ -88,11 +89,7 @@ for (const language of ["en", "de"] as const)
     }
     await expect(format.getByRole("radio")).toHaveCount(2);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
     await closeExport(page);
     // An export-only correction leaves the Reference itself untouched: the

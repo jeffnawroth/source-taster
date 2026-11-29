@@ -9,6 +9,7 @@ import {
   structureReferences,
 } from "./support/workspace.ts";
 import { docx } from "../../server/test/support/documents.ts";
+import { wcagTags } from "./support/axe.ts";
 for (const language of ["en", "de"] as const)
   test(`adjusts detected regions, checks only selected text and preserves slots in ${language}`, async ({
     page,
@@ -111,11 +112,7 @@ for (const language of ["en", "de"] as const)
         .getByRole("list"),
     ).toContainText(second);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   });
 
@@ -159,11 +156,7 @@ test("an undetected document requires a manual region and never checks surroundi
     .fill(String(text.indexOf(reference) + reference.length));
   await expect(selection.locator("mark")).toHaveText(reference);
   expect(
-    (
-      await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-        .analyze()
-    ).violations,
+    (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
   ).toEqual([]);
   await check.click();
   const list = page.getByRole("grid", { name: "References", exact: true });
