@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Reviewed Gitleaks allowlist (ADR-0015, #266). The pinned default ruleset stays
+# fully active; nothing here disables a rule or ignores a whole path. Every
+# entry names the rule it narrows and requires BOTH the file path AND the exact
+# shape of the matched value, so a real credential in the same files still fails.
+# Each entry was checked against the complete history (1308 commits, 85 matches,
+# 2026-11-29): every match is one of the two shapes below and none is a secret.
+# New entries need the same review plus a row in security/dispositions.json.
+[extend]
+useDefault = true
+
+# Content digests recorded as evidence: SHA-256 (64 hex) and SHA-1 (40 hex)
+# checksums of release artifacts, native-tool sources and licence files. They
+# sit next to keys such as "sha256" or "checksum" and verify downloads; a
+# digest authenticates nothing. The default `generic-api-key` rule reads
+# high-entropy hex as a key.
+[[allowlists]]
+description = "Hex checksums in committed evidence and qualification JSON"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = [
+  '''^docs/evidence/.+\.json$''',
+  '''^apps/website/qualification/.+\.json$''',
+]
+regexTarget = "secret"
+regexes = ['''^(?:[0-9a-f]{64}|[0-9a-f]{40})$''']
+
+# Crossref reference keys such as "BFnphys1170_CR1" in a recorded Crossref
+# response used as a DOI fixture. They are public citation identifiers.
+[[allowlists]]
+description = "Crossref reference keys in the recorded DOI fixture"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^apps/server/test/fixtures/doi/.+\.json$''']
+regexTarget = "secret"
+regexes = ['''^BFnphys\d+_CR\d+$''']

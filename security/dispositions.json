@@ -1,0 +1,100 @@
+{
+  "$comment": "ADR-0015 dispositions for the Semgrep, Gitleaks and ZAP gates (#266). Every entry has an owner, a deadline (fix or renew by) and an expiry; an expired entry fails `node scripts/security-scans.ts dispositions` and therefore CI. A Semgrep entry must have a matching `nosemgrep: <rule> -- <reason> (<id>)` comment in the code, and a code comment without an entry fails the same way.",
+  "dispositions": [
+    {
+      "id": "D-266-01",
+      "tool": "semgrep",
+      "rule": "st-prisma-unsafe-raw",
+      "location": "apps/server/src/exports/snapshot.ts (two $executeRawUnsafe calls in verificationSnapshot)",
+      "decision": "False positive for injection. The only interpolated fragments (table, parent, sort, key, relation, scope, the retained-flag clause) come from the constant `tables` map and fixed string literals in the same function. The values that vary per request (snapshot id, owner, account, collection, clock) are bound as $1-$5. Renew after reviewing that nothing request-derived reached the template; a rewrite to tagged $executeRaw with Prisma.sql fragments would remove the exception.",
+      "owner": "jeffnawroth",
+      "deadline": "2027-02-14",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "D-266-02",
+      "tool": "semgrep",
+      "rule": "st-no-broken-hash",
+      "location": "apps/server/ops/storage.mjs (createHash(\"md5\") for the Content-MD5 header)",
+      "decision": "Not a security use. Content-MD5 is the transport integrity header the S3 protocol requires on uploads; it protects no secret, authenticates nothing and decides no trust (the request itself is signed with SigV4 and carries x-amz-content-sha256). Renew after checking whether the provider accepts x-amz-checksum-sha256 instead.",
+      "owner": "jeffnawroth",
+      "deadline": "2027-02-14",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "D-266-03",
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "location": ".gitleaks.toml allowlist 1: 64- and 40-hex digests in docs/evidence/*.json and apps/website/qualification/**/*.json",
+      "decision": "False positives. All 75 history matches are SHA-256 or SHA-1 checksums of release artifacts, native-tool sources and licence files, recorded as evidence next to \"sha256\"/\"checksum\" style keys. A digest is public and authenticates nothing. The allowlist needs both the path and the exact hex shape, so any other secret in those files still fails.",
+      "owner": "jeffnawroth",
+      "deadline": "2027-02-14",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "D-266-04",
+      "tool": "gitleaks",
+      "rule": "generic-api-key",
+      "location": ".gitleaks.toml allowlist 2: BFnphys<digits>_CR<digits> in apps/server/test/fixtures/doi/*.json",
+      "decision": "False positives. All 10 history matches are Crossref reference keys (for example BFnphys1170_CR1) in a recorded public Crossref response used as a DOI test fixture; they are citation identifiers, not credentials.",
+      "owner": "jeffnawroth",
+      "deadline": "2027-02-14",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "D-266-05",
+      "tool": "zap",
+      "rule": "10038",
+      "location": "/ and /assets/* (web-app shell and API responses served by apps/server/src/web.ts and the Hono app)",
+      "decision": "Real gap, accepted until the fix lands. The web-app shell has no Content-Security-Policy. #265 adds a CSP derived from what the Vite build loads. Remove this entry in the pull request that merges #265; the scan then proves the header.",
+      "owner": "jeffnawroth",
+      "deadline": "2027-02-14",
+      "expires": "2027-02-28",
+      "issue": "#265"
+    },
+    {
+      "id": "D-266-06",
+      "tool": "zap",
+      "rule": "10020",
+      "location": "/ and API responses",
+      "decision": "Real gap, accepted until the fix lands. Clickjacking protection comes from the CSP frame-ancestors 'none' directive that #265 adds, which ZAP accepts in place of X-Frame-Options. Remove this entry together with D-266-05.",
+      "owner": "jeffnawroth",
+      "deadline": "2027-02-14",
+      "expires": "2027-02-28",
+      "issue": "#265"
+    },
+    {
+      "id": "D-266-07",
+      "tool": "zap",
+      "rule": "10021",
+      "location": "/, /assets/* and API responses that lack nosniff",
+      "decision": "Real gap, accepted until the fix lands. #265 adds X-Content-Type-Options: nosniff to every response in hosted mode. Remove this entry in the pull request that merges #265.",
+      "owner": "jeffnawroth",
+      "deadline": "2027-02-14",
+      "expires": "2027-02-28",
+      "issue": "#265"
+    },
+    {
+      "id": "D-266-08",
+      "tool": "zap",
+      "rule": "10063",
+      "location": "/ and API responses",
+      "decision": "Real gap, accepted until the fix lands. No Permissions-Policy header is sent. Tracked in #334, which builds on the header middleware from #265.",
+      "owner": "jeffnawroth",
+      "deadline": "2027-02-14",
+      "expires": "2027-02-28",
+      "issue": "#334"
+    },
+    {
+      "id": "D-266-09",
+      "tool": "zap",
+      "rule": "90004",
+      "location": "/ and API responses (COOP, COEP and CORP variants)",
+      "decision": "Real gap, accepted until the fix lands. The Cross-Origin-Opener, -Embedder and -Resource-Policy headers are not sent; whether each is safe for the Account origin flow still has to be decided. Tracked in #334.",
+      "owner": "jeffnawroth",
+      "deadline": "2027-02-14",
+      "expires": "2027-02-28",
+      "issue": "#334"
+    }
+  ]
+}

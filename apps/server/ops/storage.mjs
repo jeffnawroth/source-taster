@@ -43,6 +43,7 @@ export function storage(config) {
       scope = `${day}/fr-par/s3/aws4_request`;
     const payload = file ? await fileHash(file) : digest(body ?? "");
     if (file) {
+      // nosemgrep: st-no-broken-hash -- Content-MD5 is the transport integrity header the S3 API requires; it protects no secret and decides no trust (D-266-02)
       const md5 = createHash("md5");
       for await (const chunk of createReadStream(file)) md5.update(chunk);
       headers = {

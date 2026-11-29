@@ -30,7 +30,7 @@ Requirement text is quoted from OWASP ASVS 5.0.0, which is licensed under CC BY-
 | N/A | Does not apply; rationale given | 16 |
 | Total | | 70 |
 
-ADR-0015 says critical findings block release. Of the findings below, the missing HSTS header (#264) and the missing CSP and baseline headers on the web-app shell (#265) are the only `Fail` rows. Both are L1 non-conformances; whether they block the launch candidate is the owner's call under ADR-0015, and the issues are filed `ready-for-agent` so they can be fixed first. #266 (Semgrep CE, Gitleaks, ZAP Baseline in CI) is an ADR-0015 process gap and is not a row result.
+ADR-0015 says critical findings block release. Of the findings below, the missing HSTS header (#264) and the missing CSP and baseline headers on the web-app shell (#265) are the only `Fail` rows. Both are L1 non-conformances; whether they block the launch candidate is the owner's call under ADR-0015, and the issues are filed `ready-for-agent` so they can be fixed first. #266 (Semgrep CE, Gitleaks, ZAP Baseline in CI) closed the ADR-0015 tooling gap: the three reports are CI artifacts named in [the #266 note](266-security-scans.md), and they are not a row result.
 
 ## Findings and follow-ups
 
@@ -42,7 +42,7 @@ ADR-0015 says critical findings block release. Of the findings below, the missin
 | V7.2.4 | Partial | #267 |
 | V11.4.1 | Pass | #267 (optional, informational) |
 | V14.3.1 | Partial | #267 |
-| ADR-0015 tooling | Process gap | #266 |
+| ADR-0015 tooling | Closed by #266 (reports named in the note) | [#266 note](266-security-scans.md) |
 | Hosted-only rows | Pass, hosted evidence pending | #116 (`hosting`, `isolation`) |
 
 ## ADR-0015 named evidence
@@ -54,7 +54,8 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 | Cookies | The public program and Website set none. Account uses `__Host-` prefixed `Secure`, `HttpOnly`, `SameSite=Strict` cookies, web only; the Extension uses a bearer credential in extension-local storage restricted to trusted contexts. | V3.3.1, V7.2.3, V14.3.1 |
 | CORS | One exact-origin route on the public API (`/v2/history/consent`), exact-string allowlists on Account, no wildcard or reflection. | V3.4.2 |
 | CSRF | The public API has no ambient credential (bearer only). Account checks `Origin` against an allowlist and uses `SameSite=Strict`. | V3.5.1-V3.5.3 |
-| CSP | Website and Extension pages have one; the web-app shell and API responses do not. | V3.2.1 Fail (#265) |
+| CSP | Website and Extension pages have one; the web-app shell and API responses do not. The ZAP Baseline report (`zap-baseline-evidence`, alert 10038, disposition D-266-05) shows the same gap. | V3.2.1 Fail (#265) |
+| Static, secret and dynamic scans | Semgrep CE (`semgrep-evidence`), Gitleaks over PR range and full history (`gitleaks-evidence`) and ZAP Baseline against the built web app and API (`zap-baseline-evidence`), each pinned, each with a seeded fail-closed self-test. | [#266 note](266-security-scans.md) |
 | Extension message trust | Only the extension's own `panel.html` may open the selection port; sender id and URL are checked; no generic message intake; no `externally_connectable`. | `apps/extension/src/background.ts` (`onConnect`), V3.5.1 |
 | OTP budgets | 6 digits, 5 minutes, 3 attempts, 60 s resend, HMAC-hashed, per-address advisory lock, separate budget for unsolicited requests. | V6.1.1, V6.3.1, V6.4.1 |
 | Guest/Owner boundary | Guest tokens are 5-minute EdDSA JWTs verified against the service's keys; Owner authority comes from the service on every guarded call; another principal's Check is `check-not-found`. | V7.2.1, V8.2.1, V8.2.2, V9.1.x |
@@ -897,7 +898,7 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 - **Applicability and rationale:** Applicable.
 - **Surfaces:** Repository
 - **Method:** code review
-- **Evidence:** CI runs a checksum-pinned OSV-Scanner 2.7.0 over `pnpm-lock.yaml` with an independent database-freshness check (48 h ceiling); empty, stale or failed scans fail the build (`.github/workflows/ci.yml`). Semgrep CE, Gitleaks and ZAP Baseline are missing, which does not affect this row but ADR-0015's wider set (#266).
+- **Evidence:** CI runs a checksum-pinned OSV-Scanner 2.7.0 over `pnpm-lock.yaml` with an independent database-freshness check (48 h ceiling); empty, stale or failed scans fail the build (`.github/workflows/ci.yml`). Semgrep CE 1.187.0, Gitleaks 8.30.1 and ZAP Baseline 2.17.0 run in the same workflow, pinned by image digest or checksum, and publish `semgrep-evidence`, `gitleaks-evidence` and `zap-baseline-evidence` as CI artifacts (see [#266](266-security-scans.md)); this does not affect this row.
 - **Result:** Pass
 - **Findings:** None
 

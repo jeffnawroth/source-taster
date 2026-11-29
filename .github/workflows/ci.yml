@@ -36,6 +36,9 @@ jobs:
         public-contracts,
         dependencies,
         pdfua,
+        semgrep,
+        gitleaks,
+        zap-baseline,
       ]
     if: always()
     steps:
@@ -50,6 +53,9 @@ jobs:
           PUBLIC_CONTRACTS: ${{ needs.public-contracts.result }}
           DEPENDENCIES: ${{ needs.dependencies.result }}
           PDFUA: ${{ needs.pdfua.result }}
+          SEMGREP: ${{ needs.semgrep.result }}
+          GITLEAKS: ${{ needs.gitleaks.result }}
+          ZAP_BASELINE: ${{ needs.zap-baseline.result }}
         run: |
           test "$VERIFY" = "success" || { echo "verify: $VERIFY"; exit 1; }
           test "$SERVER_TESTS" = "success" || { echo "server-tests: $SERVER_TESTS"; exit 1; }
@@ -60,6 +66,9 @@ jobs:
           test "$PUBLIC_CONTRACTS" = "success" || { echo "public-contracts: $PUBLIC_CONTRACTS"; exit 1; }
           test "$DEPENDENCIES" = "success" || { echo "dependencies: $DEPENDENCIES"; exit 1; }
           test "$PDFUA" = "success" || { echo "pdfua: $PDFUA"; exit 1; }
+          test "$SEMGREP" = "success" || { echo "semgrep: $SEMGREP"; exit 1; }
+          test "$GITLEAKS" = "success" || { echo "gitleaks: $GITLEAKS"; exit 1; }
+          test "$ZAP_BASELINE" = "success" || { echo "zap-baseline: $ZAP_BASELINE"; exit 1; }
   # Static gates, committed-artifact check, operations CLI and load harness.
   verify:
     runs-on: ubuntu-24.04
@@ -576,5 +585,133 @@ jobs:
             .tmp/pdfua/*.pdf
             .tmp/pdfua/verapdf-report.json
             .tmp/verapdf-version.txt
+          if-no-files-found: warn
+          retention-days: 14
+  # #266 (ADR-0015): Semgrep CE, Gitleaks and ZAP Baseline. Each runs on every
+  # pull request, push and the nightly schedule, with the tool pinned by image
+  # digest or checksum, a seeded self-test that must fail, a redacted/triaged
+  # report uploaded even on failure, and the verdict gated by `checks`.
+  # Semgrep CE with the reviewed local ruleset (security/semgrep, no registry).
+  semgrep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Dispositions are complete and unexpired
+        run: node scripts/security-scans.ts dispositions
+      - name: Self-test, each rule's positive and negative case and a seeded scan that must fail (digest-pinned image)
+        run: node scripts/security-scans.ts semgrep-selftest
+      - name: Semgrep CE scan, any blocking finding fails
+        run: node scripts/security-scans.ts semgrep
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: semgrep-evidence
+          path: |
+            .tmp/security/semgrep.json
+            .tmp/security/semgrep-summary.json
+            .tmp/security/semgrep-selftest.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+  # Gitleaks CLI, redacted. Pull requests scan their own commit range; pushes
+  # and the nightly schedule scan the complete history (fetch-depth 0).
+  gitleaks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install checksum-pinned Gitleaks
+        shell: bash
+        run: |
+          mkdir -p .tmp/security
+          curl --fail --silent --show-error --location https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz --output .tmp/security/gitleaks.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  .tmp/security/gitleaks.tar.gz' | sha256sum --check
+          tar --extract --gzip --file .tmp/security/gitleaks.tar.gz --directory .tmp/security gitleaks
+          chmod +x .tmp/security/gitleaks
+      - name: Dispositions are complete and unexpired
+        run: node scripts/security-scans.ts dispositions
+      - name: Self-test, a seeded secret must fail the full-history and range scans
+        run: node scripts/security-scans.ts gitleaks-selftest
+      - name: Scan the pull request commit range
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/security-scans.ts gitleaks --range "$BASE_SHA..$HEAD_SHA"
+      - name: Scan the complete history
+        if: github.event_name != 'pull_request'
+        run: node scripts/security-scans.ts gitleaks
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gitleaks-evidence
+          path: |
+            .tmp/security/gitleaks.json
+            .tmp/security/gitleaks-summary.json
+            .tmp/security/gitleaks-selftest.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+  # ZAP Baseline (passive) against the built web app and the API in the e2e
+  # topology: real web and worker processes, an owned PostgreSQL 18 and the DOI
+  # fixtures, on one disposable synthetic deployment. No Pagefind input is
+  # needed, only the web app and its workspace packages.
+  zap-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Dispositions are complete and unexpired
+        run: node scripts/security-scans.ts dispositions
+      - name: Build the web app and generate the database client
+        run: |
+          pnpm --filter "@source-taster/web..." --filter "!@source-taster/website" build
+          pnpm --filter @source-taster/server generate
+      - name: Self-test, triage policy and a seeded fixture that must be blocked (digest-pinned image)
+        run: node scripts/security-scans.ts zap-selftest
+      - name: ZAP Baseline against the built web app and API
+        env:
+          DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5433/postgres
+          DATABASE_TEST_URL: postgres://verification_test:fixture@localhost:5433/owned
+        run: node scripts/security-scans.ts zap
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap-baseline-evidence
+          path: |
+            .tmp/security/zap/
+            .tmp/security/zap-selftest/
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
