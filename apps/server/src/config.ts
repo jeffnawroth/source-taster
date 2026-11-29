@@ -27,6 +27,8 @@ export interface Config {
   documentLimits: ExtractionLimits;
   website?: { mode: WebsiteMode; directory: string };
   mode: "standalone" | "hosted";
+  /** SOURCE_TASTER_HSTS=enabled: only behind the hosted HTTPS edge (#264). */
+  hsts: boolean;
   hosted?: HostedSettings;
   referenceLimit: number;
   databaseUrl: string;
@@ -143,6 +145,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (value && !["true", "false"].includes(value))
       throw new ConfigError(`${label} enablement must be true or false.`);
   }
+  const hstsSetting = env.SOURCE_TASTER_HSTS ?? "disabled";
+  if (hstsSetting !== "enabled" && hstsSetting !== "disabled")
+    throw new ConfigError(
+      'SOURCE_TASTER_HSTS must be "enabled" or "disabled".',
+    );
+  const hsts = hstsSetting === "enabled";
+  // The previews are loopback-only development surfaces without TLS.
+  if (hsts && (doiPreview || website?.mode === "preview"))
+    throw new ConfigError(
+      "HSTS belongs to the hosted HTTPS edge, not to a loopback preview.",
+    );
   let searchSettings: SearchSettings;
   try {
     searchSettings = parseSearchSettings(env.SOURCE_TASTER_SEARCH_SETTINGS);
@@ -253,6 +266,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     documentImage: env.SOURCE_TASTER_DOCUMENT_IMAGE,
     documentLimits,
     mode,
+    hsts,
     urlEnabled:
       bibliographicPreview && env.SOURCE_TASTER_URL_ENABLED === "true",
     internetarchiveEnabled:

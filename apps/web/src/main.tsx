@@ -1,3 +1,4 @@
+import "./zod-jitless.ts";
 import { CancellationLink } from "./cancellation-link.tsx";
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from "react";

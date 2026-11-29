@@ -84,6 +84,8 @@ export async function startAccountApi(
     worker?: boolean;
     database?: { adminUrl: string; appUrl: string };
     maintainOnStart?: boolean;
+    /** A built web app (apps/web) to serve at `/`, as `SOURCE_TASTER_WEB_DIRECTORY` does. */
+    webDirectory?: string;
     /** Extra private-service behavior at the HTTP edge; consulted before the built-ins. */
     service?: (
       request: ServiceRequest,
@@ -303,6 +305,9 @@ export async function startAccountApi(
           SOURCE_TASTER_AUTH_CONFIG: authPath,
           ...(options.maintainOnStart
             ? { SOURCE_TASTER_TEST_MAINTAIN_ON_START: "1" }
+            : {}),
+          ...(options.webDirectory
+            ? { SOURCE_TASTER_WEB_DIRECTORY: options.webDirectory }
             : {}),
           ...fixtures.env,
         }),

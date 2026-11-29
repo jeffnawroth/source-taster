@@ -13,7 +13,8 @@ test(
     const file = join(dir, "notice.json");
     await writeFile(
       join(dir, "index.html"),
-      '<!doctype html><html lang="en"><title>Owned product artifact</title></html>',
+      // The built shell carries its CSP meta (apps/web/shell-csp.ts, #265).
+      `<!doctype html><html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'"><title>Owned product artifact</title></head></html>`,
     );
     const now = Date.now();
     await writeFile(

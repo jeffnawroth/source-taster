@@ -8,6 +8,8 @@ try {
     process.env.SOURCE_TASTER_MODE !== "hosted" ||
     process.env.SOURCE_TASTER_WEBSITE_MODE !== "publication" ||
     !process.env.SOURCE_TASTER_WEB_DIRECTORY ||
+    // TLS ends at the provider edge; the program itself must send HSTS (#264).
+    process.env.SOURCE_TASTER_HSTS !== "enabled" ||
     !process.env.SOURCE_TASTER_AUTH_CONFIG ||
     !process.env.SOURCE_TASTER_ABUSE_ORIGIN_CONFIG ||
     !process.env.SOURCE_TASTER_MEASURED_CONFIGURATIONS ||
