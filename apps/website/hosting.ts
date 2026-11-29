@@ -79,6 +79,9 @@ export async function openWebsite(
       ...(mode === "preview" ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
+      // Sibling hosted origins may embed the brand files (#334); the web
+      // process sends `same-origin` everywhere else.
+      "Cross-Origin-Resource-Policy": "same-site",
       "Content-Security-Policy":
         "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
     });

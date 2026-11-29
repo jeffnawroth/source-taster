@@ -751,10 +751,52 @@ test("PDF reports respect History downgrade locks, entry deletion and revocation
   });
   expect(next.status).toBe(202);
   const nextJob = ReportResponse.parse(await next.json()).data;
-  await request("history", "PUT", { enabled: false });
+  expect((await request("history", "PUT", { enabled: false })).status).toBe(
+    200,
+  );
   expect(
     (await request(`checks/${second}/reports/${nextJob.id}/file`)).status,
   ).toBe(410);
+});
+
+test("disabling History waits for a worker holding the Check lock instead of deadlocking with it", async () => {
+  const { api, request, create, history } = await historyApi();
+  await request("history", "PUT", { enabled: true });
+  const id = await create();
+  const worker = await api.database();
+  try {
+    // Lock order of the report and reference workers: the Check row first,
+    // then its children.
+    await worker.query("BEGIN");
+    await worker.query(
+      "SELECT id FROM verification.checks WHERE id=$1::uuid FOR UPDATE",
+      [id],
+    );
+    const disabled = request("history", "PUT", { enabled: false });
+    await expect
+      .poll(
+        async () =>
+          (
+            await worker.query<{ waiting: number }>(
+              `SELECT count(*)::int AS waiting FROM pg_stat_activity
+               WHERE datname=current_database() AND pid<>pg_backend_pid()
+                 AND wait_event_type='Lock'`,
+            )
+          ).rows[0]!.waiting,
+        { timeout: 10000 },
+      )
+      .toBeGreaterThan(0);
+    await worker.query(
+      "UPDATE verification.reference_slots SET position=position WHERE check_id=$1::uuid",
+      [id],
+    );
+    await worker.query("COMMIT");
+    expect((await disabled).status).toBe(200);
+  } finally {
+    await worker.end();
+  }
+  expect((await history()).entries).toEqual([]);
+  expect((await request(`checks/${id}`)).status).toBe(410);
 });
 
 test("a signed downgrade during report authorization refuses creation for locked History", async () => {

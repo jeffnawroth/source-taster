@@ -40,28 +40,6 @@
       "owner": "jeffnawroth",
       "deadline": "2027-02-14",
       "expires": "2027-02-28"
-    },
-    {
-      "id": "D-266-08",
-      "tool": "zap",
-      "rule": "10063",
-      "location": "/ and API responses",
-      "decision": "Real gap, accepted until the fix lands. No Permissions-Policy header is sent. Tracked in #334, which builds on the header middleware from #265.",
-      "owner": "jeffnawroth",
-      "deadline": "2027-02-14",
-      "expires": "2027-02-28",
-      "issue": "#334"
-    },
-    {
-      "id": "D-266-09",
-      "tool": "zap",
-      "rule": "90004",
-      "location": "/ and API responses (COOP, COEP and CORP variants)",
-      "decision": "Real gap, accepted until the fix lands. The Cross-Origin-Opener, -Embedder and -Resource-Policy headers are not sent; whether each is safe for the Account origin flow still has to be decided. Tracked in #334.",
-      "owner": "jeffnawroth",
-      "deadline": "2027-02-14",
-      "expires": "2027-02-28",
-      "issue": "#334"
     }
   ]
 }

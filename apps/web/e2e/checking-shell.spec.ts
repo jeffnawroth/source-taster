@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { wcagTags } from "./support/axe.ts";
 import { chooseFileSource, choosePreferences } from "./support/workspace.ts";
 
 test("recognized input becomes a counted feed before search and is replaced by the real Check", async ({
@@ -271,10 +273,9 @@ test("launcher offers D's actions, filters and references of the current check",
   // The held Reference keeps the Check running: Stop is offered and the
   // list edit stays inert with its reason.
   await expect(item("Cancel check")).toBeVisible();
-  await expect(item("Edit reference list")).toBeDisabled();
-  await expect(item("Edit reference list")).toHaveAccessibleDescription(
-    "Only while no check is running.",
-  );
+  const editList = item("Edit reference list Only while no check is running.");
+  await expect(editList).toBeDisabled();
+  await expect(editList).toHaveAccessibleDescription("");
   for (const group of ["Actions", "Filter", "References"])
     await expect(
       palette.getByRole("group", { name: group, exact: true }),
@@ -322,15 +323,29 @@ for (const language of ["en", "de"] as const)
     });
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAttribute("aria-modal", "true");
-    // #194 D: the empty intake offers Check, inert, with its reason.
+    // #194 D: the empty intake offers Check, inert, with its reason. The
+    // reason is visible beside the label, so it is part of the name (#329,
+    // WCAG 2.5.3), not a separate description.
     const check = dialog.getByRole("menuitem", {
-      name: en ? "Check" : "Prüfen",
+      name: en
+        ? "Check Paste references first."
+        : "Prüfen Fügen Sie zuerst Referenzen ein.",
       exact: true,
     });
     await expect(check).toBeDisabled();
-    await expect(check).toHaveAccessibleDescription(
-      en ? "Paste references first." : "Fügen Sie zuerst Referenzen ein.",
+    await expect(check).toHaveAccessibleDescription("");
+    // The open palette with a disabled command, scanned once it has faded in.
+    await dialog.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
     );
+    expect(
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
+    ).toEqual([]);
     await expect(
       dialog.getByRole("menuitem", {
         name: en ? "How the check works" : "So funktioniert die Prüfung",

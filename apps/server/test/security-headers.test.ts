@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// #265 (ASVS 5.0.0 V3.2.1) and #264 (V3.4.1): every response of the web
+// #265 (ASVS 5.0.0 V3.2.1), #264 (V3.4.1) and #334: every response of the web
 // process carries the baseline browser security headers, including problem
 // responses and Check event streams; HSTS only where it is configured.
 import { CheckResponse } from "@source-taster/contract-verification";
@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.ts";
 import {
   apiContentSecurityPolicy,
+  permissionsPolicy,
   securityHeaders,
   strictTransportSecurity,
 } from "../src/http/security-headers.ts";
@@ -27,7 +28,14 @@ function expectBaseline(response: Response, label: string) {
   expect(headers.get("x-content-type-options"), label).toBe("nosniff");
   expect(headers.get("referrer-policy"), label).toBe("no-referrer");
   expect(headers.get("x-frame-options"), label).toBe("DENY");
-  expect(headers.get("cross-origin-resource-policy"), label).toBe("same-site");
+  expect(headers.get("permissions-policy"), label).toBe(permissionsPolicy);
+  expect(headers.get("cross-origin-opener-policy"), label).toBe("same-origin");
+  expect(headers.get("cross-origin-embedder-policy"), label).toBe(
+    "require-corp",
+  );
+  expect(headers.get("cross-origin-resource-policy"), label).toBe(
+    "same-origin",
+  );
   expect(headers.get("content-security-policy"), label).toContain(
     "frame-ancestors 'none'",
   );
@@ -193,6 +201,37 @@ describe("the mounted website behind the same headers", () => {
     expect(page.headers.get("content-security-policy")).toContain(
       "script-src 'self' 'wasm-unsafe-eval'",
     );
+    expect(page.headers.get("permissions-policy")).toBe(permissionsPolicy);
+    expect(page.headers.get("cross-origin-opener-policy")).toBe("same-origin");
+    expect(page.headers.get("cross-origin-embedder-policy")).toBe(
+      "require-corp",
+    );
+    // Sibling hosted origins may embed the Website's brand files.
+    expect(page.headers.get("cross-origin-resource-policy")).toBe("same-site");
+  });
+});
+
+describe("Permissions-Policy (#334)", () => {
+  it("denies every listed powerful feature and keeps only clipboard writes", () => {
+    const entries = permissionsPolicy.split(", ");
+    expect(new Set(entries).size).toBe(entries.length);
+    for (const entry of entries)
+      expect(entry).toMatch(/^[a-z-]+=\((?:self)?\)$/);
+    expect(entries.filter((entry) => !entry.endsWith("=()"))).toEqual([
+      "clipboard-write=(self)",
+    ]);
+    for (const feature of [
+      "camera",
+      "microphone",
+      "geolocation",
+      "payment",
+      "usb",
+      "serial",
+      "hid",
+      "display-capture",
+      "publickey-credentials-get",
+    ])
+      expect(entries).toContain(`${feature}=()`);
   });
 });
 
