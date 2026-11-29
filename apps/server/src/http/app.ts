@@ -83,6 +83,7 @@ import type { CheckStore } from "../checks/store.ts";
 import { reportFeature } from "../entitlements.ts";
 import type { Entitlements, Permission, Principal } from "../entitlements.ts";
 import { fail, problemResponse } from "./problems.ts";
+import { securityHeaders } from "./security-headers.ts";
 import { billedChange, billedCreate } from "../quota/billing.ts";
 import type { OwnerBinding } from "../quota/port.ts";
 import {
@@ -105,6 +106,8 @@ function librarySizeIssue(issues: readonly ZodIssue[]): boolean {
 }
 
 export interface AppDeps {
+  /** Emit Strict-Transport-Security; only behind an HTTPS edge (#264). */
+  hsts?: boolean;
   entrance?: EntranceLimiter;
   historyConsentOrigin?: string;
   structuring: Structuring;
@@ -132,6 +135,7 @@ export interface AppDeps {
 
 export function createApp(
   {
+    hsts = false,
     structuring,
     entrance,
     historyConsentOrigin,
@@ -474,6 +478,8 @@ export function createApp(
     },
   });
 
+  // First, so every later refusal, problem and stream carries the headers.
+  if (apiVersion === 1) app.use("*", securityHeaders({ hsts }));
   if (configuration && apiVersion === 1)
     app.use("*", async (c, next) => {
       const match = c.req.path.match(

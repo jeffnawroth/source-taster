@@ -1,5 +1,3 @@
-import { serveStatic } from "@hono/node-server/serve-static";
-import { resolve } from "node:path";
 import { operationalHealth } from "../ops/health.mjs";
 import { assertRecoveryReleased } from "../ops/fence.mjs";
 import {
@@ -27,6 +25,7 @@ import { createPrisma } from "./db/prisma.ts";
 import { standaloneEntitlements } from "./entitlements.ts";
 import { createApp } from "./http/app.ts";
 import { mountMaintenanceNotice } from "./http/maintenance.ts";
+import { mountWebShell } from "./http/web-shell.ts";
 
 await runMain(async (config) => {
   // The publication gate is a pure artifact-and-input check and runs first, so
@@ -87,6 +86,7 @@ await runMain(async (config) => {
     config.documentLimits,
   );
   const app = createApp({
+    hsts: config.hsts,
     historyConsentOrigin: config.hosted
       ? new URL(config.hosted.accountOrigin ?? config.hosted.serviceIssuer)
           .origin
@@ -120,11 +120,7 @@ await runMain(async (config) => {
     mountConfigurations(app, db, config.hosted);
   }
   const webDirectory = process.env.SOURCE_TASTER_WEB_DIRECTORY;
-  if (webDirectory) {
-    const directory = resolve(webDirectory);
-    app.get("/assets/*", serveStatic({ root: directory }));
-    app.get("/", serveStatic({ path: resolve(directory, "index.html") }));
-  }
+  if (webDirectory) await mountWebShell(app, webDirectory);
   if (website) {
     // The website only answers what the API does not own (ADR-0020).
     const serveWebsite = website;
