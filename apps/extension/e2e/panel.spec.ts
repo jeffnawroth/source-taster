@@ -137,6 +137,34 @@ for (const language of ["en", "de"] as const)
   });
 
 for (const language of ["en", "de"] as const)
+  test(`native panel command palette names a disabled command with its visible reason, without axe violations, in ${language}`, async () => {
+    await native(language === "en" ? "en-GB" : "de-DE", async (browser) => {
+      const panel = await browser.openPanel();
+      await panel.preferences({ language });
+      await panel.click(
+        "button",
+        /^(Search or command|Suchen oder Befehl) …$/u,
+      );
+      await panel.find("dialog", /^(Commands|Aktionen)$/u);
+      // #329, WCAG 2.5.3: the empty intake offers Check, inert, and the reason
+      // it shows beside the label is part of its name.
+      const check = await panel.find(
+        "menuitem",
+        language === "en"
+          ? "Check Paste references first."
+          : "Prüfen Fügen Sie zuerst Referenzen ein.",
+      );
+      expect(
+        await panel.call(
+          check,
+          "function () { return [this.getAttribute('aria-disabled'), this.hasAttribute('aria-describedby')]; }",
+        ),
+      ).toEqual(["true", false]);
+      expect(await panel.axe()).toEqual([]);
+    });
+  });
+
+for (const language of ["en", "de"] as const)
   test(`native panel and web keep identical server outcomes for the synthetic witnesses in ${language}`, async ({
     page,
   }) => {

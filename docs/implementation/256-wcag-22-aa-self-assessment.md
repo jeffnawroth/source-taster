@@ -57,7 +57,7 @@ Every `Fail` row has a fix or an issue. Rows marked `Pass, evidence pending` nam
 | Assistive technology | Web, side panel, website | Deferred | #217 |
 | Assistive technology | PDF report | Deferred | #105 |
 | Safari | Web, website | Not run | `safaridriver` needs 'Allow remote automation' enabled in Safari's settings, an interactive step; no Safari result is claimed. WebKit in Playwright is not Safari and is not substituted. The native-browser pass belongs to #217 and the browser matrix to #276. |
-| Palette axe results | Web app, side panel | False positives, recorded | The disabled `check` command (`label-content-name-mismatch`, 8 cells) and the command list at 320x256 (`scrollable-region-focusable`, 4 cells); see Notes on the method. The first is tracked in #329: no web spec scans the open palette, so adding `wcag21a` to the specs (#319) neither flagged nor silenced it. |
+| Palette axe results | Web app, side panel | One fixed (#329), one false positive recorded | The disabled `check` command (`label-content-name-mismatch`, 8 cells in E1) is fixed in #329: a palette command is named from its content, so a disabled command's visible reason is part of its name (`packages/ui/src/checking-top-bar.tsx`); the palette looks the same (design-fidelity stages, #329 pull request). A web spec and a side-panel spec now scan the open palette with a disabled command, in English and German, and fail on the old markup (E18). The command list at 320x256 (`scrollable-region-focusable`, 4 cells) stays a recorded false positive; see Notes on the method. |
 
 ## Evidence
 
@@ -80,6 +80,7 @@ Every `Fail` row has a fix or an issue. Rows marked `Pass, evidence pending` nam
 | E15 | Safari through `safaridriver`: run once, non-interactively, under the port lock; the session was refused (`Allow remote automation` is off in Safari 27.2) and enabling it needs an interactive step, so nothing was run | `.tmp` only, not committed |
 | E16 | Language of parts: the unit tests `packages/ui/test/text-language.test.mjs` (script findings, a record's language, and the Cyrillic Reference) and the browser spec `apps/web/e2e/language.spec.ts` (English and German; a Cyrillic Reference with a Crossref record in Russian asserts `lang` on the detail, the original input, the card and the comparison; a Latin Reference stays unmarked; axe with the shared tag set) | this change |
 | E17 | Web `e2e` axe tag set: every web spec scans with `wcagTags` from `apps/web/e2e/support/axe.ts` | this change |
+| E18 | Open command palette with the disabled Check command, English and German: the command's name is its label and its visible reason, it has no description, and axe with the shared tag set reports no violation. Web app at 360x740 (`apps/web/e2e/checking-shell.spec.ts`, the launcher test) and the native side panel (`apps/extension/e2e/panel.spec.ts`, `wcagTags` of `e2e/support/chromium.ts`). On the markup before #329 both specs fail with `label-content-name-mismatch` | #329 |
 
 ## Surfaces
 
@@ -96,7 +97,7 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 ## Notes on the method
 
 - The browser passes use `bypassCSP` only to inject the text-spacing stylesheet; no other setting differs from a normal run.
-- The command palette is scanned separately. Axe reports `scrollable-region-focusable` on its list at 320x256: the list is operated by arrow keys from the search field and the keyboard-scroll probe reaches the last item in view, so the finding is recorded as a false positive. Axe also reports `label-content-name-mismatch` for the disabled "check" command, because its reason text is exposed as the description, not the label; the label is contained in the name, so 2.5.3 is judged met.
+- The command palette is scanned separately. Axe reports `scrollable-region-focusable` on its list at 320x256: the list is operated by arrow keys from the search field and the keyboard-scroll probe reaches the last item in view, so the finding is recorded as a false positive. Axe also reported `label-content-name-mismatch` for the disabled "check" command, because its reason text was exposed as the description, not as part of the name. #329 fixed it: a command is named from its visible content, label and reason (E18). The palette result recorded in E1 (`paletteAxe`) predates that fix.
 - Until #319 the web `e2e` specs used four axe tags and left out `wcag21a`; the extension and website suites used all five. The scans in E1 use all five and found one genuine failure of 2.5.3 that the web suites could not (see Findings). Every web spec now takes its tags from one constant (E17); the extension side-panel suite and the website suite keep their own lists, which already include `wcag21a`.
 - Language of parts (3.1.2) is marked where the product knows the language. A Data source's stated language (Crossref and OpenAlex `language`) marks that Candidate's own text when the text is written in the script the language uses; the script of the text decides otherwise. A script names a language only where it is unambiguous (Greek, Hebrew, Thai, Korean, Japanese by kana); Cyrillic, Arabic and Han text gets `und-<Script>` (BCP 47 'undetermined'), which tells assistive technology it is not the interface language without guessing which one. Latin-script text of unknown language stays unmarked: nothing reliable identifies it, and a wrong `lang` is worse than none. Editable fields keep the interface language because `lang` on a field also sets its spell-checking language, and a title that is part of an `aria-label` cannot carry its own language. This is a deliberate limit, not an open defect; it would need a language detector or a language the user supplies, neither of which exists in the product.
 - Smooth scrolling made immediate rectangle measurements unreliable; the keyboard pass waits for scrolling to settle after each Tab.
@@ -143,7 +144,7 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 | 2.4.11 Focus Not Obscured (Minimum) | AA | Keyboard | E2 | Pass | No focused element is hidden by the sticky top bar in any of four states. |
 | 2.5.1 Pointer Gestures | A | CR | E11 | Pass | Only simple presses; the file drop zone has a button alternative. |
 | 2.5.2 Pointer Cancellation | A | CR | E11 | Pass | Controls act on release (React Aria press semantics); the intake field holds its change until a press ends (#227). |
-| 2.5.3 Label in Name | A | Axe; CR | E1, E11 | Pass | Found and fixed here: the palette Close button showed 'esc' but was named 'Close'; it is now named 'Close with Esc'. A disabled palette command is flagged by axe only because its reason text is exposed as a description, not as the label (judged a pass). |
+| 2.5.3 Label in Name | A | Axe; CR | E1, E11, E18 | Pass | Found and fixed here: the palette Close button showed 'esc' but was named 'Close'; it is now named 'Close with Esc'. A disabled palette command showed its reason but was named by its label alone; since #329 its name is the label and the reason (E18). |
 | 2.5.4 Motion Actuation | A | CR | E11 | N/A | No function is triggered by device motion. |
 | 2.5.7 Dragging Movements | AA | CR | E11 | Pass | The one drag interaction is the file drop zone; the file chooser button does the same. |
 | 2.5.8 Target Size (Minimum) | AA | Keyboard | E2 | Pass | 0 spacing failures in four states; footer links are 20 px tall and spaced, and so meet the spacing exception. |
@@ -160,7 +161,7 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 | 3.3.4 Error Prevention (Legal, Financial, Data) | AA | CR | E11 | N/A | No legal, financial or data-changing submission; a Check is free and nothing is stored. |
 | 3.3.7 Redundant Entry | A | CR | E11 | Pass | A document's text appears for review and is not asked again. |
 | 3.3.8 Accessible Authentication (Minimum) | AA | CR | E11 | N/A | The standalone app has no authentication. |
-| 4.1.2 Name, Role, Value | A | Axe; Probe | E1, E3 | Pass; AT confirmation deferred to #217 | Axe name, role and value rules are clean in 72 cells apart from the two palette results in the notes; dialogs, menus, tooltips and the grid use React Aria roles. |
+| 4.1.2 Name, Role, Value | A | Axe; Probe | E1, E3 | Pass; AT confirmation deferred to #217 | Axe name, role and value rules are clean in 72 cells apart from the palette list result in the notes (the disabled-command result is fixed in #329, E18); dialogs, menus, tooltips and the grid use React Aria roles. |
 | 4.1.3 Status Messages | AA | CR; Probe | E3, E11 | Pass; AT confirmation deferred to #217 | Progress, counts and result changes are announced from polite `status` regions; errors use `alert`. |
 
 ### Web app, hosted
@@ -263,7 +264,7 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 | 2.4.11 Focus Not Obscured (Minimum) | AA | CR | E11 | Pass | Shared layout. |
 | 2.5.1 Pointer Gestures | A | CR | E11 | Pass | Same. |
 | 2.5.2 Pointer Cancellation | A | CR | E11 | Pass | Same. |
-| 2.5.3 Label in Name | A | CI; CR | E5, E11 | Pass | Same components; extension axe includes the `wcag21a` tag. |
+| 2.5.3 Label in Name | A | CI; CR | E5, E11, E18 | Pass | Same components; extension axe includes the `wcag21a` tag and scans the open palette with a disabled command (#329). |
 | 2.5.4 Motion Actuation | A | CR | E11 | N/A | No motion actuation. |
 | 2.5.7 Dragging Movements | AA | CR | E11 | Pass | Same. |
 | 2.5.8 Target Size (Minimum) | AA | CR | E11 | Pass | Shared control sizes. |

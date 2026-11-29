@@ -655,7 +655,7 @@
   width: 18px;
   height: 18px;
 }
-.command-palette-list .st-option > [slot="label"] {
+.command-palette-list .st-option > :is([slot="label"], .command-palette-label) {
   overflow-wrap: anywhere;
 }
 /* #194 D .po small: the reason a row cannot run, muted beside its label. */
