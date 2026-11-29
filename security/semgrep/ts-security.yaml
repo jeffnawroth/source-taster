@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Reviewed Semgrep CE ruleset (ADR-0015, #266). Written for this repository;
+# no rule is pulled from the Semgrep registry, so a registry change, a licence
+# change or a moving "auto" config cannot alter what the gate checks.
+#
+# Policy for this file (enforced by scripts/security-scans.ts):
+#   - every rule is `severity: ERROR` with `metadata.confidence: HIGH`, and the
+#     scan fails on any finding; a noisy or speculative rule belongs in a
+#     later, separately reviewed file, not here;
+#   - every rule has a positive and a negative case in ts-security.ts /
+#     ts-security.tsx next to this file (`semgrep --test`), and the self-test
+#     step proves the scan exits non-zero on them;
+#   - a deliberate exception is an inline `nosemgrep: <rule id> -- <reason>`
+#     comment that is also listed in security/dispositions.json with an owner,
+#     deadline and expiry.
+rules:
+  - id: st-no-dynamic-code
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      eval() and new Function() execute strings as code. ASVS V1.3.2 forbids
+      dynamic code execution; use data and a fixed set of operations instead.
+    metadata:
+      confidence: HIGH
+      asvs: V1.3.2
+      cwe: CWE-95
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+
+  - id: st-no-html-sink
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Assigning a non-constant string to an HTML sink bypasses React's output
+      encoding (ASVS V1.2.1). Render text children, or build elements with
+      the DOM API.
+    metadata:
+      confidence: HIGH
+      asvs: V1.2.1
+      cwe: CWE-79
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $VALUE
+          - pattern: $EL.outerHTML = $VALUE
+          - pattern: $EL.insertAdjacentHTML($POS, $VALUE)
+          - pattern: document.write($VALUE)
+          - pattern: document.writeln($VALUE)
+          - pattern: <$TAG ... dangerouslySetInnerHTML={...} ... />
+      - pattern-not: $EL.innerHTML = "..."
+      - pattern-not: $EL.outerHTML = "..."
+      - pattern-not: $EL.insertAdjacentHTML($POS, "...")
+    # apps/*/scripts/design-fidelity renders the repository's own static
+    # design-prototype fixtures for visual comparison. It is a development
+    # harness that never ships and never receives user input. This reviewed
+    # scope exclusion is the only path exclusion inside a rule (#266).
+    paths:
+      exclude:
+        - apps/*/scripts/design-fidelity/**
+
+  - id: st-no-shell-process
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Running a command through a shell lets metacharacters in any argument
+      change the command (ASVS V1.2.5). Use execFile or spawn with an argument
+      array and no shell.
+    metadata:
+      confidence: HIGH
+      asvs: V1.2.5
+      cwe: CWE-78
+    pattern-either:
+      - pattern: |
+          $FN($CMD, $ARGS, { ..., shell: true, ... })
+      - pattern: |
+          $FN($CMD, { ..., shell: true, ... })
+      - pattern: child_process.exec(...)
+      - pattern: child_process.execSync(...)
+      - pattern: cp.exec(...)
+      - pattern: cp.execSync(...)
+
+  - id: st-prisma-unsafe-raw
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      $queryRawUnsafe/$executeRawUnsafe with a non-constant SQL string is an
+      injection risk (ASVS V1.2.4). Use the tagged-template $queryRaw or
+      $executeRaw, which bind every interpolation as a parameter.
+    metadata:
+      confidence: HIGH
+      asvs: V1.2.4
+      cwe: CWE-89
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$queryRawUnsafe($SQL, ...)
+          - pattern: $DB.$executeRawUnsafe($SQL, ...)
+      - pattern-not: $DB.$queryRawUnsafe("...", ...)
+      - pattern-not: $DB.$executeRawUnsafe("...", ...)
+
+  - id: st-no-disabled-tls-verification
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Disabling TLS certificate verification removes the protection of every
+      outbound HTTPS call (ASVS V12.1.1).
+    metadata:
+      confidence: HIGH
+      asvs: V12.1.1
+      cwe: CWE-295
+    pattern-either:
+      - pattern: |
+          { ..., rejectUnauthorized: false, ... }
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = 0
+
+  - id: st-no-broken-hash
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      MD5 is broken for integrity and password use (ASVS V11.4.1 / V11.4.2).
+      Use SHA-256 or a password hash such as scrypt.
+    metadata:
+      confidence: HIGH
+      asvs: V11.4.1
+      cwe: CWE-328
+    pattern-either:
+      - pattern: createHash("md5")
+      - pattern: createHmac("md5", ...)

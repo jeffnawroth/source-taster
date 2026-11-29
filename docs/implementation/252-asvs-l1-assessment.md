@@ -30,7 +30,7 @@ Requirement text is quoted from OWASP ASVS 5.0.0, which is licensed under CC BY-
 | N/A | Does not apply; rationale given | 16 |
 | Total | | 70 |
 
-ADR-0015 says critical findings block release. The first assessment had two `Fail` rows: the missing HSTS header (#264) and the missing CSP and baseline headers on the web-app shell (#265). Both are fixed in the public program (2026-11-29, see `docs/implementation/265-security-headers.md`). Each row stays `Partial` until its private counterpart, `jeffnawroth/source-taster-service`#35, is fixed in the private service; V3.4.1 also needs the header recorded from the real hostname under #116. #266 (Semgrep CE, Gitleaks, ZAP Baseline in CI) is an ADR-0015 process gap and is not a row result.
+ADR-0015 says critical findings block release. The first assessment had two `Fail` rows: the missing HSTS header (#264) and the missing CSP and baseline headers on the web-app shell (#265). Both are fixed in the public program (2026-11-29, see `docs/implementation/265-security-headers.md`). Each row stays `Partial` until its private counterpart, `jeffnawroth/source-taster-service`#35, is fixed in the private service; V3.4.1 also needs the header recorded from the real hostname under #116. #266 (Semgrep CE, Gitleaks, ZAP Baseline in CI) closed the ADR-0015 tooling gap: the three reports are CI artifacts named in [the #266 note](266-security-scans.md), and they are not a row result.
 
 ## Findings and follow-ups
 
@@ -42,7 +42,7 @@ ADR-0015 says critical findings block release. The first assessment had two `Fai
 | V7.2.4 | Partial | #267 |
 | V11.4.1 | Pass | #267 (optional, informational) |
 | V14.3.1 | Partial | #267 |
-| ADR-0015 tooling | Process gap | #266 |
+| ADR-0015 tooling | Closed by #266 (reports named in the note) | [#266 note](266-security-scans.md) |
 | Hosted-only rows | Pass, hosted evidence pending | #116 (`hosting`, `isolation`) |
 
 ## ADR-0015 named evidence
@@ -55,6 +55,7 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 | CORS | One exact-origin route on the public API (`/v2/history/consent`), exact-string allowlists on Account, no wildcard or reflection. | V3.4.2 |
 | CSRF | The public API has no ambient credential (bearer only). Account checks `Origin` against an allowlist and uses `SameSite=Strict`. | V3.5.1-V3.5.3 |
 | CSP | Website and Extension pages have one. The web-app shell's policy is written into the build (`apps/web/shell-csp.ts`) and sent as a header with `frame-ancestors 'none'` (`apps/server/src/http/web-shell.ts`): `script-src 'self'` with no inline or remote script and no `eval`, `style-src 'self'` plus the hashes of React Aria's two fixed runtime styles, `connect-src` limited to the API's own origin and, in the hosted client, the configured service origin. API, problem, stream and health responses carry `default-src 'none'; frame-ancestors 'none'` (`apps/server/src/http/security-headers.ts`). `apps/web/e2e-shell-hosted/csp.spec.ts` loads both builds in Chromium, signs in and runs a Check with zero violations. | V3.2.1 Partial (#265 fixed; private #35) |
+| Static, secret and dynamic scans | Semgrep CE (`semgrep-evidence`), Gitleaks over PR range and full history (`gitleaks-evidence`) and ZAP Baseline against the built web app and API (`zap-baseline-evidence`), each pinned, each with a seeded fail-closed self-test. | [#266 note](266-security-scans.md) |
 | Extension message trust | Only the extension's own `panel.html` may open the selection port; sender id and URL are checked; no generic message intake; no `externally_connectable`. | `apps/extension/src/background.ts` (`onConnect`), V3.5.1 |
 | OTP budgets | 6 digits, 5 minutes, 3 attempts, 60 s resend, HMAC-hashed, per-address advisory lock, separate budget for unsolicited requests. | V6.1.1, V6.3.1, V6.4.1 |
 | Guest/Owner boundary | Guest tokens are 5-minute EdDSA JWTs verified against the service's keys; Owner authority comes from the service on every guarded call; another principal's Check is `check-not-found`. | V7.2.1, V8.2.1, V8.2.2, V9.1.x |
@@ -897,7 +898,7 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 - **Applicability and rationale:** Applicable.
 - **Surfaces:** Repository
 - **Method:** code review
-- **Evidence:** CI runs a checksum-pinned OSV-Scanner 2.7.0 over `pnpm-lock.yaml` with an independent database-freshness check (48 h for npm; crates.io downloaded within 48 h with an export at most 168 h old); empty, stale or failed scans fail the build (`.github/workflows/ci.yml`). Semgrep CE, Gitleaks and ZAP Baseline are missing, which does not affect this row but ADR-0015's wider set (#266).
+- **Evidence:** CI runs a checksum-pinned OSV-Scanner 2.7.0 over `pnpm-lock.yaml` with an independent database-freshness check (48 h for npm; crates.io downloaded within 48 h with an export at most 168 h old); empty, stale or failed scans fail the build (`.github/workflows/ci.yml`). Semgrep CE 1.187.0, Gitleaks 8.30.1 and ZAP Baseline 2.17.0 run in the same workflow, pinned by image digest or checksum, and publish `semgrep-evidence`, `gitleaks-evidence` and `zap-baseline-evidence` as CI artifacts (see [#266](266-security-scans.md)); this does not affect this row.
 - **Result:** Pass
 - **Findings:** None
 

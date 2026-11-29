@@ -363,6 +363,103 @@ test("the dependency gates keep the checksum-pinned scanner", () => {
   assert.match(script, /scripts\/refresh-advisories\.sh/);
 });
 
+// #266 (ADR-0015): the three security scanners.
+const scannerJobs = ["semgrep", "gitleaks", "zap-baseline"];
+const security = await readFile(
+  join(root, "scripts", "security-scans.ts"),
+  "utf8",
+);
+
+test("Semgrep, Gitleaks and ZAP run in their own bounded jobs with every action pinned to a commit SHA and no escape hatch (#266)", () => {
+  for (const name of scannerJobs) {
+    const job = workflow.jobs[name];
+    assert.ok(job, `${name} job`);
+    assert.ok(job["timeout-minutes"] <= 60, `${name} timeout`);
+    for (const step of job.steps)
+      if (step.uses)
+        assert.match(step.uses, /@[0-9a-f]{40}$/, `${name} pins ${step.uses}`);
+    // Every scan has a self-test that comes before the real scan.
+    const selftest = indexOfRun(job, /security-scans\.ts \S+-selftest$/);
+    const scan = indexOfRun(
+      job,
+      new RegExp(
+        `security-scans\\.ts ${name === "zap-baseline" ? "zap" : name}( |$)`,
+      ),
+    );
+    assert.ok(selftest >= 0 && scan > selftest, `${name} self-test first`);
+    assert.ok(indexOfRun(job, /security-scans\.ts dispositions$/) >= 0);
+    // Red or green, the report stays available for triage.
+    const upload = job.steps.find((s) => s.uses?.includes("upload-artifact"));
+    assert.equal(upload?.if, "always()", `${name} uploads on failure too`);
+    assert.ok(!/\|\| true|continue-on-error/.test(JSON.stringify(job)));
+  }
+});
+
+test("Gitleaks is checksum-pinned, redacted, and scans the PR range and the complete history (#266)", () => {
+  const job = workflow.jobs.gitleaks;
+  const script = runs(job).join("\n");
+  assert.match(
+    script,
+    /v8\.30\.1\/gitleaks_8\.30\.1_linux_x64\.tar\.gz/,
+    "versioned URL",
+  );
+  assert.match(
+    script,
+    /551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb {2}\.tmp\/security\/gitleaks\.tar\.gz/,
+  );
+  assert.ok(script.indexOf("sha256sum --check") < script.indexOf("tar "));
+  assert.match(security, /linuxAmd64Sha256:\s*"551f6fc83ea/);
+  assert.match(security, /"--redact"/);
+  const checkout = job.steps.find((s) => s.uses?.includes("actions/checkout"));
+  assert.equal(checkout.with["fetch-depth"], 0, "complete history");
+  const range = job.steps.find((s) => /--range/.test(s.run ?? ""));
+  assert.equal(range.if, "github.event_name == 'pull_request'");
+  const full = job.steps.find((s) =>
+    s.run?.endsWith("security-scans.ts gitleaks"),
+  );
+  assert.equal(full.if, "github.event_name != 'pull_request'");
+  // The scheduled and push runs are the full-history ones.
+  assert.ok(workflow.on.schedule?.length, "scheduled run");
+  assert.ok(workflow.on.pull_request !== undefined, "every PR");
+});
+
+test("Semgrep and ZAP run from digest-pinned images, and the pins in the script are full digests (#266)", () => {
+  assert.match(
+    security,
+    /semgrep\/semgrep:1\.187\.0@sha256:[0-9a-f]{64}/,
+    "semgrep image digest",
+  );
+  assert.match(
+    security,
+    /zaproxy\/zap-stable:2\.17\.0@sha256:[0-9a-f]{64}/,
+    "zap image digest",
+  );
+  assert.ok(!/semgrep --config (auto|p\/)|--config=(auto|p\/)/.test(security));
+  assert.match(security, /--metrics=off/);
+  assert.ok(!/(?:semgrep|zap)[^\n]*:latest/.test(security));
+});
+
+test("ZAP runs against the built web app and the API in the e2e topology and is passive (#266)", async () => {
+  const job = workflow.jobs["zap-baseline"];
+  assert.equal(job.services.postgres.image, "postgres:18");
+  assert.deepEqual(job.services.postgres.ports, ["5433:5432"]);
+  const build = indexOfRun(job, /@source-taster\/web\.\.\./);
+  assert.ok(build >= 0, "builds the web app");
+  assert.ok(build < indexOfRun(job, /security-scans\.ts zap$/));
+  const serve = await readFile(
+    join(root, "apps", "server", "scripts", "zap-serve.ts"),
+    "utf8",
+  );
+  assert.match(serve, /SOURCE_TASTER_WEB_DIRECTORY/);
+  assert.match(serve, /startTestService/);
+  assert.match(serve, /startDoiFixtures/);
+  const hook = await readFile(join(root, "security", "zap", "hook.py"), "utf8");
+  assert.match(hook, /openapi\.import_file/);
+  assert.ok(!/ascan|active_scan/.test(hook), "no active scan");
+  assert.match(security, /zap-baseline\.py/);
+  assert.ok(!/zap-full-scan|zap-api-scan/.test(security));
+});
+
 test("the PDF/UA job installs a checksum-pinned veraPDF as a CI-only tool and uploads its evidence even when it fails (#105)", async () => {
   const job = workflow.jobs.pdfua;
   assert.ok(job, "pdfua job");
@@ -436,6 +533,7 @@ test("the stable checks job is the aggregate gate over every other job", () => {
     ...publicSuiteJobs,
     "dependencies",
     "pdfua",
+    ...scannerJobs,
   ])
     assert.ok(gate.needs.includes(required), required);
   // `always()` so a failed or cancelled need fails the gate instead of

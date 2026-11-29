@@ -106,6 +106,7 @@ export async function verificationSnapshot(
               ? "JOIN verification.reference_results rr ON rr.id=r.result_id JOIN verification.checks c ON c.id=rr.check_id"
               : "JOIN verification.checks c ON c.id=r.check_id";
 
+          // nosemgrep: st-prisma-unsafe-raw -- every interpolated fragment comes from the constant `tables` map or fixed literals above; request data is only bound as $1-$5 (D-266-01)
           await tx.$executeRawUnsafe(
             `INSERT INTO verification.export_members(snapshot_id,collection,parent,sort,key,version) SELECT $1::uuid,$4,${parent},${sort},${key},r.xmin::text FROM verification.${table} r ${relation} WHERE c.owner_id=$2 AND c.actor_id=$3 AND c.guest_context_id IS NULL AND c.deleted_at IS NULL AND c.content_expires_at>$5 ${collection === "reports" ? "AND r.expires_at>$5" : ""}`,
             snapshot.id,
@@ -116,6 +117,7 @@ export async function verificationSnapshot(
           );
           continue;
         }
+        // nosemgrep: st-prisma-unsafe-raw -- every interpolated fragment comes from the constant `tables` map or fixed literals above; request data is only bound as $1-$5 (D-266-01)
         await tx.$executeRawUnsafe(
           `INSERT INTO verification.export_members(snapshot_id,collection,parent,sort,key,version) SELECT $1::uuid,$4,${parent},${sort},${key},r.xmin::text FROM verification.${table} r WHERE ${scope}`,
           snapshot.id,
