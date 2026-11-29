@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 import { openWebsite } from "@source-taster/website/hosting";
 import { fileURLToPath } from "node:url";
 import { fontNotices } from "../../packages/ui/font-assets.ts";
+import { thirdPartyNotices } from "../../packages/ui/third-party-notices.ts";
 import { brandHead, websitePaths } from "./brand-head.ts";
 import { designPreview } from "./design-preview.ts";
 import { shellCsp } from "./shell-csp.ts";
@@ -11,6 +12,8 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [
     fontNotices(),
+    // After fontNotices, so the generated file lists the font and UI notices.
+    thirdPartyNotices({ product: "Source Taster web app" }),
     brandHead(),
     shellCsp(),
     designPreview(),
