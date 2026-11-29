@@ -111,9 +111,9 @@ jobs:
         run: pnpm test:scripts
       - name: Extension manifest test (built Firefox and Chromium manifests)
         run: pnpm --filter @source-taster/extension test
+      - run: pnpm build
       - name: Web bundle third-party notices (module graph equals noticed set)
         run: pnpm --filter @source-taster/web exec node --test test/third-party-notices.test.ts
-      - run: pnpm build
       - name: Check committed transport artifacts
         run: git diff --exit-code -- packages/contract-common/dist packages/contract-verification/dist packages/contract-verification/openapi.json packages/contract-verification/openapi-v2.json packages/contract-service/dist packages/contract-service/openapi.json packages/contract-internal/dist packages/contract-internal/openapi.json
       - name: Build the isolated document extractor (exact local image)

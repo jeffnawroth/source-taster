@@ -298,6 +298,9 @@ await test(
     assert.ok(entries.has("README-AMO-REVIEWERS.md"));
     assert.ok(entries.has("pnpm-lock.yaml"));
     assert.ok(entries.has("apps/extension/extension-config.ts"));
+    // The #271 notice plugin and its shared policy are build inputs too.
+    assert.ok(entries.has("packages/ui/third-party-notices.ts"));
+    assert.ok(entries.has("scripts/license-policy.ts"));
     assert.match(
       entries.get("BUILD-INPUTS.env")!.toString(),
       /SOURCE_TASTER_EXTENSION_API_URL=https:\/\/api\.example\.invalid/,
