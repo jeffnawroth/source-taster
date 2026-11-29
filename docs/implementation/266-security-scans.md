@@ -54,9 +54,9 @@ The GitHub actions used by the new jobs are pinned to the same commit SHAs as th
 | D-266-01 | Semgrep | `$executeRawUnsafe` in `exports/snapshot.ts` | False positive: interpolated fragments come from constants, request data is bound | 2027-02-28 |
 | D-266-02 | Semgrep | MD5 for S3 `Content-MD5` in `ops/storage.mjs` | Protocol requirement, no security use | 2027-02-28 |
 | D-266-03, -04 | Gitleaks | 85 hex checksums and Crossref keys | Real false positives, allowlisted narrowly | 2027-02-28 |
-| D-266-05, -06, -07 | ZAP | No CSP (10038), anti-clickjacking (10020), nosniff (10021) | Real gap, fixed by [#265](https://github.com/jeffnawroth/source-taster/issues/265); remove the entries when it merges | 2027-02-28 |
+| D-266-05, -06, -07 | ZAP | No CSP (10038), anti-clickjacking (10020), nosniff (10021) | Real gap, fixed by [#265](https://github.com/jeffnawroth/source-taster/issues/265) (PR #331); entries removed, the scan now proves the headers | removed |
 | D-266-08, -09 | ZAP | No Permissions-Policy (10063), COOP/COEP/CORP (90004) | Real gap, tracked in [#334](https://github.com/jeffnawroth/source-taster/issues/334) | 2027-02-28 |
 
 Owner for every entry is `jeffnawroth`, deadline 2027-02-14. `node scripts/security-scans.ts dispositions` runs in each of the three jobs and fails once an entry expires.
 
-A ZAP disposition does not close the underlying ASVS row: V3.2.1 stays `Fail` in the assessment until #265 lands.
+A ZAP disposition does not close the underlying ASVS row. Since #265 landed, V3.2.1 is `Partial` in the assessment until the private service sends the same headers (`jeffnawroth/source-taster-service`#35).

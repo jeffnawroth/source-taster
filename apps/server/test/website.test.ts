@@ -2,6 +2,7 @@
 // ADR-0020: the website is served by the existing web process, next to the
 // API, and the publication gate keeps drafts out of production.
 import { ProblemDetails } from "@source-taster/contract-verification";
+import { apiContentSecurityPolicy } from "../src/http/security-headers.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startProcess, testDatabase } from "./support/processes.ts";
 import { startTestService } from "./support/service.ts";
@@ -28,6 +29,9 @@ describe("website mounted in the web process", () => {
         "default-src 'none'",
       );
       expect(response.headers.get("x-robots-tag")).toContain("noindex");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      // #264: the loopback preview has no TLS, so no HSTS.
+      expect(response.headers.get("strict-transport-security")).toBeNull();
       expect(response.headers.get("set-cookie")).toBeNull();
       expect(await response.text()).toContain(`<html lang="${language}"`);
     }
@@ -42,7 +46,10 @@ describe("website mounted in the web process", () => {
   it("leaves the API and health surface to the API", async () => {
     const health = await fetch(`${service.apiUrl}/health`);
     expect(health.status).toBe(200);
-    expect(health.headers.get("content-security-policy")).toBeNull();
+    expect(health.headers.get("content-security-policy")).toBe(
+      apiContentSecurityPolicy,
+    );
+    expect(health.headers.get("strict-transport-security")).toBeNull();
     for (const path of [
       "/v1/unknown",
       "/v1/checks/unknown/also-unknown",
@@ -51,7 +58,10 @@ describe("website mounted in the web process", () => {
     ]) {
       const response = await fetch(`${service.apiUrl}${path}`);
       expect(response.status, path).toBe(404);
-      expect(response.headers.get("content-security-policy"), path).toBeNull();
+      // The API's own policy (#265), not the website's.
+      expect(response.headers.get("content-security-policy"), path).toBe(
+        apiContentSecurityPolicy,
+      );
       expect(await response.text(), path).not.toContain("<html");
     }
     const unknownCheck = await fetch(

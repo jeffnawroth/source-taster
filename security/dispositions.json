@@ -42,39 +42,6 @@
       "expires": "2027-02-28"
     },
     {
-      "id": "D-266-05",
-      "tool": "zap",
-      "rule": "10038",
-      "location": "/ and /assets/* (web-app shell and API responses served by apps/server/src/web.ts and the Hono app)",
-      "decision": "Real gap, accepted until the fix lands. The web-app shell has no Content-Security-Policy. #265 adds a CSP derived from what the Vite build loads. Remove this entry in the pull request that merges #265; the scan then proves the header.",
-      "owner": "jeffnawroth",
-      "deadline": "2027-02-14",
-      "expires": "2027-02-28",
-      "issue": "#265"
-    },
-    {
-      "id": "D-266-06",
-      "tool": "zap",
-      "rule": "10020",
-      "location": "/ and API responses",
-      "decision": "Real gap, accepted until the fix lands. Clickjacking protection comes from the CSP frame-ancestors 'none' directive that #265 adds, which ZAP accepts in place of X-Frame-Options. Remove this entry together with D-266-05.",
-      "owner": "jeffnawroth",
-      "deadline": "2027-02-14",
-      "expires": "2027-02-28",
-      "issue": "#265"
-    },
-    {
-      "id": "D-266-07",
-      "tool": "zap",
-      "rule": "10021",
-      "location": "/, /assets/* and API responses that lack nosniff",
-      "decision": "Real gap, accepted until the fix lands. #265 adds X-Content-Type-Options: nosniff to every response in hosted mode. Remove this entry in the pull request that merges #265.",
-      "owner": "jeffnawroth",
-      "deadline": "2027-02-14",
-      "expires": "2027-02-28",
-      "issue": "#265"
-    },
-    {
       "id": "D-266-08",
       "tool": "zap",
       "rule": "10063",
