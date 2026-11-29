@@ -294,16 +294,22 @@ export function CheckingTopBar({
                               }
                             >
                               {command.icon}
-                              <Aria.Text slot="label">
+                              {/* #329, WCAG 2.5.3: the row is named from its
+                                  content, so a disabled row's visible reason
+                                  is part of its name. No label or description
+                                  slot: React Aria resolves slot ids once at
+                                  mount, and a row can turn disabled while the
+                                  palette is open. The space is not rendered
+                                  between grid items; it separates the words
+                                  in the name. */}
+                              <span className="command-palette-label">
                                 {command.label}
-                              </Aria.Text>
+                              </span>
                               {command.disabledReason ? (
-                                <Aria.Text
-                                  slot="description"
-                                  elementType="small"
-                                >
-                                  {command.disabledReason}
-                                </Aria.Text>
+                                <>
+                                  {" "}
+                                  <small>{command.disabledReason}</small>
+                                </>
                               ) : null}
                             </MenuItem>
                           ))}
