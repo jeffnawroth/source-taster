@@ -341,9 +341,14 @@ export function CheckingTopBar({
                 }
               >
                 {accountLabel ? (
-                  <span className="account-avatar" aria-hidden="true">
-                    {accountLabel[0]?.toLocaleUpperCase()}
-                  </span>
+                  /* The initial is drawn by CSS (data-initial), not text: as text it
+                     would be part of the visible label, and WCAG 2.5.3 needs the
+                     visible text to be part of the accessible name (#319). */
+                  <span
+                    className="account-avatar"
+                    aria-hidden="true"
+                    data-initial={accountLabel[0]?.toLocaleUpperCase()}
+                  />
                 ) : (
                   <span className="account-avatar" aria-hidden="true">
                     <User size={17} />

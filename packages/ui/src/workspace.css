@@ -316,6 +316,9 @@ body {
   color: var(--st-on-accent);
   font: 600 var(--st-text-xs) var(--st-font-mono);
 }
+.account-avatar[data-initial]::before {
+  content: attr(data-initial);
+}
 @container app (width < 700px) {
   .checking-topbar-inner {
     grid-template-columns: auto minmax(0, 1fr) auto;
