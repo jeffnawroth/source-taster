@@ -4,6 +4,9 @@
 // under its Content Security Policy with zero violations in Chromium. The
 // hosted client talks to the Account HTTP-edge fixture at its own origin; the
 // standalone client only to its own origin.
+// #334: the same page is cross-origin isolated (COOP same-origin, COEP
+// require-corp) and its Permissions-Policy raises no console error, while the
+// hosted client still reaches the Account edge at its other origin.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
@@ -22,6 +25,7 @@ import {
 } from "../../server/test/support/account-api.ts";
 import { startDoiFixtures } from "../../server/test/support/doi-fixtures.ts";
 import { withOrphanGuard } from "../../server/test/support/orphan-guard.ts";
+import { permissionsPolicy } from "../../server/src/http/security-headers.ts";
 import { startTestService } from "../../server/test/support/service.ts";
 
 const reference =
@@ -76,7 +80,11 @@ async function watchViolations(page: Page) {
   });
   const console: string[] = [];
   page.on("console", (message) => {
-    if (/Content Security Policy|Refused to/i.test(message.text()))
+    if (
+      /Content Security Policy|Refused to|Permissions-Policy|Permissions policy|Cross-Origin-(?:Opener|Embedder|Resource)-Policy/i.test(
+        message.text(),
+      )
+    )
       console.push(message.text());
   });
   return {
@@ -97,11 +105,21 @@ async function openShell(page: Page, url: string, connect: string) {
   expect(header).toContain(`connect-src ${connect};`);
   expect(header).toContain("frame-ancestors 'none'");
   expect(header).not.toContain("unsafe");
+  const headers = response!.headers();
+  expect(headers["permissions-policy"]).toBe(permissionsPolicy);
+  expect(headers["cross-origin-opener-policy"]).toBe("same-origin");
+  expect(headers["cross-origin-embedder-policy"]).toBe("require-corp");
+  expect(headers["cross-origin-resource-policy"]).toBe("same-origin");
   const meta = header.replace("; frame-ancestors 'none'", "");
   await expect(
     page.locator('meta[http-equiv="Content-Security-Policy"]'),
   ).toHaveAttribute("content", meta);
   return [header, meta];
+}
+
+/** COOP and COEP both took effect, so the page is cross-origin isolated. */
+async function expectIsolated(page: Page) {
+  expect(await page.evaluate(() => window.crossOriginIsolated)).toBe(true);
 }
 
 async function runCheck(page: Page) {
@@ -244,7 +262,7 @@ test.describe("hosted client build", () => {
     if (webDirectory) await rm(webDirectory, { recursive: true, force: true });
   });
 
-  test("loads, signs in and checks without a CSP violation", async ({
+  test("loads, signs in and checks isolated without a CSP violation", async ({
     page,
   }) => {
     const watch = await watchViolations(page);
@@ -266,6 +284,7 @@ test.describe("hosted client build", () => {
       }),
     ).toBeVisible();
     await runCheck(page);
+    await expectIsolated(page);
     expect(await watch.reported()).toEqual([]);
     expect(watch.console).toEqual([]);
     await expectInlineScriptRefused(page, watch, policies);
@@ -292,10 +311,13 @@ test.describe("standalone build", () => {
     if (webDirectory) await rm(webDirectory, { recursive: true, force: true });
   });
 
-  test("loads and checks without a CSP violation", async ({ page }) => {
+  test("loads and checks isolated without a CSP violation", async ({
+    page,
+  }) => {
     const watch = await watchViolations(page);
     const policies = await openShell(page, service.apiUrl, "'self'");
     await runCheck(page);
+    await expectIsolated(page);
     expect(await watch.reported()).toEqual([]);
     expect(watch.console).toEqual([]);
     await expectInlineScriptRefused(page, watch, policies);
