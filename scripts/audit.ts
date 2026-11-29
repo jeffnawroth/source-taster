@@ -51,14 +51,28 @@ const cratesHeaders = await readFile(
   "utf8",
 );
 const cratesModified = cratesHeaders.match(/^last-modified:\s*(.+)$/im)?.[1];
-const cratesAge = cratesModified
-  ? Date.now() - Date.parse(cratesModified.trim())
-  : NaN;
+const cratesFetched = cratesHeaders.match(/^date:\s*(.+)$/im)?.[1];
+const age = (value: string | undefined) =>
+  value ? Date.now() - Date.parse(value.trim()) : NaN;
+// crates.io (RustSec) is a low-volume ecosystem: two days without a new
+// advisory is normal, so its export keeps an older last-modified date. The npm
+// check above already proves the OSV exporter is alive. Here the download
+// itself must be as recent as the npm ceiling (the response `date`), and the
+// export may be up to a week old, which still catches a broken RustSec import.
+const cratesMaxAgeMs =
+  Number(process.env.OSV_CRATES_DB_MAX_AGE_HOURS ?? 168) * 3_600_000;
+const cratesAge = age(cratesModified);
+const cratesFetchedAge = age(cratesFetched);
 if (
   !cratesDatabase.size ||
+  !Number.isFinite(cratesMaxAgeMs) ||
+  cratesMaxAgeMs <= 0 ||
   !Number.isFinite(cratesAge) ||
   cratesAge < -300_000 ||
-  cratesAge > maxAgeMs
+  cratesAge > cratesMaxAgeMs ||
+  !Number.isFinite(cratesFetchedAge) ||
+  cratesFetchedAge < -300_000 ||
+  cratesFetchedAge > maxAgeMs
 )
   throw new Error("OSV crates.io database missing, empty or stale");
 const nativeLocks = [

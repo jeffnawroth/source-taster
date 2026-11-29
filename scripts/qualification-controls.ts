@@ -224,6 +224,39 @@ requireResult(
   false,
   "OSV database missing, empty or stale",
 );
+// crates.io: a fresh npm export, then a crates export older than its own
+// ceiling, or one downloaded too long ago, must each be refused.
+const httpDate = (hoursAgo: number) =>
+  new Date(Date.now() - hoursAgo * 3_600_000).toUTCString();
+for (const [name, crates] of [
+  ["crates-old-export", { modified: 240, fetched: 0 }],
+  ["crates-old-download", { modified: 0, fetched: 72 }],
+] as const) {
+  const cache = resolve(control, name);
+  await mkdir(resolve(cache, "osv-scalibr/npm"), { recursive: true });
+  await mkdir(resolve(cache, "osv-scalibr/crates.io"), { recursive: true });
+  await writeFile(resolve(cache, "osv-scalibr/npm/all.zip"), "npm control");
+  await writeFile(
+    resolve(cache, "headers.txt"),
+    `date: ${httpDate(0)}\nlast-modified: ${httpDate(1)}\n`,
+  );
+  await writeFile(
+    resolve(cache, "osv-scalibr/crates.io/all.zip"),
+    "crates control",
+  );
+  await writeFile(
+    resolve(cache, "crates-headers.txt"),
+    `date: ${httpDate(crates.fetched)}\nlast-modified: ${httpDate(crates.modified + crates.fetched)}\n`,
+  );
+  requireResult(
+    run(["scripts/audit.ts"], {
+      ...process.env,
+      OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY: cache,
+    }),
+    false,
+    "OSV crates.io database missing, empty or stale",
+  );
+}
 const archive = resolve(
   root,
   "apps/website/dist-preview/third-party/pagefind/corresponding-source.tar.gz",
