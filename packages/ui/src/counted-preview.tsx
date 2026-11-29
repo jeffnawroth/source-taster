@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { langAttribute, referenceLanguage } from "./text-language.ts";
 import { useRef, useState, type ReactNode } from "react";
 import * as Aria from "react-aria-components";
 import type { AiStructuringResult } from "@source-taster/contract-verification/ai";
@@ -178,10 +179,22 @@ export function CountedPreview({
                       {index + 1}
                     </span>
                     <div className="card-main">
-                      <h3 className="card-title">
+                      <h3
+                        className="card-title"
+                        {...langAttribute(
+                          referenceLanguage(
+                            reference.csl.title ?? reference.originalText,
+                          ),
+                        )}
+                      >
                         {reference.csl.title ?? reference.originalText}
                       </h3>
-                      <p className="card-meta">{metadata}</p>
+                      <p
+                        className="card-meta"
+                        {...langAttribute(referenceLanguage(metadata))}
+                      >
+                        {metadata}
+                      </p>
                     </div>
                     <div className="card-result" />
                     {/* Empty decorative track, not a forecast of searches or evidence. */}

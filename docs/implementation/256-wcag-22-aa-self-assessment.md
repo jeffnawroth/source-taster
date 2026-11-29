@@ -22,11 +22,11 @@ Requirement names are quoted from the W3C Recommendation, which is distributed u
 
 | Result | Web app, standalone | Web app, hosted | Extension side panel | Website | PDF report | Email | Private service pages |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Pass | 35 | 31 | 36 | 38 | 7 | 27 | 11 |
+| Pass | 36 | 32 | 37 | 38 | 7 | 27 | 11 |
 | Pass; AT confirmation deferred to #217 | 8 | 4 | 7 | 2 | 0 | 0 | 2 |
 | Pass; AT confirmation deferred to #105 | 0 | 0 | 0 | 0 | 11 | 0 | 0 |
 | Pass, evidence pending | 0 | 11 | 0 | 0 | 1 | 1 | 34 |
-| Fail | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
+| Fail | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | N/A | 11 | 8 | 11 | 15 | 35 | 27 | 8 |
 | Deferred to #105 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
 | Total | 55 | 55 | 55 | 55 | 55 | 55 | 55 |
@@ -49,11 +49,11 @@ Every `Fail` row has a fix or an issue. Rows marked `Pass, evidence pending` nam
 | Row | Surface | Result | Resolution |
 | --- | --- | --- | --- |
 | 2.5.3 | Web app, hosted web app, side panel | Fail, fixed in this change | The palette Close button showed `esc` and was named `Close`; it is now named `Close with Esc` (`packages/ui/src/checking-top-bar.tsx`, `shell_close_shortcut` in both catalogues). Palette stages of the design-fidelity gate do not flip (E14). |
-| 3.1.2 | Web app, hosted web app, side panel | Fail | #316 |
+| 3.1.2 | Web app, hosted web app, side panel | Fail, fixed in this change (#316) | Reference text, and Candidate text from Crossref and OpenAlex, carries a `lang` attribute where the language is known or the script is unambiguous (`packages/ui/src/text-language.ts`, `reference-text.tsx`); limits in the row and in Notes on the method. Tests: E16. |
 | Hosted-only screens | Hosted web app | Pass, evidence pending | #317 |
 | Service pages and email | Private service pages, email | Pass, evidence pending | jeffnawroth/source-taster-service#62 (private) |
-| Accessibility statement | Website | Process gap | #318 |
-| Axe tag set | Web app suites | Process gap | #319 |
+| Accessibility statement | Website | Process gap, closed in this change | The statement in `apps/website/src/content.ts` (EN and DE) reports this assessment: date, method, what was not run, the open items with their issues, and no conformance claim (#318). |
+| Axe tag set | Web app suites | Process gap, closed in this change | The web `e2e` specs share one constant, `wcagTags` in `apps/web/e2e/support/axe.ts`, with all six WCAG 2.x tags (#319); E17. |
 | Assistive technology | Web, side panel, website | Deferred | #217 |
 | Assistive technology | PDF report | Deferred | #105 |
 | Safari | Web, website | Not run | `safaridriver` needs 'Allow remote automation' enabled in Safari's settings, an interactive step; no Safari result is claimed. WebKit in Playwright is not Safari and is not substituted. The native-browser pass belongs to #217 and the browser matrix to #276. |
@@ -78,6 +78,8 @@ Every `Fail` row has a fix or an issue. Rows marked `Pass, evidence pending` nam
 | E13 | Aggregate read-only review of the private repository (mail layout, page families, forms) and its CI run 45949365514 at `51d54c6` (all jobs green, nine axe scans in the plan, order, cancellation and operator specs). No private source, template or screenshot is reproduced here | private repository; private-only detail is in jeffnawroth/source-taster-service#62 |
 | E14 | Design-fidelity stages for the palette and the command field, run on `origin/main` and on this change, web (40 states) and side panel (16 states): no stage flips; the failing stages are those already red on `origin/main` | pull request body |
 | E15 | Safari through `safaridriver`: run once, non-interactively, under the port lock; the session was refused (`Allow remote automation` is off in Safari 27.2) and enabling it needs an interactive step, so nothing was run | `.tmp` only, not committed |
+| E16 | Language of parts: the unit tests `packages/ui/test/text-language.test.mjs` (script findings, a record's language, and the Cyrillic Reference) and the browser spec `apps/web/e2e/language.spec.ts` (English and German; a Cyrillic Reference with a Crossref record in Russian asserts `lang` on the detail, the original input, the card and the comparison; a Latin Reference stays unmarked; axe with the shared tag set) | this change |
+| E17 | Web `e2e` axe tag set: every web spec scans with `wcagTags` from `apps/web/e2e/support/axe.ts` | this change |
 
 ## Surfaces
 
@@ -145,7 +147,7 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 | 2.5.7 Dragging Movements | AA | CR | E11 | Pass | The one drag interaction is the file drop zone; the file chooser button does the same. |
 | 2.5.8 Target Size (Minimum) | AA | Keyboard | E2 | Pass | 0 spacing failures in four states; footer links are 20 px tall and spaced, and so meet the spacing exception. |
 | 3.1.1 Language of Page | A | Probe | E1 | Pass | The runtime sets `lang` to the chosen language (en or de); the static shell says `en`. |
-| 3.1.2 Language of Parts | AA | CR | E11 | Fail | Reference text from the user's document is shown without a `lang` attribute, so a Cyrillic or French title is read in the interface language. #316. |
+| 3.1.2 Language of Parts | AA | Axe; CR | E11, E16 | Pass | Reference text the user entered and Candidate text from Crossref and OpenAlex carry `lang` where the language is known: a Candidate's own `language` when its script agrees with the text, otherwise the script (`und-Cyrl` for Cyrillic, `und-Arab`, `und-Hani`; `el`, `he`, `th`, `ko`, `ja` where the script names the language). Not marked, by design: Latin-script text of unknown language, which nothing reliably identifies and which therefore inherits the interface language; editable fields, because `lang` on a field changes its spell-checking language; and a title inside an `aria-label`, because `lang` cannot reach part of an accessible name (the title is visible and marked beside it). The user's Reference never inherits a Candidate's language. |
 | 3.2.1 On Focus | A | Keyboard | E2 | Pass | Focus changes no context. |
 | 3.2.2 On Input | A | CR; Probe | E3, E11 | Pass | The intake field's change applies after a press; choices in Preferences apply in place without moving focus or opening a view. |
 | 3.2.3 Consistent Navigation | AA | CR | E11 | Pass | One shell; the controls keep their order across states. |
@@ -205,7 +207,7 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 | 2.5.7 Dragging Movements | AA | CR | E11 | Pass | Same. |
 | 2.5.8 Target Size (Minimum) | AA | CR | E11 | Pass, evidence pending | Shared control sizes; hosted-only screens not run; #317. |
 | 3.1.1 Language of Page | A | CI; CR | E4, E11 | Pass | Same. |
-| 3.1.2 Language of Parts | AA | CR | E11 | Fail | Same as the standalone app; #316. |
+| 3.1.2 Language of Parts | AA | Axe; CR | E11, E16 | Pass | Same components and the same limits as the standalone app; the hosted-only screens hold no Reference text. |
 | 3.2.1 On Focus | A | CR | E11 | Pass | Same. |
 | 3.2.2 On Input | A | CR | E11 | Pass | Same. |
 | 3.2.3 Consistent Navigation | AA | CR | E11 | Pass | Same. |
@@ -265,7 +267,7 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 | 2.5.7 Dragging Movements | AA | CR | E11 | Pass | Same. |
 | 2.5.8 Target Size (Minimum) | AA | CR | E11 | Pass | Shared control sizes. |
 | 3.1.1 Language of Page | A | CR | E11 | Pass | Same. |
-| 3.1.2 Language of Parts | AA | CR | E11 | Fail | Same as the standalone app; #316. |
+| 3.1.2 Language of Parts | AA | Axe; CR | E11, E16 | Pass | Same components and the same limits as the standalone app; the hosted-only screens hold no Reference text. |
 | 3.2.1 On Focus | A | CR | E11 | Pass | Same. |
 | 3.2.2 On Input | A | CR | E11 | Pass | Same. |
 | 3.2.3 Consistent Navigation | AA | CR | E11 | Pass | Same. |

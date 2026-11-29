@@ -15,6 +15,7 @@ import {
 import { readFile } from "node:fs/promises";
 import { CheckResponse } from "@source-taster/contract-verification/v2";
 import { BibliographyResponse } from "@source-taster/contract-verification/bibliography";
+import { wcagTags } from "./support/axe.ts";
 
 const deviating =
   "Aspelmeyer, M. (2008). Measured measurement. Nature Physics, 5, 11–12. https://doi.org/10.1038/nphys1170";
@@ -181,11 +182,7 @@ for (const language of ["en", "de"] as const)
       ),
     ).toBe(true);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   });
 

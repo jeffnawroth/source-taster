@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { CheckResponse } from "@source-taster/contract-verification";
 import { physicsReference } from "../../server/test/support/doi-fixtures.ts";
 import { bothPrograms } from "../../server/test/support/both-programs.ts";
+import { wcagTags } from "../e2e/support/axe.ts";
 interface FileManifest {
   complete: boolean;
   parts: number;
@@ -173,11 +174,8 @@ for (const language of ["en", "de"] as const)
       await page.keyboard.press("Escape");
       await expect(operatorDialog).toHaveCount(0);
       expect(
-        (
-          await new AxeBuilder({ page })
-            .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-            .analyze()
-        ).violations,
+        (await new AxeBuilder({ page }).withTags(wcagTags).analyze())
+          .violations,
       ).toEqual([]);
       // A new browser context has no Operator credential or recipient session.
       const context = await page.context().browser()!.newContext();
@@ -279,11 +277,8 @@ for (const language of ["en", "de"] as const)
       });
       await expect(privateDownload).toBeVisible();
       expect(
-        (
-          await new AxeBuilder({ page: userPage })
-            .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-            .analyze()
-        ).violations,
+        (await new AxeBuilder({ page: userPage }).withTags(wcagTags).analyze())
+          .violations,
       ).toEqual([]);
       for (const [buttonName, format] of [
         [
@@ -496,11 +491,8 @@ for (const language of ["en", "de"] as const)
         },
       ]);
       expect(
-        (
-          await new AxeBuilder({ page })
-            .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-            .analyze()
-        ).violations,
+        (await new AxeBuilder({ page }).withTags(wcagTags).analyze())
+          .violations,
       ).toEqual([]);
     } finally {
       await both.stop();

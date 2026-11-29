@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { langAttribute, referenceLanguage } from "./text-language.ts";
 import { effectiveVerdict } from "./effective-verdict.ts";
 import {
   ConnectionLostContext,
@@ -567,10 +568,23 @@ function CheckResultsStage({
                         onClick={() => open(reference.slot)}
                         className="card-open"
                       >
-                        {titleOf(reference)}
+                        <span
+                          {...langAttribute(
+                            referenceLanguage(titleOf(reference)),
+                          )}
+                        >
+                          {titleOf(reference)}
+                        </span>
                       </button>
                     </h3>
-                    <p className="card-meta">{authorLine(reference)}</p>
+                    <p
+                      className="card-meta"
+                      {...langAttribute(
+                        referenceLanguage(authorLine(reference)),
+                      )}
+                    >
+                      {authorLine(reference)}
+                    </p>
                   </div>
                   <div className="card-result">
                     <ReferenceOutcomeSummary
@@ -645,10 +659,16 @@ function CheckResultsStage({
                   ref={heading}
                   tabIndex={-1}
                   className="detail-title"
+                  {...langAttribute(referenceLanguage(titleOf(selected)))}
                 >
                   {titleOf(selected)}
                 </h2>
-                <p className="detail-authors">{authorLine(selected)}</p>
+                <p
+                  className="detail-authors"
+                  {...langAttribute(referenceLanguage(authorLine(selected)))}
+                >
+                  {authorLine(selected)}
+                </p>
               </div>
               <VerdictBlock
                 outcome={selected.outcome}

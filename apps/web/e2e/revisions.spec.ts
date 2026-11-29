@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test";
 import { choosePreferences, editReferenceList } from "./support/workspace.ts";
 import AxeBuilder from "@axe-core/playwright";
+import { wcagTags } from "./support/axe.ts";
 for (const language of ["en", "de"] as const) {
   test(`field drafts, slot-only Re-check and historical evidence remain distinct in ${language}`, async ({
     page,
@@ -95,11 +96,7 @@ for (const language of ["en", "de"] as const) {
     );
     expect(mutations).toHaveLength(1);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
     expect(
       await page.evaluate(
@@ -194,11 +191,7 @@ for (const language of ["en", "de"] as const)
     );
     expect(changes).toEqual([]);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
     await page
       .getByRole("button", {

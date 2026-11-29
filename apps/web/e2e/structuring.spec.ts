@@ -7,6 +7,7 @@ import {
   structureReferences,
   structuringOffered,
 } from "./support/workspace.ts";
+import { wcagTags } from "./support/axe.ts";
 
 for (const language of ["en", "de"] as const) {
   test(`structures References and shows original text, fields, rejected entries and guidance accessibly in ${language}`, async ({
@@ -43,11 +44,7 @@ for (const language of ["en", "de"] as const) {
       page.getByText("Not a Reference", { exact: true }),
     ).toBeVisible();
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
     await closeStructuringPreview(page);
     await page.getByRole("textbox").fill("No bibliographic features");
@@ -62,11 +59,7 @@ for (const language of ["en", "de"] as const) {
     );
     await expect(results).toHaveCount(0);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   });
 }

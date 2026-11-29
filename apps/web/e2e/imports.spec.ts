@@ -11,6 +11,7 @@ import {
   openExport,
 } from "./support/workspace.ts";
 import { readFile } from "node:fs/promises";
+import { wcagTags } from "./support/axe.ts";
 
 for (const language of ["en", "de"] as const)
   for (const format of ["bibtex", "ris"] as const)
@@ -85,11 +86,8 @@ for (const language of ["en", "de"] as const)
       );
       expect(await readFile(await download.path(), "utf8")).toBe(text);
       expect(
-        (
-          await new AxeBuilder({ page })
-            .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-            .analyze()
-        ).violations,
+        (await new AxeBuilder({ page }).withTags(wcagTags).analyze())
+          .violations,
       ).toEqual([]);
       await closeExport(page);
       await newCheck(page);

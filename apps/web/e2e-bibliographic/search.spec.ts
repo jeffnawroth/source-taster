@@ -6,6 +6,7 @@ import {
   openEvidence,
   openReference,
 } from "../e2e/support/workspace.ts";
+import { wcagTags } from "../e2e/support/axe.ts";
 for (const language of ["en", "de"] as const)
   test(`opens a Candidate without DOI at its provider record in ${language}`, async ({
     page,
@@ -102,11 +103,7 @@ for (const language of ["en", "de"] as const)
       ),
     ).toContainText("https://openalex.org/W77901");
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   });
 for (const language of ["en", "de"] as const)
@@ -148,11 +145,7 @@ for (const language of ["en", "de"] as const)
     await expect(result).toContainText("Markus");
     await expect(result).toContainText("Aspelmeyer");
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   });
 for (const language of ["en", "de"] as const)
@@ -231,11 +224,8 @@ for (const language of ["en", "de"] as const)
               : "eindeutige Quelle",
       );
       expect(
-        (
-          await new AxeBuilder({ page })
-            .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-            .analyze()
-        ).violations,
+        (await new AxeBuilder({ page }).withTags(wcagTags).analyze())
+          .violations,
       ).toEqual([]);
     });
 for (const language of ["en", "de"] as const)
@@ -284,10 +274,6 @@ for (const language of ["en", "de"] as const)
         : "Europe PMC: hat einen Fehler gemeldet oder war nicht erreichbar",
     ]);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   });

@@ -14,6 +14,7 @@ import {
 } from "../../server/test/support/both-programs.ts";
 import { physicsReference } from "../../server/test/support/doi-fixtures.ts";
 import { withOrphanGuard } from "../../server/test/support/orphan-guard.ts";
+import { wcagTags } from "../e2e/support/axe.ts";
 let both: Awaited<ReturnType<typeof bothPrograms>>,
   vite: ChildProcess,
   url: string;
@@ -108,11 +109,7 @@ test("the Guest sees count and consumption before the start and the balance afte
     { timeout: 30000 },
   );
   expect(
-    (
-      await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-        .analyze()
-    ).violations,
+    (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
   ).toEqual([]);
 });
 
@@ -136,11 +133,7 @@ test("a start beyond the balance asks: first N in input order, or upgrade; warni
     "20 of 20 checks left",
   );
   expect(
-    (
-      await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-        .analyze()
-    ).violations,
+    (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
   ).toEqual([]);
   await choice.getByRole("button", { name: "Check the first 20" }).click();
   await expect(page.getByTestId("quota-note")).toContainText(
@@ -294,11 +287,7 @@ test("a refused Guest sees Quota as unavailable, without a number or an unimplem
     ),
   ).toBe(id);
   expect(
-    (
-      await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-        .analyze()
-    ).violations,
+    (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
   ).toEqual([]);
 });
 

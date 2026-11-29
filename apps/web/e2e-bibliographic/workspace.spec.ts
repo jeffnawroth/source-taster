@@ -6,6 +6,7 @@ import {
   openEvidence,
   openReference,
 } from "../e2e/support/workspace.ts";
+import { wcagTags } from "../e2e/support/axe.ts";
 
 for (const language of ["en", "de"] as const) {
   for (const scenario of ["tied", "ranked"] as const)
@@ -94,18 +95,8 @@ for (const language of ["en", "de"] as const) {
         );
       }
       expect(
-        (
-          await new AxeBuilder({ page })
-            .withTags([
-              "wcag2a",
-              "wcag2aa",
-              "wcag21a",
-              "wcag21aa",
-              "wcag22a",
-              "wcag22aa",
-            ])
-            .analyze()
-        ).violations,
+        (await new AxeBuilder({ page }).withTags(wcagTags).analyze())
+          .violations,
       ).toEqual([]);
     });
 }

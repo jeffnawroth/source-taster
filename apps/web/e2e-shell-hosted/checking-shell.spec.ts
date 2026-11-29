@@ -13,6 +13,7 @@ import {
   newAccount,
 } from "../../server/test/support/account-api.ts";
 import { withOrphanGuard } from "../../server/test/support/orphan-guard.ts";
+import { wcagTags } from "../e2e/support/axe.ts";
 let api: Awaited<ReturnType<typeof startAccountApi>>, vite: ChildProcess;
 const identity = { ...newAccount(), email: "shell-contract@example.invalid" };
 const port = process.env.SOURCE_TASTER_SHELL_WEB_PORT ?? "5616";
@@ -309,11 +310,7 @@ for (const locale of ["en", "de"] as const) {
       }),
     ).toHaveValue("Private draft must stay in the checking client");
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   });
 }

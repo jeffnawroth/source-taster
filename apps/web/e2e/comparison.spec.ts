@@ -8,6 +8,7 @@ import {
   openReference,
 } from "./support/workspace.ts";
 import { CheckResponse } from "@source-taster/contract-verification";
+import { wcagTags } from "./support/axe.ts";
 const cases = JSON.parse(
   await readFile(
     new URL(
@@ -139,10 +140,6 @@ for (const language of ["en", "de"] as const)
     await expect(author).toContainText("Greta");
     await expect(result).toContainText("uncalibrated");
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   });
