@@ -897,7 +897,7 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 - **Applicability and rationale:** Applicable.
 - **Surfaces:** Repository
 - **Method:** code review
-- **Evidence:** CI runs a checksum-pinned OSV-Scanner 2.7.0 over `pnpm-lock.yaml` with an independent database-freshness check (48 h ceiling); empty, stale or failed scans fail the build (`.github/workflows/ci.yml`). Semgrep CE, Gitleaks and ZAP Baseline are missing, which does not affect this row but ADR-0015's wider set (#266).
+- **Evidence:** CI runs a checksum-pinned OSV-Scanner 2.7.0 over `pnpm-lock.yaml` with an independent database-freshness check (48 h for npm; crates.io downloaded within 48 h with an export at most 168 h old); empty, stale or failed scans fail the build (`.github/workflows/ci.yml`). Semgrep CE, Gitleaks and ZAP Baseline are missing, which does not affect this row but ADR-0015's wider set (#266).
 - **Result:** Pass
 - **Findings:** None
 
