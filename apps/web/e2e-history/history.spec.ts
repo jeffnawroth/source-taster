@@ -13,6 +13,7 @@ import {
 } from "../../server/test/support/account-api.ts";
 import { sensitiveService } from "../../server/test/support/sensitive-service.ts";
 import { withOrphanGuard } from "../../server/test/support/orphan-guard.ts";
+import { wcagTags } from "../e2e/support/axe.ts";
 let api: Awaited<ReturnType<typeof startAccountApi>>;
 let vite: ChildProcess;
 const identity = { ...newAccount(), email: "history@example.org" };
@@ -206,7 +207,7 @@ for (const language of ["en", "de"] as const) {
     expect(
       (
         await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .withTags(wcagTags)
           // React Aria's off-screen announcer still names the pending Button
           // that Delete History just removed.
           .exclude("[data-live-announcer]")

@@ -15,6 +15,7 @@ import {
   freePort,
 } from "../../server/test/support/both-programs.ts";
 import { withOrphanGuard } from "../../server/test/support/orphan-guard.ts";
+import { wcagTags } from "../e2e/support/axe.ts";
 let both: Awaited<ReturnType<typeof bothPrograms>>,
   vite: ChildProcess,
   url: string;
@@ -240,11 +241,8 @@ for (const language of ["en", "de"] as const)
           }),
         ).toHaveCount(1);
         expect(
-          (
-            await new AxeBuilder({ page })
-              .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-              .analyze()
-          ).violations,
+          (await new AxeBuilder({ page }).withTags(wcagTags).analyze())
+            .violations,
         ).toEqual([]);
       } finally {
         await context.close();

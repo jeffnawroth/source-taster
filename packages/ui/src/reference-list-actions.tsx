@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ReferenceText } from "./reference-text.tsx";
 import { useMemo, useState } from "react";
 import type {
   Check,
@@ -139,7 +140,9 @@ export function ReferenceListActions({
                 {check.references.map((reference) => (
                   <Checkbox key={reference.slot} value={String(reference.slot)}>
                     {reference.slot}.{" "}
-                    {reference.fields.title ?? reference.originalText}
+                    <ReferenceText
+                      text={reference.fields.title ?? reference.originalText}
+                    />
                   </Checkbox>
                 ))}
               </CheckboxGroup>
@@ -190,15 +193,18 @@ export function ReferenceListActions({
                 {draft.remove.map((slot) => (
                   <li key={slot}>
                     {m.revision_remove()}: {slot}.{" "}
-                    {
-                      check.references.find((r) => r.slot === slot)
-                        ?.originalText
-                    }
+                    <ReferenceText
+                      text={
+                        check.references.find((r) => r.slot === slot)
+                          ?.originalText
+                      }
+                    />
                   </li>
                 ))}
                 {addition.map((reference, i) => (
                   <li key={i}>
-                    {m.revision_add()}: {reference.originalText}
+                    {m.revision_add()}:{" "}
+                    <ReferenceText text={reference.originalText} />
                   </li>
                 ))}
               </ul>

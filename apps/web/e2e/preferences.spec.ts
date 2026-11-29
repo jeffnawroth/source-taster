@@ -7,6 +7,7 @@ import {
 } from "./support/workspace.ts";
 import { checkStatus } from "./check-status.ts";
 import AxeBuilder from "@axe-core/playwright";
+import { wcagTags } from "./support/axe.ts";
 
 test("appearance persists, follows System changes and keeps the current input", async ({
   page,
@@ -83,19 +84,11 @@ test("Guest language and citation style persist independently without losing inp
     }),
   ).toHaveValue("ieee");
   expect(
-    (
-      await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-        .analyze()
-    ).violations,
+    (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
   ).toEqual([]);
   await closePreferences(page);
   expect(
-    (
-      await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-        .analyze()
-    ).violations,
+    (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
   ).toEqual([]);
 });
 

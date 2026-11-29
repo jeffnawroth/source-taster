@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { CandidateText, ReferenceText } from "./reference-text.tsx";
+import {
+  candidateLanguage,
+  langAttribute,
+  referenceLanguage,
+} from "./text-language.ts";
 import { useContext, type ReactNode } from "react";
 import type {
   ManualOverride,
@@ -364,7 +370,12 @@ export function DetailSection({
 export function OriginalInput({ text }: { text: string }) {
   return (
     <DetailSection title={m.shell_original_input()}>
-      <p className="detail-original">{text}</p>
+      <p
+        className="detail-original"
+        {...langAttribute(referenceLanguage(text))}
+      >
+        {text}
+      </p>
     </DetailSection>
   );
 }
@@ -415,7 +426,10 @@ function CandidateEntry({
         {candidate.score ? percent(candidate.score) : m.evidence_missing()}
       </p>
       <h3 className="detail-cand-title">
-        {candidate.csl.title ?? candidate.id}
+        <CandidateText
+          candidate={candidate}
+          text={candidate.csl.title ?? candidate.id}
+        />
         {year && ` (${year})`}
       </h3>
       {best && <p className="detail-note">{m.best_match_label()}</p>}
@@ -464,10 +478,15 @@ function CandidateEntry({
                   : {fieldVerdict(field)}
                 </dt>
                 <dd>
-                  {m.reference_label()}: {raw(field.reference)}
+                  {m.reference_label()}:{" "}
+                  <ReferenceText text={raw(field.reference)} />
                 </dd>
                 <dd>
-                  {m.candidate_label()}: {raw(field.candidate)}
+                  {m.candidate_label()}:{" "}
+                  <CandidateText
+                    candidate={candidate}
+                    text={raw(field.candidate)}
+                  />
                 </dd>
                 <dd>{fieldScore(field)}</dd>
                 {field.journalAbbreviation && (
@@ -869,6 +888,11 @@ export function BestMatchComparison({
                               ? "compare-deviating"
                               : undefined
                         }
+                        {...langAttribute(
+                          yours === m.workspace_unknown()
+                            ? undefined
+                            : referenceLanguage(yours),
+                        )}
                       >
                         {yours}
                       </span>
@@ -895,6 +919,11 @@ export function BestMatchComparison({
                           ? "compare-unknown"
                           : undefined
                       }
+                      {...langAttribute(
+                        best && theirs !== m.workspace_unknown()
+                          ? candidateLanguage(best, theirs)
+                          : undefined,
+                      )}
                     >
                       {theirs}
                     </span>

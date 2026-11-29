@@ -2,6 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { choosePreferences, openReference } from "./support/workspace.ts";
+import { wcagTags } from "./support/axe.ts";
 
 test("summary filters current Verdicts separately from technical Statuses", async ({
   page,
@@ -211,18 +212,7 @@ for (const language of ["en", "de"] as const)
       ),
     ).toBe(true);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags([
-            "wcag2a",
-            "wcag2aa",
-            "wcag21a",
-            "wcag21aa",
-            "wcag22a",
-            "wcag22aa",
-          ])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
     const cells = year.getByRole("cell");
     const left = await cells.nth(0).boundingBox();
@@ -400,18 +390,7 @@ for (const language of ["en", "de"] as const)
       )
       .toBe(true);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags([
-            "wcag2a",
-            "wcag2aa",
-            "wcag21a",
-            "wcag21aa",
-            "wcag22a",
-            "wcag22aa",
-          ])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(explanation).toBeHidden();
@@ -461,18 +440,7 @@ for (const language of ["en", "de"] as const)
     await expect(filter).toHaveAttribute("aria-pressed", "true");
     expect(await page.evaluate(() => scrollY)).toBe(scroll);
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags([
-            "wcag2a",
-            "wcag2aa",
-            "wcag21a",
-            "wcag21aa",
-            "wcag22a",
-            "wcag22aa",
-          ])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   });
 

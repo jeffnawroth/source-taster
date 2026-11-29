@@ -83,8 +83,11 @@
     },
     "accessibility": {
       "requirements": ["FA-UEB-04"],
-      "evidence": ["e2e/accessibility.spec.ts"],
-      "state": "automated checks only; manual self-assessment pending"
+      "evidence": [
+        "e2e/accessibility.spec.ts",
+        "../../docs/implementation/256-wcag-22-aa-self-assessment.md"
+      ],
+      "state": "WCAG 2.2 A/AA self-assessment recorded 2026-11-27 with no conformance claim; assistive-technology review pending"
     }
   },
   "releaseReview": null

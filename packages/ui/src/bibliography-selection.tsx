@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ReferenceText } from "./reference-text.tsx";
 import { abuseMessage } from "./abuse-message.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { m } from "@source-taster/i18n";
@@ -243,13 +244,18 @@ export function CheckSelectionActions({
           <ul>
             {preview.addedReferences.map((reference, index) => (
               <li key={`added:${index}`}>
-                {m.revision_add()}: {reference.originalText}
+                {m.revision_add()}:{" "}
+                <ReferenceText text={reference.originalText} />
               </li>
             ))}
             {preview.removed.map((slot) => (
               <li key={slot}>
                 {m.revision_remove()}:{" "}
-                {check.references.find((r) => r.slot === slot)?.originalText}
+                <ReferenceText
+                  text={
+                    check.references.find((r) => r.slot === slot)?.originalText
+                  }
+                />
               </li>
             ))}
           </ul>

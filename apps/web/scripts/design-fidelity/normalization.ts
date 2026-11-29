@@ -61,9 +61,10 @@ export async function readShellFixture(page: Page): Promise<ShellFixture> {
       .querySelector(".command-palette-empty")
       ?.textContent?.trim(),
     account: (() => {
-      const initial = document
-        .querySelector(".account-chip .account-avatar")
-        ?.textContent?.trim();
+      const avatar = document.querySelector<HTMLElement>(
+        ".account-chip .account-avatar",
+      );
+      const initial = (avatar?.dataset.initial ?? avatar?.textContent)?.trim();
       const label = document
         .querySelector(".account-chip .account-chip-label")
         ?.textContent?.trim();

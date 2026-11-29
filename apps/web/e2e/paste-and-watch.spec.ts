@@ -7,6 +7,7 @@ import {
   openPreferences,
 } from "./support/workspace.ts";
 import { checkStatus } from "./check-status.ts";
+import { wcagTags } from "./support/axe.ts";
 
 for (const language of ["en", "de"] as const) {
   test(`pastes a Reference and watches its Status in ${language}, with an accessible page`, async ({
@@ -30,11 +31,7 @@ for (const language of ["en", "de"] as const) {
     await input.fill(" \n  ");
     await expect(button).toBeDisabled();
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
     await input.fill(
       "Darwin, C. (1859). On the Origin of Species. John Murray.",
@@ -82,11 +79,7 @@ for (const language of ["en", "de"] as const) {
         : "Bisher nicht abgerechneter Referenzplatz: Der erste Befund verbraucht eine Prüfung des Kontingents. Technische Status verbrauchen kein Kontingent.",
     );
     expect(
-      (
-        await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-          .analyze()
-      ).violations,
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
   });
 }

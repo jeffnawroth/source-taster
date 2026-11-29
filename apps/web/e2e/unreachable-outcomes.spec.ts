@@ -6,6 +6,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { choosePreferences, openReference } from "./support/workspace.ts";
+import { wcagTags } from "./support/axe.ts";
 
 const references = [
   "Aspelmeyer, M. (2008). Measured measurement. Nature Physics, 5, 11–12. https://doi.org/10.1038/nphys1170",
@@ -55,11 +56,8 @@ const copy = {
 } as const;
 
 async function axe(page: Page) {
-  return (
-    await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-      .analyze()
-  ).violations;
+  return (await new AxeBuilder({ page }).withTags(wcagTags).analyze())
+    .violations;
 }
 
 for (const language of ["en", "de"] as const) {

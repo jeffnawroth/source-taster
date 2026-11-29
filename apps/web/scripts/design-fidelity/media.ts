@@ -697,6 +697,39 @@ export async function normalizeWebsiteFixture(
               factual,
             );
           });
+        } else if (id === "accessibility") {
+          // The statement lists its open items by public issue number (#318).
+          // The source has three plain paragraphs; the current copy has more,
+          // with the issue numbers as links. Project it in the source's own
+          // paragraph element so only the wrapping is measured.
+          const stack = document.querySelector("main > .stack");
+          const template = stack?.querySelector("p");
+          if (stack && template) {
+            const before = [...stack.querySelectorAll("p")]
+              .map((node) => node.textContent ?? "")
+              .join("\n");
+            stack.replaceChildren(
+              ...data.paragraphs.map((paragraph) => {
+                const node = template.cloneNode(false) as HTMLElement;
+                for (const part of paragraph.split(/(#\d+)/)) {
+                  if (/^#\d+$/.test(part)) {
+                    const link = document.createElement("a");
+                    link.href = `https://github.com/jeffnawroth/source-taster/issues/${part.slice(1)}`;
+                    link.textContent = part;
+                    node.append(link);
+                  } else if (part) node.append(part);
+                }
+                return node;
+              }),
+            );
+            changes.push({
+              path: "accessibility.paragraphs",
+              reason:
+                "WCAG 2.2 self-assessment statement of 27 November 2026 (#318): truthful accessibility copy with public issue links; original source element/style retained",
+              before,
+              after: data.paragraphs.join("\n"),
+            });
+          }
         } else if (id === "contact") {
           document
             .querySelectorAll("main > .stack > p")
