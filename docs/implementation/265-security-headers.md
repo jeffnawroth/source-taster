@@ -11,7 +11,10 @@ ASVS 5.0.0 V3.2.1 and V3.4.1; ADR-0015 CSP evidence. This note covers the public
 | `X-Content-Type-Options` | `nosniff` | Responses are read only as their declared `Content-Type`. |
 | `Referrer-Policy` | `no-referrer` | Same value the Website already sends. |
 | `X-Frame-Options` | `DENY` | No surface is meant to be framed. `frame-ancestors 'none'` says the same in CSP. |
-| `Cross-Origin-Resource-Policy` | `same-site` | Blocks no-CORS reads from other sites. CORS reads (the extension, Account's consent surface) are not affected. |
+| `Permissions-Policy` | every powerful feature `()`, `clipboard-write=(self)` | #334. The app uses none of them; copying a correction keeps clipboard writes. |
+| `Cross-Origin-Opener-Policy` | `same-origin` | #334. No popup, no opener; external links are `noopener noreferrer`. |
+| `Cross-Origin-Embedder-Policy` | `require-corp` | #334. The shell loads only its own origin and the service origin by CORS. |
+| `Cross-Origin-Resource-Policy` | `same-origin` | #334 (was `same-site`). Blocks no-CORS reads from any other origin. CORS reads (the extension, Account's consent surface, the hosted client) are not affected. The Website sends `same-site` itself, so sibling hosted origins may embed its brand files. |
 | `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` | For responses that are not documents (JSON, problems, streams, downloads). |
 | `Strict-Transport-Security` | `max-age=31536000` | Only with `SOURCE_TASTER_HSTS=enabled`. No `includeSubDomains` (#264). |
 
@@ -77,9 +80,10 @@ The Vite development server injects an inline React Refresh preamble, so the plu
   - The configuration refusals, and the refusal of a shell without a valid policy.
 - `apps/server/test/website.test.ts`: the Website keeps its own policy. Health and API 404s carry the API policy. There is no HSTS in the preview.
 - `apps/web/test/shell-csp.test.ts`: the standalone and hosted policies, the refusal of a hosted build without a service URL, and the React Aria style texts against the installed package.
-- `apps/web/e2e-shell-hosted/csp.spec.ts` (Chromium, `shell.playwright.config.ts`, CI `e2e` job):
+- `apps/web/e2e-shell-hosted/csp.spec.ts` (Chromium, `shell.playwright.config.ts`, CI `e2e` job; isolation added by #334, reasons in [the #266 note](266-security-scans.md)):
   - Builds the hosted and the standalone client with the real Vite config and serves each from the verification web process.
   - Checks the header and the meta.
   - Signs in through the Account dialog (hosted) and runs a Check against the real API and worker.
-  - Asserts zero `securitypolicyviolation` events and zero CSP console messages.
+  - Asserts zero `securitypolicyviolation` events and zero CSP, Permissions-Policy or cross-origin policy console messages.
+  - Asserts the Permissions-Policy, COOP, COEP and CORP headers and `crossOriginIsolated === true`.
   - As a control, an injected inline script is refused and reported once by the header policy and once by the meta policy, so both are enforced.
