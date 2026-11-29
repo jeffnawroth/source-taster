@@ -808,15 +808,28 @@ export function createCheckStore(
         update: { enabled },
       });
       if (!enabled) {
+        // Lock each Check row before touching its children, in id order like
+        // the sweep: workers lock the Check first, so the reverse order
+        // deadlocks and leaves the History behind (#332).
         const entries = await tx.check.findMany({
           where: {
             ownerId: principal.ownerId,
             historyStoredAt: { not: null },
             deletedAt: null,
           },
-          select: retentionMetadata,
+          orderBy: { id: "asc" },
+          select: { id: true },
         });
-        for (const entry of entries) await purgeLocked(tx, entry);
+        for (const { id } of entries) {
+          const entry = await lock(rawTransactions.get(tx) ?? tx, id);
+          if (
+            entry &&
+            entry.ownerId === principal.ownerId &&
+            entry.historyStoredAt &&
+            !entry.deletedAt
+          )
+            await purgeLocked(tx, entry);
+        }
       }
     }
   }
