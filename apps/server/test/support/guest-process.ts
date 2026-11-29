@@ -19,6 +19,7 @@ import { listenForEvents } from "../../src/checks/events.ts";
 import { createPrisma } from "../../src/db/prisma.ts";
 import { loadConfig } from "../../src/config.ts";
 import { createApp } from "../../src/http/app.ts";
+import { mountWebShell } from "../../src/http/web-shell.ts";
 import { loadHostedSettings } from "../../src/authority/crypto.ts";
 import {
   hostedAuthority,
@@ -115,6 +116,8 @@ if (process.argv[2] === "worker") {
     checks,
     clock,
   );
+  if (process.env.SOURCE_TASTER_WEB_DIRECTORY)
+    await mountWebShell(app, process.env.SOURCE_TASTER_WEB_DIRECTORY);
   const server = serve({
     fetch: app.fetch,
     hostname: "127.0.0.1",
