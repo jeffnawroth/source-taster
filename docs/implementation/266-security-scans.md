@@ -55,8 +55,26 @@ The GitHub actions used by the new jobs are pinned to the same commit SHAs as th
 | D-266-02 | Semgrep | MD5 for S3 `Content-MD5` in `ops/storage.mjs` | Protocol requirement, no security use | 2027-02-28 |
 | D-266-03, -04 | Gitleaks | 85 hex checksums and Crossref keys | Real false positives, allowlisted narrowly | 2027-02-28 |
 | D-266-05, -06, -07 | ZAP | No CSP (10038), anti-clickjacking (10020), nosniff (10021) | Real gap, fixed by [#265](https://github.com/jeffnawroth/source-taster/issues/265) (PR #331); entries removed, the scan now proves the headers | removed |
-| D-266-08, -09 | ZAP | No Permissions-Policy (10063), COOP/COEP/CORP (90004) | Real gap, tracked in [#334](https://github.com/jeffnawroth/source-taster/issues/334) | 2027-02-28 |
+| D-266-08, -09 | ZAP | No Permissions-Policy (10063), COOP/COEP/CORP (90004) | Real gap, fixed by [#334](https://github.com/jeffnawroth/source-taster/issues/334); entries removed, the scan now proves the headers (see below) | removed |
 
 Owner for every entry is `jeffnawroth`, deadline 2027-02-14. `node scripts/security-scans.ts dispositions` runs in each of the three jobs and fails once an entry expires.
+
+### Permissions-Policy and cross-origin isolation (#334)
+
+The web process now sends all four headers on every response (`apps/server/src/http/security-headers.ts`), in standalone and hosted mode alike. The ZAP target runs the standalone build, and the browser-visible behaviour is the same in both modes. Each header was checked against the shell, the Account origin flow, the extension and the assets:
+
+| Header | Value | Why it is safe |
+| --- | --- | --- |
+| `Permissions-Policy` | every powerful feature `()`, `clipboard-write=(self)` | The built app calls no camera, microphone, geolocation, payment, USB, serial, HID, WebAuthn, FedCM, fullscreen or share API (grep of the hosted bundle). Copying a correction writes to the clipboard, which stays allowed for the page's own origin. Only features Chromium recognizes are listed; `web-share` is left out because Chromium reports it as unrecognized. |
+| `Cross-Origin-Opener-Policy` | `same-origin` | The shell opens no popup, is opened by none and uses no cross-window `postMessage`. Every external link is `target="_blank"` with `noopener noreferrer`. Sign-in is an in-page dialog that calls the service origin by CORS. The Account, checkout and cancellation flows are top-level navigations, which a new browsing context group does not affect. |
+| `Cross-Origin-Embedder-Policy` | `require-corp` | The shell's CSP already limits it to its own origin plus CORS `connect-src` to the service origin. `require-corp` allows CORS fetches, and the page embeds no frame, worker or cross-origin resource. |
+| `Cross-Origin-Resource-Policy` | `same-origin`; `same-site` on Website files | CORP refuses only no-CORS loads. The extension, Account's consent surface and the hosted client read the API by CORS, and downloads are `blob:` URLs, so none is affected. The Website sets `same-site` itself (`apps/website/hosting.ts`), so sibling hosted origins may still embed its brand files. |
+
+No header needed a narrowed disposition. Evidence:
+- `apps/server/test/security-headers.test.ts` asserts all four on the shell, a hashed asset, JSON successes, problem responses, a stream, health and the mounted Website.
+- `apps/web/e2e-shell-hosted/csp.spec.ts` loads the hosted build (signing in against the Account edge at its own origin) and the standalone build in Chromium. It asserts `crossOriginIsolated === true`, the four header values, and that the console shows no CSP, Permissions-Policy or cross-origin policy error.
+- A local ZAP Baseline run (Docker Desktop, the same pinned image) reported no 10063 and no 90004 alert, with 51 URLs reached.
+
+The mounted Website inherits COOP, COEP and Permissions-Policy from the same middleware. Its own CSP is `'self'`-only, with no frame and no cross-origin load, so the headers change nothing for it.
 
 A ZAP disposition does not close the underlying ASVS row. Since #265 landed, V3.2.1 is `Partial` in the assessment until the private service sends the same headers (`jeffnawroth/source-taster-service`#35).
