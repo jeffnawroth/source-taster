@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The intake field opens for focus and stays open when focus leaves, as the
-// accepted #194 D design does. Opening may not move a control while a pointer
-// is down, or the press lands on whatever moved underneath (#295). A focus
-// change queues the decision for the next task, and that task can run after
-// the pointer went down: it must wait for the release.
+// The intake field opens for focus, stays open when focus moves on in the page
+// and closes for a dialog over it, as the accepted #194 D design does. Opening
+// may not move a control while a pointer is down, or the press lands on
+// whatever moved underneath (#295). A focus change queues the decision for the
+// next task, and that task can run after the pointer went down: it must wait
+// for the release.
 import { expect, test } from "@playwright/test";
 
 test("the intake field keeps its size while a press moves focus out of it, and after", async ({
@@ -65,4 +66,21 @@ test("the intake field stays open when the window loses focus with the field sti
     return command.getAttribute("data-open");
   });
   expect(open).toBe("true");
+});
+
+test("the intake field closes for the command palette and opens again when focus returns", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const command = page.locator(".intake-command");
+  await expect(command.locator("textarea")).toBeFocused();
+  await expect(command).toHaveAttribute("data-open", "true");
+
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(command).not.toHaveAttribute("data-open");
+
+  await page.keyboard.press("Escape");
+  await expect(command.locator("textarea")).toBeFocused();
+  await expect(command).toHaveAttribute("data-open", "true");
 });
