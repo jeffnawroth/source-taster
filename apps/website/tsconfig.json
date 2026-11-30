@@ -8,5 +8,5 @@
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx"
   },
-  "include": ["scripts", "src/**/*.ts", "e2e", "*.ts"]
+  "include": ["scripts", "src/**/*.ts", "e2e", "test", "*.ts"]
 }

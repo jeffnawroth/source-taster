@@ -77,7 +77,8 @@ for (const language of ["en", "de"] as const) {
     page,
   }) => {
     // The preview build has no configured origin; a publication build fails
-    // without one (see Page.astro), which a second build would be needed to show.
+    // without one (see Page.astro). test/footer-cancellation.test.ts covers the
+    // configured link without a second build (#323).
     await page.goto(t.home);
     const legal = page.getByRole("navigation", { name: t.legal });
     await expect(legal.getByRole("link").first()).toBeVisible();
