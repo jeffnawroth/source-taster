@@ -11,7 +11,9 @@ import { loadHostedSettings, type HostedSettings } from "./authority/crypto.ts";
 import {
   createDevelopmentProfile,
   defaultSearchSettings,
+  ownCheckPermitWaitMs,
   referenceDeadlineMs,
+  selfContendedSources,
   type ComparisonProfile,
   type SearchSettings,
 } from "@source-taster/core";
@@ -159,8 +161,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   let searchSettings: SearchSettings;
   try {
     searchSettings = parseSearchSettings(env.SOURCE_TASTER_SEARCH_SETTINGS);
-  } catch {
-    throw new ConfigError("Invalid ADR-0007 search operating settings.");
+  } catch (error) {
+    throw new ConfigError(
+      error instanceof SelfContentionError
+        ? error.message
+        : "Invalid ADR-0007 search operating settings.",
+    );
   }
   if (env.SOURCE_TASTER_SEARCH_SETTINGS && !bibliographicPreview)
     throw new ConfigError(
@@ -391,6 +397,10 @@ const searchSettingsPatch = z.strictObject({
     )
     .optional(),
 });
+/** ADR-0029: settings under which one Check can exhaust its own permit wait. */
+export class SelfContentionError extends Error {
+  override name = "SelfContentionError";
+}
 /** Partial JSON overrides merged over the default search settings. */
 export function parseSearchSettings(raw: string | undefined): SearchSettings {
   const patch = searchSettingsPatch.parse(raw ? JSON.parse(raw) : {});
@@ -408,13 +418,25 @@ export function parseSearchSettings(raw: string | undefined): SearchSettings {
       },
     ]),
   ) as SearchSettings["sources"];
-  return {
+  const settings: SearchSettings = {
     ...defaultSearchSettings,
     ...Object.fromEntries(
       Object.entries(rest).filter(([, v]) => v !== undefined),
     ),
     sources: merged,
   };
+  // ADR-0029: one Check's own References must never exhaust a permit wait.
+  const contended = selfContendedSources(settings);
+  if (contended.length)
+    throw new SelfContentionError(
+      `activeReferencesPerCheck ${settings.activeReferencesPerCheck} lets one Check exhaust its own permit wait (ADR-0029): ${contended
+        .map(
+          (name) =>
+            `${name} needs ${ownCheckPermitWaitMs(settings, settings.sources[name])} ms, maxWaitMs is ${settings.sources[name].maxWaitMs} ms`,
+        )
+        .join("; ")}.`,
+    );
+  return settings;
 }
 
 function integer(

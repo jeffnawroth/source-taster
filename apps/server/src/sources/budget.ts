@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   defaultSearchSettings,
+  permitDispatchMarginMs,
   referenceDeadlineMs,
   type SearchSettings,
 } from "@source-taster/core";
@@ -16,6 +17,35 @@ import type { SourceBudget } from "./doi.ts";
 // A bounded dispatch window is durably prepared before HTTP. No provider lock
 // is held at invocation or across response/body I/O. The Owner guard still fences
 // invocation, but waits for neither headers nor the body.
+//
+// ADR-0029: permits are granted first come, first served per Data source. A
+// waiter keeps its place from its first poll until its permit is dispatched,
+// released or abandoned, so no later caller, in this process or another, can
+// overtake it. A waiter left behind by a lost process expires with its wait
+// budget (before a grant) or with its reservation (after one).
+
+/** The grant rule shared by the budget and the permit model of the tests. */
+export function permitGrantable(state: {
+  now: number;
+  /** Next allowed send on this operation's rate key. */
+  rateNextAt: number;
+  /** Source-wide cooldown, e.g. from a provider Retry-After. */
+  cooldownNextAt: number;
+  /** Reservations in flight; only read when the source has a connection bound. */
+  inFlight: number;
+  concurrency?: number;
+  /** Waiters of the same source that asked earlier and are still waiting. */
+  ahead: number;
+}) {
+  return (
+    state.ahead === 0 &&
+    state.rateNextAt <= state.now &&
+    state.cooldownNextAt <= state.now &&
+    (state.concurrency === undefined || state.inFlight < state.concurrency)
+  );
+}
+// A waiter outlives its own wait budget by this much before others skip it.
+const waiterExpiryMarginMs = 1000;
 export function sourceBudget(
   db: Db,
   signal?: AbortSignal,
@@ -42,122 +72,165 @@ export function sourceBudget(
       // A source whose permit is not granted within its wait budget becomes
       // unavailable (rate-budget); the search continues with other sources.
       const waitUntil = Math.min(deadline, clock.now() + limits.maxWaitMs);
-      while (clock.now() < waitUntil) {
-        stop?.throwIfAborted();
-        const id = randomUUID();
-        const acquired = await db.$transaction(async (tx) => {
-          await tx.$executeRaw`INSERT INTO verification.source_rates(source) VALUES (${source}) ON CONFLICT DO NOTHING`;
-          await tx.$queryRaw`SELECT source FROM verification.source_rates WHERE source=${source} FOR UPDATE`;
-          await tx.$executeRaw`INSERT INTO verification.source_rates(source) VALUES (${key}) ON CONFLICT DO NOTHING`;
-          const [timestamp] = await tx.$queryRaw<
-            { now: Date }[]
-          >`SELECT clock_timestamp() AS now`;
-          const now = timestamp!.now;
-          await tx.sourceRequest.deleteMany({
-            where: { source, expiresAt: { lte: now } },
-          });
-          const rate = await tx.sourceRate.findUniqueOrThrow({
-            where: { source: key },
-          });
-          const cooldown = await tx.sourceRate.findUniqueOrThrow({
-            where: { source },
-          });
-          if (
-            rate.nextAt > now ||
-            cooldown.nextAt > now ||
-            (limits.concurrency !== undefined &&
-              (await tx.sourceRequest.count({ where: { source } })) >=
-                limits.concurrency)
-          )
-            return false;
-          await tx.sourceRequest.create({
-            data: {
-              id,
-              source,
-              expiresAt: new Date(
+      const waiter = randomUUID();
+      const leave = async () => {
+        await db.$executeRaw`DELETE FROM verification.source_waiters WHERE id=${waiter}::uuid`;
+      };
+      const [place] = await db.$queryRaw<{ seq: bigint }[]>`
+        INSERT INTO verification.source_waiters(id,source,expires_at)
+        VALUES (${waiter}::uuid,${source},clock_timestamp()+${Math.max(0, waitUntil - clock.now()) + waiterExpiryMarginMs}*interval '1 millisecond')
+        RETURNING seq`;
+      const seq = place!.seq;
+      let granted = false;
+      try {
+        while (clock.now() < waitUntil) {
+          stop?.throwIfAborted();
+          const id = randomUUID();
+          const acquired = await db.$transaction(async (tx) => {
+            await tx.$executeRaw`INSERT INTO verification.source_rates(source) VALUES (${source}) ON CONFLICT DO NOTHING`;
+            await tx.$queryRaw`SELECT source FROM verification.source_rates WHERE source=${source} FOR UPDATE`;
+            await tx.$executeRaw`INSERT INTO verification.source_rates(source) VALUES (${key}) ON CONFLICT DO NOTHING`;
+            const [timestamp] = await tx.$queryRaw<
+              { now: Date }[]
+            >`SELECT clock_timestamp() AS now`;
+            const now = timestamp!.now;
+            await tx.sourceRequest.deleteMany({
+              where: { source, expiresAt: { lte: now } },
+            });
+            await tx.$executeRaw`DELETE FROM verification.source_waiters WHERE source=${source} AND expires_at<=${now}`;
+            const [queue] = await tx.$queryRaw<{ ahead: bigint }[]>`
+            SELECT count(*) AS ahead FROM verification.source_waiters
+            WHERE source=${source} AND seq<${seq}`;
+            const rate = await tx.sourceRate.findUniqueOrThrow({
+              where: { source: key },
+            });
+            const cooldown = await tx.sourceRate.findUniqueOrThrow({
+              where: { source },
+            });
+            if (
+              !permitGrantable({
+                now: now.getTime(),
+                rateNextAt: rate.nextAt.getTime(),
+                cooldownNextAt: cooldown.nextAt.getTime(),
+                ahead: Number(queue!.ahead),
+                concurrency: limits.concurrency,
+                inFlight:
+                  limits.concurrency === undefined
+                    ? 0
+                    : await tx.sourceRequest.count({ where: { source } }),
+              })
+            )
+              return false;
+            const expiresAt = new Date(
+              now.getTime() +
+                Math.min(
+                  referenceDeadlineMs,
+                  Math.max(0, deadline - clock.now()),
+                ),
+            );
+            await tx.sourceRequest.create({ data: { id, source, expiresAt } });
+            // The holder keeps the head until it sends. A holder lost before
+            // its send stops blocking the queue after one request timeout.
+            const headUntil = new Date(
+              Math.min(
+                expiresAt.getTime(),
                 now.getTime() +
-                  Math.min(
-                    referenceDeadlineMs,
-                    Math.max(0, deadline - clock.now()),
-                  ),
+                  limits.requestTimeoutMs +
+                  permitDispatchMarginMs,
               ),
-            },
+            );
+            await tx.$executeRaw`UPDATE verification.source_waiters SET expires_at=${headUntil} WHERE id=${waiter}::uuid`;
+            return true;
           });
-          return true;
-        });
-        if (acquired)
-          return {
-            release: async () => {
-              await db.sourceRequest.deleteMany({ where: { id } });
-            },
-            dispatch: async (send) => {
-              // Budget 100 ms for DB preparation/commit and synchronous send.
-              // Failure to fit this window consumes no HTTP attempt. The extra
-              // spacing ensures actual sends cannot compress the provider cap.
-              const began = performance.now();
-              const prepared = await db.$transaction(async (tx) => {
-                await tx.$queryRaw`SELECT source FROM verification.source_rates WHERE source=${source} FOR UPDATE`;
-                const [timestamp] = await tx.$queryRaw<
-                  { now: Date }[]
-                >`SELECT clock_timestamp() AS now`;
-                const now = timestamp!.now;
-                const reservation = await tx.sourceRequest.findUnique({
-                  where: { id },
+          if (acquired) {
+            granted = true;
+            return {
+              release: async () => {
+                await leave();
+                await db.sourceRequest.deleteMany({ where: { id } });
+              },
+              dispatch: async (send) => {
+                // Budget 100 ms for DB preparation/commit and synchronous send.
+                // Failure to fit this window consumes no HTTP attempt. The extra
+                // spacing ensures actual sends cannot compress the provider cap.
+                const began = performance.now();
+                const prepared = await db.$transaction(async (tx) => {
+                  await tx.$queryRaw`SELECT source FROM verification.source_rates WHERE source=${source} FOR UPDATE`;
+                  const [timestamp] = await tx.$queryRaw<
+                    { now: Date }[]
+                  >`SELECT clock_timestamp() AS now`;
+                  const now = timestamp!.now;
+                  const reservation = await tx.sourceRequest.findUnique({
+                    where: { id },
+                  });
+                  const rate = await tx.sourceRate.findUniqueOrThrow({
+                    where: { source: key },
+                  });
+                  const cooldown = await tx.sourceRate.findUniqueOrThrow({
+                    where: { source },
+                  });
+                  // Leave a bounded dispatch margin inside the durable lease. Timeout
+                  // includes the complete body, and begins only inside send(). Expired
+                  // reservations cannot dispatch even after a paused process resumes.
+                  const remaining = Math.min(
+                    deadline - clock.now(),
+                    (reservation?.expiresAt.getTime() ?? 0) -
+                      now.getTime() -
+                      100,
+                  );
+                  if (
+                    remaining <= 0 ||
+                    rate.nextAt > now ||
+                    cooldown.nextAt > now
+                  )
+                    return null;
+                  signal?.throwIfAborted();
+                  const timeoutMs = Math.min(
+                    limits.requestTimeoutMs,
+                    remaining,
+                  );
+                  await tx.sourceRequest.update({
+                    where: { id },
+                    data: {
+                      expiresAt: new Date(now.getTime() + timeoutMs + 100),
+                    },
+                  });
+                  await tx.sourceRate.update({
+                    where: { source: key },
+                    data: {
+                      nextAt: new Date(
+                        now.getTime() + interval + permitDispatchMarginMs,
+                      ),
+                    },
+                  });
+                  // Sent: the next waiter of this source moves to the head.
+                  await tx.$executeRaw`DELETE FROM verification.source_waiters WHERE id=${waiter}::uuid`;
+                  return timeoutMs;
                 });
-                const rate = await tx.sourceRate.findUniqueOrThrow({
-                  where: { source: key },
-                });
-                const cooldown = await tx.sourceRate.findUniqueOrThrow({
-                  where: { source },
-                });
-                // Leave a bounded dispatch margin inside the durable lease. Timeout
-                // includes the complete body, and begins only inside send(). Expired
-                // reservations cannot dispatch even after a paused process resumes.
-                const remaining = Math.min(
-                  deadline - clock.now(),
-                  (reservation?.expiresAt.getTime() ?? 0) - now.getTime() - 100,
-                );
                 if (
-                  remaining <= 0 ||
-                  rate.nextAt > now ||
-                  cooldown.nextAt > now
+                  prepared === null ||
+                  performance.now() - began >= 100 ||
+                  clock.now() >= deadline
                 )
                   return null;
                 signal?.throwIfAborted();
-                const timeoutMs = Math.min(limits.requestTimeoutMs, remaining);
-                await tx.sourceRequest.update({
-                  where: { id },
-                  data: {
-                    expiresAt: new Date(now.getTime() + timeoutMs + 100),
-                  },
-                });
-                await tx.sourceRate.update({
-                  where: { source: key },
-                  data: {
-                    nextAt: new Date(now.getTime() + interval + 100),
-                  },
-                });
-                return timeoutMs;
-              });
-              if (
-                prepared === null ||
-                performance.now() - began >= 100 ||
-                clock.now() >= deadline
-              )
-                return null;
-              signal?.throwIfAborted();
-              return {
-                pending: send(Math.min(prepared, deadline - clock.now())),
-              };
-            },
-          };
-        await setTimeout(
-          Math.min(25, Math.max(1, waitUntil - clock.now())),
-          undefined,
-          { signal: stop },
-        );
+                return {
+                  pending: send(Math.min(prepared, deadline - clock.now())),
+                };
+              },
+            };
+          }
+          await setTimeout(
+            Math.min(25, Math.max(1, waitUntil - clock.now())),
+            undefined,
+            { signal: stop },
+          );
+        }
+        return null;
+      } finally {
+        // Not granted (wait budget spent, aborted or failed): leave the queue.
+        if (!granted) await leave();
       }
-      return null;
     },
   };
 }

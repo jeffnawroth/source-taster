@@ -52,7 +52,7 @@ Use PostgreSQL-backed budgets shared across **all** worker processes, without Re
 
 These are configured caps, not a uniform 80% safety margin or vendor guarantees. Provider limits and Retry-After remain binding; do not evade them with extra keys or addresses. OpenAlex prepaid usage is the selected planning assumption; Crossref starts in the polite pool, with Metadata Plus conditional on measured need. Procurement, key provisioning and allowance applications are later execution work.
 
-Schedule at most ten active References per Check, round-robin between eligible Checks. A Reference waiting for a source budget remains within its allotted execution/deadline; it cannot bypass the global limiter. Fairness and 500 possible active References do not prove throughput, memory safety or a ten-second first Verdict.
+Schedule at most ten active References per Check, round-robin between eligible Checks. A Reference waiting for a source budget remains within its allotted execution/deadline; it cannot bypass the global limiter. Fairness and 500 possible active References do not prove throughput, memory safety or a ten-second first Verdict. [ADR-0029](0029-own-check-permit-contention.md) sets the launch value to three active References and grants each Data source's permits first come, first served, so one Check cannot spend a permit wait on its own References.
 
 - Request timeout: three seconds, or five seconds for a URL request.
 - At most one retry per failed call: only timeout, 5xx, or 429 with Retry-After at most two seconds. A retry must still respect the remaining deadline and provider budget; never shorten a provider-required cooldown to fit it.
