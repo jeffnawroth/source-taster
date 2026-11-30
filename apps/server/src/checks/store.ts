@@ -755,27 +755,56 @@ export function createCheckStore(
     // Quota reply, including an already-open stream or a held response.
     const { enabled, paid, freeHistoryDays, freeHistoryChecks } =
       await historyPolicy(tx, ownerId, clock.now());
-    const entries = await tx.check.findMany({
-      where: { ownerId, historyStoredAt: { not: null }, deletedAt: null },
-      select: retentionMetadata,
-      orderBy: [
-        { historyStoredAt: "desc" },
-        { historyOrder: "desc" },
-        { id: "desc" },
-      ],
-    });
+    const stored = () =>
+      tx.check.findMany({
+        where: { ownerId, historyStoredAt: { not: null }, deletedAt: null },
+        select: retentionMetadata,
+        orderBy: [
+          { historyStoredAt: "desc" },
+          { historyOrder: "desc" },
+          { id: "desc" },
+        ],
+      });
     // Only storing a NEW Free entry may evict the oldest previously usable
     // entry. A downgrade itself locks all overflow, including Free-stored rows.
-    const displaced =
+    const displacedIn = (list: Awaited<ReturnType<typeof stored>>) =>
       storingFree && !paid
-        ? entries.filter(
+        ? list.filter(
             (e) =>
               contentAlive(e) &&
               e.historyStoredAt!.getTime() + freeHistoryDays * DAY >
                 clock.now(),
           )[freeHistoryChecks]
         : undefined;
-    if (displaced && !displaced.historyPaid) await purgeLocked(tx, displaced);
+    let entries = await stored();
+    let displaced = displacedIn(entries);
+    if (displaced && !displaced.historyPaid) {
+      // Workers lock the Check row before its children, so evicting without
+      // that lock deadlocks with them (#337, as #332). This is the only path
+      // that holds two Check locks: end() calls it with storingFree while it
+      // holds the lock of the ending Check A, and takes the displaced Check B
+      // second. Every end() caller (finishReference, maintain,
+      // invalidateOwner, ownerSnapshot's cancel and expireLocked in all
+      // worker and owner paths) holds exactly that one lock. No path takes B
+      // and then A: A's storage is uncommitted, so no other transaction sees
+      // A as a History entry, and History disable, entry deletion, the sweep
+      // and Owner deletion only lock stored entries (the last two
+      // exclusively of every content transaction). So lock one candidate
+      // only and never a further one: a second would be an arbitrary id
+      // after B, against History disable's ascending order. Under the lock,
+      // re-read the list and evict B only if it is still the displaced
+      // entry. If a concurrent end() evicted it, the next-oldest entry is
+      // locked below instead of evicted, and the next storage evicts it.
+      // The flag updates below can still meet History disable in the other
+      // order; that predates this lock (#342).
+      const candidate = displaced.id;
+      await lock(rawTransactions.get(tx) ?? tx, candidate);
+      entries = await stored();
+      displaced = displacedIn(entries);
+      if (displaced?.id === candidate && !displaced.historyPaid)
+        await purgeLocked(tx, displaced);
+      else displaced = undefined;
+    }
     let usable = 0;
     for (const entry of entries) {
       if (entry.id === displaced?.id && !entry.historyPaid) continue;
@@ -1331,12 +1360,14 @@ export function createCheckStore(
           }
           let options: { style: CitationStyle; documentName?: string };
           try {
-            options = (
-              await tx.report.findUniqueOrThrow({
-                where: { id: reportId },
-                select: { options: true },
-              })
-            ).options as typeof options;
+            // A report purged since the read above is gone, not a failure to
+            // retry (#337).
+            const sealed = await tx.report.findUnique({
+              where: { id: reportId },
+              select: { options: true },
+            });
+            if (!sealed) return null;
+            options = sealed.options as typeof options;
           } catch (error) {
             if (!(error instanceof ContentUnavailable)) throw error;
             await tx.report.delete({ where: { id: reportId } });
