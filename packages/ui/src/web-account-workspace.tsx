@@ -309,31 +309,30 @@ function SignInDialog({
   );
 }
 
-/** Sign-out is available in the compact entry and the owned Account dialog. */
+/** Sign-out is available in the compact entry and the owned Account dialog.
+ * It ends the session locally whatever the service answers (ASVS V14.3.1):
+ * a failed or refused sign-out still leaves the session ended, never Guest.
+ * Account access ends when the sign-out starts, before the service answers. */
 function SignOutControls({
   client,
   changed,
   sessionEnded,
+  signOutStarted,
 }: {
   client: SessionClient;
   changed: (account: AccountSession | null) => void;
   sessionEnded: () => void;
+  signOutStarted: () => void;
 }) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   async function logout(everywhere: boolean) {
+    signOutStarted();
     setPending(true);
-    setError(null);
     try {
       await client.signOut(everywhere);
       changed(null);
-    } catch (e) {
-      if (
-        e instanceof GuestTokenError &&
-        (e.status === 401 || e.status === 403)
-      )
-        sessionEnded();
-      setError(errorMessage(e));
+    } catch {
+      sessionEnded();
     } finally {
       setPending(false);
     }
@@ -358,7 +357,6 @@ function SignOutControls({
           {m.auth_everywhere()}
         </Button>
       </div>
-      {error && <p role="alert">{error}</p>}
     </div>
   );
 }
@@ -444,10 +442,43 @@ export function WebAccountWorkspace({
     const { sensitive, ...wire } = accountSessionClient({
       baseUrl: serviceUrl,
     });
+    let retry: Promise<void> | undefined;
     return {
       ...wire,
       ...(sensitiveActions ? { sensitive } : {}),
+      signOut: async (everywhere: boolean) => {
+        pendingSignOut.set(everywhere);
+        const result = await wire.signOut(everywhere);
+        pendingSignOut.clear();
+        return result;
+      },
+      confirm: async (input: Parameters<typeof wire.confirm>[0]) => {
+        const result = await wire.confirm(input);
+        // The new session cookie has replaced the one that was left behind.
+        pendingSignOut.clear();
+        return result;
+      },
       session: async () => {
+        const pending = pendingSignOut.get();
+        if (pending !== undefined) {
+          // A sign-out the service never confirmed: retry it before every
+          // session restore (concurrent restores share one attempt), and never
+          // restore the session the HttpOnly cookie still names.
+          retry ??= wire.signOut(pending).then(
+            () => pendingSignOut.clear(),
+            (error: unknown) => {
+              if (error instanceof GuestTokenError && error.status === 401)
+                pendingSignOut.clear();
+              else throw new GuestTokenError(401);
+            },
+          );
+          try {
+            await retry;
+          } finally {
+            retry = undefined;
+          }
+          return null;
+        }
         try {
           return await wire.session();
         } catch (error) {
@@ -485,6 +516,43 @@ export function WebAccountWorkspace({
     />
   );
 }
+/** Settles never: what waits on it is dropped with the Check that remounts. */
+function accessEnded() {
+  return new Promise<never>(() => {});
+}
+
+/** The web session cookie is HttpOnly, so only the service can clear it. A
+ * sign-out it has not confirmed is remembered here (a flag, never the
+ * credential) and retried before any later page load restores the session. */
+const pendingSignOutKey = "source-taster-sign-out-pending-v1";
+const pendingSignOut = {
+  get(): boolean | undefined {
+    try {
+      const value = localStorage.getItem(pendingSignOutKey);
+      return value === null ? undefined : value === "everywhere";
+    } catch {
+      return undefined;
+    }
+  },
+  set(everywhere: boolean) {
+    try {
+      localStorage.setItem(
+        pendingSignOutKey,
+        everywhere ? "everywhere" : "here",
+      );
+    } catch {
+      // Without storage the in-page sign-out still ends the session.
+    }
+  },
+  clear() {
+    try {
+      localStorage.removeItem(pendingSignOutKey);
+    } catch {
+      // As above.
+    }
+  },
+};
+
 /** Shared sign-in and Check lifecycle; identity changes remount all content. */
 export function AccountWorkspace({
   initial,
@@ -576,35 +644,47 @@ export function AccountWorkspace({
       alive = false;
     };
   }, [client, sessionRevision]);
-  const transport = useMemo(() => {
+  const { transport, endAccountAccess } = useMemo(() => {
     let token: { accessToken: string; expiresAt: string } | undefined;
     let pending: Promise<string> | undefined;
+    // Set when a sign-out starts (ASVS V14.3.1). From then on this transport
+    // never hands out its Account access token, not even one fetched before:
+    // callers wait until the sign-out remounts the Check with a new transport,
+    // so the old Check shows no error in between.
+    const access = { ended: false };
     return {
-      ...transportOptions,
-      credentials: async () => {
-        if (credentialFailure) throw new Error("session-revoked");
-        if (session === undefined) throw new Error("session-unavailable");
-        if (session === null) return guest.credentials();
-        if (token && Date.parse(token.expiresAt) > Date.now() + 30000)
-          return token.accessToken;
-        return (pending ??= (async () => {
-          try {
-            token = await client.token();
-            if (Date.parse(token.expiresAt) <= Date.now())
-              throw new Error("expired-account-token");
+      transport: {
+        ...transportOptions,
+        credentials: async () => {
+          if (access.ended) return accessEnded();
+          if (credentialFailure) throw new Error("session-revoked");
+          if (session === undefined) throw new Error("session-unavailable");
+          if (session === null) return guest.credentials();
+          if (token && Date.parse(token.expiresAt) > Date.now() + 30000)
             return token.accessToken;
-          } catch (e) {
-            token = undefined;
-            if (
-              e instanceof GuestTokenError &&
-              (e.status === 401 || e.status === 403)
-            )
-              setCredentialFailure(true);
-            throw e;
-          } finally {
-            pending = undefined;
-          }
-        })());
+          const accessToken = await (pending ??= (async () => {
+            try {
+              token = await client.token();
+              if (Date.parse(token.expiresAt) <= Date.now())
+                throw new Error("expired-account-token");
+              return token.accessToken;
+            } catch (e) {
+              token = undefined;
+              if (
+                e instanceof GuestTokenError &&
+                (e.status === 401 || e.status === 403)
+              )
+                setCredentialFailure(true);
+              throw e;
+            } finally {
+              pending = undefined;
+            }
+          })());
+          return access.ended ? accessEnded() : accessToken;
+        },
+      },
+      endAccountAccess: () => {
+        access.ended = true;
       },
     };
   }, [client, session, guest, credentialFailure, transportOptions]);
@@ -631,6 +711,13 @@ export function AccountWorkspace({
     setAccountDialog(null);
     setSession(account);
     setCredentialFailure(false);
+    setGeneration((value) => value + 1);
+  }
+  /** A sign-out the service did not confirm: the Check content and the dialog
+   * leave with the session, and the expired-session notice asks for sign-in. */
+  function signedOutLocally() {
+    setAccountDialog(null);
+    setCredentialFailure(true);
     setGeneration((value) => value + 1);
   }
   if (error)
@@ -789,7 +876,8 @@ export function AccountWorkspace({
                 <SignOutControls
                   client={client}
                   changed={changed}
-                  sessionEnded={() => setCredentialFailure(true)}
+                  sessionEnded={signedOutLocally}
+                  signOutStarted={endAccountAccess}
                 />
               )}
             </>
@@ -864,7 +952,8 @@ export function AccountWorkspace({
                   <SignOutControls
                     client={client}
                     changed={changed}
-                    sessionEnded={() => setCredentialFailure(true)}
+                    sessionEnded={signedOutLocally}
+                    signOutStarted={endAccountAccess}
                   />
                 </>
               )}
