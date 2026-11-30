@@ -31,6 +31,11 @@ export interface Stop {
   inline: boolean;
   /** Pixels differ between the focused and the blurred element and its margin. */
   visibleChange: boolean | null;
+  /**
+   * A modal's focus scope took focus straight back, so there is no blurred
+   * state to compare; the focused capture is kept as evidence instead.
+   */
+  blurRefused?: boolean;
 }
 
 /** Walks the Tab order from the top and measures every stop until it repeats. */
@@ -134,7 +139,9 @@ export async function tabPass(
         tag: element.tagName.toLowerCase(),
         role: element.getAttribute("role"),
         name: text,
-        key: `${element.tagName}|${text}|${Math.round(rect.top + scrollY)}|${Math.round(rect.left)}`,
+        // Position in the scrolled content, not the viewport: in a dialog that
+        // scrolls, two unnamed fields can reach the same viewport position.
+        key: `${element.tagName}|${text}|${Math.round(rect.top + scrollOffset.y)}|${Math.round(rect.left + scrollOffset.x)}`,
         focusVisible: element.matches(":focus-visible"),
         indicator:
           (style.outlineStyle !== "none" &&
@@ -183,11 +190,17 @@ export async function tabPass(
           element.blur();
         });
         const blurred = await page.screenshot({ clip });
-        stops[stops.length - 1]!.visibleChange = !focused.equals(blurred);
-        if (
-          captureTo &&
-          (!focused.equals(blurred) === false || !rest.indicator)
-        ) {
+        // A focus scope restores focus on a later tick, so ask after the capture.
+        const refused = await page.evaluate(
+          () =>
+            document.activeElement ===
+            (window as unknown as { stFocus?: HTMLElement }).stFocus,
+        );
+        const last = stops[stops.length - 1]!;
+        const changed = !focused.equals(blurred);
+        last.visibleChange = changed ? true : refused ? null : false;
+        if (!changed && refused) last.blurRefused = true;
+        if (captureTo && (last.blurRefused || !changed || !rest.indicator)) {
           mkdirSync(captureTo, { recursive: true });
           writeFileSync(
             join(
@@ -241,6 +254,7 @@ export function keyboardSummary(stops: Stop[]) {
     notFocusVisible: stops.filter((stop) => !stop.focusVisible).length,
     obscured: stops.filter((stop) => stop.obscured !== "none"),
     noVisibleChange: stops.filter((stop) => stop.visibleChange === false),
+    blurRefused: stops.filter((stop) => stop.blurRefused).length,
     smallTargets: stops.filter((stop) => stop.width < 24 || stop.height < 24),
     targetSpacingFailures: spacingFailures(stops),
     names: stops.map((stop) => `${stop.tag}:${stop.name}`),
