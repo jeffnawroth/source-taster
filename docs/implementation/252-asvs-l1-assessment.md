@@ -15,7 +15,7 @@ Part of #70. This is the first assessment of the repositories against OWASP ASVS
 | Assessor | implementation agent (self-assessment), 2026-11-20 |
 | Row owner | the repository owner for every row; Account and Quota rows are implemented in the private repository |
 | Method | Code review (CR) of the paths cited per row, plus the existing automated tests named where they exist. No dynamic testing and no hosted-environment checks were run. |
-| Amendment | 2026-11-30, #267: V6.3.2 and V14.3.1 re-assessed with new tests and moved to Pass; V11.4.1 decision recorded; current authority on background jobs assessed with new contract tests; V7.2.4 stays Partial pending the owner decision in #358. Public evidence in #360; private evidence in `jeffnawroth/source-taster-service`#69 (results only here). |
+| Amendment | 2026-11-30, #267: V6.3.2 and V14.3.1 re-assessed with new tests and moved to Pass; V11.4.1 decision recorded; current authority on background jobs assessed with new contract tests; V7.2.4 stays Partial pending the owner decision in #358. Public evidence in #360; private evidence in `jeffnawroth/source-taster-service`#69 (results only here). 2026-11-30, #358: the owner chose to rotate the session credential on fresh proof; V7.2.4 re-assessed with new tests and moved to Pass. Private evidence in `jeffnawroth/source-taster-service`#70 (results only here). |
 | Regeneration | `docs/implementation/252-asvs-l1-assessment.md` was generated from the CSV above; the 70 L1 row IDs and wording come from the file unchanged |
 
 Requirement text is quoted from OWASP ASVS 5.0.0, which is licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). This note is distributed under the same licence terms for the quoted text; the assessments are the repository's own.
@@ -24,9 +24,9 @@ Requirement text is quoted from OWASP ASVS 5.0.0, which is licensed under CC BY-
 
 | Result | Meaning | Rows |
 | --- | --- | ---: |
-| Pass | Met by code or design as reviewed; no hosted evidence needed | 46 |
+| Pass | Met by code or design as reviewed; no hosted evidence needed | 47 |
 | Pass, hosted evidence pending | Met by design or code; needs evidence from the real hostnames (#116 `hosting` and `isolation` gates) | 5 |
-| Partial | Partly met; follow-up tracked in #358, or in the private counterpart `jeffnawroth/source-taster-service`#35 | 3 |
+| Partial | Partly met; follow-up tracked in the private counterpart `jeffnawroth/source-taster-service`#35 | 2 |
 | Fail | Not met; finding issue filed | 0 |
 | N/A | Does not apply; rationale given | 16 |
 | Total | | 70 |
@@ -40,7 +40,7 @@ ADR-0015 says critical findings block release. The first assessment had two `Fai
 | V3.2.1 | Partial | public program fixed by #265; private counterpart `jeffnawroth/source-taster-service`#35 open |
 | V3.4.1 | Partial | public program fixed by #264; private counterpart `jeffnawroth/source-taster-service`#35 open; real-hostname evidence #116 |
 | V6.3.2 | Pass (#267) | closed by test; private `jeffnawroth/source-taster-service`#69 |
-| V7.2.4 | Partial | #358 (owner decision: rotate, end the session on email change, or accept a disposition) |
+| V7.2.4 | Pass (#358) | closed by test: the session credential is rotated on fresh proof; private `jeffnawroth/source-taster-service`#70 |
 | V11.4.1 | Pass | decision recorded in the row (#267); no change |
 | V14.3.1 | Pass (#267) | product fix and e2e tests, including the web session cookie (#359) |
 | ADR-0015 tooling | Closed by #266 (reports named in the note) | [#266 note](266-security-scans.md) |
@@ -579,17 +579,17 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 - **Result:** Pass
 - **Findings:** None
 
-### V7.2.4 - Partial
+### V7.2.4 - Pass
 
 > Verify that the application generates a new session token on user authentication, including re-authentication, and terminates the current session token.
 
 - **Section:** V7 Session Management, V7.2 Fundamental Session Management Security
 - **Applicability and rationale:** Applicable.
 - **Surfaces:** SVC
-- **Method:** code review (private repository read-only)
-- **Evidence:** Every sign-in creates a new session credential and consumes the challenge. The fresh-proof step-up (ADR-0013, 5-minute proof) is a separate challenge and does not rotate the session credential, which the requirement reads as re-authentication. Re-reviewed 2026-11-30: the step-up guards only email change and Account deletion; deletion already ends every session, so the gap is the session that continues after an email change. ADR-0015 says a residual-risk disposition cannot waive an applicable requirement, so a disposition does not move this row to Pass.
-- **Result:** Partial
-- **Findings:** #358 asks the owner to choose: rotate the session credential on the step-up, end the session on email change (recommended, the smaller change), or record a disposition and keep the row Partial. Proposed disposition wording, if chosen: "The fresh-proof step-up is a second factor of intent, not a new session: it binds a one-use proof to one Sensitive action for 5 minutes and is consumed by it. The session credential it runs under was itself created by a fresh sign-in and is unchanged in privilege afterwards. Residual risk: a stolen session credential stays valid across an email change. Accepted by the owner on <date>; V7.2.4 stays Partial."
+- **Method:** code review (private repository) and automated test
+- **Evidence:** Every sign-in creates a new session credential and consumes the challenge. Confirming the fresh-proof step-up (ADR-0013, 5-minute proof) is the re-authentication: in the same transaction that records the proof, the service replaces the session's credential with a new random one, so the previous credential stops working at once (#358, re-reviewed 2026-11-30). The proof stays bound to the session, which only the new credential can use. The web transport receives the new credential as its `__Host-st-session` cookie with sign-in's attributes; the extension receives it in the confirmation answer and swaps it under its session lock. The session keeps its absolute lifetime. Private tests (`jeffnawroth/source-taster-service`#70) prove that the old credential gets 401 and cannot use the proof, and that the new credential can, on both transports. The both-program tests (`apps/server/test/sensitive.contract.ts`, `apps/web/e2e-sensitive/private.spec.ts`) prove the same at the cookie, and `apps/extension/src/account-session.test.ts` proves the extension swap.
+- **Result:** Pass
+- **Findings:** none (#358)
 
 
 ### V7.4.1 - Pass
