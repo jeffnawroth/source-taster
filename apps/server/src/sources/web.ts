@@ -37,11 +37,14 @@ export function createWebSources(options: {
       options.signal?.throwIfAborted();
       if (options.clock.now() >= deadline) break;
       await options.beforeRequest?.(source);
-      const permit = await options.budget.acquire(source, operation, deadline);
-      if (!permit) {
-        reason = "rate-budget";
+      const wait = await options.budget.acquire(source, operation, deadline);
+      // Web sources run only in Version 2: a wait cut by the Reference
+      // deadline is `deadline`, one that spent maxWaitMs `rate-budget` (#356).
+      if (!wait.permit) {
+        reason = wait.ended === "deadline" ? "deadline" : "rate-budget";
         break;
       }
+      const permit = wait.permit;
       const abort = new AbortController();
       const timer = setTimeout(
         () => abort.abort(new DOMException("Timed out", "TimeoutError")),

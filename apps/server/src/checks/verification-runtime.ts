@@ -87,7 +87,13 @@ export function referenceExecution(
       resolverBase: config.resolverBase,
       crossrefBase: config.crossrefBase,
       budget: budget(),
-      ...(bibliographic ? { settings, timeoutReason: "timeout" } : {}),
+      ...(bibliographic
+        ? {
+            settings,
+            timeoutReason: "timeout",
+            permitDeadlineReason: "deadline",
+          }
+        : {}),
       beforeRequest: context.beforeSource,
       dispatch: context.dispatchSource,
       clock,

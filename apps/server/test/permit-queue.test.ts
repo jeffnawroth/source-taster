@@ -63,11 +63,10 @@ afterAll(async () => {
 it("grants a freed permit to the earliest waiter, never to a later one", async () => {
   const budget = sourceBudget(db, undefined, undefined, settings(10_000));
   const deadline = Date.now() + 30_000;
-  const holder = await budget.acquire("crossref", "title", deadline);
-  expect(holder).not.toBeNull();
+  const holder = await granted(budget.acquire("crossref", "title", deadline));
   const order: string[] = [];
   const wait = (name: string) =>
-    budget.acquire("crossref", "title", deadline).then((permit) => {
+    granted(budget.acquire("crossref", "title", deadline)).then((permit) => {
       order.push(name);
       return permit;
     });
@@ -76,13 +75,13 @@ it("grants a freed permit to the earliest waiter, never to a later one", async (
   const second = wait("second");
   await pause(150);
   expect(await waiters()).toBe(3);
-  await holder!.release();
-  const granted = await first;
+  await holder.release();
+  const head = await first;
   // The later waiter keeps waiting while the earlier one holds the head.
   await pause(300);
   expect(order).toEqual(["first"]);
-  await granted!.release();
-  const next = (await second) as SourcePermit;
+  await head.release();
+  const next = await second;
   expect(order).toEqual(["first", "second"]);
   await next.release();
   expect(await waiters()).toBe(0);
@@ -121,17 +120,18 @@ it("leaves the queue when the wait is aborted", async () => {
   const abort = new AbortController();
   const budget = sourceBudget(db, abort.signal, undefined, settings(10_000));
   const deadline = Date.now() + 30_000;
-  const holder = await sourceBudget(
-    db,
-    undefined,
-    undefined,
-    settings(10_000),
-  ).acquire("crossref", "title", deadline);
+  const holder = await granted(
+    sourceBudget(db, undefined, undefined, settings(10_000)).acquire(
+      "crossref",
+      "title",
+      deadline,
+    ),
+  );
   const waiting = budget.acquire("crossref", "title", deadline);
   await pause(100);
   abort.abort();
   await expect(waiting).rejects.toThrow();
-  await holder!.release();
+  await holder.release();
   expect(await waiters()).toBe(0);
 });
 
@@ -140,8 +140,9 @@ it("skips a waiter left behind by a lost process once it expires", async () => {
     INSERT INTO verification.source_waiters(id,source,expires_at)
     VALUES (gen_random_uuid(),'crossref',clock_timestamp()-interval '1 second')`;
   const budget = sourceBudget(db, undefined, undefined, settings(1_000));
-  const permit = await budget.acquire("crossref", "title", Date.now() + 30_000);
-  expect(permit).not.toBeNull();
-  await permit!.release();
+  const permit = await granted(
+    budget.acquire("crossref", "title", Date.now() + 30_000),
+  );
+  await permit.release();
   expect(await waiters()).toBe(0);
 });

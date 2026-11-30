@@ -18,7 +18,8 @@ export interface SourceSettings {
   concurrency?: number;
   /**
    * Longest wait for a permit before this source is unavailable
-   * (rate-budget). The wait always ends at the Reference deadline as well.
+   * (rate-budget). The wait always ends at the Reference deadline as well;
+   * a wait the deadline ends first is reported as `deadline` (#356).
    */
   maxWaitMs: number;
   /** Identifier batching (ADR-0007): most distinct identifiers per request. */
