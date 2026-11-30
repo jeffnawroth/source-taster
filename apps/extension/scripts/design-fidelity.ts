@@ -569,13 +569,20 @@ if (args.includes("--list")) {
         // layout changes it rests on whatever moved there (a FeedCard lifts
         // on hover in D too). D's prototype page has no pointer over it, so
         // park ours in the TopBar's empty corner. Hover stages set their own
-        // pointer in builtAfter.
-        await panel.send("Input.dispatchMouseEvent", {
-          type: "mouseMoved",
-          x: 1,
-          y: 1,
-        });
+        // pointer in builtAfter; the clicks of the other stages there (Edit
+        // fields, Judge manually, the palette launcher) leave it over the
+        // detail, where the scroll slices would carry a hover that the
+        // prototype has not, so park it again after them, as the web driver
+        // does (#361).
+        const park = () =>
+          panel.send("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x: 1,
+            y: 1,
+          });
+        await park();
         await builtAfter(panel, state.stage);
+        if (!state.stage.includes("hover")) await park();
         await settle(panel);
         await capture.flush();
         let check = capture.check();

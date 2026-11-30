@@ -141,6 +141,15 @@ export async function startBibliographicFixtures() {
       SOURCE_TASTER_OPENALEX_BASE_URL: `http://127.0.0.1:${address.port}`,
       SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
       SOURCE_TASTER_EUROPEPMC_BASE_URL: `http://127.0.0.1:${address.port}`,
+      // OpenAlex's one request per second protects the real provider, not this
+      // loopback fixture. At that pace the lookups of an eight-Reference Check
+      // queue for about ten seconds, so whichever Reference asks last can run
+      // out of its wait budget and show OpenAlex as failed: a verdict that
+      // depends on scheduling, which the design-fidelity sheets cannot hold
+      // still (#361). The fixture answers at Europe PMC's pace instead.
+      SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify({
+        sources: { openalex: { intervalMs: 100 } },
+      }),
     },
     stop: () =>
       new Promise<void>((resolve, reject) => {
