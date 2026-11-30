@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The intake field opens for focus and closes when focus leaves. Neither may
-// move a control while a pointer is down, or the press lands on whatever moved
-// underneath (#295). A focus change queues the decision for the next task, and
-// that task can run after the pointer went down: it must wait for the release.
+// The intake field opens for focus and stays open when focus leaves, as the
+// accepted #194 D design does. Opening may not move a control while a pointer
+// is down, or the press lands on whatever moved underneath (#295). A focus
+// change queues the decision for the next task, and that task can run after
+// the pointer went down: it must wait for the release.
 import { expect, test } from "@playwright/test";
 
-test("the intake field changes size only after a press has ended, from where focus is then", async ({
+test("the intake field keeps its size while a press moves focus out of it, and after", async ({
   page,
 }) => {
   await page.goto("/");
@@ -40,8 +41,8 @@ test("the intake field changes size only after a press has ended, from where foc
 
   // Closing now would move the control under the pointer that is pressing it.
   expect(states.during).toBe("true");
-  // The press is over and focus is outside the field.
-  expect(states.after).toBeNull();
+  // The press is over and focus is outside the field; D keeps the field open.
+  expect(states.after).toBe("true");
 });
 
 test("the intake field stays open when the window loses focus with the field still active", async ({
