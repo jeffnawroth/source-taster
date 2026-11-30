@@ -207,14 +207,14 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 | 2.4.4 Link Purpose (In Context) | A | CI; CR | E4, E11 | Pass | Same. |
 | 2.4.5 Multiple Ways | AA | CR | E11 | N/A | A single-view application. |
 | 2.4.6 Headings and Labels | AA | CI; CR | E4, E11 | Pass | Same. |
-| 2.4.7 Focus Visible | AA | Keyboard | E19 | Pass | Every focus stop on the 14 hosted-only states is `:focus-visible` with an outline or ring, at both sizes. At the desktop size each stop also changes pixels when focused; inside modal dialogs the focus scope takes focus straight back, so there the focused capture is kept as evidence (`blurRefused`). The Reference field draws its indicator on its wrapper, as in the standalone pass (E1). |
+| 2.4.7 Focus Visible | AA | Keyboard | E19 | Pass | Every focus stop on the 14 hosted-only states is `:focus-visible` at both sizes and draws an outline or ring, except the Reference field, which draws it on its wrapper as in the standalone pass (E1). At the desktop size each stop also changes pixels when focused; inside modal dialogs the focus scope takes focus straight back, so there the focused capture is kept as evidence (`blurRefused`). |
 | 2.4.11 Focus Not Obscured (Minimum) | AA | Keyboard | E19 | Pass | No focused element is hidden by the sticky top bar or the maintenance banner, at the desktop size and at 320x256. |
 | 2.5.1 Pointer Gestures | A | CR | E11 | Pass | Same. |
 | 2.5.2 Pointer Cancellation | A | CR | E11 | Pass | Same. |
 | 2.5.3 Label in Name | A | Axe; CI; CR | E19, E4, E11 | Pass | Found and fixed here: the disabled Verdict counters of the count preview (shown with the Quota choice) were named by an `aria-label` that left out their visible short label; they are now named from their content like the summary counters. |
 | 2.5.4 Motion Actuation | A | CR | E11 | N/A | No motion actuation. |
 | 2.5.7 Dragging Movements | AA | CR | E11 | Pass | Same. |
-| 2.5.8 Target Size (Minimum) | AA | Keyboard | E19 | Pass | Found and fixed here: the invoice format buttons sat edge to edge; they now have a gap. 0 spacing failures on the 14 hosted-only states; the targets under 24 px (footer links, Sign in, Load invoices, the invoice buttons, the plans link; 20 to 22 px tall) all have the spacing the exception requires. |
+| 2.5.8 Target Size (Minimum) | AA | Keyboard | E19 | Pass | Found and fixed here: the invoice format buttons sat edge to edge; they now have a gap. 0 spacing failures on the 14 hosted-only states; the targets under 24 px (footer links, Sign in, How the check works, Load invoices, the invoice buttons, the plans link; 20 to 23 px tall) all have the spacing the exception requires. |
 | 3.1.1 Language of Page | A | CI; CR | E4, E11 | Pass | Same. |
 | 3.1.2 Language of Parts | AA | Axe; CR | E11, E16 | Pass | Same components and the same limits as the standalone app; the hosted-only screens hold no Reference text. |
 | 3.2.1 On Focus | A | CR | E11 | Pass | Same. |
