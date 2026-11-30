@@ -22,6 +22,14 @@ const settings = (maxWaitMs: number): SearchSettings => ({
     crossref: { ...defaultSearchSettings.sources.crossref, maxWaitMs },
   },
 });
+/** The permit of a wait that must be granted. */
+const granted = async (
+  wait: Promise<{ permit: SourcePermit | null }>,
+): Promise<SourcePermit> => {
+  const { permit } = await wait;
+  expect(permit).not.toBeNull();
+  return permit!;
+};
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const waiters = async () =>
   Number(
@@ -80,13 +88,32 @@ it("grants a freed permit to the earliest waiter, never to a later one", async (
   expect(await waiters()).toBe(0);
 });
 
-it("leaves the queue when the wait budget runs out", async () => {
+it("leaves the queue when the wait budget runs out, and says so", async () => {
   const budget = sourceBudget(db, undefined, undefined, settings(300));
   const deadline = Date.now() + 30_000;
-  const holder = await budget.acquire("crossref", "title", deadline);
-  expect(await budget.acquire("crossref", "title", deadline)).toBeNull();
+  const holder = await granted(budget.acquire("crossref", "title", deadline));
+  // #356: the source's own wait budget ended the wait (rate-budget).
+  expect(await budget.acquire("crossref", "title", deadline)).toEqual({
+    permit: null,
+    ended: "wait-budget",
+  });
   expect(await waiters()).toBe(1);
-  await holder!.release();
+  await holder.release();
+  expect(await waiters()).toBe(0);
+});
+
+it("names the Reference deadline when it ends the wait before the wait budget", async () => {
+  const budget = sourceBudget(db, undefined, undefined, settings(10_000));
+  const holder = await granted(
+    budget.acquire("crossref", "title", Date.now() + 30_000),
+  );
+  // #356: the deadline arrives long before maxWaitMs; it is not rate-budget.
+  expect(await budget.acquire("crossref", "title", Date.now() + 300)).toEqual({
+    permit: null,
+    ended: "deadline",
+  });
+  expect(await waiters()).toBe(1);
+  await holder.release();
   expect(await waiters()).toBe(0);
 });
 
