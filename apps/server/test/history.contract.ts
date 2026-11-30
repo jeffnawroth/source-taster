@@ -920,6 +920,7 @@ test("an unguarded end of a Check that evicts one History entry and locks anothe
     ],
   });
   expect(ending.status).toBe(201);
+  const a = (await checkData(ending)).id;
   // The signed fence ends the paid Plan without running the History rules.
   // So when A ends, it stores a Free entry: it evicts B, the oldest Free entry
   // among the last six, and must change X's flag, because five newer entries
@@ -951,7 +952,8 @@ test("an unguarded end of a Check that evicts one History entry and locks anothe
     ended = api.advance(2 * 60_000);
     await expect.poll(() => blockedBy([holder])).toHaveLength(1);
     const [end] = await blockedBy([holder]);
-    // Disable takes X, then queues behind A's end for B.
+    // Disable queues behind A's end: for the History consent once the end
+    // reads it under a lock (#353), and before that for B after it took X.
     disabled = request("history", "PUT", { enabled: false });
     let settled = false;
     void disabled.finally(() => {
@@ -974,8 +976,113 @@ test("an unguarded end of a Check that evicts one History entry and locks anothe
   // A lost deadlock fails either the maintenance or History disable.
   await expect(ended).resolves.toBeUndefined();
   expect((await disabled).status).toBe(200);
+  // A's end stored A before disable committed, so disable removes A too
+  // (#353).
+  for (const id of [...stored, a])
+    expect((await request(`checks/${id}`)).status).toBe(410);
+  expect(await history()).toEqual({ enabled: false, entries: [] });
+});
+
+test("a Check that ends while History disable runs does not become a History entry", async () => {
+  // As above, only the unguarded lifecycle maintenance ends the Check.
+  const { api, request, history } = await historyApi({ worker: false });
+  await request("history", "PUT", { enabled: true });
+  const store = async () => {
+    const created = await request("checks", "POST", {
+      references: [
+        {
+          originalText: "History original",
+          fields: { DOI: "10.1038/nphys1170" },
+        },
+      ],
+    });
+    expect(created.status).toBe(201);
+    const id = (await checkData(created)).id;
+    await api.advance(2 * 60_000);
+    expect((await checkData(await request(`checks/${id}`))).state).toBe(
+      "ended",
+    );
+    return id;
+  };
+  // Fewer than five Free entries, so storing A changes no other entry.
+  const stored = [await store(), await store()];
+  const ending = await request("checks", "POST", {
+    references: [
+      {
+        originalText: "History original",
+        fields: { DOI: "10.1038/nphys1170" },
+      },
+    ],
+  });
+  expect(ending.status).toBe(201);
+  const a = (await checkData(ending)).id;
+  const first = await api.database();
+  const second = await api.database();
+  let ended: Promise<void>, disabled: Promise<Response>;
+  try {
+    const pid = async (connection: typeof first) =>
+      (
+        await connection.query<{ pid: number }>(
+          "SELECT pg_backend_pid() AS pid",
+        )
+      ).rows[0]!.pid;
+    const blockedBy = async (pids: number[]) =>
+      (
+        await first.query<{ pid: number }>(
+          // pg_stat_activity is a per-transaction snapshot; pg_locks is live.
+          `SELECT DISTINCT pid FROM pg_locks
+           WHERE NOT granted AND pg_blocking_pids(pid) && $1::int[]`,
+          [pids],
+        )
+      ).rows.map((row) => row.pid);
+    const holdA = await pid(first);
+    const holdX = await pid(second);
+    // A worker holds A, so the maintenance's end of A waits before it runs.
+    await first.query("BEGIN");
+    await first.query(
+      "SELECT id FROM verification.checks WHERE id=$1::uuid FOR UPDATE",
+      [a],
+    );
+    ended = api.advance(2 * 60_000);
+    let maintained = false;
+    void ended.finally(() => {
+      maintained = true;
+    });
+    await expect.poll(() => blockedBy([holdA])).toHaveLength(1);
+    const [end] = await blockedBy([holdA]);
+    // Another worker holds the entry disable locks first, so disable waits
+    // there after it wrote the consent.
+    await second.query("BEGIN");
+    await second.query(
+      "SELECT id FROM verification.checks WHERE id=$1::uuid FOR UPDATE",
+      [[...stored].sort()[0]],
+    );
+    disabled = request("history", "PUT", { enabled: false });
+    // Disable reaches its row locks only after the authority round trip.
+    await expect
+      .poll(() => blockedBy([holdX]), { timeout: 10_000 })
+      .toHaveLength(1);
+    const [disable] = await blockedBy([holdX]);
+    // A's end now runs while disable's consent write is uncommitted.
+    await first.query("COMMIT");
+    await expect
+      .poll(
+        async () => maintained || (await blockedBy([disable!])).includes(end!),
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+    await second.query("COMMIT");
+  } finally {
+    await first.end();
+    await second.end();
+  }
+  await expect(ended).resolves.toBeUndefined();
+  expect((await disabled).status).toBe(200);
   for (const id of stored)
     expect((await request(`checks/${id}`)).status).toBe(410);
+  // A was never stored, so it keeps the retention of any ended Check, but it
+  // is no History entry.
+  expect(await history()).toEqual({ enabled: false, entries: [] });
 });
 
 test("a signed downgrade during report authorization refuses creation for locked History", async () => {

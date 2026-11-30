@@ -426,6 +426,11 @@ export function createCheckStore(
       current.apiVersion === 2 &&
       !current.guestContextId
     ) {
+      // Decide on storage under a share lock on the consent, so History
+      // disable never misses A (#353, see the lock order in historyRules).
+      const raw = rawTransactions.get(tx) ?? tx;
+      await raw.$queryRaw`SELECT owner_id FROM verification.history_consents
+        WHERE owner_id=${current.ownerId} FOR SHARE`;
       const policy = await historyPolicy(tx, current.ownerId, now);
       if (policy.enabled) {
         const days = policy.paid
@@ -444,7 +449,6 @@ export function createCheckStore(
             contentExpiresAt: new Date(now + days * 86_400_000),
           },
         });
-        const raw = rawTransactions.get(tx) ?? tx;
         await raw.$executeRaw`INSERT INTO verification.history_keys(check_id,key) VALUES (${checkId}::uuid,${randomBytes(32)}) ON CONFLICT DO NOTHING`;
         await rewrap(
           tx,
@@ -812,6 +816,27 @@ export function createCheckStore(
       // concurrent end() evicted it, the next-oldest entry is locked below
       // instead of evicted, and the next storage evicts it.
       //
+      // The Owner's History consent row is part of this order (#353). Its
+      // writers (History disable and enable, syncHistory, Owner deletion)
+      // take it before any Check lock. end() takes it in share mode before
+      // it decides to store A, while it holds only A, and reads consent after
+      // that lock. So disable's consent write and A's storage serialise:
+      // - If end() locks first, disable waits for A's storage to commit. Its
+      //   list of entries, read after its consent write, then contains A, and
+      //   it purges A like any entry.
+      // - If disable writes first, end() waits for disable to commit, reads
+      //   that History is disabled and does not store A.
+      // No cycle can close through the consent row: a consent writer holds
+      // no Check lock while it waits for the row, and once it holds the row
+      // it waits only for stored entries, never for the unstored A. end()
+      // waits for the row only while it holds A, and share locks never wait
+      // for each other. Only end()'s storage takes this lock. A content gate
+      // must not: it holds a stored entry, which disable may wait for while
+      // it holds the row. This relies on two things: disable reads its list
+      // after its consent write, and these transactions run READ COMMITTED
+      // (the Postgres default), so that read sees A. A snapshot taken earlier
+      // would miss A.
+      //
       // A flag that SKIP LOCKED passes over is deferred: it keeps its earlier
       // value until a later run of these rules can take its row, such as the
       // next History read or a syncHistory that applies a Quota reply.
@@ -879,10 +904,11 @@ export function createCheckStore(
         update: { enabled },
       });
       if (!enabled) {
-        // Lock each Check row before touching its children, in ascending id
-        // order (see the lock order in historyRules): workers lock the Check
-        // first, so the reverse order deadlocks and leaves the History behind
-        // (#332).
+        // Read the entries only after the consent write above, which waits
+        // for every end() that is storing an entry (#353). Lock each Check
+        // row before touching its children, in ascending id order (see the
+        // lock order in historyRules): workers lock the Check first, so the
+        // reverse order deadlocks and leaves the History behind (#332).
         const entries = await tx.check.findMany({
           where: {
             ownerId: principal.ownerId,
