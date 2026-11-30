@@ -9,7 +9,7 @@ import {
   type SearchSettings,
   type SourceName,
 } from "@source-taster/core";
-import { permitGrantable } from "../../src/sources/budget.ts";
+import { permitGrantable, permitWaitEnded } from "../../src/sources/budget.ts";
 import type { SourceBudget } from "../../src/sources/doi.ts";
 
 export interface PermitModelStats {
@@ -126,35 +126,40 @@ export function permitModel(
                 Math.min(referenceDeadlineMs, Math.max(0, deadline - now)),
             });
             return {
-              release: () => {
-                leave(source, seq);
-                reservations.delete(id);
-                return Promise.resolve();
-              },
-              dispatch: async (send) => {
-                // The budget prepares a dispatch in a database transaction,
-                // so a refused dispatch always costs time; without it a
-                // reacquire near the deadline would never let the clock move.
-                await sleep(1);
-                const now = clock.now();
-                const reservation = reservations.get(id);
-                const remaining = Math.min(
-                  deadline - now,
-                  (reservation?.expiresAt ?? 0) - now - 100,
-                );
-                if (
-                  remaining <= 0 ||
-                  (nextAt.get(key) ?? 0) > now ||
-                  (nextAt.get(source) ?? 0) > now
-                )
-                  return null;
-                const timeoutMs = Math.min(limits.requestTimeoutMs, remaining);
-                reservation!.expiresAt = now + timeoutMs + 100;
-                nextAt.set(key, now + interval + permitDispatchMarginMs);
-                leave(source, seq);
-                return {
-                  pending: send(Math.min(timeoutMs, deadline - now)),
-                };
+              permit: {
+                release: () => {
+                  leave(source, seq);
+                  reservations.delete(id);
+                  return Promise.resolve();
+                },
+                dispatch: async (send) => {
+                  // The budget prepares a dispatch in a database transaction,
+                  // so a refused dispatch always costs time; without it a
+                  // reacquire near the deadline would never let the clock move.
+                  await sleep(1);
+                  const now = clock.now();
+                  const reservation = reservations.get(id);
+                  const remaining = Math.min(
+                    deadline - now,
+                    (reservation?.expiresAt ?? 0) - now - 100,
+                  );
+                  if (
+                    remaining <= 0 ||
+                    (nextAt.get(key) ?? 0) > now ||
+                    (nextAt.get(source) ?? 0) > now
+                  )
+                    return null;
+                  const timeoutMs = Math.min(
+                    limits.requestTimeoutMs,
+                    remaining,
+                  );
+                  reservation!.expiresAt = now + timeoutMs + 100;
+                  nextAt.set(key, now + interval + permitDispatchMarginMs);
+                  leave(source, seq);
+                  return {
+                    pending: send(Math.min(timeoutMs, deadline - now)),
+                  };
+                },
               },
             };
           }
@@ -163,10 +168,13 @@ export function permitModel(
             handover,
           );
         }
-        const ended =
-          waitUntil < deadline ? stats.waitBudgetSpent : stats.deadlineReached;
-        ended[source] = (ended[source] ?? 0) + 1;
-        return null;
+        const ended = permitWaitEnded(waitUntil, deadline);
+        const counted =
+          ended === "wait-budget"
+            ? stats.waitBudgetSpent
+            : stats.deadlineReached;
+        counted[source] = (counted[source] ?? 0) + 1;
+        return { permit: null, ended };
       } finally {
         if (!granted) leave(source, seq);
       }

@@ -829,6 +829,8 @@ it("versions the Operator's search operating settings with the Search strategy",
     return (await run({ ...stateOfOa, PMCID: "PMC5815332" })).outcome;
   };
   const initial = await identify();
+  // #356 changed which reason a deadline-cut permit wait reports.
+  expect(initial.searchStrategyVersion).toMatch(/\/lifecycle-4$/u);
   // Initial operating values, recorded with every article result. The
   // scheduling mode is recorded but is not a setting: there is only one.
   expect(initial.searchConfiguration).toMatchObject({
@@ -856,7 +858,8 @@ it("versions the Operator's search operating settings with the Search strategy",
       "process-local;semanticscholar-window-then-permit;arxiv-until-permit-latest-deadline-carrier;arxiv-record-form-only;entry-demultiplexed-2",
     maxActiveReferencesPerCheck: 3,
     scheduling: "owner-then-check-round-robin-3",
-    sourceReservation: "fifo-deadline-then-request-2",
+    // #356: a permit wait cut by the Reference deadline reports deadline.
+    sourceReservation: "fifo-deadline-then-request-3",
   });
   expect(Object.keys(initial.searchConfiguration)).not.toContain(
     "settings.requestTimeoutMs",
