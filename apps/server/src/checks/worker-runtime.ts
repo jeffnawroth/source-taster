@@ -243,7 +243,7 @@ export async function startWorkerRuntime(
               ? {
                   ...outcome,
                   measuredConfigurationId: attempt.measuredConfiguration?.id,
-                  searchStrategyVersion: `${outcome.searchStrategyVersion}/lifecycle-2${options.authority ? "/guest-authority-1" : ""}`,
+                  searchStrategyVersion: `${outcome.searchStrategyVersion}/lifecycle-3${options.authority ? "/guest-authority-1" : ""}`,
                   searchConfiguration: {
                     ...outcome.searchConfiguration,
                     ...(options.authority
@@ -257,7 +257,8 @@ export async function startWorkerRuntime(
                     // The one scheduling mode: Owners alternate first, then
                     // their Checks (store dispatch order, #78).
                     scheduling: "owner-then-check-round-robin-3",
-                    sourceReservation: "deadline-then-request-1",
+                    // ADR-0029: first-come first-served permit grants.
+                    sourceReservation: "fifo-deadline-then-request-2",
                     sourceDispatchMarginMs: 100,
                     workerClaimMs: settings.claimMs,
                     clientLeaseMs: settings.clientLeaseMs,

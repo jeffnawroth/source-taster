@@ -35,8 +35,8 @@ export type Category = "findable" | "not-findable" | "degraded";
  * How a Reference's duration is counted for FA-UEB-40/41.
  * - `check-start`: the literal requirement reading and the only basis that can
  *   qualify. The clock starts when the Check starts and includes every wait,
- *   among them the Check's own per-Check pacing (ADR-0007: ten active
- *   References per Check). With 100-Reference lists the mean sits near 5.5 x
+ *   among them the Check's own per-Check pacing (ADR-0029: three active
+ *   References per Check). With 100-Reference lists the mean sits near 17 x
  *   the per-Reference duration, a tension the handoff raises as a spec question.
  * - `slot-eligible`: a diagnostic reading from the moment the Reference could
  *   first run (Check start for the first `activeReferencesPerCheck` runs, the

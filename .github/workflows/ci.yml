@@ -121,6 +121,8 @@ jobs:
           echo "SOURCE_TASTER_DOCUMENT_IMAGE=$(cat .tmp/document-image-id)" >> "$GITHUB_ENV"
       - name: Web bundle third-party notices (module graph equals noticed set)
         run: pnpm --filter @source-taster/web exec node --test test/third-party-notices.test.ts
+      - name: Website footer with a configured cancellation service (rendered, no second build)
+        run: pnpm --filter @source-taster/website test
       - name: Operations CLI, encryption, restore and content-free HTTP regression
         env:
           DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5433/postgres
