@@ -1849,7 +1849,9 @@ body {
   outline: none;
 }
 /* Programmatic focus target, not a control: D shows no ring (.dtitle). */
-.check-workspace .detail-title:focus-visible {
+.check-workspace .detail-title:focus-visible,
+.quota-choice:focus-visible,
+.check-workspace .quota-choice:focus-visible {
   outline: none;
 }
 .detail-authors {

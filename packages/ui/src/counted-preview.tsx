@@ -7,7 +7,7 @@ import type { ImportResult } from "@source-taster/contract-verification/import";
 import { FileText, List, PanelRight, RotateCcw } from "lucide-react";
 import { m } from "@source-taster/i18n";
 import { GlassSurface, Modal, AlertDialog } from "./primitives/index.ts";
-import { MoreActions } from "./check-summary.tsx";
+import { CounterName, MoreActions } from "./check-summary.tsx";
 import { IconButton } from "./primitives/index.ts";
 import { Filter } from "./workspace-icons.tsx";
 import {
@@ -132,12 +132,11 @@ export function CountedPreview({
                           isDisabled
                           className="summary-counter"
                           data-verdict={verdict}
-                          aria-label={`${m[verdictLabels[verdict]]()}: 0`}
                         >
                           <VerdictGlyph verdict={verdict} />
-                          <span className="summary-count" aria-hidden="true">
-                            0
-                          </span>
+                          {/* 2.5.3: named from its content, like the summary counters. */}
+                          <CounterName verdict={verdict} />
+                          <span className="summary-count">0</span>
                           <span className="summary-label" aria-hidden="true">
                             {m[shortVerdictLabels[verdict]]()}
                           </span>

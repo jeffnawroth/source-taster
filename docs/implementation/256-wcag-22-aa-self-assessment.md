@@ -22,10 +22,10 @@ Requirement names are quoted from the W3C Recommendation, which is distributed u
 
 | Result | Web app, standalone | Web app, hosted | Extension side panel | Website | PDF report | Email | Private service pages |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Pass | 36 | 32 | 37 | 38 | 7 | 27 | 11 |
-| Pass; AT confirmation deferred to #217 | 8 | 4 | 7 | 2 | 0 | 0 | 2 |
+| Pass | 36 | 40 | 37 | 38 | 7 | 27 | 11 |
+| Pass; AT confirmation deferred to #217 | 8 | 7 | 7 | 2 | 0 | 0 | 2 |
 | Pass; AT confirmation deferred to #105 | 0 | 0 | 0 | 0 | 11 | 0 | 0 |
-| Pass, evidence pending | 0 | 11 | 0 | 0 | 1 | 1 | 34 |
+| Pass, evidence pending | 0 | 0 | 0 | 0 | 1 | 1 | 34 |
 | Fail | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | N/A | 11 | 8 | 11 | 15 | 35 | 27 | 8 |
 | Deferred to #105 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
@@ -50,7 +50,11 @@ Every `Fail` row has a fix or an issue. Rows marked `Pass, evidence pending` nam
 | --- | --- | --- | --- |
 | 2.5.3 | Web app, hosted web app, side panel | Fail, fixed in this change | The palette Close button showed `esc` and was named `Close`; it is now named `Close with Esc` (`packages/ui/src/checking-top-bar.tsx`, `shell_close_shortcut` in both catalogues). Palette stages of the design-fidelity gate do not flip (E14). |
 | 3.1.2 | Web app, hosted web app, side panel | Fail, fixed in this change (#316) | Reference text, and Candidate text from Crossref and OpenAlex, carries a `lang` attribute where the language is known or the script is unambiguous (`packages/ui/src/text-language.ts`, `reference-text.tsx`); limits in the row and in Notes on the method. Tests: E16. |
-| Hosted-only screens | Hosted web app | Pass, evidence pending | #317 |
+| Hosted-only screens | Hosted web app | Browser pass run (#317) | E19 covers sign-in with a one-time code, the account dialog, invoices, the DPA, History with its delete, restart and revoke confirmations, the Quota choice and the maintenance banner. The eleven rows that were pending are decided; three defects were fixed in this change (next rows). |
+| 2.4.3 | Hosted web app | Fail, fixed in this change (#317) | The Quota choice opened without taking focus, and Cancel dropped focus. It now takes focus when it opens (`packages/ui/src/quota-panel.tsx`); Cancel returns focus to the Reference field (`check-workspace.tsx`) or to the History Restart button that led to it (`history.tsx`). E19 `quotaChoice`, `historyQuotaChoice`. |
+| 2.5.8 | Hosted web app | Fail, fixed in this change (#317) | The PDF and XML invoice buttons sat edge to edge, below 24 px with no spacing; they now have a gap (`packages/ui/src/invoices.tsx`). E19 `keyboard`, `account-invoices`. |
+| 2.5.3 | Hosted web app; web app and side panel while a Check is being created | Fail, fixed in this change (#317) | The disabled Verdict counters of the count preview were named by an `aria-label` ('Correct: 0') that left out the visible short label. They are now named from their content, like the summary counters (`packages/ui/src/counted-preview.tsx`). Axe reported `label-content-name-mismatch` in the local Quota e2e suite (`apps/web/e2e-quota/quota.spec.ts`, not part of CI) before the fix; that suite and E19 are clean after it. The `counted` design-fidelity stages of the web app and the side panel do not flip (pull request body). |
+| 2.2.1 | Hosted web app | Pass; one usability defect filed | After an expired DPA confirmation code, starting a new review clears the contracting party the user typed: #343 (ready for an agent). It does not fail 2.2.1; see Notes on the method. |
 | Service pages and email | Private service pages, email | Pass, evidence pending | jeffnawroth/source-taster-service#62 (private) |
 | Accessibility statement | Website | Process gap, closed in this change | The statement in `apps/website/src/content.ts` (EN and DE) reports this assessment: date, method, what was not run, the open items with their issues, and no conformance claim (#318). |
 | Axe tag set | Web app suites | Process gap, closed in this change | The web `e2e` specs share one constant, `wcagTags` in `apps/web/e2e/support/axe.ts`, with all six WCAG 2.x tags (#319); E17. |
@@ -80,12 +84,13 @@ Every `Fail` row has a fix or an issue. Rows marked `Pass, evidence pending` nam
 | E15 | Safari through `safaridriver`: run once, non-interactively, under the port lock; the session was refused (`Allow remote automation` is off in Safari 27.2) and enabling it needs an interactive step, so nothing was run | `.tmp` only, not committed |
 | E16 | Language of parts: the unit tests `packages/ui/test/text-language.test.mjs` (script findings, a record's language, and the Cyrillic Reference) and the browser spec `apps/web/e2e/language.spec.ts` (English and German; a Cyrillic Reference with a Crossref record in Russian asserts `lang` on the detail, the original input, the card and the comparison; a Latin Reference stays unmarked; axe with the shared tag set) | this change |
 | E17 | Web `e2e` axe tag set: every web spec scans with `wcagTags` from `apps/web/e2e/support/axe.ts` | this change |
+| E19 | Hosted web app browser pass against the local hosted composition (`apps/server/scripts/e2e-serve-hosted.ts`: real API, worker and private service, fake mail and payments). 14 hosted-only states x English and German x light and dark x desktop and 320x256 (112 cells): all five axe tags, overflow, text-spacing override, 200 % text at the desktop size, structure. Keyboard pass of the 14 states at both sizes (focus indicator, obscuring, target size and spacing). Nine dialogs (focus moves in, Tab stays inside, Escape, focus return). The Quota choice in the check and in History. The one-time-code resend. Two sessions, a Guest and an Account, left idle for more than five minutes and then used in place | `docs/evidence/256-wcag/web-hosted-browser-passes.json`, script `apps/web/scripts/wcag-hosted.ts` (`wcag-assessment.ts --hosted`) |
 | E18 | Open command palette with the disabled Check command, English and German: the command's name is its label and its visible reason, it has no description, and axe with the shared tag set reports no violation. Web app at 360x740 (`apps/web/e2e/checking-shell.spec.ts`, the launcher test) and the native side panel (`apps/extension/e2e/panel.spec.ts`, `wcagTags` of `e2e/support/chromium.ts`). On the markup before #329 both specs fail with `label-content-name-mismatch` | #329 |
 
 ## Surfaces
 
 - **Web app, standalone (WS)**: `apps/web` and `packages/ui`, guest use of the program served by `apps/server`. No sign-in.
-- **Web app, hosted (WH)**: the same app with the hosted-only screens: sign-in with a one-time code, history, quota, invoices, the processing agreement (DPA), rights, and the maintenance banner. The browser passes ran against the standalone stack, so the rows for hosted-only screens rest on CI axe and code review.
+- **Web app, hosted (WH)**: the same app with the hosted-only screens: sign-in with a one-time code, history, quota, invoices, the processing agreement (DPA), rights, and the maintenance banner. The standalone passes (E1 to E3) do not reach these screens; their browser pass is E19, run against the local hosted composition. Rights requests and account management are private service pages (SVC); in the web app the rights a user exercises are History delete, restart and revoke, which E19 covers.
 - **Extension side panel (EX)**: `apps/extension`, `panel.html`. It mounts the same `packages/ui` components, so the web passes cover its markup and the extension suites (E5) cover its states.
 - **Website (SITE)**: `apps/website`, the static Astro site with the documentation, FAQ, legal pages and the accessibility statement.
 - **PDF report (PDF)**: the tagged report from `apps/server/src/reports`. Success criteria are read through W3C's note on applying WCAG 2 to non-web information and communications technology (WCAG2ICT): criteria that depend on Web pages, repeated blocks or a user agent are N/A.
@@ -100,6 +105,8 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 - The command palette is scanned separately. Axe reports `scrollable-region-focusable` on its list at 320x256: the list is operated by arrow keys from the search field and the keyboard-scroll probe reaches the last item in view, so the finding is recorded as a false positive. Axe also reported `label-content-name-mismatch` for the disabled "check" command, because its reason text was exposed as the description, not as part of the name. #329 fixed it: a command is named from its visible content, label and reason (E18). The palette result recorded in E1 (`paletteAxe`) predates that fix.
 - Until #319 the web `e2e` specs used four axe tags and left out `wcag21a`; the extension and website suites used all five. The scans in E1 use all five and found one genuine failure of 2.5.3 that the web suites could not (see Findings). Every web spec now takes its tags from one constant (E17); the extension side-panel suite and the website suite keep their own lists, which already include `wcag21a`.
 - Language of parts (3.1.2) is marked where the product knows the language. A Data source's stated language (Crossref and OpenAlex `language`) marks that Candidate's own text when the text is written in the script the language uses; the script of the text decides otherwise. A script names a language only where it is unambiguous (Greek, Hebrew, Thai, Korean, Japanese by kana); Cyrillic, Arabic and Han text gets `und-<Script>` (BCP 47 'undetermined'), which tells assistive technology it is not the interface language without guessing which one. Latin-script text of unknown language stays unmarked: nothing reliable identifies it, and a wrong `lang` is worse than none. Editable fields keep the interface language because `lang` on a field also sets its spell-checking language, and a title that is part of an `aria-label` cannot carry its own language. This is a deliberate limit, not an open defect; it would need a language detector or a language the user supplies, neither of which exists in the product.
+- The hosted pass (E19) fakes two answers in the browser because the local composition has no source for them: the maintenance notice (every cell carries an announced window, so the banner is in every cell) and the invoice list (two archived invoices). The Quota choice in History is reached by lowering the `remaining` balance in one `/v2/quota` read to one check; the API stays the authority for what is billed. A focus stop that refuses to blur (the keyboard probe's `blurRefused`) is recorded, not skipped.
+- 2.2.1 Timing Adjustable on the hosted web app, decided in #317, limit by limit. (1) Guest and Account API tokens live 5 minutes, in memory (ADR-0015). They are not a limit on the user: a token is reused while more than 30 seconds remain and minted again otherwise (`packages/ui/src/guest-identity.ts`), without a prompt. E19 left a Guest and an Account idle for more than five minutes; the next action re-minted a token and completed, with no sign-in prompt and no expiry message. (2) Sessions end after 30 days, or after 7 days without activity (ADR-0013). That is longer than 20 hours, the 20-hour exception. When one does end, the web app says so (`auth_expired`). (3) The sign-in code and the DPA confirmation code are valid for 5 minutes. A one-time code that could be extended would no longer be a short-lived proof; that is the essential exception. In both cases a new code can be requested. Sign-in keeps the address, and the resend button becomes available after about a minute (E19 `oneTimeCode`). The DPA view clears the contracting party the user typed when a new review starts after an expired code. That is avoidable friction, not a 2.2.1 failure, and is tracked in #343. No warning UI is needed for 2.2.1.
 - Smooth scrolling made immediate rectangle measurements unreliable; the keyboard pass waits for scrolling to settle after each Tab.
 
 ## Success criteria
@@ -144,7 +151,7 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 | 2.4.11 Focus Not Obscured (Minimum) | AA | Keyboard | E2 | Pass | No focused element is hidden by the sticky top bar in any of four states. |
 | 2.5.1 Pointer Gestures | A | CR | E11 | Pass | Only simple presses; the file drop zone has a button alternative. |
 | 2.5.2 Pointer Cancellation | A | CR | E11 | Pass | Controls act on release (React Aria press semantics); the intake field holds its change until a press ends (#227). |
-| 2.5.3 Label in Name | A | Axe; CR | E1, E11, E18 | Pass | Found and fixed here: the palette Close button showed 'esc' but was named 'Close'; it is now named 'Close with Esc'. A disabled palette command showed its reason but was named by its label alone; since #329 its name is the label and the reason (E18). |
+| 2.5.3 Label in Name | A | Axe; CR | E1, E11, E18 | Pass | Found and fixed here: the palette Close button showed 'esc' but was named 'Close'; it is now named 'Close with Esc'. A disabled palette command showed its reason but was named by its label alone; since #329 its name is the label and the reason (E18). The count preview's disabled counters, shown while a Check is being created, were named without their visible short label; fixed in #317 (Findings). |
 | 2.5.4 Motion Actuation | A | CR | E11 | N/A | No function is triggered by device motion. |
 | 2.5.7 Dragging Movements | AA | CR | E11 | Pass | The one drag interaction is the file drop zone; the file chooser button does the same. |
 | 2.5.8 Target Size (Minimum) | AA | Keyboard | E2 | Pass | 0 spacing failures in four states; footer links are 20 px tall and spaced, and so meet the spacing exception. |
@@ -175,39 +182,39 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 | 1.2.4 Captions (Live) | AA | CR | E11 | N/A | No audio or video in the hosted-only screens. |
 | 1.2.5 Audio Description (Prerecorded) | AA | CR | E11 | N/A | No audio or video in the hosted-only screens. |
 | 1.3.1 Info and Relationships | A | CI; CR | E4, E11 | Pass; AT confirmation deferred to #217 | Same components; CI axe on the hosted specs is clean; form labels and error text are tied to their fields. |
-| 1.3.2 Meaningful Sequence | A | CR | E11 | Pass, evidence pending | Reviewed in code only for the hosted-only screens; browser pass tracked in #317. |
+| 1.3.2 Meaningful Sequence | A | Keyboard; CR | E19, E11 | Pass; AT confirmation deferred to #217 | Tab order equals visual order on all 14 hosted-only states (sign-in with its code step, account, invoices, DPA, History with its confirmations, Quota choice, maintenance banner); DOM order is the reading order. |
 | 1.3.3 Sensory Characteristics | A | CR | E11 | Pass | Same copy catalogue; no shape-, colour- or position-only instruction. |
 | 1.3.4 Orientation | AA | CR | E11 | Pass | No orientation-restricting CSS or script. |
 | 1.3.5 Identify Input Purpose | AA | CR | E11 | Pass | Sign-in sets `autocomplete="email"` and `one-time-code`. |
 | 1.4.1 Use of Color | A | CR; CI | E4, E11 | Pass | Same components and tokens. |
 | 1.4.2 Audio Control | A | CR | E11 | N/A | No audio or video in the hosted-only screens. |
 | 1.4.3 Contrast (Minimum) | AA | CI; Computed | E4, E8 | Pass | Same tokens; CI axe includes `color-contrast`. |
-| 1.4.4 Resize Text | AA | CR | E11 | Pass, evidence pending | Hosted-only screens not run at zoom; tracked in #317. |
+| 1.4.4 Resize Text | AA | Probe; CR | E19 | Pass | The 320x256 cells are a 400 % equivalent and the desktop cells also run at 200 % text size: no horizontal overflow, dialog content stays reachable; text sizes are not locked. |
 | 1.4.5 Images of Text | AA | CR | E11 | Pass | No images of text. |
-| 1.4.10 Reflow | AA | CR | E11 | Pass, evidence pending | Hosted-only screens not run at 320 px; tracked in #317. |
+| 1.4.10 Reflow | AA | Probe | E19 | Pass | 320x256 in 56 hosted cells: no horizontal overflow and no axe violation; every dialog's content stays reachable by scrolling. |
 | 1.4.11 Non-text Contrast | AA | Computed; CI | E8, E4 | Pass | Same tokens. |
-| 1.4.12 Text Spacing | AA | CR | E11 | Pass, evidence pending | Hosted-only screens not run with the override; tracked in #317. |
+| 1.4.12 Text Spacing | AA | Probe | E19 | Pass | Text-spacing override in all 112 hosted cells: 0 clipped or overlapping elements. |
 | 1.4.13 Content on Hover or Focus | AA | CR | E11 | Pass | Same tooltip primitive. |
-| 2.1.1 Keyboard | A | CR | E11 | Pass, evidence pending | Hosted-only screens reviewed in code; browser pass tracked in #317. |
-| 2.1.2 No Keyboard Trap | A | CR | E11 | Pass, evidence pending | Same dialogs; hosted-only dialogs not run; #317. |
+| 2.1.1 Keyboard | A | Keyboard; Probe | E19 | Pass; AT confirmation deferred to #217 | Tab traversal of the 14 hosted-only states reaches every control; sign-in, the code step, History, its confirmations and the Quota choice are opened and operated from the keyboard. |
+| 2.1.2 No Keyboard Trap | A | Keyboard; Probe | E19 | Pass | Nine hosted dialogs keep Tab inside, close on Escape and return focus to a control, never to the body; the Quota choice closes from its own button. |
 | 2.1.4 Character Key Shortcuts | A | CR | E11 | Pass | Same shortcut. |
-| 2.2.1 Timing Adjustable | A | CR | E11 | Pass, evidence pending | A guest token lasts 5 minutes and is renewed by activity; an idle session ends with an alert; the OTP resend countdown is shown. Review pending in #317. |
+| 2.2.1 Timing Adjustable | A | Probe; CR | E19, E11 | Pass | Decided in #317; the reasoning per limit is in Notes on the method. Guest and Account API tokens (5 minutes) renew without any prompt: after more than 5 idle minutes the next action re-mints a token and goes on (E19, `timing`). Sessions end after 30 days or 7 idle days (ADR-0013): the 20-hour exception. The sign-in code and the DPA confirmation code are valid for 5 minutes: the essential exception, and a new code can be requested. The DPA restart losing the typed party is a separate defect, #343. |
 | 2.2.2 Pause, Stop, Hide | A | CR | E11 | Pass | The maintenance banner polls once a minute and announces politely; no moving content. |
 | 2.3.1 Three Flashes or Below Threshold | A | CR | E11 | Pass | No flashing content. |
 | 2.4.1 Bypass Blocks | A | CR | E11 | Pass; AT confirmation deferred to #217 | Same shell. |
 | 2.4.2 Page Titled | A | CI; CR | E4, E11 | Pass | Same. |
-| 2.4.3 Focus Order | A | CR | E11 | Pass, evidence pending | Hosted-only screens reviewed in code; #317. |
+| 2.4.3 Focus Order | A | Keyboard; Probe | E19 | Pass; AT confirmation deferred to #217 | Found and fixed here: the Quota choice (a start beyond the balance) opened without moving focus, and Cancel left focus on the body. It now takes focus when it opens, and Cancel returns focus to the Reference field, or to the History Restart button that led to it. Hosted dialogs return focus to the control that opened them; sign-in and the account dialog are opened from the account menu, which closes, so their focus returns to the Account button that opened the menu. |
 | 2.4.4 Link Purpose (In Context) | A | CI; CR | E4, E11 | Pass | Same. |
 | 2.4.5 Multiple Ways | AA | CR | E11 | N/A | A single-view application. |
 | 2.4.6 Headings and Labels | AA | CI; CR | E4, E11 | Pass | Same. |
-| 2.4.7 Focus Visible | AA | CR | E11 | Pass, evidence pending | Shared focus style; hosted-only screens not run; #317. |
-| 2.4.11 Focus Not Obscured (Minimum) | AA | CR | E11 | Pass, evidence pending | Shared layout; hosted-only screens not run; #317. |
+| 2.4.7 Focus Visible | AA | Keyboard | E19 | Pass | Every focus stop on the 14 hosted-only states is `:focus-visible` at both sizes and draws an outline or ring, except the Reference field, which draws it on its wrapper as in the standalone pass (E1). At the desktop size each stop also changes pixels when focused; inside modal dialogs the focus scope takes focus straight back, so there the focused capture is kept as evidence (`blurRefused`). |
+| 2.4.11 Focus Not Obscured (Minimum) | AA | Keyboard | E19 | Pass | No focused element is hidden by the sticky top bar or the maintenance banner, at the desktop size and at 320x256. |
 | 2.5.1 Pointer Gestures | A | CR | E11 | Pass | Same. |
 | 2.5.2 Pointer Cancellation | A | CR | E11 | Pass | Same. |
-| 2.5.3 Label in Name | A | CI; CR | E4, E11 | Pass | Same components. |
+| 2.5.3 Label in Name | A | Axe; CI; CR | E19, E4, E11 | Pass | Found and fixed here: the disabled Verdict counters of the count preview (shown with the Quota choice) were named by an `aria-label` that left out their visible short label; they are now named from their content like the summary counters. |
 | 2.5.4 Motion Actuation | A | CR | E11 | N/A | No motion actuation. |
 | 2.5.7 Dragging Movements | AA | CR | E11 | Pass | Same. |
-| 2.5.8 Target Size (Minimum) | AA | CR | E11 | Pass, evidence pending | Shared control sizes; hosted-only screens not run; #317. |
+| 2.5.8 Target Size (Minimum) | AA | Keyboard | E19 | Pass | Found and fixed here: the invoice format buttons sat edge to edge; they now have a gap. 0 spacing failures on the 14 hosted-only states; the targets under 24 px (footer links, Sign in, How the check works, Load invoices, the invoice buttons, the plans link; 20 to 23 px tall) all have the spacing the exception requires. |
 | 3.1.1 Language of Page | A | CI; CR | E4, E11 | Pass | Same. |
 | 3.1.2 Language of Parts | AA | Axe; CR | E11, E16 | Pass | Same components and the same limits as the standalone app; the hosted-only screens hold no Reference text. |
 | 3.2.1 On Focus | A | CR | E11 | Pass | Same. |
@@ -264,7 +271,7 @@ Method codes in the rows: Axe (axe-core in a browser or in CI), Keyboard (script
 | 2.4.11 Focus Not Obscured (Minimum) | AA | CR | E11 | Pass | Shared layout. |
 | 2.5.1 Pointer Gestures | A | CR | E11 | Pass | Same. |
 | 2.5.2 Pointer Cancellation | A | CR | E11 | Pass | Same. |
-| 2.5.3 Label in Name | A | CI; CR | E5, E11, E18 | Pass | Same components; extension axe includes the `wcag21a` tag and scans the open palette with a disabled command (#329). |
+| 2.5.3 Label in Name | A | CI; CR | E5, E11, E18 | Pass | Same components; extension axe includes the `wcag21a` tag and scans the open palette with a disabled command (#329). The count preview's counters are fixed in #317 (Findings). |
 | 2.5.4 Motion Actuation | A | CR | E11 | N/A | No motion actuation. |
 | 2.5.7 Dragging Movements | AA | CR | E11 | Pass | Same. |
 | 2.5.8 Target Size (Minimum) | AA | CR | E11 | Pass | Shared control sizes. |
