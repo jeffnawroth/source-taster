@@ -30,6 +30,7 @@ import {
   FreshProofChallengeResponse,
   FreshProofConfirmRequest,
   FreshProofResponse,
+  ExtensionFreshProofResponse,
 } from "./index.ts";
 export class GuestTokenError extends Error {
   readonly status: number;
@@ -327,11 +328,13 @@ export function extensionSessionClient(options: {
             FreshProofChallengeRequest.parse(input),
           ),
         ).data,
+      /** Answers the replacement session credential (ASVS V7.2.4); the one
+       * sent here no longer works once this succeeds. */
       freshProofConfirm: async (
         credential: string,
         input: z.infer<typeof FreshProofConfirmRequest>,
       ) =>
-        FreshProofResponse.parse(
+        ExtensionFreshProofResponse.parse(
           await call(
             "/account/fresh-proof/confirm",
             "POST",

@@ -175,12 +175,41 @@ for (const language of ["en", "de"] as const)
           language === "en" ? "Change email address" : "E-Mail-Adresse ändern";
         const replacement =
           language === "en" ? "New email address" : "Neue E-Mail-Adresse";
+        const sessionCookie = async () =>
+          (await page.context().cookies(url)).find(
+            (cookie) => cookie.name === "__Host-st-session",
+          )!;
+        const signedIn = await sessionCookie();
         await page.getByRole("button", { name: change, exact: true }).click();
         await expect(page.getByLabel(t.code, { exact: true })).toBeVisible();
         await page.getByLabel(t.code, { exact: true }).fill(await code());
         await page
           .getByRole("button", { name: t.proofConfirm, exact: true })
           .click();
+        await expect(
+          page.getByLabel(replacement, { exact: true }),
+        ).toBeVisible();
+        // #358 ASVS V7.2.4: the proof replaced the session cookie, with
+        // sign-in's attributes, and the previous one stopped working at once.
+        const reauthenticated = await sessionCookie();
+        expect(reauthenticated.value).not.toBe(signedIn.value);
+        expect(reauthenticated).toMatchObject({
+          httpOnly: true,
+          secure: true,
+          sameSite: "Strict",
+          path: "/",
+        });
+        const sessionWith = async (value: string) =>
+          (
+            await fetch(`${both.serviceUrl}/v1/session`, {
+              headers: {
+                origin: url,
+                cookie: `__Host-st-session=${value}`,
+              },
+            })
+          ).status;
+        expect(await sessionWith(signedIn.value)).toBe(401);
+        expect(await sessionWith(reauthenticated.value)).toBe(200);
         await page
           .getByLabel(replacement, { exact: true })
           .fill(`changed-${language}@example.invalid`);

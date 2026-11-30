@@ -677,6 +677,58 @@ export declare const FreshProofResponse: z.ZodObject<{
     }, z.core.$strict>, z.ZodNull]>;
 }, z.core.$strip>;
 export type FreshProof = z.infer<typeof FreshProofResponse>["data"];
+/** ASVS V7.2.4: confirming fresh proof is a re-authentication, so the service
+ * replaces the session credential and the previous one stops working at once.
+ * The web transport receives the replacement as its `__Host-st-session` cookie;
+ * the extension receives it here and must swap its stored credential. The proof
+ * stays bound to the same session, now reachable only with this credential. */
+export declare const ExtensionFreshProofResponse: z.ZodObject<{
+    data: z.ZodObject<{
+        action: z.ZodEnum<{
+            "account-deletion": "account-deletion";
+            "email-change": "email-change";
+        }>;
+        expiresAt: z.ZodISODateTime;
+        expiresIn: z.ZodNumber;
+        sessionCredential: z.ZodString;
+    }, z.core.$strict>;
+    quota: z.ZodUnion<readonly [z.ZodObject<{
+        consumed: z.ZodNumber;
+        remaining: z.ZodNumber;
+        granted: z.ZodNumber;
+        reserved: z.ZodNumber;
+        warning: z.ZodEnum<{
+            eighty: "eighty";
+            exhausted: "exhausted";
+            none: "none";
+        }>;
+        grants: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<{
+                "check-pack": "check-pack";
+                credit: "credit";
+                free: "free";
+                guest: "guest";
+                pro: "pro";
+            }>;
+            granted: z.ZodNumber;
+            remaining: z.ZodNumber;
+            expiresAt: z.ZodISODateTime;
+        }, z.core.$strip>>;
+        features: z.ZodArray<z.ZodString>;
+        history: z.ZodOptional<z.ZodObject<{
+            extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+            authorityVersion: z.ZodNumber;
+            settingsVersion: z.ZodOptional<z.ZodNumber>;
+            freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+            freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+            paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+        status: z.ZodLiteral<"not-implemented">;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"unavailable">;
+    }, z.core.$strict>, z.ZodNull]>;
+}, z.core.$strip>;
 export declare const EmailChangeChallengeRequest: z.ZodObject<{
     newEmail: z.ZodEmail;
     language: z.ZodEnum<{

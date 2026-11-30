@@ -6,7 +6,7 @@ import { webDpaRoutes, extensionDpaRoutes } from "./dpa-routes.js";
 export { webDpaRoutes, extensionDpaRoutes };
 // SPDX-License-Identifier: AGPL-3.0-or-later OR MIT
 import { createRoute } from "@hono/zod-openapi";
-import { AccountPreferencesPatch, AccountPreferencesResponse, ExtensionSignInChallengeResponse, ExtensionSignInConfirmRequest, ExtensionSignInConfirmResponse, SignInChallengeRequest, SignInChallengeResponse, SignInConfirmRequest, AccountSessionResponse, AccountTokenResponse, SignOutRequest, SignOutResponse, GuestTokenRequest, GuestTokenResponse, PublicJwks, ProblemDetails, ServiceStatusResponse, AccountDeletionRequest, AccountDeletionResponse, EmailChangeChallengeRequest, EmailChangeChallengeResponse, EmailChangeConfirmRequest, FreshProofChallengeRequest, FreshProofChallengeResponse, FreshProofConfirmRequest, FreshProofResponse, } from "./index.js";
+import { AccountPreferencesPatch, AccountPreferencesResponse, ExtensionSignInChallengeResponse, ExtensionSignInConfirmRequest, ExtensionSignInConfirmResponse, SignInChallengeRequest, SignInChallengeResponse, SignInConfirmRequest, AccountSessionResponse, AccountTokenResponse, SignOutRequest, SignOutResponse, GuestTokenRequest, GuestTokenResponse, PublicJwks, ProblemDetails, ServiceStatusResponse, AccountDeletionRequest, AccountDeletionResponse, EmailChangeChallengeRequest, EmailChangeChallengeResponse, EmailChangeConfirmRequest, FreshProofChallengeRequest, FreshProofChallengeResponse, FreshProofConfirmRequest, FreshProofResponse, ExtensionFreshProofResponse, } from "./index.js";
 export const getServiceStatus = createRoute({
     method: "get",
     path: "/v1/status",
@@ -235,7 +235,9 @@ function sensitive(prefix, path, summary, input, output) {
 }
 const sensitiveRoutes = (prefix) => [
     sensitive(prefix, "/fresh-proof/challenges", "Send an email code to the current address to prove fresh control for one action", FreshProofChallengeRequest, FreshProofChallengeResponse),
-    sensitive(prefix, "/fresh-proof/confirm", "Consume the code; fresh proof (at most five minutes, one action, this session) is recorded server-side", FreshProofConfirmRequest, FreshProofResponse),
+    sensitive(prefix, "/fresh-proof/confirm", prefix === "/v1"
+        ? "Consume the code; fresh proof (at most five minutes, one action, this session) is recorded server-side. The session credential is replaced: a new __Host-st-session cookie is set and the previous one stops working"
+        : "Consume the code; fresh proof (at most five minutes, one action, this session) is recorded server-side. The session credential is replaced: the answer carries the new one and the previous one stops working", FreshProofConfirmRequest, prefix === "/v1" ? FreshProofResponse : ExtensionFreshProofResponse),
     sensitive(prefix, "/email-change/challenges", "With fresh proof, send a code to the replacement address; the answer is the same for every address", EmailChangeChallengeRequest, EmailChangeChallengeResponse),
     sensitive(prefix, "/email-change/confirm", "With fresh proof, confirm the replacement address; Account and Owner IDs are preserved", EmailChangeConfirmRequest, AccountSessionResponse),
     sensitive(prefix, "/deletion", "With fresh proof and acknowledged eight-year blocked billing retention, delete the Account", AccountDeletionRequest, AccountDeletionResponse),
