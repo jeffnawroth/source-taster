@@ -3,6 +3,7 @@
 import { defineConfig, type Plugin } from "vite";
 import { fontNotices } from "../../packages/ui/font-assets.ts";
 import { thirdPartyNotices } from "../../packages/ui/third-party-notices.ts";
+import { sourceRevision } from "../../packages/ui/source-revision.ts";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
@@ -117,6 +118,11 @@ export default defineConfig(({ mode }) => {
       // A bare constant, so the other target's code is removed from the bundle.
       __SOURCE_TASTER_TARGET__: JSON.stringify(target),
       __SOURCE_TASTER_VERSION__: JSON.stringify(extensionVersion),
+      // #270: the commit "Source and licenses" links. The AMO source package
+      // has no .git and passes it in BUILD-INPUTS.env.
+      __SOURCE_TASTER_SOURCE_REVISION__: JSON.stringify(
+        sourceRevision(process.env, import.meta.dirname),
+      ),
     },
     build: {
       outDir: process.env.SOURCE_TASTER_EXTENSION_OUT_DIR ?? `dist/${target}`,

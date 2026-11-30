@@ -23,6 +23,11 @@ const mode = import.meta.env.VITE_SOURCE_TASTER_MODE ?? "standalone";
 if (mode !== "standalone" && mode !== "hosted")
   throw new Error("Choose standalone or hosted client mode");
 const serviceUrl = import.meta.env.VITE_SOURCE_TASTER_SERVICE_URL;
+// #270: served by the web host from this build's notices/ (web-shell.ts).
+const sourceOffer = {
+  revision: __SOURCE_TASTER_SOURCE_REVISION__,
+  notices: "/notices/THIRD-PARTY-NOTICES.txt",
+};
 if (mode === "hosted" && !serviceUrl)
   throw new Error("Hosted client requires a service URL");
 createRoot(document.getElementById("root")!).render(
@@ -34,6 +39,7 @@ createRoot(document.getElementById("root")!).render(
         serviceUrl={serviceUrl!}
         siteUrl={import.meta.env.VITE_SOURCE_TASTER_WEBSITE_URL}
         brandMark="/favicon.svg"
+        sourceOffer={sourceOffer}
         sensitiveActions={
           import.meta.env.VITE_SOURCE_TASTER_SENSITIVE_ACCOUNT_ACTIONS ===
           "enabled"
@@ -46,6 +52,7 @@ createRoot(document.getElementById("root")!).render(
         transport={{ client: "web/0.0.0" }}
         siteUrl={import.meta.env.VITE_SOURCE_TASTER_WEBSITE_URL}
         brandMark="/favicon.svg"
+        sourceOffer={sourceOffer}
       />
     )}
     {mode === "hosted" && serviceUrl && (

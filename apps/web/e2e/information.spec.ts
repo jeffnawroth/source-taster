@@ -62,3 +62,42 @@ test("help, contact and legal links follow the interface language and carry no i
     }
   }
 });
+
+test("the source and licenses dialog is reached, opened and closed from the keyboard", async ({
+  page,
+}) => {
+  // #270: the destination follows the page links in the same quiet row.
+  await page.goto("/");
+  await choosePreferences(page, { language: "en" });
+  const nav = page.getByRole("navigation", {
+    name: "Help and legal information",
+    exact: true,
+  });
+  await nav
+    .getByRole("link", { name: "Withdrawal instructions", exact: true })
+    .focus();
+  await page.keyboard.press("Tab");
+  const trigger = nav.getByRole("button", {
+    name: "Source and licenses",
+    exact: true,
+  });
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Source and licenses" });
+  await expect(dialog).toBeVisible();
+  // The source link names one exact commit, never a branch.
+  await expect(
+    dialog.getByRole("link", { name: "Source code of this build" }),
+  ).toHaveAttribute(
+    "href",
+    /^https:\/\/github\.com\/jeffnawroth\/source-taster\/tree\/[0-9a-f]{40}$/,
+  );
+  await expect(
+    dialog.getByRole("link", {
+      name: "Third-party licenses and notices of this build",
+    }),
+  ).toHaveAttribute("href", "/notices/THIRD-PARTY-NOTICES.txt");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});

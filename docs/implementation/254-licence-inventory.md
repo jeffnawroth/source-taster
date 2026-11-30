@@ -18,8 +18,8 @@ Part of #70. This is the engineering input to the launch licence review that [AD
 | 1   | Runtime dependencies of the shipped clients                     | Permissive only (MIT, Apache-2.0, ISC, BSD-2-Clause, 0BSD, Unlicense). No copyleft in the web app or extension bundles. Since #271 the build fails when a bundled package is outside the policy.                 | none                             |
 | 2   | Server-only copyleft: citeproc-js, BiblioJSON                   | citeproc-js is elected under AGPL-3.0-or-later. BiblioJSON is LGPL-3.0, an unmodified separate package. Both are compatible with the AGPL server.                                                               | lawyer confirms (#257)           |
 | 3   | Browser WASM of the website search contains a GPL-3.0-only crate | `pagefind_microjson` 0.1.4. Compatible with AGPL-3.0-or-later through GPL-3.0 §13 and AGPL-3.0 §13. A corresponding-source offer already exists. Removable by Pagefind v1.6.0 (`hifijson`, MIT).                  | #225 (upgrade), lawyer (#257)    |
-| 4   | Source offer for the AGPL programs                              | Does not exist for the web app, the API and the extension. The website has a link only inside `NOTICE.txt`.                                                                                                     | #270                             |
-| 5   | Third-party notices in web and extension builds                 | Done (#271). Each build emits `notices/THIRD-PARTY-NOTICES.txt` and `notices/third-party-notices.json` from the bundler's module graph, and the extension zips carry them. The web host serves only `/` and `/assets/*`, so on the web the file (and the existing font notices) is not reachable yet. | #270 (serve and link on the web) |
+| 4   | Source offer for the AGPL programs                              | Engineering mechanism built (#270): the web app, the extension and the website each have a DE/EN "Source and licenses" destination that states AGPL-3.0-or-later, links the source tree of the build's exact commit (a build-time value, never a branch) and links that build's notices. Whether this satisfies §6 and §13 is open. | lawyer (#257)                    |
+| 5   | Third-party notices in web and extension builds                 | Done (#271). Each build emits `notices/THIRD-PARTY-NOTICES.txt` and `notices/third-party-notices.json` from the bundler's module graph, and the extension zips carry them. Since #270 the web host serves the build's `notices/*` files with fixed content types, and the web app links them. | none                             |
 | 6   | Public program and private service                              | The private service consumes only the three dual-licensed contract packages, by pinned Git SHA. No import of AGPL-only code was found.                                                                           | lawyer confirms (#257)           |
 | 7   | Contributor rights for the dual-licensed packages               | No CLA text exists in the tree. Commits come from the owner, an agent harness identity and Dependabot. Covered by #207.                                                                                         | #207 (not changed here)          |
 | 8   | Brand artwork                                                   | Draft notice, specialist review pending.                                                                                                                                                                        | #207 (not changed here)          |
@@ -133,12 +133,12 @@ What exists today:
 
 | Surface           | Source offer present?                                                                                                                                         |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web app           | No link to source or licence. The build carries `notices/THIRD-PARTY-NOTICES.txt` (#271), but the server serves only `/` and `/assets/*`, so it is not reachable until #270 routes it. |
-| API               | No `source` or licence discovery. The server is the thing users interact with remotely.                                                                       |
-| Extension         | No link in the UI. The zip carries the font, Lucide, Adobe and brand notices and the generated `notices/THIRD-PARTY-NOTICES.txt` (#271).                      |
-| Website           | Footer links `/third-party/ui/NOTICE.txt`, which states the project source URL and licence. Pagefind has its own source page with a corresponding-source archive. |
+| Web app           | Since #270: "Source and licenses" in the quiet legal row opens a dialog with the licence, the source tree at the build's commit and `/notices/THIRD-PARTY-NOTICES.txt`, which the web host now serves (`apps/server/src/http/web-shell.ts`). |
+| API               | No `source` or licence endpoint of its own. Users reach the server through the web app and the extension, whose destinations link the same repository at the client build's commit; the deploy builds the web app and the server from one commit. Whether that is a sufficient §13 offer is for #257. |
+| Extension         | Since #270: the same "Source and licenses" dialog in the panel's legal row, linking the build's commit and the packaged `notices/THIRD-PARTY-NOTICES.txt`. The AMO source submission is documented in `apps/extension/README.md`. |
+| Website           | Since #270: the footer links `/<language>/source/`, which states the licence, links the source tree at the website build's commit and links `/third-party/ui/NOTICE.txt` and the Pagefind source page with its corresponding-source archive. |
 
-Follow-ups: **#270** (source link for web app, extension, website, and a documented Firefox source submission) and **#271** (generated bundle-level notices and a CI gate, done; #270 still has to serve and link the file on the web).
+Follow-ups: **#270** (source link for web app, extension, website, and a documented Firefox source submission; engineering mechanism done) and **#271** (generated bundle-level notices and a CI gate, done). The legal sufficiency of both is with #257.
 
 ## 5. Server-side copyleft: citeproc-js and BiblioJSON
 
@@ -195,7 +195,7 @@ A comment with these facts is on #225 so the 1.6.0 evaluation carries an explici
 
 - The lawyer's confirmation of every reading above (#257).
 - The rights review of brand artwork, contributions and fonts (#207).
-- Owner acceptance of the source-offer design once #270 and #271 are built.
+- Owner acceptance of the source-offer design built in #270 and #271.
 - The decision to ship the website before or after the Pagefind upgrade (#225).
 
 ## 9. Reproduce

@@ -58,6 +58,11 @@ const accountClient = config.accountSignIn
       { sensitive: config.sensitiveAccountActions },
     )
   : undefined;
+// #270: the packaged notices, beside the commit of this build.
+const sourceOffer = {
+  revision: __SOURCE_TASTER_SOURCE_REVISION__,
+  notices: "/notices/THIRD-PARTY-NOTICES.txt",
+};
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {accountClient ? (
@@ -69,6 +74,7 @@ createRoot(document.getElementById("root")!).render(
         transport={transport}
         siteUrl={config.websiteUrl}
         brandMark="/icons/extension-64.png"
+        sourceOffer={sourceOffer}
         upgradeUrl={
           config.mode === "hosted"
             ? `${config.serviceUrl!.replace(/\/$/, "")}/plan`
@@ -89,6 +95,7 @@ createRoot(document.getElementById("root")!).render(
         transport={transport}
         siteUrl={config.websiteUrl}
         brandMark="/icons/extension-64.png"
+        sourceOffer={sourceOffer}
         upgradeUrl={
           config.mode === "hosted"
             ? `${config.serviceUrl!.replace(/\/$/, "")}/plan`
