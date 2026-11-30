@@ -119,7 +119,8 @@ account signup, paid access or alternate provider identity is fabricated.
 
 The Search strategy version prefix is
 `article-search-77-2-supported-identifiers-openalex-crossref-uncalibrated`, with
-existing `/lifecycle-2` and, for source-only hosted authority tests,
+existing `/lifecycle-2` (`/lifecycle-3` since ADR-0029's first-come permit grants,
+`/lifecycle-4` since #356 names a deadline-cut permit wait `deadline`) and, for source-only hosted authority tests,
 `/guest-authority-1` suffixes. Disabled OpenAlex has a distinct source-list version.
 Results record source enablement, route/capability scope, allocation, source
 limits, first-execution deadline, retry/body bounds, lifecycle/authority settings

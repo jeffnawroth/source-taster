@@ -544,7 +544,10 @@ it("sends arXiv lookups collected across Checks in one id_list request", async (
   // next Checks' lookups to collect behind its permit.
   await service.restart({
     SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED: "false",
+    // One Reference per Check: a 10 s arXiv request keeps the own-Check
+    // permit wait within maxWaitMs only for one active Reference (ADR-0029).
     SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify({
+      activeReferencesPerCheck: 1,
       sources: { arxiv: { requestTimeoutMs: 10000 } },
     }),
   });
@@ -826,12 +829,15 @@ it("versions the Operator's search operating settings with the Search strategy",
     return (await run({ ...stateOfOa, PMCID: "PMC5815332" })).outcome;
   };
   const initial = await identify();
+  // #356 changed which reason a deadline-cut permit wait reports.
+  expect(initial.searchStrategyVersion).toMatch(/\/lifecycle-4$/u);
   // Initial operating values, recorded with every article result. The
   // scheduling mode is recorded but is not a setting: there is only one.
   expect(initial.searchConfiguration).toMatchObject({
     "settings.maxRetries": 1,
     "settings.retryAfterMaxMs": 2000,
-    "settings.activeReferencesPerCheck": 10,
+    // ADR-0029: three active References cannot spend a permit wait alone.
+    "settings.activeReferencesPerCheck": 3,
     "settings.doi.org.requestTimeoutMs": 3000,
     "settings.crossref.requestTimeoutMs": 3000,
     "settings.openalex.requestTimeoutMs": 3000,
@@ -850,8 +856,10 @@ it("versions the Operator's search operating settings with the Search strategy",
     "settings.arxiv.batchWindowMs": 0,
     identifierBatching:
       "process-local;semanticscholar-window-then-permit;arxiv-until-permit-latest-deadline-carrier;arxiv-record-form-only;entry-demultiplexed-2",
-    maxActiveReferencesPerCheck: 10,
+    maxActiveReferencesPerCheck: 3,
     scheduling: "owner-then-check-round-robin-3",
+    // #356: a permit wait cut by the Reference deadline reports deadline.
+    sourceReservation: "fifo-deadline-then-request-3",
   });
   expect(Object.keys(initial.searchConfiguration)).not.toContain(
     "settings.requestTimeoutMs",
@@ -861,7 +869,7 @@ it("versions the Operator's search operating settings with the Search strategy",
   );
   await service.restart({
     SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify({
-      activeReferencesPerCheck: 7,
+      activeReferencesPerCheck: 2,
       sources: {
         crossref: { requestTimeoutMs: 400 },
         europepmc: { maxWaitMs: 5000 },
@@ -872,8 +880,8 @@ it("versions the Operator's search operating settings with the Search strategy",
     const changed = await identify();
     // What runs is what is recorded.
     expect(changed.searchConfiguration).toMatchObject({
-      "settings.activeReferencesPerCheck": 7,
-      maxActiveReferencesPerCheck: 7,
+      "settings.activeReferencesPerCheck": 2,
+      maxActiveReferencesPerCheck: 2,
       "settings.crossref.requestTimeoutMs": 400,
       "settings.openalex.requestTimeoutMs": 3000,
       "settings.europepmc.maxWaitMs": 5000,
@@ -930,6 +938,12 @@ it.each([
   { sources: { crossref: { batchSize: 2 } } },
   // One scheduling mode; it is not an Operator setting.
   { fairness: "first-come" },
+  // ADR-0029: one Check's own References may not spend a source's permit
+  // wait (Crossref: 10 active References need 30 s, 4 need 10.8 s).
+  { activeReferencesPerCheck: 10 },
+  { activeReferencesPerCheck: 4 },
+  { sources: { crossref: { maxWaitMs: 7000 } } },
+  { sources: { arxiv: { requestTimeoutMs: 6000 } } },
 ])(
   "refuses invalid search operating settings %j at startup",
   async (settings) => {

@@ -122,6 +122,17 @@ model SourceRequest {
   @@map("source_requests")
 }
 
+/// ADR-0029: first-come first-served permit queue per Data source.
+model SourceWaiter {
+  seq       BigInt   @id @default(autoincrement())
+  id        String   @unique @db.Uuid
+  source    String
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([source, seq], map: "source_waiters_source_seq")
+  @@map("source_waiters")
+}
+
 // Durable, idempotent handoff to the Quota journal. No balances, grants or debits here.
 model SettlementIntent {
   checkId    String   @map("check_id") @db.Uuid

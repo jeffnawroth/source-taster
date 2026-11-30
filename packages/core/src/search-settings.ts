@@ -18,7 +18,8 @@ export interface SourceSettings {
   concurrency?: number;
   /**
    * Longest wait for a permit before this source is unavailable
-   * (rate-budget). The wait always ends at the Reference deadline as well.
+   * (rate-budget). The wait always ends at the Reference deadline as well;
+   * a wait the deadline ends first is reported as `deadline` (#356).
    */
   maxWaitMs: number;
   /** Identifier batching (ADR-0007): most distinct identifiers per request. */
@@ -30,7 +31,10 @@ export interface SearchSettings {
   maxRetries: number;
   /** A 429/5xx Retry-After above this bound is not retried. */
   retryAfterMaxMs: number;
-  /** ADR-0007: at most this many running References per Check. */
+  /**
+   * ADR-0007: at most this many running References per Check (ADR-0029: also
+   * bounded by every source's permit wait, see ownCheckPermitWaitMs).
+   */
   activeReferencesPerCheck: number;
   /** Concurrent References one worker process executes. */
   workerConcurrency: number;
@@ -44,10 +48,16 @@ export interface SearchSettings {
 // values rather than ADR-0007's 8/s, 2.5/s, three connections and 25/s: the
 // development preview runs in Crossref's public pool and without OpenAlex
 // prepaid usage, which ADR-0007's caps assume.
+//
+// ADR-0029 (#299): three active References per Check is the largest value at
+// which one Check's own References cannot exhaust a 10 s permit wait on a
+// single-connection source with a 3 s request timeout. Crossref searches need
+// 1.1 s + 2 x 3.1 s + 3 x 0.1 s = 7.6 s, arXiv 9.6 s; four active References
+// would need 10.8 s on Crossref. The server refuses inconsistent settings.
 export const defaultSearchSettings: SearchSettings = Object.freeze({
   maxRetries: 1,
   retryAfterMaxMs: 2000,
-  activeReferencesPerCheck: 10,
+  activeReferencesPerCheck: 3,
   workerConcurrency: 20,
   sources: Object.freeze({
     "doi.org": { requestTimeoutMs: 3000, intervalMs: 50, maxWaitMs: 10000 },
@@ -104,6 +114,54 @@ export const defaultSearchSettings: SearchSettings = Object.freeze({
     googlebooks: { requestTimeoutMs: 3000, intervalMs: 1000, maxWaitMs: 10000 },
   }),
 });
+/**
+ * Spacing that a dispatch adds to the source's rate key on top of its interval
+ * (the 100 ms dispatch window of the shared source budget).
+ */
+export const permitDispatchMarginMs = 100;
+/**
+ * Allowance per permit grant for the 25 ms permit poll plus the grant and
+ * dispatch transactions.
+ */
+export const permitGrantSlackMs = 100;
+/**
+ * ADR-0029: the longest a permit wait of one Reference can last because of
+ * its own Check, under first-come first-served permit grants. Each running
+ * Reference has at most one call per source outstanding, so at most N - 1
+ * other References of the Check are in flight or queued ahead of it. Each of
+ * them holds the head of the queue for at most one step: the larger rate
+ * spacing, or, with a connection bound, the request timeout plus the dispatch
+ * margin (the permit is held until the response ends). The source's last
+ * send, possibly this Reference's own previous call, adds one spacing. Waits
+ * behind other Checks and provider Retry-After cooldowns are not included:
+ * they are load, not self-contention.
+ */
+export function ownCheckPermitWaitMs(
+  settings: Pick<SearchSettings, "activeReferencesPerCheck">,
+  source: SourceSettings,
+) {
+  const spacing =
+    Math.max(source.intervalMs, source.searchIntervalMs ?? 0) +
+    permitDispatchMarginMs;
+  const step =
+    source.concurrency === undefined
+      ? spacing
+      : Math.max(spacing, source.requestTimeoutMs + permitDispatchMarginMs);
+  const others = settings.activeReferencesPerCheck - 1;
+  return (
+    spacing +
+    others * step +
+    settings.activeReferencesPerCheck * permitGrantSlackMs
+  );
+}
+/** Sources whose permit wait one Check's own References can exhaust. */
+export function selfContendedSources(settings: SearchSettings) {
+  return (Object.keys(settings.sources) as SourceName[]).filter(
+    (name) =>
+      ownCheckPermitWaitMs(settings, settings.sources[name]) >
+      settings.sources[name].maxWaitMs,
+  );
+}
 /** Flat record of the settings for the stored Search configuration. */
 export function flattenSearchSettings(settings: SearchSettings) {
   const flat: Record<string, string | number> = {};

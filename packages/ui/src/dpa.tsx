@@ -70,10 +70,11 @@ export function DpaControls({
   const [concluded, setConcluded] = useState<DpaAgreement | null>(null),
     [reason, setReason] = useState("");
   const storageKey = `source-taster-dpa-operation:${accountId}`;
-  async function refresh() {
+  /** The service's saved party is authoritative; without one, `entered` stays. */
+  async function refresh(entered: DpaParty = emptyParty) {
     const next = await client.state(language);
     setState(next);
-    setParty(next.party ?? emptyParty);
+    setParty(next.party ?? entered);
     return next;
   }
   async function recover(id: string) {
@@ -183,8 +184,9 @@ export function DpaControls({
     setAccepted(false);
     setConcluded(null);
     setNotice("");
+    // #343: an expired or abandoned code must not cost the typed party.
     void run(async () => {
-      await refresh();
+      await refresh(party);
     });
   }
   return (

@@ -278,7 +278,7 @@ async function signInToAccount(page: Page, language: "en" | "de") {
   await page
     .getByRole("button", { name: de ? "Anmelden" : "Sign in", exact: true })
     .click();
-  const email = `dpa-states-${language}-${test.info().repeatEachIndex}@example.invalid`;
+  const email = `dpa-states-${language}-${test.info().testId}@example.invalid`;
   await page
     .getByLabel(de ? "E-Mail-Adresse" : "Email address", { exact: true })
     .fill(email);
@@ -488,3 +488,146 @@ for (const language of ["en", "de"] as const)
       await context.close();
     }
   });
+
+/** Opens the agreement view from the Account dialog of a signed-in page. */
+async function openAgreement(page: Page) {
+  const t = (key: string) => message("en", key);
+  await page.goto(url);
+  await page.getByRole("button", { name: /^Account: / }).click();
+  await page
+    .getByRole("dialog", { name: "Account", exact: true })
+    .getByRole("button", { name: "Account", exact: true })
+    .click();
+  await page.getByRole("button", { name: t("dpa_title"), exact: true }).click();
+  const section = page.getByRole("region", {
+    name: t("dpa_title"),
+    exact: true,
+  });
+  await expect(
+    section.getByRole("button", { name: t("dpa_request"), exact: true }),
+  ).toBeVisible();
+  return section;
+}
+
+/** Enters a contracting party, confirms authority and requests a code. */
+async function requestCode(
+  section: ReturnType<Page["getByRole"]>,
+  party: { name: string; address: string; representative: string },
+) {
+  const t = (key: string) => message("en", key);
+  await section
+    .getByRole("textbox", { name: t("dpa_name"), exact: true })
+    .fill(party.name);
+  await section
+    .getByRole("textbox", { name: t("dpa_address"), exact: true })
+    .fill(party.address);
+  await section
+    .getByRole("textbox", { name: t("dpa_representative"), exact: true })
+    .fill(party.representative);
+  await section.getByLabel(t("dpa_authority"), { exact: true }).check();
+  await section
+    .getByRole("button", { name: t("dpa_request"), exact: true })
+    .click();
+  await expect(
+    section.getByLabel(t("dpa_code"), { exact: true }),
+  ).toBeVisible();
+}
+
+// #343: the code window is at most five minutes; one second more expires it.
+const pastCodeWindow = 301_000;
+const entered = {
+  name: "Entered Research",
+  address: "Entered Street 2, Hamburg",
+  representative: "Sam Entered",
+};
+const saved = {
+  name: "Saved Research",
+  address: "Saved Street 3, Munich",
+  representative: "Kim Saved",
+};
+
+test("web en Start a new review after an expired code keeps the entered contracting party", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ locale: "en" });
+  const page = await context.newPage();
+  const t = (key: string) => message("en", key);
+  try {
+    await signInToAccount(page, "en");
+    const section = await openAgreement(page);
+    await requestCode(section, entered);
+    await both.advance(pastCodeWindow);
+    await section
+      .getByRole("button", { name: t("dpa_recover"), exact: true })
+      .click();
+    await expect(section.getByText(t("dpa_expired"))).toBeVisible();
+    await section
+      .getByRole("button", { name: t("dpa_restart"), exact: true })
+      .click();
+    await expect(
+      section.getByRole("button", { name: t("dpa_request"), exact: true }),
+    ).toBeVisible();
+    for (const [key, value] of [
+      ["dpa_name", entered.name],
+      ["dpa_address", entered.address],
+      ["dpa_representative", entered.representative],
+    ] as const) {
+      const input = section.getByRole("textbox", { name: t(key), exact: true });
+      await expect(input).toHaveValue(value);
+      await expect(input).toBeEditable();
+    }
+    await expect(
+      section.getByLabel(t("dpa_authority"), { exact: true }),
+    ).not.toBeChecked();
+    await expect(section.getByText(t("dpa_party_change"))).toHaveCount(0);
+    await expect(section.getByRole("alert")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("web en Start a new review after an expired code shows the party the service saved meanwhile", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ locale: "en" });
+  const page = await context.newPage();
+  const t = (key: string) => message("en", key);
+  try {
+    await signInToAccount(page, "en");
+    const first = await openAgreement(page);
+    await requestCode(first, entered);
+    await both.advance(pastCodeWindow);
+    // A second tab shares the session but not the first tab's operation, and
+    // concludes with a different party while the first tab's code is expired.
+    const other = await context.newPage();
+    const second = await openAgreement(other);
+    await requestCode(second, saved);
+    const code = (await both.mail()).at(-1)!.text.match(/\b[0-9]{6}\b/)![0];
+    await second.getByLabel(t("dpa_code"), { exact: true }).fill(code);
+    await second.getByLabel(t("dpa_code"), { exact: true }).press("Enter");
+    await expect(
+      second.getByRole("status").filter({ hasText: t("dpa_concluded") }),
+    ).toBeVisible();
+    await other.close();
+
+    await first
+      .getByRole("button", { name: t("dpa_restart"), exact: true })
+      .click();
+    await expect(first.getByText(t("dpa_party_change"))).toBeVisible();
+    for (const [key, value] of [
+      ["dpa_name", saved.name],
+      ["dpa_address", saved.address],
+      ["dpa_representative", saved.representative],
+    ] as const) {
+      const input = first.getByRole("textbox", { name: t(key), exact: true });
+      await expect(input).toHaveValue(value);
+      await expect(input).toHaveAttribute("readonly", "");
+    }
+    await expect(
+      first.getByLabel(t("dpa_authority"), { exact: true }),
+    ).not.toBeChecked();
+    await expect(first.getByRole("alert")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});

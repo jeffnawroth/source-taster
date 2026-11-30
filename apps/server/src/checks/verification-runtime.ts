@@ -20,6 +20,7 @@ import type { Config } from "../config.ts";
 import {
   createDoiAdapters,
   systemSourceClock,
+  type SourceBudget,
   type SourceClock,
   type SourceDispatch,
 } from "../sources/doi.ts";
@@ -46,6 +47,8 @@ export function referenceExecution(
       send: () => Promise<SourceDispatch | null>,
     ) => Promise<SourceDispatch | null>;
     beforeSource?: (source: SourceName) => Promise<void>;
+    /** Replaces the shared permit budget (deterministic permit tests, #299). */
+    budget?: (settings: SearchSettings) => SourceBudget;
   } = {},
 ) {
   const clock = context.clock ?? systemSourceClock;
@@ -70,6 +73,9 @@ export function referenceExecution(
     .digest("hex")
     .slice(0, 16);
   const rules = scoringRules(config.comparisonProfile);
+  const budget = () =>
+    context.budget?.(settings) ??
+    sourceBudget(db, context.signal, clock, settings);
   return async (
     reference: StructuredReference,
     execution?: { startedAt: number },
@@ -80,8 +86,14 @@ export function referenceExecution(
       bookMetadata,
       resolverBase: config.resolverBase,
       crossrefBase: config.crossrefBase,
-      budget: sourceBudget(db, context.signal, clock, settings),
-      ...(bibliographic ? { settings, timeoutReason: "timeout" } : {}),
+      budget: budget(),
+      ...(bibliographic
+        ? {
+            settings,
+            timeoutReason: "timeout",
+            permitDeadlineReason: "deadline",
+          }
+        : {}),
       beforeRequest: context.beforeSource,
       dispatch: context.dispatchSource,
       clock,
@@ -159,7 +171,7 @@ export function referenceExecution(
     ) {
       return createWebVerification({
         sources: createWebSources({
-          budget: sourceBudget(db, context.signal, clock, settings),
+          budget: budget(),
           clock,
           settings,
           signal: context.signal,

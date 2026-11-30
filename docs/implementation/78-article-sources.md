@@ -49,6 +49,8 @@ or arXiv request.
 
 A timeout (new evidence reason `timeout`) or a rate-limit wait beyond its bound
 (`rate-budget`) makes a Data source unavailable for the rest of that Reference.
+A permit wait cut by the Reference deadline before its bound is `deadline` since
+#356, and the Reference has no time left for the source.
 Later operations for that source are recorded as `unavailable` /
 `after-source-failure` and send no request. The other sources continue. This
 keeps one slow provider from consuming the 30-second Reference deadline once
@@ -98,15 +100,18 @@ derived from them:
 The Operator changes them with `SOURCE_TASTER_SEARCH_SETTINGS`, a strict JSON
 patch over the defaults. The config validates bounds and rejects unknown keys and
 sources. An invalid patch, or settings without the bibliographic preview, refuses
-startup (exit 78). Each Version 2 article result records the flattened settings
+startup (exit 78). So do settings under which one Check's own References could
+spend a source's permit wait (ADR-0029, `ownCheckPermitWaitMs`); the message
+names the source and both values. Each Version 2 article result records the flattened settings
 in its Search configuration. A 16-hex SHA-256 over their canonical form enters the
 Search strategy version:
 `article-search-78-3-<sources>-settings-<hash>-uncalibrated` (78-2 before the
 batching review corrections). The verdict rules suffix is `article-verdict-78-2`
 (78-1 before the review corrections).
 
-The budget reads per-source settings. The Check store applies
-`activeReferencesPerCheck` and orders dispatch by the Owner's latest running
+The budget reads per-source settings and grants each source's permits first
+come, first served (ADR-0029). The Check store applies
+`activeReferencesPerCheck` (three since ADR-0029) and orders dispatch by the Owner's latest running
 Check dispatch order first. Owners therefore alternate before one Owner's Checks
 do. This needs no migration. The 30-second hard deadline is not an operator
 setting (see deviations).
@@ -355,7 +360,9 @@ Known limits:
   Scholar's 10 MB. A batch response above it is `response-size` for every member that
   was sent.
 - **Version 1 permit wait.** A permit wait that ends at the Reference deadline still
-  reports `rate-budget`, as Version 1 is frozen.
+  reports `rate-budget`, as Version 1 is frozen. Version 2 reports it as `deadline`
+  since #356 (`permitDeadlineReason`); only a wait that spends the source's
+  `maxWaitMs` is `rate-budget` there.
 
 ### Adapter structure
 
