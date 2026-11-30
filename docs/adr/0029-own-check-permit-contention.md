@@ -39,7 +39,7 @@ OpenAlex and Semantic Scholar give the same 7.6 s, Europe PMC 6.7 s and arXiv (o
 
 ## Target size and throughput
 
-The target bibliography is 100 References in one Check (FA-UEB-42: complete list within 180 s). Fewer active References do not lower a Check's throughput when its References all need the same paced source: 100 invented References with three Crossref searches each need about 300 s at one search per second, whatever the number of active References. A deterministic replay of the synthetic load fixtures (100 References, 300 ms answers, fake clock; numbers from the model in `apps/server/test/support/permit-model.ts`) shows the trade:
+The target bibliography is 100 References in one Check (FA-UEB-42: complete list within 180 s). Fewer active References do not lower a Check's throughput when its References all need the same paced source: 100 invented References with three Crossref searches each need about 300 s at one search per second, whatever the number of active References. A one-off run of the test harness on 30 November 2026 shows the trade. It used the in-memory permit model (`apps/server/test/support/permit-model.ts`, not the PostgreSQL budget), the synthetic load fixtures, 100 References, 300 ms answers and a fake clock. The numbers are model results, not measurements:
 
 | Not-findable share | 3 active, first come | 10 active, first come | 10 active, first poll (before #299) |
 | ---: | --- | --- | --- |
@@ -47,7 +47,7 @@ The target bibliography is 100 References in one Check (FA-UEB-42: complete list
 | 0.2 | 158 s, no failures | 143 s, 25 `rate-budget`, 69 `deadline` | 98 s, 53 `rate-budget` |
 | 1 | 341 s, no failures | 286 s, 92 `rate-budget`, 234 `deadline` | 198 s, 85 `rate-budget` |
 
-The faster rows are faster only because they skip source calls. Three active References without first-come grants are not enough either: with every Reference found on its first OpenAlex search, the first-poll rule still let 14 waits run out.
+The faster rows are faster only because they skip source calls. Three active References without first-come grants are not enough either: with every Reference found on its first OpenAlex search, the first-poll rule still let 14 waits run out in the model. Which poller wins depends on timer order, so that row shows a possibility, not a rate.
 
 ## Rejected alternatives
 
@@ -63,9 +63,9 @@ The faster rows are faster only because they skip source calls. Three active Ref
 - **Operator settings.** Settings that were accepted before can be refused at startup, for example ten active References with the default timeouts. A slower or longer-timeout source needs fewer active References or a longer `maxWaitMs`.
 - **Queue side effects.** A Crossref DOI lookup can wait behind a Crossref search waiter of the same source, about 1.1 s. A Reference whose dispatch is refused after its grant (pacing changed during the authority check) rejoins at the back.
 - **Not covered.** Waits behind other Checks and provider Retry-After cooldowns are load, not own-Check contention. Whether 100-Reference lists meet FA-UEB-42 under live load and the polite pool stays with the load qualification ([#117](https://github.com/jeffnawroth/source-taster/issues/117)) and item 3 of #299.
-- **Wait cut by the deadline.** When answers come close to the request timeout, a Reference can reach its 30 s deadline while waiting; the budget reports that wait as `rate-budget` too. It is source latency, not contention, and the tests tell the two apart.
+- **Wait cut by the deadline.** When answers come close to the request timeout, a Reference can reach its 30 s deadline while waiting; the budget reports that wait as `rate-budget` too. It is source latency, not contention. The tests tell the two apart; the reported reason does not yet ([#356](https://github.com/jeffnawroth/source-taster/issues/356)).
 
 ## Evidence
 
-- `apps/server/test/permit-self-contention.test.ts`: one Check of 100 References through the real search composition on a fake clock, with fetch answered from the synthetic load fixtures. Green at the launch settings; red at ten active References with the earlier grant rule, red with three active References without first-come grants, red at ten with them.
-- `apps/server/test/permit-queue.test.ts`: the PostgreSQL budget grants a freed permit to the earliest waiter and removes waiters that time out, are aborted or were left by a lost process.
+- `apps/server/test/permit-self-contention.test.ts`: one Check of 100 References through the real search composition on a fake clock, with fetch answered from the synthetic load fixtures. Green at the launch settings. The earlier settings are shown red in the in-memory permit model, which applies the earlier first-poll grant rule; the test does not run the earlier PostgreSQL code. The model is also red with three active References without first-come grants, and at ten with them.
+- `apps/server/test/permit-queue.test.ts`: the PostgreSQL budget grants a freed permit to the earliest waiter and removes waiters that time out, are aborted or were left by a lost process. Under the earlier polling grants its ordering case would have failed only some of the time, so it guards the queue rather than reproducing #299.
