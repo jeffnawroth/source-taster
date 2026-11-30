@@ -78,13 +78,15 @@ appears in any URL.
   clock is only a display.
 - Confirming the proof is a reauthentication (ASVS V7.2.4, #358). The service
   replaces the session credential: the web gets a new `__Host-st-session`
-  cookie with sign-in's attributes, the extension gets `sessionCredential` in
-  the answer (`ExtensionFreshProofResponse`). The previous credential stops
+  cookie with sign-in's security attributes (HttpOnly, Secure,
+  SameSite=Strict, Path=/), expiring with the session; the extension gets
+  `sessionCredential` in the answer (`ExtensionFreshProofResponse`). The previous credential stops
   working at once, and the proof is usable only with the new one. The
   extension swaps its stored credential under the session lock, so no request
   leaves with the revoked one; its other panels follow the same session
   without being signed out. The session keeps its absolute lifetime, and the
-  user stays signed in through an email change.
+  user stays signed in through an email change. Account access tokens already
+  issued for the session stay valid until they expire (at most 5 minutes).
 - Failure statuses the client maps (anything else is "unknown", never success):
 
 | Situation                                              | Status | `code`                                  | Client meaning               |
