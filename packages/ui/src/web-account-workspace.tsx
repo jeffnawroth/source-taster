@@ -311,18 +311,22 @@ function SignInDialog({
 
 /** Sign-out is available in the compact entry and the owned Account dialog.
  * It ends the session locally whatever the service answers (ASVS V14.3.1):
- * a failed or refused sign-out still leaves the session ended, never Guest. */
+ * a failed or refused sign-out still leaves the session ended, never Guest.
+ * Account access ends when the sign-out starts, before the service answers. */
 function SignOutControls({
   client,
   changed,
   sessionEnded,
+  signOutStarted,
 }: {
   client: SessionClient;
   changed: (account: AccountSession | null) => void;
   sessionEnded: () => void;
+  signOutStarted: () => void;
 }) {
   const [pending, setPending] = useState(false);
   async function logout(everywhere: boolean) {
+    signOutStarted();
     setPending(true);
     try {
       await client.signOut(everywhere);
@@ -512,6 +516,11 @@ export function WebAccountWorkspace({
     />
   );
 }
+/** Settles never: what waits on it is dropped with the Check that remounts. */
+function accessEnded() {
+  return new Promise<never>(() => {});
+}
+
 /** The web session cookie is HttpOnly, so only the service can clear it. A
  * sign-out it has not confirmed is remembered here (a flag, never the
  * credential) and retried before any later page load restores the session. */
@@ -635,35 +644,47 @@ export function AccountWorkspace({
       alive = false;
     };
   }, [client, sessionRevision]);
-  const transport = useMemo(() => {
+  const { transport, endAccountAccess } = useMemo(() => {
     let token: { accessToken: string; expiresAt: string } | undefined;
     let pending: Promise<string> | undefined;
+    // Set when a sign-out starts (ASVS V14.3.1). From then on this transport
+    // never hands out its Account access token, not even one fetched before:
+    // callers wait until the sign-out remounts the Check with a new transport,
+    // so the old Check shows no error in between.
+    const access = { ended: false };
     return {
-      ...transportOptions,
-      credentials: async () => {
-        if (credentialFailure) throw new Error("session-revoked");
-        if (session === undefined) throw new Error("session-unavailable");
-        if (session === null) return guest.credentials();
-        if (token && Date.parse(token.expiresAt) > Date.now() + 30000)
-          return token.accessToken;
-        return (pending ??= (async () => {
-          try {
-            token = await client.token();
-            if (Date.parse(token.expiresAt) <= Date.now())
-              throw new Error("expired-account-token");
+      transport: {
+        ...transportOptions,
+        credentials: async () => {
+          if (access.ended) return accessEnded();
+          if (credentialFailure) throw new Error("session-revoked");
+          if (session === undefined) throw new Error("session-unavailable");
+          if (session === null) return guest.credentials();
+          if (token && Date.parse(token.expiresAt) > Date.now() + 30000)
             return token.accessToken;
-          } catch (e) {
-            token = undefined;
-            if (
-              e instanceof GuestTokenError &&
-              (e.status === 401 || e.status === 403)
-            )
-              setCredentialFailure(true);
-            throw e;
-          } finally {
-            pending = undefined;
-          }
-        })());
+          const accessToken = await (pending ??= (async () => {
+            try {
+              token = await client.token();
+              if (Date.parse(token.expiresAt) <= Date.now())
+                throw new Error("expired-account-token");
+              return token.accessToken;
+            } catch (e) {
+              token = undefined;
+              if (
+                e instanceof GuestTokenError &&
+                (e.status === 401 || e.status === 403)
+              )
+                setCredentialFailure(true);
+              throw e;
+            } finally {
+              pending = undefined;
+            }
+          })());
+          return access.ended ? accessEnded() : accessToken;
+        },
+      },
+      endAccountAccess: () => {
+        access.ended = true;
       },
     };
   }, [client, session, guest, credentialFailure, transportOptions]);
@@ -856,6 +877,7 @@ export function AccountWorkspace({
                   client={client}
                   changed={changed}
                   sessionEnded={signedOutLocally}
+                  signOutStarted={endAccountAccess}
                 />
               )}
             </>
@@ -931,6 +953,7 @@ export function AccountWorkspace({
                     client={client}
                     changed={changed}
                     sessionEnded={signedOutLocally}
+                    signOutStarted={endAccountAccess}
                   />
                 </>
               )}

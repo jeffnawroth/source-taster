@@ -2,7 +2,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { once } from "node:events";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Request } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { openWebSignIn } from "../../extension/e2e/support/account-entry.ts";
 import {
@@ -272,14 +272,60 @@ for (const failure of ["unreachable", "unavailable", "denied"] as const)
       await expect(
         page.getByRole("button", { name: `Account: ${email}`, exact: true }),
       ).toBeVisible();
+      // The Check's event stream is held until the sign-out is sent, so the
+      // Check ends, and wants its follow-up requests, while the sign-out is
+      // still unanswered. That is when an old token could still be used.
+      let eventsRequest: Request | undefined;
+      let releaseEvents = () => {};
+      const eventsHeld = new Promise<void>((resolve) => {
+        releaseEvents = resolve;
+      });
+      await page.route(
+        (address) => /^\/v2\/checks\/[^/]+\/events$/.test(address.pathname),
+        async (route) => {
+          eventsRequest ??= route.request();
+          await eventsHeld;
+          await route.continue();
+        },
+      );
       await page.locator("textarea").fill(physicsReference);
       await page
         .getByRole("button", { name: "Check reference", exact: true })
         .click();
       await expect(page.locator("#results-title")).toBeVisible();
 
-      await page.route(`${both.serviceUrl}/v1/sign-out`, (route) =>
-        failure === "unreachable"
+      // Requests already in flight before the click may carry Account access;
+      // every request started after it must not (ASVS V14.3.1). Recording
+      // starts when the click's sign-out request arrives.
+      const accountAccess: string[] = [];
+      const tokenRequests: string[] = [];
+      let afterClick = false;
+      page.on("request", (request) => {
+        if (!afterClick) return;
+        if (request.url().endsWith("/account-tokens"))
+          tokenRequests.push(request.url());
+        const value = request.headers()["authorization"];
+        if (value?.startsWith("Bearer ey")) accountAccess.push(value);
+      });
+      let streamHeldAtSignOut = false;
+      let streamEnded = false;
+      await page.route(`${both.serviceUrl}/v1/sign-out`, async (route) => {
+        afterClick = true;
+        streamHeldAtSignOut = eventsRequest !== undefined;
+        releaseEvents();
+        streamEnded =
+          (await (await eventsRequest?.response())?.finished()) === null;
+        // A Check that still had Account access would send its follow-ups
+        // right after its final event; give them the time to appear.
+        await page
+          .waitForRequest(
+            (request) =>
+              request.headers()["authorization"]?.startsWith("Bearer ey") ??
+              false,
+            { timeout: 2000 },
+          )
+          .catch(() => undefined);
+        await (failure === "unreachable"
           ? route.abort("connectionrefused")
           : route.fulfill({
               status: failure === "denied" ? 401 : 503,
@@ -289,15 +335,7 @@ for (const failure of ["unreachable", "unavailable", "denied"] as const)
                 title: failure,
                 status: failure === "denied" ? 401 : 503,
               }),
-            }),
-      );
-      const accountAccess: string[] = [];
-      const tokenRequests: string[] = [];
-      page.on("request", (request) => {
-        if (request.url().endsWith("/account-tokens"))
-          tokenRequests.push(request.url());
-        const value = request.headers()["authorization"];
-        if (value?.startsWith("Bearer ey")) accountAccess.push(value);
+            }));
       });
       await page
         .getByRole("button", { name: `Account: ${email}`, exact: true })
@@ -313,6 +351,10 @@ for (const failure of ["unreachable", "unavailable", "denied"] as const)
       await expect(
         page.getByRole("alert").filter({ hasText: /session has expired/ }),
       ).toBeVisible();
+      // The Check was still streaming when the sign-out was sent, and its stream
+      // ended while the sign-out was unanswered.
+      expect(streamHeldAtSignOut).toBe(true);
+      expect(streamEnded).toBe(true);
       await expect(
         page.getByRole("button", { name: `Account: ${email}`, exact: true }),
       ).toHaveCount(0);
