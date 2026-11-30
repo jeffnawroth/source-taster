@@ -457,8 +457,9 @@ export function WebAccountWorkspace({
       session: async () => {
         const pending = pendingSignOut.get();
         if (pending !== undefined) {
-          // A sign-out the service never confirmed: retry it once per load,
-          // and never restore the session the HttpOnly cookie still names.
+          // A sign-out the service never confirmed: retry it before every
+          // session restore (concurrent restores share one attempt), and never
+          // restore the session the HttpOnly cookie still names.
           retry ??= wire.signOut(pending).then(
             () => pendingSignOut.clear(),
             (error: unknown) => {
