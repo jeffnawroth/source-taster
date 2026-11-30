@@ -64,10 +64,11 @@ faster). A reduced scope can never pass; it reports `incomplete`.
 
 FA-UEB-40/41 say the clock starts at auto-start with queue wait included. The
 gating default, `check-start`, takes that literally: every Reference's duration
-runs from the start of its Check. ADR-0007 also allows only ten active
-References per Check, so in a 100-Reference list the mean from Check start is
-about 5.5 × the per-Reference duration. A 3 s mean then needs roughly 0.55 s per
-Reference. That is demanding rather than impossible, but it is a real tension
+runs from the start of its Check. ADR-0007 allowed ten active References per
+Check, so in a 100-Reference list the mean from Check start was about 5.5 × the
+per-Reference duration and a 3 s mean needed roughly 0.55 s per Reference.
+ADR-0029 lowers the launch value to three: the mean is now about 17 × the
+per-Reference duration, so a 3 s mean needs about 0.17 s per Reference. That is demanding rather than impossible, but it is a real tension
 between the per-Check pacing and the 3 s mean that the requirements owner
 should confirm.
 
@@ -313,10 +314,10 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
 
 ### Precise remaining ambiguities (for the requirements/operations owner)
 
-1. **FA-UEB-40/41 clock with the ten-active cap.** ADR-0007's ten active
-   References per Check make a 100-Reference list's mean from Check start about
-   5.5 × the per-Reference execution time, so a 3 s mean needs about 0.55 s per
-   Reference. The text says "queue wait included"; whether the per-Check
+1. **FA-UEB-40/41 clock with the active-References cap.** ADR-0029's three
+   active References per Check make a 100-Reference list's mean from Check start
+   about 17 × the per-Reference execution time (5.5 × at ADR-0007's ten), so a
+   3 s mean needs about 0.17 s per Reference. The text says "queue wait included"; whether the per-Check
    pacing queue counts for the *per-Reference* means (rather than only for
    FA-UEB-42/43) is not stated. The harness keeps the literal reading and reports
    both means; I did not choose the alternative.

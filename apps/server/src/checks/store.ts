@@ -19,6 +19,7 @@ import {
   type BibliographyDocument,
 } from "@source-taster/contract-verification/v2";
 import {
+  defaultSearchSettings,
   ReferenceLimitExceeded,
   type StructuredReference,
   type Structuring,
@@ -247,7 +248,7 @@ export const defaultLifecycleSettings: LifecycleSettings = {
   clientLeaseMs: 75_000,
   claimMs: 45_000,
   maxAttempts: 3,
-  activeReferencesPerCheck: 10,
+  activeReferencesPerCheck: defaultSearchSettings.activeReferencesPerCheck,
 };
 export interface ReferenceAttempt {
   measuredConfiguration?: ActiveConfiguration;

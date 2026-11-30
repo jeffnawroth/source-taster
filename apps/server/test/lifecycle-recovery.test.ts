@@ -6,6 +6,7 @@ import {
   CheckEvent,
 } from "@source-taster/contract-verification";
 import { readSseFrames } from "@source-taster/contract-verification/client";
+import { defaultSearchSettings } from "@source-taster/core";
 import { lifecycleService } from "./support/lifecycle-service.ts";
 import { startDoiFixtures } from "./support/doi-fixtures.ts";
 let fixtures: Awaited<ReturnType<typeof startDoiFixtures>>;
@@ -136,8 +137,13 @@ it("recovers a killed worker without waiting for client lease expiry", async () 
   }
   expect(terminal).toHaveLength(1);
 });
-it("bounds a Check to ten active References across workers and admits other Checks fairly", async () => {
-  const aDois = Array.from({ length: 12 }, (_, i) => `10.5555/fair-a${i + 1}`);
+it("bounds a Check to its active References across workers and admits other Checks fairly", async () => {
+  // The shipped bound (ADR-0029: three), plus two queued References.
+  const active = defaultSearchSettings.activeReferencesPerCheck;
+  const aDois = Array.from(
+    { length: active + 2 },
+    (_, i) => `10.5555/fair-a${i + 1}`,
+  );
   const bDois = ["10.5555/fair-b1", "10.5555/fair-b2"];
   const gates = [...aDois, ...bDois].map((doi) =>
     fixtures.hold(`/api/handles/${doi}`),
@@ -162,18 +168,18 @@ it("bounds a Check to ten active References across workers and admits other Chec
         },
         { timeout: 2500 },
       )
-      .toEqual([10, 2]);
+      .toEqual([active, 2]);
     // Assert the same admission observation. A real source timeout can free a
     // slot between HTTP reads; progress !== queued counts completed work too.
     const [snap, other] = observed;
     expect(
       snap!.references.filter((r) => r.progress !== "queued"),
-    ).toHaveLength(10);
+    ).toHaveLength(active);
     expect(
       snap!.references
         .filter((r) => r.progress === "queued")
         .map((r) => r.slot),
-    ).toEqual([11, 12]);
+    ).toEqual([active + 1, active + 2]);
     expect(other!.references.every((r) => r.progress !== "queued")).toBe(true);
   } finally {
     await Promise.all([post(a.id, "cancel"), post(b.id, "cancel")]);
