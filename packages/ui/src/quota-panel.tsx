@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { useEffect, useRef } from "react";
 import { m } from "@source-taster/i18n";
 import { Button, LinkButton } from "./primitives/index.ts";
 import { Shield } from "lucide-react";
@@ -156,13 +157,21 @@ export function QuotaChoice({
   /** Counted strip supplies the description alongside its recognized count. */
   layout?: "panel" | "strip";
 }) {
+  // The choice replaces the start that was pressed (2.4.3): focus moves to it
+  // so the next Tab reaches its actions, not the start of the page.
+  const region = useRef<HTMLElement>(null);
+  useEffect(() => {
+    region.current?.focus();
+  }, []);
   return (
     <section
+      ref={region}
+      tabIndex={-1}
       role="alertdialog"
       aria-labelledby="quota-choice-title"
       aria-describedby={layout === "strip" ? "counted-consumption" : undefined}
       data-testid="quota-choice"
-      className="mt-6 rounded-xl border border-border-emphasis bg-surface-sunken p-4 text-text"
+      className="quota-choice mt-6 rounded-xl border border-border-emphasis bg-surface-sunken p-4 text-text"
     >
       <h2
         id="quota-choice-title"

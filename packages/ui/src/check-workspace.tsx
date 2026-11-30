@@ -1094,7 +1094,10 @@ export function CheckWorkspace({
           available={quotaChoice.available}
           upgradeUrl={upgradeUrl}
           onFirst={() => void startFirst()}
-          onDismiss={() => setQuotaChoice(null)}
+          onDismiss={() => {
+            setQuotaChoice(null);
+            requestAnimationFrame(() => inputRef.current?.focus());
+          }}
         />
       )}
       {/* Standalone has no Owner Quota: no Quota line, note or upgrade. */}
