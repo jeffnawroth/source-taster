@@ -952,8 +952,7 @@ test("an unguarded end of a Check that evicts one History entry and locks anothe
     ended = api.advance(2 * 60_000);
     await expect.poll(() => blockedBy([holder])).toHaveLength(1);
     const [end] = await blockedBy([holder]);
-    // Disable queues behind A's end: for the History consent once the end
-    // reads it under a lock (#353), and before that for B after it took X.
+    // Disable's consent write queues behind A's storing end (#353).
     disabled = request("history", "PUT", { enabled: false });
     let settled = false;
     void disabled.finally(() => {
