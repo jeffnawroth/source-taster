@@ -15,7 +15,7 @@ Part of #70. This is the first assessment of the repositories against OWASP ASVS
 | Assessor | implementation agent (self-assessment), 2026-11-20 |
 | Row owner | the repository owner for every row; Account and Quota rows are implemented in the private repository |
 | Method | Code review (CR) of the paths cited per row, plus the existing automated tests named where they exist. No dynamic testing and no hosted-environment checks were run. |
-| Amendment | 2026-11-30, #267: V6.3.2 and V14.3.1 re-assessed with new tests and moved to Pass; V11.4.1 decision recorded; current authority on background jobs assessed with new contract tests; V7.2.4 stays Partial pending the owner decision in #358. Public evidence at the #267 PR; private evidence in `jeffnawroth/source-taster-service`#69 (results only here). |
+| Amendment | 2026-11-30, #267: V6.3.2 and V14.3.1 re-assessed with new tests and moved to Pass; V11.4.1 decision recorded; current authority on background jobs assessed with new contract tests; V7.2.4 stays Partial pending the owner decision in #358. Public evidence in #360; private evidence in `jeffnawroth/source-taster-service`#69 (results only here). |
 | Regeneration | `docs/implementation/252-asvs-l1-assessment.md` was generated from the CSV above; the 70 L1 row IDs and wording come from the file unchanged |
 
 Requirement text is quoted from OWASP ASVS 5.0.0, which is licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). This note is distributed under the same licence terms for the quoted text; the assessments are the repository's own.
@@ -42,7 +42,7 @@ ADR-0015 says critical findings block release. The first assessment had two `Fai
 | V6.3.2 | Pass (#267) | closed by test; private `jeffnawroth/source-taster-service`#69 |
 | V7.2.4 | Partial | #358 (owner decision: rotate, end the session on email change, or accept a disposition) |
 | V11.4.1 | Pass | decision recorded in the row (#267); no change |
-| V14.3.1 | Pass (#267) | product fix and e2e tests; residual web-cookie case #359 |
+| V14.3.1 | Pass (#267) | product fix and e2e tests, including the web session cookie (#359) |
 | ADR-0015 tooling | Closed by #266 (reports named in the note) | [#266 note](266-security-scans.md) |
 | Hosted-only rows | Pass, hosted evidence pending | #116 (`hosting`, `isolation`) |
 
@@ -876,9 +876,19 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 - **Applicability and rationale:** Applicable. The Extension keeps its bearer credential in extension-local storage; the Web shows check results.
 - **Surfaces:** Web, Extension
 - **Method:** code review and automated tests
-- **Evidence:** The Extension restricts its storage to trusted contexts (`api.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })`, `apps/extension/src/background.ts`). Sign-out now ends the session on the client whatever the service answers. The Extension removes its credential from storage even when the sign-out request fails (`apps/extension/src/account-session.ts`). The shared Account workspace closes the Account dialog, removes the Check content and shows the expired-session notice (`packages/ui/src/web-account-workspace.tsx`). Before the fix, a failed sign-out kept the dialog, the Check and the credential. Tests, each for an unreachable service, a 5xx and a refusal: `apps/web/e2e-account/account.spec.ts` ("a sign-out the service never confirms … still clears Check results and Account access") asserts the results are gone from the DOM, no Account access remains, browser storage holds no credential and a new Check requests no token. `apps/extension/e2e-account/panel.spec.ts` asserts the same for the panel, plus the credential gone from extension storage. Residual: in the web app the session cookie is `HttpOnly`, so script cannot remove it. After a sign-out the service never confirmed, a reload signs back in until the session expires. Tracked in #359.
+- **Evidence:** The Extension restricts its storage to trusted contexts (`api.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })`, `apps/extension/src/background.ts`). Sign-out now ends the session on the client whatever the service answers:
+  - The Extension removes its credential from storage even when the sign-out request fails (`apps/extension/src/account-session.ts`).
+  - The shared Account workspace closes the Account dialog, removes the Check content and shows the expired-session notice (`packages/ui/src/web-account-workspace.tsx`).
+  - The web session cookie is `HttpOnly` and only the service can clear it. The web app therefore remembers an unconfirmed sign-out as a flag in local storage, never the credential. On the next page load it retries the sign-out before it would restore a session, and it never restores one while the retry fails.
+
+  Before the fix, a failed sign-out kept the dialog, the Check and the Extension credential, and a web reload signed the user back in. Tests:
+  - `apps/web/e2e-account/account.spec.ts` ("a sign-out the service never confirms … still clears Check results and Account access"), for an unreachable service, a 503 and a 401. It asserts:
+    - the results are gone from the DOM and no Account access remains;
+    - browser storage holds no credential, and a new Check requests no token;
+    - once the service is back, a reload retries the sign-out, the cookie is cleared and the page is a Guest page.
+  - `apps/extension/e2e-account/panel.spec.ts` asserts the same for the panel, for an unreachable service, a 503 and a 404, plus the credential gone from extension storage.
 - **Result:** Pass
-- **Findings:** #359 (residual web-cookie case)
+- **Findings:** none (#267, #359)
 
 ### V15.1.1 - Pass
 
