@@ -4,12 +4,19 @@ import { openWebsite } from "@source-taster/website/hosting";
 import { fileURLToPath } from "node:url";
 import { fontNotices } from "../../packages/ui/font-assets.ts";
 import { thirdPartyNotices } from "../../packages/ui/third-party-notices.ts";
+import { sourceRevision } from "../../packages/ui/source-revision.ts";
 import { brandHead, websitePaths } from "./brand-head.ts";
 import { designPreview } from "./design-preview.ts";
 import { shellCsp } from "./shell-csp.ts";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
+  define: {
+    // #270: the commit "Source and licenses" links; fails without one.
+    __SOURCE_TASTER_SOURCE_REVISION__: JSON.stringify(
+      sourceRevision(process.env, import.meta.dirname),
+    ),
+  },
   plugins: [
     fontNotices(),
     // After fontNotices, so the generated file lists the font and UI notices.

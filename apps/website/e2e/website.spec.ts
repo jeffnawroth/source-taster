@@ -412,3 +412,36 @@ test("source-access pages follow footer language, switch counterparts and serve 
     await expect(page.locator("html")).toHaveAttribute("lang", other);
   }
 });
+
+test("the footer's source page names the build's commit and serves its notices (#270)", async ({
+  page,
+  request,
+}) => {
+  for (const [language, title, legal] of [
+    ["de", "Quellcode und Lizenzen", "Rechtliche Informationen"],
+    ["en", "Source and licenses", "Legal information"],
+  ] as const) {
+    await page.goto(`/${language}/`);
+    const link = page
+      .getByRole("navigation", { name: legal })
+      .getByRole("link", { name: title, exact: true });
+    await link.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/${language}/source/$`));
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(page.getByText("AGPL-3.0-or-later").first()).toBeVisible();
+    // The tree is the build's own commit, never a moving branch.
+    await expect(page.locator("main [data-source-tree]")).toHaveAttribute(
+      "href",
+      /^https:\/\/github\.com\/jeffnawroth\/source-taster\/tree\/[0-9a-f]{40}$/,
+    );
+    for (const notice of await page
+      .locator("main ul.source-downloads a:not([data-source-tree])")
+      .all()) {
+      const response = await request.get((await notice.getAttribute("href"))!);
+      expect(response.status()).toBe(200);
+      expect((await response.body()).length).toBeGreaterThan(100);
+    }
+  }
+});

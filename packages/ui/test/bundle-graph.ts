@@ -3,11 +3,12 @@
 // that records the emitted chunks' module ids, then derives the third-party
 // package set from that graph independently of the notice plugin.
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "vite";
+import { gitHead } from "../source-revision.ts";
 
 export interface NoticeIndex {
   product: string;
@@ -116,4 +117,36 @@ export function assertNoticesMatchGraph(
   const repo = fileURLToPath(new URL("../../..", import.meta.url));
   assert.equal(text.includes(repo), false);
   assert.doesNotMatch(text, /\/Users\/|\/home\/|\.pnpm\//);
+}
+
+/** #270: the built code links the source tree of the checkout's commit, the
+ * notices path inside the same build, and no branch. */
+export async function assertSourceOffer(
+  built: Awaited<ReturnType<typeof buildAndProbe>>,
+  notices: string,
+) {
+  const files = await readdir(built.outDir, { recursive: true });
+  const code = (
+    await Promise.all(
+      files
+        .filter((file) => file.endsWith(".js"))
+        .map((file) => readFile(join(built.outDir, file), "utf8")),
+    )
+  ).join("\n");
+  const head = gitHead(fileURLToPath(new URL(".", import.meta.url)));
+  assert.match(head ?? "", /^[0-9a-f]{40}$/);
+  // The revision is a string literal of this build, not looked up at runtime.
+  const literal = (value: string) =>
+    ['"', "'", "`"].some((quote) => code.includes(`${quote}${value}${quote}`));
+  assert.ok(literal(head!), "the build names HEAD");
+  assert.ok(code.includes("https://github.com/jeffnawroth/source-taster"));
+  for (const moving of ["main", "master", "HEAD", "develop", "latest"])
+    assert.equal(
+      code.includes(`source-taster/tree/${moving}`) ||
+        code.includes(`source-taster/blob/${moving}`),
+      false,
+      moving,
+    );
+  assert.ok(literal(notices), notices);
+  assert.ok(files.includes(notices.replace(/^\//, "")), `${notices} is built`);
 }

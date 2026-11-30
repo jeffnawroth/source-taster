@@ -93,6 +93,8 @@ import {
 } from "./preferences.ts";
 import { GuestIdentityError } from "./guest-identity.ts";
 import { InformationLinks, informationLinks } from "./information.tsx";
+import { SourceAndLicences } from "./source-and-licences.tsx";
+import type { SourceOffer } from "./source-offer.ts";
 import {
   StructuringResults,
   structuringSummary,
@@ -162,9 +164,12 @@ export function CheckWorkspace({
   accountHistory = false,
   deferQuotaRead = false,
   brandMark,
+  sourceOffer,
 }: {
   /** The host's brand mark URL for the top bar; the hosts ship it already. */
   brandMark?: string;
+  /** #270: this build's source commit and notices, for "Source and licenses". */
+  sourceOffer?: SourceOffer;
   accountHistory?: boolean;
   initial: { preferences: Preferences; citationStyleReset: boolean };
   preferenceStorage: PreferenceStorage;
@@ -1219,7 +1224,9 @@ export function CheckWorkspace({
       language={locale}
       siteUrl={siteUrl}
       className="workspace-legal"
-    />
+    >
+      {sourceOffer && <SourceAndLicences offer={sourceOffer} />}
+    </InformationLinks>
   );
   const notes = (
     <div className="workspace-notes intake-notes">

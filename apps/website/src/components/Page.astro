@@ -7,6 +7,7 @@ import ProductExample from './ProductExample.astro';
 import Chapters from './Chapters.astro';
 import Icon from './Icon.astro';
 import Search from './Search.astro';
+import { m } from '@source-taster/i18n';
 import 'virtual:website-recipes.css';
 import '../style.css';
 interface Props {
@@ -180,6 +181,7 @@ const legalHref = legal ? site(`${page.id.split('/versions/')[0]}/versions/${leg
         {cancellationService && <a href={`${cancellationService.replace(/\/$/, '')}/cancel?language=${language}`} referrerpolicy="no-referrer">{cancellationLabel}</a>}
         <a href={`/third-party/pagefind/${language}/`}>{t.searchLicenses}</a>
         <a href="/third-party/ui/NOTICE.txt">{t.uiLicenses}</a>
+        <a href={site('source')}>{m.source_offer_link({}, { locale: language })}</a>
       </nav>
       <p>{preview && <span class="draft">{`${t.draft}. `}</span>}{t.noSignIn}</p>
     </footer>
