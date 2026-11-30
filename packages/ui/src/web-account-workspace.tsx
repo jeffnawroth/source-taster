@@ -309,7 +309,9 @@ function SignInDialog({
   );
 }
 
-/** Sign-out is available in the compact entry and the owned Account dialog. */
+/** Sign-out is available in the compact entry and the owned Account dialog.
+ * It ends the session locally whatever the service answers (ASVS V14.3.1):
+ * a failed or refused sign-out still leaves the session ended, never Guest. */
 function SignOutControls({
   client,
   changed,
@@ -320,20 +322,13 @@ function SignOutControls({
   sessionEnded: () => void;
 }) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   async function logout(everywhere: boolean) {
     setPending(true);
-    setError(null);
     try {
       await client.signOut(everywhere);
       changed(null);
-    } catch (e) {
-      if (
-        e instanceof GuestTokenError &&
-        (e.status === 401 || e.status === 403)
-      )
-        sessionEnded();
-      setError(errorMessage(e));
+    } catch {
+      sessionEnded();
     } finally {
       setPending(false);
     }
@@ -358,7 +353,6 @@ function SignOutControls({
           {m.auth_everywhere()}
         </Button>
       </div>
-      {error && <p role="alert">{error}</p>}
     </div>
   );
 }
@@ -633,6 +627,13 @@ export function AccountWorkspace({
     setCredentialFailure(false);
     setGeneration((value) => value + 1);
   }
+  /** A sign-out the service did not confirm: the Check content and the dialog
+   * leave with the session, and the expired-session notice asks for sign-in. */
+  function signedOutLocally() {
+    setAccountDialog(null);
+    setCredentialFailure(true);
+    setGeneration((value) => value + 1);
+  }
   if (error)
     return (
       <main className="p-8">
@@ -789,7 +790,7 @@ export function AccountWorkspace({
                 <SignOutControls
                   client={client}
                   changed={changed}
-                  sessionEnded={() => setCredentialFailure(true)}
+                  sessionEnded={signedOutLocally}
                 />
               )}
             </>
@@ -864,7 +865,7 @@ export function AccountWorkspace({
                   <SignOutControls
                     client={client}
                     changed={changed}
-                    sessionEnded={() => setCredentialFailure(true)}
+                    sessionEnded={signedOutLocally}
                   />
                 </>
               )}

@@ -246,6 +246,97 @@ for (const language of ["en", "de"] as const)
     }
   });
 
+// ASVS 5.0.0 V14.3.1 (#267): ending the session on the client does not wait for
+// the service. Results leave the DOM and no Account token is asked for again,
+// whether the sign-out request never arrives or the service refuses it. The
+// HttpOnly session cookie is the service's to clear; see the assessment note.
+for (const failure of ["unreachable", "unavailable", "denied"] as const)
+  test(`a sign-out the service never confirms (${failure}) still clears Check results and Account access`, async ({
+    browser,
+  }, testInfo) => {
+    const context = await browser.newContext({ locale: "en" });
+    const page = await context.newPage();
+    try {
+      await page.goto(url);
+      await openWebSignIn(page);
+      const email = `sign-out-${failure}-${testInfo.repeatEachIndex}@example.invalid`;
+      await page.getByLabel("Email address", { exact: true }).fill(email);
+      await page
+        .getByRole("button", { name: "Send code", exact: true })
+        .click();
+      await expect(page.getByLabel("Six-digit code")).toBeVisible();
+      const code = (await both.mail()).at(-1)!.text.match(/\b[0-9]{6}\b/)![0];
+      await page.getByLabel("Six-digit code").fill(code);
+      await page.getByLabel("Six-digit code").press("Enter");
+      await expect(
+        page.getByRole("button", { name: `Account: ${email}`, exact: true }),
+      ).toBeVisible();
+      await page.locator("textarea").fill(physicsReference);
+      await page
+        .getByRole("button", { name: "Check reference", exact: true })
+        .click();
+      await expect(page.locator("#results-title")).toBeVisible();
+
+      await page.route(`${both.serviceUrl}/v1/sign-out`, (route) =>
+        failure === "unreachable"
+          ? route.abort("connectionrefused")
+          : route.fulfill({
+              status: failure === "denied" ? 401 : 503,
+              contentType: "application/problem+json",
+              body: JSON.stringify({
+                type: "about:blank",
+                title: failure,
+                status: failure === "denied" ? 401 : 503,
+              }),
+            }),
+      );
+      const accountAccess: string[] = [];
+      const tokenRequests: string[] = [];
+      page.on("request", (request) => {
+        if (request.url().endsWith("/account-tokens"))
+          tokenRequests.push(request.url());
+        const value = request.headers()["authorization"];
+        if (value?.startsWith("Bearer ey")) accountAccess.push(value);
+      });
+      await page
+        .getByRole("button", { name: `Account: ${email}`, exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "Sign out here", exact: true })
+        .click();
+
+      await expect(page.locator("#results-title")).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "History", exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("alert").filter({ hasText: /session has expired/ }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: `Account: ${email}`, exact: true }),
+      ).toHaveCount(0);
+      // Nothing authenticated is left in script-readable storage either.
+      const states = await context.storageState();
+      expect(JSON.stringify(states.origins)).not.toMatch(
+        /accessToken|eyJ|__Host-st-session|example\.invalid/,
+      );
+      expect(
+        states.cookies.find((c) => c.name === "__Host-st-session"),
+      ).toMatchObject({ httpOnly: true });
+      // A new Check neither renews Account access nor falls back to Guest.
+      await page.locator("textarea").fill(physicsReference);
+      await page
+        .getByRole("button", { name: "Check reference", exact: true })
+        .click();
+      await expect(page.getByRole("alert").first()).toBeVisible();
+      await expect(page.locator("#results-title")).toHaveCount(0);
+      expect(tokenRequests).toEqual([]);
+      expect(accountAccess).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
 for (const language of ["en", "de"] as const)
   for (const width of [1280, 360])
     test(`Account action stays under a held pointer when delayed Quota arrives: ${language}, ${width}px`, async ({

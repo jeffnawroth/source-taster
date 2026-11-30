@@ -59,7 +59,7 @@ async function withPanel(
     browser: Awaited<ReturnType<typeof launchChromium>>;
     requests: { path: string; auth?: string; body: unknown }[];
     state: {
-      unavailable: boolean | "missing";
+      unavailable: boolean | "missing" | "unreachable";
       denied: boolean;
       expiredToken: boolean;
       authority: boolean;
@@ -75,7 +75,7 @@ async function withPanel(
 ) {
   const requests: { path: string; auth?: string; body: unknown }[] = [];
   const state: {
-    unavailable: boolean | "missing";
+    unavailable: boolean | "missing" | "unreachable";
     denied: boolean;
     expiredToken: boolean;
     authority: boolean;
@@ -116,6 +116,13 @@ async function withPanel(
     });
     if (req.url?.startsWith("/v1/extension/"))
       expect(req.headers.cookie).toBeUndefined();
+    if (
+      state.unavailable === "unreachable" &&
+      req.url?.startsWith("/v1/extension/")
+    ) {
+      req.socket.destroy();
+      return;
+    }
     if (req.url === "/v1/session" || req.url === "/v1/session/activity") {
       res.setHeader("content-type", "application/json");
       if (!req.headers.cookie?.includes("st98_web=active")) {
@@ -464,6 +471,61 @@ test("Account verification uses an in-memory access token; sign-out everywhere d
     });
   });
 });
+
+// ASVS 5.0.0 V14.3.1 (#267): the panel ends its session locally whether or not
+// the service confirms. The bearer credential leaves extension storage and the
+// Check leaves the panel, and no Account access token is asked for again.
+for (const failure of ["unreachable", true, "missing"] as const)
+  test(`a sign-out the service never confirms (${String(failure)}) still drops the credential and the Check`, async () => {
+    await withPanel(async ({ panel, browser, requests, state }) => {
+      state.authority = true;
+      await signIn(panel);
+      await panel.fill(
+        "textbox",
+        "Reference",
+        "Doe, J. (2020). Signal maps. Example Press.",
+      );
+      await panel.click("button", "Check reference");
+      await panel.waitForText("grid", "References", /Queued|Running/);
+      expect((await browser.storage())[key]).toBe(credential);
+      state.unavailable = failure;
+      await openPanelAccount(panel);
+      await panel.click("button", "Sign out here");
+      // The modal Account dialog hides the workspace while open, so the Check
+      // is only observably gone once that dialog has closed.
+      await panel.gone("dialog", /^Account: /);
+      await panel.waitForText(
+        "alert",
+        undefined,
+        "Sign in again to continue. Your session has expired or was revoked.",
+      );
+      await panel.gone("grid", "References");
+      expect(requests.some((r) => r.path === "/v1/extension/sign-out")).toBe(
+        true,
+      );
+      expect(await browser.storage()).not.toHaveProperty(key);
+      expect(
+        await panel.evaluate("localStorage.length + sessionStorage.length"),
+      ).toBe(0);
+      expect(
+        await panel.query("button", panelAccountName(account.email)),
+      ).toEqual([]);
+      // A new Check neither renews Account access nor falls back to Guest.
+      const mark = requests.length;
+      await panel.fill("textbox", "Reference", "After a local sign-out");
+      await panel.click("button", "Check reference");
+      await panel.waitForText("alert", undefined, /./);
+      expect(
+        requests
+          .slice(mark)
+          .filter(
+            (r) =>
+              r.path === "/v1/extension/account-tokens" ||
+              r.path === "/v1/guest-tokens",
+          ),
+      ).toEqual([]);
+    });
+  });
 
 test("another panel's sign-out clears the open panel and its unsent Account content", async () => {
   await withPanel(async ({ panel, browser }) => {

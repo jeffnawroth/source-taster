@@ -149,12 +149,15 @@ export function extensionAccountSession(
       authenticated((credential) => wire.updatePreferences(credential, patch)),
     token: () => authenticated(wire.token),
     activity: () => authenticated(wire.activity),
+    // The credential leaves trusted storage whether or not the service confirms
+    // the sign-out (ASVS V14.3.1); its failure is still reported to the caller.
     signOut: (everywhere) =>
       authenticated(async (credential) => {
-        const result = await wire.signOut(credential, everywhere);
-        observed = undefined;
-        await local.remove(sessionKey);
-        return result;
+        try {
+          return await wire.signOut(credential, everywhere);
+        } finally {
+          await dropCredential();
+        }
       }),
   };
 }
