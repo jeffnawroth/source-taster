@@ -232,6 +232,22 @@ await test("the Firefox store package has the permanent add-on ID and the declar
   assert.match(storeGeckoId, /^\{[0-9a-f-]{36}\}$/);
 });
 
+await test("both store zips carry the generated third-party notices (#271)", () => {
+  for (const target of ["chromium", "firefox"] as const) {
+    const { entries } = parse(built[target]);
+    const text = entries.get("notices/THIRD-PARTY-NOTICES.txt")?.toString();
+    assert.ok(text, `${target} zip has notices/THIRD-PARTY-NOTICES.txt`);
+    const index = JSON.parse(
+      entries.get("notices/third-party-notices.json")!.toString(),
+    ) as { packages: { name: string; version: string }[] };
+    assert.ok(index.packages.length > 10, target);
+    for (const { name, version } of index.packages)
+      assert.ok(text.includes(`\n${name}@${version}\nLicence: `), name);
+    assert.match(text, /\nreact@19\.3\.1\nLicence: MIT\n/);
+    assert.match(text, /Permission is hereby granted, free of charge/);
+  }
+});
+
 await test("no store package holds loopback addresses, source maps, secrets or the old version", () => {
   for (const target of ["chromium", "firefox"] as const) {
     const { entries } = parse(built[target]);
@@ -282,6 +298,9 @@ await test(
     assert.ok(entries.has("README-AMO-REVIEWERS.md"));
     assert.ok(entries.has("pnpm-lock.yaml"));
     assert.ok(entries.has("apps/extension/extension-config.ts"));
+    // The #271 notice plugin and its shared policy are build inputs too.
+    assert.ok(entries.has("packages/ui/third-party-notices.ts"));
+    assert.ok(entries.has("scripts/license-policy.ts"));
     assert.match(
       entries.get("BUILD-INPUTS.env")!.toString(),
       /SOURCE_TASTER_EXTENSION_API_URL=https:\/\/api\.example\.invalid/,

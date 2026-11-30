@@ -23,6 +23,10 @@ The website build excludes Astro's optional `sharp` image service (`ignoredOptio
 
 The gate fails if any exception becomes a runtime dependency. These are tool-use scope decisions, not relicensing or a legal-review receipt. Distribution still requires retaining upstream notices and the launch legal/license review of ADR-0002.
 
+### Client bundle notices (#271)
+
+The web app and extension builds emit `notices/THIRD-PARTY-NOTICES.txt` (full licence texts) and `notices/third-party-notices.json` (name, version, licence, inclusion kind, files) at a stable path; the extension zips carry both. The package set comes from the bundler's module graph plus the Tailwind stylesheet packages and the bundler runtime, not from the lockfile. A bundled package fails the build when it has no SPDX expression, no licence text, or a licence outside this policy. In a client bundle only the permissive set above and the exact `jszip` 3.10.2 (MIT elected) and `pako` 1.0.11 grants apply; the development-only and server-only exceptions do not. The allowlist lives in `scripts/license-policy.ts`, shared with `scripts/licenses.ts`. The "Source and licences" page (#270) links these paths.
+
 ### Exact controlled website source qualifications (#115)
 
 The native gate additionally uses

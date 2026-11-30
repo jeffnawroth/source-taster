@@ -2,6 +2,7 @@
 // One codebase, two explicit targets: `vite build --mode chromium|firefox`.
 import { defineConfig, type Plugin } from "vite";
 import { fontNotices } from "../../packages/ui/font-assets.ts";
+import { thirdPartyNotices } from "../../packages/ui/third-party-notices.ts";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
@@ -108,6 +109,8 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       extensionPackage(target, config, channel),
+      // Last, so the generated file lists the font, UI and brand notices.
+      thirdPartyNotices({ product: "Source Taster browser extension" }),
     ],
     define: {
       __SOURCE_TASTER_EXTENSION__: JSON.stringify(config),

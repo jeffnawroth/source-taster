@@ -265,6 +265,8 @@ await test("both packages carry the draft brand notice beside the unchanged upst
       "notices/fonts/provenance.json",
       "notices/ui/lucide-LICENSE",
       "notices/ui/react-spectrum-LICENSE",
+      "notices/THIRD-PARTY-NOTICES.txt",
+      "notices/third-party-notices.json",
     ])
       assert.ok(packaged.includes(notice), `${target} ${notice}`);
   }
