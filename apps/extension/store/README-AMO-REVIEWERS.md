@@ -30,8 +30,9 @@ pnpm install --frozen-lockfile
 # Builds the workspace packages the extension imports and generates the
 # message catalogues (nothing else, no website and no server).
 pnpm exec turbo run build --filter='@source-taster/extension^...'
-# Reads the public origins from BUILD-INPUTS.env, builds the Firefox and the
-# Chromium package and writes both zips plus SHA256SUMS to apps/extension/dist/release.
+# Reads the public origins and the source commit from BUILD-INPUTS.env, builds
+# the Firefox and the Chromium package and writes both zips plus SHA256SUMS to
+# apps/extension/dist/release.
 set -a && . ./BUILD-INPUTS.env && set +a
 pnpm --filter @source-taster/extension release
 ```
@@ -48,6 +49,10 @@ submission.
   packages `packages/ui`, `packages/i18n`, `packages/contract-*` with Vite.
 - `apps/extension/extension-config.ts` writes `manifest.json` for the store
   channel. `SOURCE_TASTER_EXTENSION_CHANNEL=store` is set by the release script.
+- `SOURCE_TASTER_SOURCE_REVISION` in `BUILD-INPUTS.env` is the commit this
+  archive was exported from. The panel's "Source and licenses" dialog links
+  the source tree of that commit. The archive has no `.git`, so without the
+  variable the build stops instead of guessing.
 - `apps/extension/scripts/release.ts` and `scripts/zip.ts` package the output
   into a zip with sorted entries and fixed timestamps, so the same inputs give
   the same bytes.

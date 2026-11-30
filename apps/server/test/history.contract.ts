@@ -799,6 +799,79 @@ test("disabling History waits for a worker holding the Check lock instead of dea
   expect((await request(`checks/${id}`)).status).toBe(410);
 });
 
+test("storing a sixth Free Check waits for a worker holding the displaced Check's lock instead of deadlocking with it", async () => {
+  const { api, request, create, history } = await historyApi();
+  await request("history", "PUT", { enabled: true });
+  const ids: string[] = [];
+  for (let i = 0; i < 5; i++) ids.push(await create());
+  const displaced = ids[0]!;
+  const outcome = async (id: string) => {
+    const { references } = await checkData(await request(`checks/${id}`));
+    const result = references[0]!.outcome;
+    return result.kind === "status" ? result.status : result.kind;
+  };
+  const expected = await outcome(ids[4]!);
+  expect(expected).not.toBe("failed");
+  const worker = await api.database();
+  let sixth: string;
+  try {
+    // Lock order of the report and reference workers: the Check row first,
+    // then its children.
+    await worker.query("BEGIN");
+    const holder = (
+      await worker.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")
+    ).rows[0]!.pid;
+    await worker.query(
+      "SELECT id FROM verification.checks WHERE id=$1::uuid FOR UPDATE",
+      [displaced],
+    );
+    const created = await request("checks", "POST", {
+      references: [
+        {
+          originalText: "History original",
+          fields: { DOI: "10.1038/nphys1170" },
+        },
+      ],
+    });
+    expect(created.status).toBe(201);
+    sixth = (await checkData(created)).id;
+    // Only the end of the sixth Check evicts the displaced entry, so a
+    // backend blocked by this holder is that end transaction.
+    await expect
+      .poll(
+        async () =>
+          (
+            await worker.query<{ waiting: number }>(
+              `SELECT count(*)::int AS waiting FROM pg_stat_activity
+               WHERE datname=current_database() AND $1=ANY(pg_blocking_pids(pid))`,
+              [holder],
+            )
+          ).rows[0]!.waiting,
+        { timeout: 10000 },
+      )
+      .toBeGreaterThan(0);
+    await worker.query(
+      "UPDATE verification.reference_slots SET position=position WHERE check_id=$1::uuid",
+      [displaced],
+    );
+    await worker.query("COMMIT");
+  } finally {
+    await worker.end();
+  }
+  await expect
+    .poll(
+      async () => (await checkData(await request(`checks/${sixth}`))).state,
+      { timeout: 15000 },
+    )
+    .toBe("ended");
+  // A lost deadlock would fail the Reference instead of storing its result.
+  expect(await outcome(sixth)).toBe(expected);
+  expect((await history()).entries.map((entry) => entry.id)).toEqual(
+    [...ids.slice(1), sixth].reverse(),
+  );
+  expect((await request(`checks/${displaced}`)).status).toBe(410);
+});
+
 test("a signed downgrade during report authorization refuses creation for locked History", async () => {
   let snapshots = 0,
     holdAt = Infinity;

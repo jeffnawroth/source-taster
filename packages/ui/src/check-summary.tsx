@@ -148,7 +148,7 @@ export function MoreActions({
 /** The counter's name comes from its content: the full Verdict, then the
  *  visible count, so the name always contains the visible text (WCAG 2.5.3).
  *  The short tile label stays out of the name. */
-function CounterName({ verdict }: { verdict: Verdict }) {
+export function CounterName({ verdict }: { verdict: Verdict }) {
   return <span className="sr-only">{`${m[verdictLabels[verdict]]()}: `}</span>;
 }
 export function counts(check: Check) {

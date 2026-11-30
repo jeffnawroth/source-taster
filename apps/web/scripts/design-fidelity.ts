@@ -14,7 +14,9 @@
 //
 // Output: apps/web/test-results/design-fidelity/index.html and <state>.png;
 // with --hosted, design-fidelity-hosted/. The hosted run signs a never-seen
-// address in once through the mail capture (--mail, default port 5496).
+// address in once through the mail capture (--mail, default port 5496) and
+// sets its preferences through the private service (--service, default port
+// 5494).
 // Full-size pixels and measured geometry/styles fail the process outside tolerance.
 import {
   chromium,
@@ -124,6 +126,7 @@ const out = resolve(
 const url = option("--url") ?? "http://127.0.0.1:5493";
 const only = option("--only");
 const mailUrl = option("--mail") ?? "http://127.0.0.1:5496/mail.json";
+const serviceUrl = option("--service") ?? "http://127.0.0.1:5494";
 
 import { pins } from "../design-sources.ts";
 export { pins };
@@ -954,10 +957,10 @@ try {
             );
             if (state.signedIn) {
               const updated = await page.request.patch(
-                "http://127.0.0.1:5494/v1/preferences",
+                `${serviceUrl}/v1/preferences`,
                 {
                   data: { language: state.lang, theme: state.theme },
-                  headers: { Origin: "http://127.0.0.1:5493" },
+                  headers: { Origin: new URL(url).origin },
                 },
               );
               if (!updated.ok())

@@ -65,6 +65,7 @@ export function HistoryPanel({
   const revokeRow = useRef<HTMLDivElement>(null);
   // Turning History on replaces its button; focus follows to Revoke.
   const focusRevoke = useRef(false);
+  const restartTrigger = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (data) onData?.(data);
   }, [data, onData]);
@@ -288,7 +289,9 @@ export function HistoryPanel({
                           size="sm"
                           icon={<RotateCcw aria-hidden="true" size={16} />}
                           {...whileBusy}
-                          onPress={() => {
+                          onPress={(event) => {
+                            restartTrigger.current =
+                              event.target as HTMLElement;
                             setPartial(null);
                             setChoice({ kind: "restart", entry });
                           }}
@@ -417,7 +420,11 @@ export function HistoryPanel({
             if (!disabled)
               void run(() => restart(partial.entry, partial.available));
           }}
-          onDismiss={() => setPartial(null)}
+          onDismiss={() => {
+            // 2.4.3: Cancel returns focus to the restart that led here.
+            setPartial(null);
+            requestAnimationFrame(() => restartTrigger.current?.focus());
+          }}
         />
       )}
     </div>

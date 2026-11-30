@@ -15,6 +15,10 @@ import { checkPublication, digest, websiteBrandFiles } from "./publication.ts";
 import "./content-check.ts";
 import { assertPreviewAllowed, languages } from "../src/metadata.ts";
 import type { NativeLoad } from "../../../scripts/website-evidence.ts";
+import {
+  sourceRevision,
+  sourceRevisionVariable,
+} from "../../../packages/ui/source-revision.ts";
 const preview = process.argv.includes("--preview");
 assertPreviewAllowed(preview ? "preview" : "publication");
 if (!preview && !process.argv.includes("--publication"))
@@ -52,6 +56,8 @@ const buildEnvironment = {
   ),
   // Every Node process of the build (Astro and any Node children) loads the guard.
   NODE_OPTIONS: `--import=${JSON.stringify(pathToFileURL(resolve(project, "scripts/website-native-trace.ts")).href)}`,
+  // #270: resolved here, outside the guard, which refuses `git` inside Astro.
+  [sourceRevisionVariable]: sourceRevision(process.env, project),
   SOURCE_TASTER_WEBSITE_PREVIEW: preview ? "1" : "0",
   SOURCE_TASTER_WEBSITE_OUTPUT: `./${output}`,
 };

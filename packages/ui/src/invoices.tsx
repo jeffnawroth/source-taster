@@ -64,29 +64,31 @@ export function InvoiceControls({
               currency: row.currency,
             }).format(row.grossCents / 100)}
           </p>
-          {row.formats.map((format) => (
-            <button
-              key={format}
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  const blob = await client.download(row.id, format);
-                  if (!active.current) return;
-                  const url = URL.createObjectURL(blob);
-                  const link = document.createElement("a");
-                  link.href = url;
-                  link.download =
-                    format === "pdf" ? "invoice.pdf" : "invoice.xml";
-                  link.click();
-                  setTimeout(() => URL.revokeObjectURL(url), 1000);
-                })
-              }
-            >
-              {format === "pdf"
-                ? m.invoices_pdf({}, locale)
-                : m.invoices_ubl({}, locale)}
-            </button>
-          ))}
+          <div className="flex flex-wrap gap-2">
+            {row.formats.map((format) => (
+              <button
+                key={format}
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const blob = await client.download(row.id, format);
+                    if (!active.current) return;
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download =
+                      format === "pdf" ? "invoice.pdf" : "invoice.xml";
+                    link.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  })
+                }
+              >
+                {format === "pdf"
+                  ? m.invoices_pdf({}, locale)
+                  : m.invoices_ubl({}, locale)}
+              </button>
+            ))}
+          </div>
         </article>
       ))}
     </section>

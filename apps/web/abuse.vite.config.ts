@@ -3,8 +3,15 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { sourceRevision } from "../../packages/ui/source-revision.ts";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  define: {
+    // #270: main.tsx reads the build's commit; without it the app throws.
+    __SOURCE_TASTER_SOURCE_REVISION__: JSON.stringify(
+      sourceRevision(process.env, import.meta.dirname),
+    ),
+  },
   server: {
     host: "127.0.0.1",
     port: Number(process.env.SOURCE_TASTER_TEST_WEB_PORT ?? 5371),

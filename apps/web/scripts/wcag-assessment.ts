@@ -10,6 +10,9 @@
 //   pnpm --filter @source-taster/web exec node scripts/wcag-assessment.ts [--url http://127.0.0.1:5493]
 //
 // Writes docs/evidence/256-wcag/web-browser-passes.json.
+//
+// With --hosted it runs the passes for the hosted-only screens instead, against
+// `pnpm dev:local:hosted` (#317); see scripts/wcag-hosted.ts.
 import { chromium, type BrowserContext, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -23,6 +26,11 @@ import {
   textSpacing,
   wcagTags as tags,
 } from "./wcag-probes.ts";
+
+if (process.argv.includes("--hosted")) {
+  await (await import("./wcag-hosted.ts")).runHosted(process.argv.slice(2));
+  process.exit(0);
+}
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const argument = process.argv.indexOf("--url");
