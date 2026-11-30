@@ -65,10 +65,12 @@ the turbo build of the extension's workspace dependencies, then load
 The store zips are meant to be byte for byte identical for the same commit
 and the same `BUILD-INPUTS.env`: `scripts/zip.ts` sorts the entries and fixes
 their timestamps, and `scripts/release.test.ts` rebuilds both targets and
-asserts identical bytes. The rebuild in an extracted source package on macOS
-arm64 is recorded in the #270 pull request; the reviewer README records the
-earlier rebuild on Ubuntu 24.04 arm64 and macOS arm64. Known ways to get
-different bytes:
+asserts identical bytes. For #270 a rehearsal source package was extracted
+into an empty directory on macOS arm64 and rebuilt with the reviewer commands
+(`release:rehearsal` instead of `release`, as its `BUILD-INPUTS.env` names
+reserved hosts); both zips matched the checkout's SHA-256. The reviewer
+README records the earlier rebuild on Ubuntu 24.04 arm64 and macOS arm64.
+Known ways to get different bytes:
 
 - A different Node.js or pnpm version, or `pnpm install` without
   `--frozen-lockfile`.
