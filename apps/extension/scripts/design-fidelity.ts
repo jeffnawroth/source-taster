@@ -574,8 +574,9 @@ if (args.includes("--list")) {
         // detail, where the scroll slices would carry a hover that the
         // prototype has not, so park it again after them, as the web driver
         // does (#361).
+        const parked = panel;
         const park = () =>
-          panel.send("Input.dispatchMouseEvent", {
+          parked.send("Input.dispatchMouseEvent", {
             type: "mouseMoved",
             x: 1,
             y: 1,
