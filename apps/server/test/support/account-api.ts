@@ -86,6 +86,10 @@ export async function startAccountApi(
     maintainOnStart?: boolean;
     /** A built web app (apps/web) to serve at `/`, as `SOURCE_TASTER_WEB_DIRECTORY` does. */
     webDirectory?: string;
+    /** Search settings patch, as `SOURCE_TASTER_SEARCH_SETTINGS` carries it.
+     * Settings are a bibliographic development-preview surface only, so this
+     * also turns that loopback preview on. */
+    searchSettings?: Record<string, unknown>;
     /** Extra private-service behavior at the HTTP edge; consulted before the built-ins. */
     service?: (
       request: ServiceRequest,
@@ -308,6 +312,14 @@ export async function startAccountApi(
             : {}),
           ...(options.webDirectory
             ? { SOURCE_TASTER_WEB_DIRECTORY: options.webDirectory }
+            : {}),
+          ...(options.searchSettings
+            ? {
+                SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+                SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify(
+                  options.searchSettings,
+                ),
+              }
             : {}),
           ...fixtures.env,
         }),

@@ -205,6 +205,85 @@ test("in-flight work that was authorized before deletion cannot publish afterwar
   ).toBe(false);
 });
 
+// ASVS 5.0.0 / ADR-0015 current authority on background jobs (#267). One
+// Reference runs at a time, so the second Reference job starts only after the
+// first has published. The fake service changes the Owner's authority exactly
+// then, and the worker must re-check before the next job reaches a source.
+// "unchanged" is the control: the same Check runs its second job to the end.
+const second =
+  "Doe, J. (2021). A second witness. Example Journal, 1, 1–2. https://doi.org/10.5555/st267-second";
+for (const change of ["unchanged", "revoked", "superseded", "deleted"] as const)
+  test(`a running Check's next Reference job re-checks current authority (${change})`, async () => {
+    const account = newAccount();
+    // Set once the Check exists; the hook ignores authority calls before that.
+    let checkId: string | undefined = undefined;
+    let mark: number | undefined;
+    const api: Api = await startAccountApi({
+      worker: true,
+      searchSettings: { activeReferencesPerCheck: 1 },
+      service: async (request) => {
+        if (
+          request.url !== "/internal/account-authority" ||
+          request.body.kind !== "work" ||
+          !checkId
+        )
+          return;
+        if (mark === undefined) {
+          const [published] = await rows(
+            api,
+            "SELECT count(*)::int AS n FROM verification.reference_results WHERE check_id=$1",
+            [checkId],
+          );
+          if (published?.n === 0) return;
+          // The first Reference has published; authority changes before the next.
+          mark = api.fixtures.requests.length;
+          if (change === "superseded")
+            expect((await api.invalidateOwner(account, 2)).status).toBe(200);
+          if (change === "deleted")
+            expect((await api.deleteOwner(account.ownerId)).status).toBe(200);
+        }
+        if (change === "revoked")
+          return { status: 200, body: { allowed: false, reason: "revoked" } };
+        // A still-allowing answer at the version the fence has moved past.
+        if (change === "superseded")
+          return { status: 200, body: { allowed: true, version: 1 } };
+        // Deletion: the service does not know yet and still allows.
+        return undefined;
+      },
+    });
+    cleanup.push(api.stop);
+    const response = await fetch(`${api.apiUrl}/v1/checks`, {
+      method: "POST",
+      headers: headers(api, account),
+      body: JSON.stringify({ text: `${physicsReference}\n\n${second}` }),
+    });
+    expect(response.status).toBe(201);
+    checkId = CheckResponse.parse(await response.json()).data.id;
+    expect(
+      await rows(
+        api,
+        "SELECT count(*)::int AS n FROM verification.reference_slots WHERE check_id=$1",
+        [checkId],
+      ),
+    ).toEqual([{ n: 2 }]);
+    await expect.poll(() => mark, { timeout: 30000 }).toBeDefined();
+    const results = () =>
+      rows(
+        api,
+        "SELECT count(*)::int AS n FROM verification.reference_results WHERE check_id=$1",
+        [checkId],
+      );
+    if (change === "unchanged") {
+      await expect.poll(results, { timeout: 30000 }).toEqual([{ n: 2 }]);
+      expect(api.fixtures.requests.length).toBeGreaterThan(mark!);
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 3000));
+    // The second Reference job never reached a source and never published.
+    expect(api.fixtures.requests.slice(mark)).toEqual([]);
+    expect(await results()).toEqual([{ n: change === "deleted" ? 0 : 1 }]);
+  });
+
 test("a restart re-applies a tombstone to content that came back with a restore, before serving", async () => {
   const api = await startAccountApi({ maintainOnStart: true });
   cleanup.push(api.stop);
