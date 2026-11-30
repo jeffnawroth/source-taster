@@ -248,8 +248,9 @@ for (const language of ["en", "de"] as const)
 
 // ASVS 5.0.0 V14.3.1 (#267): ending the session on the client does not wait for
 // the service. Results leave the DOM and no Account token is asked for again,
-// whether the sign-out request never arrives or the service refuses it. The
-// HttpOnly session cookie is the service's to clear; see the assessment note.
+// whether the sign-out request never arrives or the service refuses it. Only
+// the service can clear the HttpOnly session cookie, so the next page load
+// retries the sign-out before it would restore a session (#359).
 for (const failure of ["unreachable", "unavailable", "denied"] as const)
   test(`a sign-out the service never confirms (${failure}) still clears Check results and Account access`, async ({
     browser,
@@ -332,6 +333,35 @@ for (const failure of ["unreachable", "unavailable", "denied"] as const)
       await expect(page.locator("#results-title")).toHaveCount(0);
       expect(tokenRequests).toEqual([]);
       expect(accountAccess).toEqual([]);
+
+      // The service is back. A reload retries the unconfirmed sign-out before
+      // it would restore anything, so the left-behind cookie signs no one in.
+      await page.unroute(`${both.serviceUrl}/v1/sign-out`);
+      const retried = page.waitForResponse(
+        (response) =>
+          response.url() === `${both.serviceUrl}/v1/sign-out` &&
+          response.request().method() === "POST",
+        { timeout: 10000 },
+      );
+      await page.reload();
+      expect((await retried).status()).toBe(200);
+      await expect(
+        page.getByRole("button", { name: "Account: Guest", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: `Account: ${email}`, exact: true }),
+      ).toHaveCount(0);
+      expect(
+        (await context.cookies()).find((c) => c.name === "__Host-st-session"),
+      ).toBeUndefined();
+      // A second reload is a plain Guest page: nothing is retried again.
+      await page.reload();
+      await expect(
+        page.getByRole("button", { name: "Account: Guest", exact: true }),
+      ).toBeVisible();
+      expect(
+        JSON.stringify((await context.storageState()).origins),
+      ).not.toMatch(/sign-out-pending/);
     } finally {
       await context.close();
     }

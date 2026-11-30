@@ -438,10 +438,42 @@ export function WebAccountWorkspace({
     const { sensitive, ...wire } = accountSessionClient({
       baseUrl: serviceUrl,
     });
+    let retry: Promise<void> | undefined;
     return {
       ...wire,
       ...(sensitiveActions ? { sensitive } : {}),
+      signOut: async (everywhere: boolean) => {
+        pendingSignOut.set(everywhere);
+        const result = await wire.signOut(everywhere);
+        pendingSignOut.clear();
+        return result;
+      },
+      confirm: async (input: Parameters<typeof wire.confirm>[0]) => {
+        const result = await wire.confirm(input);
+        // The new session cookie has replaced the one that was left behind.
+        pendingSignOut.clear();
+        return result;
+      },
       session: async () => {
+        const pending = pendingSignOut.get();
+        if (pending !== undefined) {
+          // A sign-out the service never confirmed: retry it once per load,
+          // and never restore the session the HttpOnly cookie still names.
+          retry ??= wire.signOut(pending).then(
+            () => pendingSignOut.clear(),
+            (error: unknown) => {
+              if (error instanceof GuestTokenError && error.status === 401)
+                pendingSignOut.clear();
+              else throw new GuestTokenError(401);
+            },
+          );
+          try {
+            await retry;
+          } finally {
+            retry = undefined;
+          }
+          return null;
+        }
         try {
           return await wire.session();
         } catch (error) {
@@ -479,6 +511,38 @@ export function WebAccountWorkspace({
     />
   );
 }
+/** The web session cookie is HttpOnly, so only the service can clear it. A
+ * sign-out it has not confirmed is remembered here (a flag, never the
+ * credential) and retried before any later page load restores the session. */
+const pendingSignOutKey = "source-taster-sign-out-pending-v1";
+const pendingSignOut = {
+  get(): boolean | undefined {
+    try {
+      const value = localStorage.getItem(pendingSignOutKey);
+      return value === null ? undefined : value === "everywhere";
+    } catch {
+      return undefined;
+    }
+  },
+  set(everywhere: boolean) {
+    try {
+      localStorage.setItem(
+        pendingSignOutKey,
+        everywhere ? "everywhere" : "here",
+      );
+    } catch {
+      // Without storage the in-page sign-out still ends the session.
+    }
+  },
+  clear() {
+    try {
+      localStorage.removeItem(pendingSignOutKey);
+    } catch {
+      // As above.
+    }
+  },
+};
+
 /** Shared sign-in and Check lifecycle; identity changes remount all content. */
 export function AccountWorkspace({
   initial,
