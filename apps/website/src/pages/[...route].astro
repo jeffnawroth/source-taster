@@ -6,6 +6,9 @@ import { legalDocuments, legalPage } from '../legal';
 import { languages, pages, pathFor } from '../content';
 import { sourceAccess } from '../source-access';
 import { linkRecipe } from '@source-taster/ui/recipes';
+import { m } from '@source-taster/i18n';
+import { projectLicence, sourceTreeUrl } from '../../../../packages/ui/src/source-offer.ts';
+import { sourceRevision } from '../../../../packages/ui/source-revision.ts';
 export async function getStaticPaths() {
   const information = languages.flatMap(language => pages[language].map(page => ({
     params: { route: pathFor(language, page).replace(/^\//, '').replace(/\/$/, '') },
@@ -43,9 +46,30 @@ export async function getStaticPaths() {
       ...(language === 'en' ? [{ params: { route: 'third-party/pagefind' }, props }] : []),
     ];
   });
-  return [...information, ...legal, ...sourcePages];
+  // #270: the project's own "Source and licenses" page per language.
+  const sourceOffer = languages.map(language => {
+    const locale = { locale: language };
+    return {
+      params: { route: `${language}/source` },
+      props: {
+        language,
+        page: {
+          id: 'source',
+          section: 'site' as const,
+          title: m.source_offer_link({}, locale),
+          summary: m.source_offer_licence({ licence: projectLicence }, locale),
+          paragraphs: [m.source_offer_clients({}, locale)],
+        },
+        sourceOffer: true,
+      },
+    };
+  });
+  return [...information, ...legal, ...sourcePages, ...sourceOffer];
 }
-const { language, page, legal, sourceLanding, alternateHref } = Astro.props;
+const { language, page, legal, sourceLanding, sourceOffer, alternateHref } = Astro.props;
+// The commit this website build was made from, never a branch (#270).
+const revision = sourceOffer ? sourceRevision() : undefined;
+const locale = { locale: language };
 const sourceText = sourceAccess[language];
 const downloads = [
   ['corresponding-source.tar.gz', sourceText.source],
@@ -55,5 +79,13 @@ const downloads = [
 ];
 ---
 <Page language={language} page={page} legal={legal} alternateHref={alternateHref}>
+  {sourceOffer && revision && <>
+    <p>{m.source_offer_revision({}, locale)} <code class="mono">{revision}</code></p>
+    <ul class="source-downloads">
+      <li><a class={linkRecipe()} href={sourceTreeUrl(revision)} data-source-tree>{m.source_offer_source_website({}, locale)}</a></li>
+      <li><a class={linkRecipe()} href="/third-party/ui/NOTICE.txt">{m.source_offer_notices_website({}, locale)}</a></li>
+      <li><a class={linkRecipe()} href={`/third-party/pagefind/${language}/`}>{sourceAccess[language].title}</a></li>
+    </ul>
+  </>}
   {sourceLanding && <ul class="source-downloads">{downloads.map(([file,label]) => <li><a class={linkRecipe()} href={`/third-party/pagefind/${file}`}>{label}</a></li>)}</ul>}
 </Page>

@@ -507,10 +507,30 @@ body {
   font-size: var(--st-text-sm);
   color: var(--st-text-secondary);
 }
-.workspace-legal a {
+.workspace-legal a,
+.workspace-legal-link {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+/* #270: the dialog trigger reads as one more link of the row. */
+.workspace-legal-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.source-offer-revision {
+  font-family: var(--st-font-mono);
+  overflow-wrap: anywhere;
+}
+.source-offer-links {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .workspace-banners {
   display: grid;

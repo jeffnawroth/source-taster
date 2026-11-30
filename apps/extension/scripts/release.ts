@@ -26,6 +26,11 @@ import {
   extensionVersion,
   type Target,
 } from "../extension-config.ts";
+import {
+  gitHead,
+  sourceRevision,
+  sourceRevisionVariable,
+} from "../../../packages/ui/source-revision.ts";
 import { filesOf, zip } from "./zip.ts";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -55,6 +60,16 @@ export function storeEnv(
   if (rehearsal) env.SOURCE_TASTER_EXTENSION_STORE_REHEARSAL = "1";
   // Fails closed before any build starts.
   assertStoreConfig(env, extensionConfig(env));
+  // The commit the "Source and licenses" link names (#270). It is written to
+  // BUILD-INPUTS.env, so the source package, which has no `.git`, rebuilds
+  // the same link. In a checkout it must be the commit being built.
+  const revision = sourceRevision(source, root);
+  const head = gitHead(root);
+  if (head && revision !== head)
+    throw new Error(
+      `${sourceRevisionVariable} ${revision} is not the checked-out commit ${head}`,
+    );
+  env[sourceRevisionVariable] = revision;
   return env;
 }
 
@@ -126,6 +141,11 @@ export function sourcePackage(env: Record<string, string>, rehearsal: boolean) {
     throw new Error(
       "The source package archives HEAD; commit or discard local changes first",
     );
+  const commit = git(["rev-parse", "HEAD"], top)!;
+  if (env[sourceRevisionVariable] !== commit)
+    throw new Error(
+      `The source package archives ${commit}; its build inputs name ${env[sourceRevisionVariable]}`,
+    );
   const scratch = mkdtempSync(join(tmpdir(), "st259-source-"));
   try {
     const inputs = join(scratch, "BUILD-INPUTS.env");
@@ -163,7 +183,7 @@ export function sourcePackage(env: Record<string, string>, rehearsal: boolean) {
       file,
       bytes,
       sha256: sha256(bytes),
-      commit: git(["rev-parse", "HEAD"], top)!,
+      commit,
     };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -186,8 +206,10 @@ function main(argv: string[]) {
     rehearsal,
     commit: git(["rev-parse", "HEAD"]) ?? null,
     inputs: Object.fromEntries(
-      Object.entries(env).filter(([name]) =>
-        name.startsWith("SOURCE_TASTER_EXTENSION_"),
+      Object.entries(env).filter(
+        ([name]) =>
+          name.startsWith("SOURCE_TASTER_EXTENSION_") ||
+          name === sourceRevisionVariable,
       ),
     ),
   };

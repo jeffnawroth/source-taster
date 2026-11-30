@@ -47,6 +47,7 @@ import {
   type PreferenceStorage,
 } from "./preferences.ts";
 import { guestCredentials, webGuestIdentityStorage } from "./guest-identity.ts";
+import type { SourceOffer } from "./source-offer.ts";
 import {
   AccountManagementLink,
   type SensitiveActions,
@@ -426,9 +427,11 @@ export function WebAccountWorkspace({
   siteUrl,
   sensitiveActions = false,
   brandMark,
+  sourceOffer,
 }: {
   /** The host's brand mark URL for the top bar; the hosts ship it already. */
   brandMark?: string;
+  sourceOffer?: SourceOffer;
 
   initial: { preferences: Preferences; citationStyleReset: boolean };
   preferenceStorage: PreferenceStorage;
@@ -472,6 +475,7 @@ export function WebAccountWorkspace({
       guest={guest}
       siteUrl={siteUrl}
       brandMark={brandMark}
+      sourceOffer={sourceOffer}
       accountUrl={
         sensitiveActions
           ? `${serviceUrl.replace(/\/$/, "")}/account`
@@ -494,9 +498,11 @@ export function AccountWorkspace({
   accountUrl,
   preferenceSync = alwaysGranted,
   brandMark,
+  sourceOffer,
 }: {
   /** The host's brand mark URL for the top bar; the hosts ship it already. */
   brandMark?: string;
+  sourceOffer?: SourceOffer;
 
   initial: { preferences: Preferences; citationStyleReset: boolean };
   preferenceStorage: PreferenceStorage;
@@ -668,6 +674,7 @@ export function AccountWorkspace({
         transport={transport}
         siteUrl={siteUrl}
         brandMark={brandMark}
+        sourceOffer={sourceOffer}
         selectionIntake={selectionIntake}
         upgradeUrl={localizedUpgradeUrl}
         onPreferencesChange={accountPreferences.change}

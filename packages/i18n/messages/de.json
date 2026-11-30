@@ -678,5 +678,13 @@
   "shell_trail_result_none": "kein Treffer",
   "shell_trail_result_diff": "weicht ab",
   "shell_trail_result_bad": "widerspricht",
-  "shell_trail_result_warn": "unklar"
+  "shell_trail_result_warn": "unklar",
+  "source_offer_link": "Quellcode und Lizenzen",
+  "source_offer_licence": "Source Taster ist freie Software unter der GNU Affero General Public License, Version 3 oder einer späteren Version ({licence}).",
+  "source_offer_revision": "Dieser Build wurde aus diesem Commit erstellt:",
+  "source_offer_source": "Quellcode dieses Builds",
+  "source_offer_notices": "Drittlizenzen und Hinweise dieses Builds",
+  "source_offer_clients": "Die Web-App und die Browsererweiterung verlinken unter demselben Namen jeweils den Commit ihres eigenen Builds.",
+  "source_offer_source_website": "Quellcode dieses Website-Builds",
+  "source_offer_notices_website": "Oberflächenlizenzen und Hinweise dieser Website"
 }

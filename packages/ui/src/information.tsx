@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { ReactNode } from "react";
 import { m } from "@source-taster/i18n";
 
 /** Public page identities shared by web and the future extension panel menu.
@@ -47,10 +48,13 @@ export function InformationLinks({
   language,
   siteUrl,
   className = "mt-8 flex flex-wrap gap-4 text-sm",
+  children,
 }: {
   language: InformationLanguage;
   siteUrl?: string;
   className?: string;
+  /** Entries after the page links, e.g. the "Source and licenses" dialog. */
+  children?: ReactNode;
 }) {
   return (
     <nav
@@ -68,6 +72,7 @@ export function InformationLinks({
           {link.label}
         </a>
       ))}
+      {children}
     </nav>
   );
 }

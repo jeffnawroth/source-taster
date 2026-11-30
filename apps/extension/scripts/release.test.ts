@@ -117,6 +117,31 @@ await test("the store channel fails closed on missing, insecure and reserved ori
   assert.doesNotThrow(() => storeEnv(rehearsal, true));
 });
 
+await test("the store inputs name the checked-out commit, never a branch (#270)", () => {
+  const head = spawnSync("git", ["rev-parse", "HEAD"], {
+    encoding: "utf8",
+  }).stdout.trim();
+  assert.equal(storeEnv(rehearsal, true).SOURCE_TASTER_SOURCE_REVISION, head);
+  assert.equal(
+    storeEnv({ ...rehearsal, SOURCE_TASTER_SOURCE_REVISION: head }, true)
+      .SOURCE_TASTER_SOURCE_REVISION,
+    head,
+  );
+  assert.throws(
+    () =>
+      storeEnv({ ...rehearsal, SOURCE_TASTER_SOURCE_REVISION: "main" }, true),
+    /full 40-character/,
+  );
+  assert.throws(
+    () =>
+      storeEnv(
+        { ...rehearsal, SOURCE_TASTER_SOURCE_REVISION: "0".repeat(40) },
+        true,
+      ),
+    /is not the checked-out commit/,
+  );
+});
+
 await test("a hosted store build still asks for host access to the API origin only", () => {
   const env = {
     ...rehearsal,
@@ -304,6 +329,11 @@ await test(
     assert.match(
       entries.get("BUILD-INPUTS.env")!.toString(),
       /SOURCE_TASTER_EXTENSION_API_URL=https:\/\/api\.example\.invalid/,
+    );
+    // Without `.git` the rebuild names the archived commit (#270).
+    assert.match(
+      entries.get("BUILD-INPUTS.env")!.toString(),
+      new RegExp(`\\nSOURCE_TASTER_SOURCE_REVISION=${first.commit}\\n`),
     );
     assert.ok(
       ![...entries.keys()].some(

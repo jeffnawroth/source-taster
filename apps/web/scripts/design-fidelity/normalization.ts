@@ -41,7 +41,10 @@ export async function readShellFixture(page: Page): Promise<ShellFixture> {
       .join("")
       .trim(),
     legal: [
-      ...document.querySelectorAll(".workspace-notes .workspace-legal a"),
+      // #270: "Source and licenses" is a dialog trigger, so a button.
+      ...document.querySelectorAll(
+        ".workspace-notes .workspace-legal :is(a, button)",
+      ),
     ].map((link) => link.textContent.trim()),
     devNotice: document.querySelector(".dev-note > span")?.textContent?.trim(),
     inputHint: document.querySelector(".intake-hint")?.textContent?.trim(),

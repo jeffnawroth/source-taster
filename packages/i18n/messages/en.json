@@ -678,5 +678,13 @@
   "shell_trail_result_none": "no hit",
   "shell_trail_result_diff": "deviates",
   "shell_trail_result_bad": "contradicts",
-  "shell_trail_result_warn": "unclear"
+  "shell_trail_result_warn": "unclear",
+  "source_offer_link": "Source and licenses",
+  "source_offer_licence": "Source Taster is free software under the GNU Affero General Public License, version 3 or any later version ({licence}).",
+  "source_offer_revision": "This build was made from commit",
+  "source_offer_source": "Source code of this build",
+  "source_offer_notices": "Third-party licenses and notices of this build",
+  "source_offer_clients": "The web app and the browser extension each link the commit of their own build under the same name.",
+  "source_offer_source_website": "Source code of this website build",
+  "source_offer_notices_website": "Interface licenses and notices of this website"
 }
