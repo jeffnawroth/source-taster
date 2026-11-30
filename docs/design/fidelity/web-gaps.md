@@ -218,7 +218,7 @@ The harness amends D before it compares. Each run lists every amendment in `resu
 
 Two harness rules keep the sheets comparable. The pointer is parked at (1, 1) before each capture, because a click leaves it over a FeedCard and D's `.card:hover` lifts that card; hover stages set their own pointer. An open modal (the command palette is an `Aria.Modal`) blocks page scrolling, as D's palette makes its feed inert, so the page behind it is no scroll root (`scroll-coverage.ts`, shared with the web harness).
 
-The web harness also swaps D's copy (the settled disclaimer) before a top-bar hover or focus, not only after it. The swap re-renders D, and a re-render while focus sits on the command field resizes D's intake field to its empty height. Measured on D itself, moving focus from the field to the command field keeps the field at 96 px, as the product does.
+The web harness also swaps D's copy (the settled disclaimer) before a top-bar hover or focus, not only after it. The swap re-renders D, and a re-render while focus sits on the command field resizes D's intake field to its empty height. Measured on D itself, moving focus from the field to the command field keeps the field at 96 px, as the product does. Opening the command palette re-renders D with focus in the palette, so behind the palette D's field is at its empty height; the product closes the field for a dialog that takes focus and opens it again when focus comes back (`use-open-on-focus.ts`, #361).
 
 
 ## 14. Feature inventory mapping
