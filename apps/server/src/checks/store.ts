@@ -813,14 +813,14 @@ export function createCheckStore(
       // instead of evicted, and the next storage evicts it.
       //
       // A flag that SKIP LOCKED passes over is deferred: it keeps its earlier
-      // value until the next run of these rules that can take its row, at the
-      // latest the next transaction without a Check lock, such as the
-      // syncHistory of the Owner's next request. Content never follows a
-      // deferred flag: the rules always write the flag of a row the caller
-      // holds, and every content gate (assertAccessible) runs them under that
-      // row's lock. History listings use the computed flags. Only the
-      // data-subject export's metadata reads the stored flag and can be one
-      // run late. Plan and Quota never read the flag; it only follows them.
+      // value until a later run of these rules can take its row, such as the
+      // next History read or a syncHistory that applies a Quota reply.
+      // Content never follows a deferred flag: the rules always write the
+      // flag of a row the caller holds, and every content gate
+      // (assertAccessible) runs them under that row's lock. History listings
+      // use the computed flags. Only the data-subject export's metadata reads
+      // the stored flag and can lag. Plan and Quota never read the flag; it
+      // only follows them.
       const candidate = displaced.id;
       await lock(rawTransactions.get(tx) ?? tx, candidate);
       entries = await stored();
