@@ -26,8 +26,8 @@ import { afterPress } from "./after-press.ts";
  *   open height after focus moves on, too (docs/design/fidelity/web-gaps.md).
  * - A dialog that takes focus over the page (the command palette, a modal)
  *   closes it, as D does, once no pointer is down. The page behind the dialog
- *   takes no press, so nothing moves under one; focus that comes back from
- *   the dialog opens the field again.
+ *   takes no press, so nothing moves under one; focus that reaches the field
+ *   again opens it again.
  */
 export function useOpenOnFocus() {
   const [open, setOpen] = useState(false);

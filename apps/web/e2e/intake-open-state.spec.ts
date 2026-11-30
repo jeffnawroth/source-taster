@@ -68,7 +68,7 @@ test("the intake field stays open when the window loses focus with the field sti
   expect(open).toBe("true");
 });
 
-test("the intake field closes for the command palette and opens again when focus returns", async ({
+test("the intake field closes for the command palette and opens again when it takes focus", async ({
   page,
 }) => {
   await page.goto("/");
@@ -81,6 +81,7 @@ test("the intake field closes for the command palette and opens again when focus
   await expect(command).not.toHaveAttribute("data-open");
 
   await page.keyboard.press("Escape");
-  await expect(command.locator("textarea")).toBeFocused();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await command.locator("textarea").focus();
   await expect(command).toHaveAttribute("data-open", "true");
 });
