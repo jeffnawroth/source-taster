@@ -872,6 +872,112 @@ test("storing a sixth Free Check waits for a worker holding the displaced Check'
   expect((await request(`checks/${displaced}`)).status).toBe(410);
 });
 
+test("an unguarded end of a Check that evicts one History entry and locks another does not deadlock with History disable", async () => {
+  // No worker: only the lifecycle maintenance ends a Check here, when its
+  // lease runs out. That end runs outside the Owner guard, so it can meet
+  // History disable, which is guarded.
+  const { api, account, request, history, paid } = await historyApi({
+    worker: false,
+  });
+  await request("history", "PUT", { enabled: true });
+  const store = async () => {
+    const created = await request("checks", "POST", {
+      references: [
+        {
+          originalText: "History original",
+          fields: { DOI: "10.1038/nphys1170" },
+        },
+      ],
+    });
+    expect(created.status).toBe(201);
+    const id = (await checkData(created)).id;
+    await api.advance(2 * 60_000);
+    expect((await checkData(await request(`checks/${id}`))).state).toBe(
+      "ended",
+    );
+    return id;
+  };
+  // The oldest entry X gets locked and the next one B gets evicted. History
+  // disable takes the entries in ascending id order, so X must sort before B.
+  let x = await store(),
+    b = await store();
+  while (b < x) {
+    expect((await request(`history/${x}`, "DELETE")).status).toBe(200);
+    [x, b] = [b, await store()];
+  }
+  const free = [x, b, await store(), await store(), await store()];
+  paid();
+  const stored = [...free, await store()];
+  expect(
+    (await history()).entries.map((entry) => [entry.id, entry.locked]),
+  ).toEqual(stored.map((id) => [id, false]).reverse());
+  const ending = await request("checks", "POST", {
+    references: [
+      {
+        originalText: "History original",
+        fields: { DOI: "10.1038/nphys1170" },
+      },
+    ],
+  });
+  expect(ending.status).toBe(201);
+  // The signed fence ends the paid Plan without running the History rules.
+  // So when A ends, it stores a Free entry: it evicts B, the oldest Free entry
+  // among the last six, and must change X's flag, because five newer entries
+  // stay usable.
+  expect((await api.invalidateOwner(account, 2)).status).toBe(200);
+  const worker = await api.database();
+  let ended: Promise<void>, disabled: Promise<Response>;
+  try {
+    // Lock order of the report and reference workers: the Check row first,
+    // then its children.
+    await worker.query("BEGIN");
+    const holder = (
+      await worker.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")
+    ).rows[0]!.pid;
+    await worker.query(
+      "SELECT id FROM verification.checks WHERE id=$1::uuid FOR UPDATE",
+      [b],
+    );
+    const blockedBy = async (pids: number[]) =>
+      (
+        await worker.query<{ pid: number }>(
+          // pg_stat_activity is a per-transaction snapshot; pg_locks is live.
+          `SELECT DISTINCT pid FROM pg_locks
+           WHERE NOT granted AND pg_blocking_pids(pid) && $1::int[]`,
+          [pids],
+        )
+      ).rows.map((row) => row.pid);
+    // A's lease runs out. Its end holds A and waits for B first.
+    ended = api.advance(2 * 60_000);
+    await expect.poll(() => blockedBy([holder])).toHaveLength(1);
+    const [end] = await blockedBy([holder]);
+    // Disable takes X, then queues behind A's end for B.
+    disabled = request("history", "PUT", { enabled: false });
+    let settled = false;
+    void disabled.finally(() => {
+      settled = true;
+    });
+    // Disable reaches its row locks only after the authority round trip.
+    await expect
+      .poll(
+        async () =>
+          settled ||
+          (await blockedBy([holder, end!])).filter((pid) => pid !== end)
+            .length === 1,
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+    await worker.query("COMMIT");
+  } finally {
+    await worker.end();
+  }
+  // A lost deadlock fails either the maintenance or History disable.
+  await expect(ended).resolves.toBeUndefined();
+  expect((await disabled).status).toBe(200);
+  for (const id of stored)
+    expect((await request(`checks/${id}`)).status).toBe(410);
+});
+
 test("a signed downgrade during report authorization refuses creation for locked History", async () => {
   let snapshots = 0,
     holdAt = Infinity;

@@ -451,7 +451,10 @@ export function createCheckStore(
           contentTransaction(raw, () => clock.now(), undefined, checkId),
           checkId,
         );
-        await historyRules(tx, current.ownerId, !policy.paid);
+        await historyRules(tx, current.ownerId, {
+          holding: true,
+          storingFree: !policy.paid,
+        });
       }
     }
   }
@@ -594,7 +597,8 @@ export function createCheckStore(
     },
   ) {
     if (row.historyStoredAt) {
-      await historyRules(tx, row.ownerId);
+      // The caller holds this row, so the rules always write its flag.
+      await historyRules(tx, row.ownerId, { holding: true });
       const current = await tx.check.findUniqueOrThrow({
         where: { id: row.id },
         select: { historyLocked: true, deletedAt: true },
@@ -750,7 +754,14 @@ export function createCheckStore(
       ...initial,
     };
   }
-  async function historyRules(tx: Tx, ownerId: string, storingFree = false) {
+  async function historyRules(
+    tx: Tx,
+    ownerId: string,
+    {
+      holding,
+      storingFree = false,
+    }: { holding: boolean; storingFree?: boolean },
+  ) {
     // Publication uses the durable invalidation fence even without a fresh
     // Quota reply, including an already-open stream or a held response.
     const { enabled, paid, freeHistoryDays, freeHistoryChecks } =
@@ -779,24 +790,37 @@ export function createCheckStore(
     let entries = await stored();
     let displaced = displacedIn(entries);
     if (displaced && !displaced.historyPaid) {
-      // Workers lock the Check row before its children, so evicting without
-      // that lock deadlocks with them (#337, as #332). This is the only path
-      // that holds two Check locks: end() calls it with storingFree while it
-      // holds the lock of the ending Check A, and takes the displaced Check B
-      // second. Every end() caller (finishReference, maintain,
-      // invalidateOwner, ownerSnapshot's cancel and expireLocked in all
-      // worker and owner paths) holds exactly that one lock. No path takes B
-      // and then A: A's storage is uncommitted, so no other transaction sees
-      // A as a History entry, and History disable, entry deletion, the sweep
-      // and Owner deletion only lock stored entries (the last two
-      // exclusively of every content transaction). So lock one candidate
-      // only and never a further one: a second would be an arbitrary id
-      // after B, against History disable's ascending order. Under the lock,
-      // re-read the list and evict B only if it is still the displaced
-      // entry. If a concurrent end() evicted it, the next-oldest entry is
-      // locked below instead of evicted, and the next storage evicts it.
-      // The flag updates below can still meet History disable in the other
-      // order; that predates this lock (#342).
+      // Check row lock order (#342). A transaction takes its first Check
+      // lock on any row. It takes every further Check lock that can wait in
+      // ascending id order: History disable, the flag writes below in a
+      // transaction that holds no Check lock (syncHistory, reading or
+      // enabling History), the sweep and Owner deletion (the last two
+      // exclusively of every content transaction). A transaction that already
+      // holds a Check lock (end(), assertAccessible's content gates, disable,
+      // entry deletion) takes the flag rows below with SKIP LOCKED, so it
+      // never waits for them. The single exception is here: end() calls this
+      // with storingFree while it holds only the ending Check A, and waits
+      // for the displaced entry B. Workers lock the Check row before its
+      // children, so evicting B without that lock deadlocks with them (#337,
+      // as #332). No cycle can close through A: A's storage is uncommitted,
+      // so no other transaction sees A as a History entry, and whoever waits
+      // for A as its Check holds no other Check lock. Every other wait while
+      // holding a Check lock goes to a higher id, so no cycle closes at all.
+      // Lock one candidate only and never a further one: a second would be a
+      // wait at an arbitrary id while holding B. Under the lock, re-read the
+      // list and evict B only if it is still the displaced entry. If a
+      // concurrent end() evicted it, the next-oldest entry is locked below
+      // instead of evicted, and the next storage evicts it.
+      //
+      // A flag that SKIP LOCKED passes over is deferred: it keeps its earlier
+      // value until the next run of these rules that can take its row, at the
+      // latest the next transaction without a Check lock, such as the
+      // syncHistory of the Owner's next request. Content never follows a
+      // deferred flag: the rules always write the flag of a row the caller
+      // holds, and every content gate (assertAccessible) runs them under that
+      // row's lock. History listings use the computed flags. Only the
+      // data-subject export's metadata reads the stored flag and can be one
+      // run late. Plan and Quota never read the flag; it only follows them.
       const candidate = displaced.id;
       await lock(rawTransactions.get(tx) ?? tx, candidate);
       entries = await stored();
@@ -805,6 +829,8 @@ export function createCheckStore(
         await purgeLocked(tx, displaced);
       else displaced = undefined;
     }
+    const flags = new Map<string, boolean>();
+    const changed: string[] = [];
     let usable = 0;
     for (const entry of entries) {
       if (entry.id === displaced?.id && !entry.historyPaid) continue;
@@ -813,13 +839,29 @@ export function createCheckStore(
         entry.historyStoredAt!.getTime() + freeHistoryDays * DAY > clock.now();
       const locked = !paid && (!young || usable >= freeHistoryChecks);
       if (!locked) usable++;
-      if (entry.historyLocked !== locked)
+      flags.set(entry.id, locked);
+      if (entry.historyLocked !== locked) changed.push(entry.id);
+    }
+    if (changed.length) {
+      const raw = rawTransactions.get(tx) ?? tx;
+      const rows = holding
+        ? await raw.$queryRaw<{ id: string }[]>`
+            SELECT id FROM verification.checks
+            WHERE id = ANY(${changed}::uuid[]) AND deleted_at IS NULL
+              AND history_stored_at IS NOT NULL
+            ORDER BY id FOR NO KEY UPDATE SKIP LOCKED`
+        : await raw.$queryRaw<{ id: string }[]>`
+            SELECT id FROM verification.checks
+            WHERE id = ANY(${changed}::uuid[]) AND deleted_at IS NULL
+              AND history_stored_at IS NOT NULL
+            ORDER BY id FOR NO KEY UPDATE`;
+      for (const { id } of rows)
         await tx.check.update({
-          where: { id: entry.id },
-          data: { historyLocked: locked },
+          where: { id },
+          data: { historyLocked: flags.get(id)! },
         });
     }
-    return { enabled, paid };
+    return { enabled, paid, flags };
   }
   async function updateHistoryConsent(
     tx: Tx,
@@ -837,9 +879,10 @@ export function createCheckStore(
         update: { enabled },
       });
       if (!enabled) {
-        // Lock each Check row before touching its children, in id order like
-        // the sweep: workers lock the Check first, so the reverse order
-        // deadlocks and leaves the History behind (#332).
+        // Lock each Check row before touching its children, in ascending id
+        // order (see the lock order in historyRules): workers lock the Check
+        // first, so the reverse order deadlocks and leaves the History behind
+        // (#332).
         const entries = await tx.check.findMany({
           where: {
             ownerId: principal.ownerId,
@@ -866,8 +909,9 @@ export function createCheckStore(
     tx: Tx,
     principal: Principal,
     metadataOnly = false,
+    holding = false,
   ) {
-    const rules = await historyRules(tx, principal.ownerId);
+    const rules = await historyRules(tx, principal.ownerId, { holding });
     const entries = await tx.check.findMany({
       where: {
         ownerId: principal.ownerId,
@@ -889,8 +933,9 @@ export function createCheckStore(
       enabled: rules.enabled,
       entries: await Promise.all(
         entries.filter(contentAlive).map(async (e) => {
+          const locked = rules.flags.get(e.id) ?? e.historyLocked;
           const first =
-            !metadataOnly && !e.historyLocked
+            !metadataOnly && !locked
               ? await tx.referenceSlot.findFirst({
                   where: { checkId: e.id, removed: false },
                   orderBy: { position: "asc" },
@@ -901,7 +946,7 @@ export function createCheckStore(
             id: e.id,
             storedAt: e.historyStoredAt!.toISOString(),
             expiresAt: e.contentExpiresAt.toISOString(),
-            locked: e.historyLocked,
+            locked,
             referenceCount: e._count.references,
             ...(first
               ? {
@@ -1068,7 +1113,7 @@ export function createCheckStore(
   ) {
     const row = await lock(tx, checkId);
     if (!row || row.ownerId !== principal.ownerId) return null;
-    assertContentAlive(row);
+    await assertAccessible(tx, row);
     const report = await tx.report.findFirst({
       where: { id: reportId, checkId },
       select: publicReport,
@@ -1157,7 +1202,7 @@ export function createCheckStore(
             ...currentInitial,
           },
         });
-        await historyRules(tx, principal.ownerId);
+        await historyRules(tx, principal.ownerId, { holding: false });
       });
     },
     async historyConsent(principal: Principal, enabled?: boolean) {
@@ -1188,7 +1233,12 @@ export function createCheckStore(
             return null;
           await purgeLocked(tx, entry);
         }
-        return historySnapshot(tx, principal, metadataOnly);
+        return historySnapshot(
+          tx,
+          principal,
+          metadataOnly,
+          enabled === false || deleteId !== undefined,
+        );
       });
     },
     async restartInput(principal: Principal, id: string) {
@@ -1243,7 +1293,7 @@ export function createCheckStore(
         return transaction(async (tx) => {
           const row = await lock(tx, checkId);
           if (!row || row.ownerId !== principal.ownerId) return null;
-          assertContentAlive(row);
+          await assertAccessible(tx, row);
           const now = clock.now();
           // One generating report per Owner bounds memory and worker time.
           if (
