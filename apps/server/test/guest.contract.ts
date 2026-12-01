@@ -1286,7 +1286,21 @@ test("delayed current authority cannot expire a held provider reservation or com
 }, 40000);
 
 test("hosted concurrent workers revalidate the global turn before admitting either eligible Check", async () => {
-  const both = await bothPrograms({ startWorker: false });
+  // The contention is explicit (ADR-0029): three active References per Check
+  // is the largest valid cap at the default timeouts, and two worker processes
+  // of 20 handlers each race for every turn. Two Checks of ten fit the Guest's
+  // 20 per day and leave seven References per Check waiting behind the cap.
+  const activeReferencesPerCheck = 3;
+  const both = await bothPrograms({
+    startWorker: false,
+    verificationEnv: {
+      SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+      SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify({
+        activeReferencesPerCheck,
+        workerConcurrency: 20,
+      }),
+    },
+  });
   cleanup.push(both.stop);
   const guest = await both.issue();
   const headers = {
@@ -1294,12 +1308,17 @@ test("hosted concurrent workers revalidate the global turn before admitting eith
     "content-type": "application/json",
   };
   const checks: Check[] = [];
+  const holds: { release: () => void }[] = [];
   for (const name of ["a", "b"]) {
-    // Two Checks of ten fit the Guest's 20 per day; the fairness assertion
-    // below concerns the shared admission turn, not a larger batch.
     const references = Array.from({ length: 10 }, (_, i) => {
       const DOI = `10.5555/hosted-fair-${name}${i}`;
-      both.fixtures.hold(`/api/handles/${DOI}`);
+      // Both sources hang until their 3 s timeouts and one retry each, so no
+      // admitted Reference completes, and none wakes the queue, while the
+      // first wave fills.
+      holds.push(
+        both.fixtures.hold(`/api/handles/${DOI}`),
+        both.fixtures.hold(`/works/${DOI}`),
+      );
       return { originalText: DOI, fields: { DOI } };
     });
     checks.push(
@@ -1314,6 +1333,23 @@ test("hosted concurrent workers revalidate the global turn before admitting eith
       ).data,
     );
   }
+  const snapshots = () =>
+    Promise.all(
+      checks.map(async (check) =>
+        CheckResponse.parse(
+          await (
+            await fetch(`${both.apiUrl}/v1/checks/${check.id}`, { headers })
+          ).json(),
+        ),
+      ),
+    );
+  const admittedNow = async () =>
+    (await snapshots()).map(
+      ({ data }) =>
+        data.references.filter((r) => r.progress !== "queued").length,
+    );
+  // Every handler that peeked while the first admission was held carries the
+  // same, then stale, turn.
   const admission = both.holdWork();
   both.delayWork(500);
   await Promise.all([both.worker().ready, both.worker().ready]);
@@ -1321,49 +1357,53 @@ test("hosted concurrent workers revalidate the global turn before admitting eith
   await new Promise((resolve) => setTimeout(resolve, 350));
   admission.release();
   const { eventually } = await import("./support/both-programs.ts");
+  const seen: number[][] = [];
   let admitted: number[] = [];
+  const full = checks.length * activeReferencesPerCheck;
   await eventually(async () => {
-    admitted = await Promise.all(
-      checks.map(async (check) => {
-        const snapshot = CheckResponse.parse(
-          await (
-            await fetch(`${both.apiUrl}/v1/checks/${check.id}`, { headers })
-          ).json(),
-        ).data;
-        return snapshot.references.filter((r) => r.progress !== "queued")
-          .length;
-      }),
-    );
-    return admitted.reduce((a, b) => a + b, 0) >= 10;
+    admitted = await admittedNow();
+    if (seen.at(-1)?.join() !== admitted.join()) seen.push(admitted);
+    return admitted.reduce((a, b) => a + b, 0) >= full;
   });
-  expect(admitted, "first admission wave must share the global turns").toEqual([
-    5, 5,
+  // A stale-turn winner would admit one Check again and again up to its cap
+  // (3 / 0, 3 / 1, ...). The shared turn alternates, so no Check is ever more
+  // than one admission ahead while the first wave fills.
+  const filling = seen.filter((counts) => {
+    const total = counts[0]! + counts[1]!;
+    return total > 1 && total < full;
+  });
+  expect(
+    filling.length,
+    "the first wave must be observed filling",
+  ).toBeGreaterThan(0);
+  for (const counts of seen)
+    expect(
+      Math.abs(counts[0]! - counts[1]!),
+      `first admission wave must share the global turns: ${JSON.stringify(seen)}`,
+    ).toBeLessThanOrEqual(1);
+  // Stale-turn losers neither stranded the wake-ups nor overran the cap: the
+  // whole capped wave was admitted with nothing completed in between.
+  expect(admitted).toEqual([
+    activeReferencesPerCheck,
+    activeReferencesPerCheck,
+  ]);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(await admittedNow()).toEqual([
+    activeReferencesPerCheck,
+    activeReferencesPerCheck,
   ]);
   both.delayWork(0);
-  // A stale-turn loser must not consume the last wake-up or stall the next turn.
-  await eventually(async () =>
-    (
-      await Promise.all(
-        checks.map(
-          async (check) =>
-            CheckResponse.parse(
-              await (
-                await fetch(`${both.apiUrl}/v1/checks/${check.id}`, { headers })
-              ).json(),
-            ).data.references.filter((r) => r.progress !== "queued").length,
-        ),
-      )
-    ).every((n) => n === 10),
+  for (const hold of holds) hold.release();
+  // Later turns follow completions and still reach every queued Reference.
+  await eventually(
+    async () =>
+      (await snapshots()).every(
+        ({ data }) =>
+          data.state === "ended" &&
+          data.references.every((r) => r.progress !== "queued"),
+      ),
+    20000,
   );
-  for (const check of checks)
-    expect(
-      (
-        await fetch(`${both.apiUrl}/v1/checks/${check.id}/cancel`, {
-          method: "POST",
-          headers,
-        })
-      ).status,
-    ).toBe(200);
 }, 40000);
 
 test("v2 bibliographic execution retains current Guest authority through source waits and late body cancellation", async () => {
