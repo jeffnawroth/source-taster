@@ -877,7 +877,7 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 - **Surfaces:** Web, Extension
 - **Method:** code review and automated tests
 - **Evidence:** The Extension restricts its storage to trusted contexts (`api.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" })`, `apps/extension/src/background.ts`). Sign-out now ends the session on the client whatever the service answers:
-  - The Extension removes its credential from storage even when the sign-out request fails (`apps/extension/src/account-session.ts`).
+  - The Extension removes its credential, and the random lineage key stored with it (#358), from storage even when the sign-out request fails (`apps/extension/src/account-session.ts`).
   - The shared Account workspace closes the Account dialog, removes the Check content and shows the expired-session notice (`packages/ui/src/web-account-workspace.tsx`).
   - The web session cookie is `HttpOnly` and only the service can clear it. The web app therefore remembers an unconfirmed sign-out as a flag in local storage, never the credential. On the next page load it retries the sign-out before it would restore a session, and it never restores one while the retry fails.
 

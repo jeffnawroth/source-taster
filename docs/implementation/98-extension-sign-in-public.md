@@ -18,7 +18,12 @@ nested agent, push, PR, issue mutation, publication or activation is part of thi
   web and native panels. Guest input/results clear when identity changes; Guest IDs
   and grants do not transfer. Sign out here/everywhere explicitly sends its scope.
 - Only `source-taster-extension-session-v1` persists the opaque credential, using
-  extension-local storage and an extension-origin exclusive lock. Browser restart
+  extension-local storage and an extension-origin exclusive lock. Since #358 one
+  other Account key persists beside it: `source-taster-extension-session-lineage-v1`,
+  a random UUID written with the credential at sign-in, kept when fresh proof
+  rotates the credential, and removed with it on sign-out. It carries no
+  credential or Account data; it lets other panels tell a rotation from a new
+  sign-in. Browser restart
   restores the session, never Check content. Transaction proof, codes and API
   tokens remain in memory. Storage failure is explicit and best-effort revokes the
   orphan rather than reporting successful sign-in. Cross-panel storage changes

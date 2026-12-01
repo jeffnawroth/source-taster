@@ -84,7 +84,9 @@ appears in any URL.
   working at once, and the proof is usable only with the new one. The
   extension swaps its stored credential under the session lock, so no request
   leaves with the revoked one; its other panels follow the same session
-  without being signed out. The session keeps its absolute lifetime, and the
+  without being signed out. They recognise the rotation by a random lineage
+  UUID stored beside the credential at sign-in, kept on rotation and removed
+  on sign-out; it is the only other Account key in extension storage. The session keeps its absolute lifetime, and the
   user stays signed in through an email change. Account access tokens already
   issued for the session stay valid until they expire (at most 5 minutes).
 - Failure statuses the client maps (anything else is "unknown", never success):
