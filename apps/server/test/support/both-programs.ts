@@ -484,15 +484,25 @@ export async function bothPrograms(
         const cookie = confirmed.headers.get("set-cookie")!.split(";")[0]!;
         const token = await call("/v1/account-tokens", {}, cookie);
         if (!token.ok) throw new Error(`Token ${token.status}`);
+        // Like a browser's cookie jar: confirming fresh proof replaces the
+        // session cookie (ASVS V7.2.4), and later calls carry the new one.
+        let current = cookie;
         return {
-          cookie,
+          get cookie() {
+            return current;
+          },
           token: GuestTokenResponse.parse(await token.json()).data.accessToken,
           data: (
             (await confirmed.json()) as {
               data: { accountId: string; ownerId: string };
             }
           ).data,
-          call: (path: string, body: unknown) => call(path, body, cookie),
+          call: async (path: string, body: unknown) => {
+            const response = await call(path, body, current);
+            const next = response.headers.get("set-cookie")?.split(";")[0];
+            if (response.ok && next?.split("=")[1]) current = next;
+            return response;
+          },
         };
       },
       accountConfigPath,

@@ -47,6 +47,7 @@ import {
   FreshProofChallengeResponse,
   FreshProofConfirmRequest,
   FreshProofResponse,
+  ExtensionFreshProofResponse,
 } from "./index.ts";
 export const getServiceStatus = createRoute({
   method: "get",
@@ -340,6 +341,7 @@ function sensitive(
   output:
     | typeof FreshProofChallengeResponse
     | typeof FreshProofResponse
+    | typeof ExtensionFreshProofResponse
     | typeof EmailChangeChallengeResponse
     | typeof AccountSessionResponse
     | typeof AccountDeletionResponse,
@@ -383,9 +385,11 @@ const sensitiveRoutes = (prefix: "/v1" | "/v1/extension") =>
     sensitive(
       prefix,
       "/fresh-proof/confirm",
-      "Consume the code; fresh proof (at most five minutes, one action, this session) is recorded server-side",
+      prefix === "/v1"
+        ? "Consume the code; fresh proof (at most five minutes, one action, this session) is recorded server-side. The session credential is replaced: a new __Host-st-session cookie is set and the previous one stops working"
+        : "Consume the code; fresh proof (at most five minutes, one action, this session) is recorded server-side. The session credential is replaced: the answer carries the new one and the previous one stops working",
       FreshProofConfirmRequest,
-      FreshProofResponse,
+      prefix === "/v1" ? FreshProofResponse : ExtensionFreshProofResponse,
     ),
     sensitive(
       prefix,

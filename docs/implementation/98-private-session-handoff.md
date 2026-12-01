@@ -34,7 +34,9 @@ base64url without padding, 32..512 characters. Generate at least 32 random bytes
 32 characters is a transport floor, not permission to reduce entropy. Hash secrets
 at rest with independently scoped purposes; never log them, put them in URLs or
 use them as verification JWTs. Only the session credential persists on the client,
-under `source-taster-extension-session-v1` in trusted extension-local storage.
+under `source-taster-extension-session-v1` in trusted extension-local storage,
+together with a random, non-secret lineage UUID under
+`source-taster-extension-session-lineage-v1` (public #358) that is removed with it.
 Transaction proof, email code and five-minute API tokens live only in panel memory.
 A panel closure loses the transaction and requires a new challenge; the opaque
 session survives panel closure/browser restart. No sync, ordinary page storage,

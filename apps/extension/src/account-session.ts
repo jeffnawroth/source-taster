@@ -8,6 +8,10 @@ import type { SessionClient } from "@source-taster/ui/web-account-workspace";
 import type { ExtensionLocalCapability } from "@source-taster/ui/guest-identity";
 
 const sessionKey = "source-taster-extension-session-v1";
+/** Random id of one signed-in session, kept when fresh proof replaces its
+ * credential (ASVS V7.2.4) and new on every sign-in. Panels that observed the
+ * lineage follow a rotation silently; a new lineage still ends their session. */
+const lineageKey = "source-taster-extension-session-lineage-v1";
 /** Trusted panel only. No sync/page storage, background proxy or Check content.
  * Cross-panel mutations and requests serialize on the extension-origin lock. */
 export function extensionAccountSession(
@@ -32,6 +36,7 @@ export function extensionAccountSession(
 ): SessionClient {
   const wire = extensionSessionClient({ baseUrl: serviceUrl });
   let observed: unknown;
+  let lineage: unknown;
   let transaction: { challengeId: string; credential: string } | undefined;
   const exclusive = <T>(operation: () => Promise<T>) => {
     if (!locks) return Promise.reject(new Error("session-storage-unavailable"));
@@ -41,11 +46,20 @@ export function extensionAccountSession(
     const value = (await local.get(sessionKey))[sessionKey];
     return value === undefined ? undefined : ExtensionCredential.parse(value);
   }
+  const readLineage = async () => (await local.get(lineageKey))[lineageKey];
   async function authenticated<T>(call: (credential: string) => Promise<T>) {
     return exclusive(async () => {
       const credential = await read();
-      if (!credential || credential !== observed)
-        throw new GuestTokenError(401);
+      if (!credential) throw new GuestTokenError(401);
+      // Another panel's fresh proof rotated the same session: follow it before
+      // its storage event arrives, so nothing leaves with the revoked credential.
+      if (
+        observed !== undefined &&
+        credential !== observed &&
+        (await readLineage()) === lineage
+      )
+        observed = credential;
+      if (credential !== observed) throw new GuestTokenError(401);
       return call(credential);
     });
   }
@@ -54,8 +68,33 @@ export function extensionAccountSession(
    * it, whichever outcome (`deleted` or durable `in-progress`) was reported. */
   const dropCredential = async () => {
     observed = undefined;
+    lineage = undefined;
     await local.remove(sessionKey);
+    await local.remove(lineageKey);
   };
+  /** Confirming fresh proof replaces the session credential (ASVS V7.2.4). The
+   * swap happens under the session lock, so every later request, in this panel
+   * or another, carries the new credential and none the revoked one. */
+  const freshProofConfirm: NonNullable<
+    SessionClient["sensitive"]
+  >["freshProofConfirm"] = (input) =>
+    authenticated(async (credential) => {
+      const { sessionCredential, ...proof } = await sensitive.freshProofConfirm(
+        credential,
+        input,
+      );
+      observed = sessionCredential;
+      try {
+        await local.set({ [sessionKey]: sessionCredential });
+      } catch (error) {
+        // The old credential is revoked and the new one cannot be kept: end the
+        // session rather than leave a working credential outside trusted storage.
+        await wire.signOut(sessionCredential, false).catch(() => undefined);
+        await dropCredential().catch(() => undefined);
+        throw error;
+      }
+      return proof;
+    });
   return {
     invoices: {
       list: () => authenticated((c) => wire.invoices(c).list()),
@@ -75,8 +114,7 @@ export function extensionAccountSession(
           sensitive: {
             freshProofChallenge: (input) =>
               authenticated((c) => sensitive.freshProofChallenge(c, input)),
-            freshProofConfirm: (input) =>
-              authenticated((c) => sensitive.freshProofConfirm(c, input)),
+            freshProofConfirm,
             emailChangeChallenge: (input) =>
               authenticated((c) => sensitive.emailChangeChallenge(c, input)),
             emailChangeConfirm: (input) =>
@@ -95,14 +133,18 @@ export function extensionAccountSession(
         values: Record<string, { newValue?: unknown }>,
         area: string,
       ) => {
-        if (
-          area === "local" &&
-          sessionKey in values &&
-          values[sessionKey]?.newValue !== observed
-        ) {
-          observed = values[sessionKey]?.newValue;
-          changed();
-        }
+        if (area !== "local") return;
+        if (lineageKey in values) lineage = values[lineageKey]?.newValue;
+        if (!(sessionKey in values)) return;
+        const next = values[sessionKey]?.newValue;
+        if (next === observed) return;
+        const rotated =
+          next !== undefined &&
+          observed !== undefined &&
+          !(lineageKey in values);
+        observed = next;
+        // A rotation keeps the Account and session: no workspace rebuild.
+        if (!rotated) changed();
       };
       changes.addListener(listener);
       return () => changes.removeListener(listener);
@@ -111,6 +153,7 @@ export function extensionAccountSession(
       exclusive(async () => {
         const credential = await read();
         observed = credential;
+        lineage = await readLineage();
         return credential ? wire.session(credential) : null;
       }),
     challenge: async (input) => {
@@ -132,8 +175,12 @@ export function extensionAccountSession(
         });
         transaction = undefined;
         observed = confirmed.sessionCredential;
+        lineage = crypto.randomUUID();
         try {
-          await local.set({ [sessionKey]: confirmed.sessionCredential });
+          await local.set({
+            [sessionKey]: confirmed.sessionCredential,
+            [lineageKey]: lineage,
+          });
         } catch (error) {
           // Confirmation without durable trusted storage is not a successful sign-in.
           // Best-effort revoke the orphan; never expose an authenticated workspace.

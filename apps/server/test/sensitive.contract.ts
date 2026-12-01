@@ -25,14 +25,27 @@ test("real private proof changes email, then tombstones and purges stored Checks
       expect(r.status).toBe(200);
       const p = FreshProofChallengeResponse.parse(await r.json()).data;
       const code = (await b.mail()).at(-1)!.text.match(/\b[0-9]{6}\b/)![0];
-      expect(
-        (
-          await call("/v1/account/fresh-proof/confirm", {
-            challengeId: p.challengeId,
-            code,
-          })
-        ).status,
-      ).toBe(200);
+      const before = a.cookie;
+      const confirmed = await call("/v1/account/fresh-proof/confirm", {
+        challengeId: p.challengeId,
+        code,
+      });
+      expect(confirmed.status).toBe(200);
+      // ASVS V7.2.4: the proof re-authenticates, so the session cookie is
+      // replaced with sign-in's attributes and the previous one ends at once.
+      const replaced = confirmed.headers.get("set-cookie")!;
+      expect(replaced).toMatch(/^__Host-st-session=[^;]+;/);
+      expect(replaced).toMatch(/;\s*HttpOnly/i);
+      expect(replaced).toMatch(/;\s*Secure/i);
+      expect(replaced).toMatch(/;\s*SameSite=Strict/i);
+      expect(replaced).toMatch(/;\s*Path=\//i);
+      expect(a.cookie).not.toBe(before);
+      const session = (cookie: string) =>
+        fetch(b.serviceUrl + "/v1/session", {
+          headers: { origin: "https://web.test.invalid", cookie },
+        });
+      expect((await session(before)).status).toBe(401);
+      expect((await session(a.cookie)).status).toBe(200);
     };
     const created = await fetch(b.apiUrl + "/v1/checks", {
       method: "POST",

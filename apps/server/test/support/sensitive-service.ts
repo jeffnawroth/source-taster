@@ -67,6 +67,8 @@ export async function sensitiveService(options: {
     mail: [] as { to: string; kind: "proof" | "replacement"; code: string }[],
     deleteStatus: undefined as number | undefined,
   };
+  /** Confirming fresh proof replaces it, like the private service (ASVS V7.2.4). */
+  let secret = options.secret;
   const now = () => Date.now() + state.offset;
   const proofs = new Map<Action, number>();
   const challenges = new Map<
@@ -95,10 +97,8 @@ export async function sensitiveService(options: {
   function authenticated(request: ServiceRequest) {
     if (!state.live) return false;
     return options.prefix === "/v1"
-      ? String(request.headers.cookie ?? "").includes(
-          `st-fake=${options.secret}`,
-        )
-      : request.headers.authorization === `Bearer ${options.secret}`;
+      ? String(request.headers.cookie ?? "").includes(`st-fake=${secret}`)
+      : request.headers.authorization === `Bearer ${secret}`;
   }
   async function handle(
     request: ServiceRequest,
@@ -214,11 +214,22 @@ export async function sensitiveService(options: {
       }
       challenges.delete(String(body.challengeId));
       proofs.set(challenge.action!, now());
-      return ok({
+      secret = `rotated-${randomUUID().replaceAll("-", "")}`;
+      const proof = {
         action: challenge.action,
         expiresAt: new Date(Date.now() + proofWindowMs).toISOString(),
         expiresIn: 300,
-      });
+      };
+      if (options.prefix !== "/v1")
+        return ok({ ...proof, sessionCredential: secret });
+      const reply = ok(proof);
+      return {
+        ...reply,
+        headers: {
+          ...reply.headers,
+          "set-cookie": `st-fake=${secret}; Path=/; HttpOnly; Secure; SameSite=Strict`,
+        },
+      };
     }
     if (tail === "/account/email-change/challenges") {
       if (!fresh("email-change")) return problem(403, "fresh-proof-required");
@@ -294,6 +305,7 @@ export async function sensitiveService(options: {
     reset: () => {
       state.email = options.account.email;
       state.live = true;
+      secret = options.secret;
       state.offset = 0;
       state.behavior = "delete";
       state.calls.length = 0;

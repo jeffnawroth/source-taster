@@ -20,6 +20,8 @@ const account = {
   email: "new@example.org",
 };
 const challengeId = "33333333-3333-4333-8333-333333333333";
+/** ASVS V7.2.4: confirming fresh proof replaces the extension credential. */
+const rotated = "r".repeat(43);
 
 async function edge(
   answer: (path: string) => { status: number; body: unknown },
@@ -78,6 +80,10 @@ function success(path: string) {
       action: "account-deletion",
       expiresAt: new Date(Date.now() + 300000).toISOString(),
       expiresIn: 300,
+      // The web transport gets its replacement as a cookie, never in the body.
+      ...(path.startsWith("/v1/extension/")
+        ? { sessionCredential: rotated }
+        : {}),
     });
   if (path.endsWith("/email-change/challenges"))
     return ok({ challengeId, expiresIn: 300, resendAfter: 60 });
@@ -114,6 +120,7 @@ test("web calls are cookie-only, exact and carry neither tokens nor URLs", async
     });
     expect(proof.action).toBe("account-deletion");
     expect(proof).not.toHaveProperty("accessToken");
+    expect(proof).not.toHaveProperty("sessionCredential");
     await web.sensitive.emailChangeChallenge({
       newEmail: "new@example.org",
       language: "en",
@@ -164,10 +171,11 @@ test("extension calls use only the extension session bearer and never cookies", 
       action: "email-change",
       language: "en",
     });
-    await client.sensitive.freshProofConfirm(credential, {
+    const proof = await client.sensitive.freshProofConfirm(credential, {
       challengeId,
       code: "123456",
     });
+    expect(proof.sessionCredential).toBe(rotated);
     await client.sensitive.emailChangeChallenge(credential, {
       newEmail: "new@example.org",
       language: "de",
@@ -234,6 +242,36 @@ test("the destructive request cannot be built without the exact retention acknow
       },
     }).success,
   ).toBe(false);
+  // The session credential replaced by fresh proof reaches only the extension;
+  // a web answer carrying one is rejected, an extension answer needs one.
+  const proof = {
+    action: "email-change",
+    expiresAt: new Date().toISOString(),
+    expiresIn: 300,
+  };
+  const quota = { status: "not-implemented" };
+  expect(
+    contract.FreshProofResponse.safeParse({
+      data: { ...proof, sessionCredential: "r".repeat(43) },
+      quota,
+    }).success,
+  ).toBe(false);
+  expect(
+    contract.ExtensionFreshProofResponse.safeParse({ data: proof, quota })
+      .success,
+  ).toBe(false);
+  expect(
+    contract.ExtensionFreshProofResponse.safeParse({
+      data: { ...proof, sessionCredential: "short" },
+      quota,
+    }).success,
+  ).toBe(false);
+  expect(
+    contract.ExtensionFreshProofResponse.safeParse({
+      data: { ...proof, sessionCredential: "r".repeat(43) },
+      quota,
+    }).success,
+  ).toBe(true);
   expect(
     contract.FreshProofChallengeResponse.safeParse({
       data: {

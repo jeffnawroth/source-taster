@@ -103,7 +103,7 @@ mailbox, so it is part of #258 and the rights requests #136 and #138.
 | Information website                    | Nothing. No cookies, no analytics, no remote assets, no stored language or search query.         | The reader's browser                                                              | `apps/website/hosting.ts` headers, ADR-0020     |
 | Web app, Guest                         | Guest Preferences (language, citation style, appearance) and the Guest access token handling.     | Browser storage of the web workspace                                              | `apps/web`                                      |
 | Web app, signed in                     | Host-scoped Secure HttpOnly session cookie (ADR-0013). Cookies never authenticate the content API (`apps/server/src/http/app.ts`). | Browser                                                | ADR-0013                                        |
-| Extension                              | Session credential under `source-taster-extension-session-v1`, selection held in memory for 30 s. | Extension-local storage (`apps/extension/src/account-session.ts`)                 | `apps/extension/src/background.ts`              |
+| Extension                              | Session credential under `source-taster-extension-session-v1` and its random lineage UUID under `source-taster-extension-session-lineage-v1` (#358), selection held in memory for 30 s. | Extension-local storage (`apps/extension/src/account-session.ts`)                 | `apps/extension/src/background.ts`              |
 
 ## 6. Findings: where the privacy drafts and the implementation disagree
 

@@ -4736,324 +4736,6 @@ export declare const webSensitiveRoutes: readonly [{
                         }, z.core.$strict>, z.ZodObject<{
                             status: z.ZodLiteral<"unavailable">;
                         }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        400: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        401: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        403: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        429: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        501: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        503: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-    };
-} & {
-    getRoutingPath(): `/v1/account${string}` | `/v1/extension/account${string}`;
-}, {
-    method: "post";
-    path: `/v1/account${string}` | `/v1/extension/account${string}`;
-    summary: string;
-    security?: {
-        ExtensionSession: never[];
-    }[] | undefined;
-    request: {
-        body: {
-            required: true;
-            content: {
-                "application/json": {
-                    schema: z.ZodObject<{
-                        challengeId: z.ZodUUID;
-                        code: z.ZodString;
-                        preferences: z.ZodOptional<z.ZodObject<{
-                            language: z.ZodEnum<{
-                                de: "de";
-                                en: "en";
-                            }>;
-                            citationStyle: z.ZodEnum<{
-                                acs: "acs";
-                                ama: "ama";
-                                apa: "apa";
-                                chicago: "chicago";
-                                "din-iso-690": "din-iso-690";
-                                harvard: "harvard";
-                                ieee: "ieee";
-                                mla: "mla";
-                                oxford: "oxford";
-                                springer: "springer";
-                                vancouver: "vancouver";
-                            }>;
-                            theme: z.ZodDefault<z.ZodEnum<{
-                                dark: "dark";
-                                light: "light";
-                                system: "system";
-                            }>>;
-                        }, z.core.$strict>>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        action: z.ZodEnum<{
-                            "account-deletion": "account-deletion";
-                            "email-change": "email-change";
-                        }>;
-                        language: z.ZodEnum<{
-                            de: "de";
-                            en: "en";
-                        }>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        newEmail: z.ZodEmail;
-                        language: z.ZodEnum<{
-                            de: "de";
-                            en: "en";
-                        }>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        billingRetentionAcknowledged: z.ZodLiteral<true>;
-                        billingRetentionYears: z.ZodLiteral<8>;
-                    }, z.core.$strict>;
-                };
-            };
-        };
-    };
-    responses: {
-        200: {
-            description: string;
-            content: {
-                "application/json": {
-                    schema: z.ZodObject<{
-                        data: z.ZodObject<{
-                            accountId: z.ZodUUID;
-                            ownerId: z.ZodUUID;
-                            email: z.ZodEmail;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            challengeId: z.ZodUUID;
-                            expiresIn: z.ZodNumber;
-                            resendAfter: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            challengeId: z.ZodUUID;
-                            action: z.ZodEnum<{
-                                "account-deletion": "account-deletion";
-                                "email-change": "email-change";
-                            }>;
-                            expiresIn: z.ZodNumber;
-                            resendAfter: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
                     }, z.core.$strip> | z.ZodObject<{
                         data: z.ZodObject<{
                             action: z.ZodEnum<{
@@ -5062,455 +4744,7 @@ export declare const webSensitiveRoutes: readonly [{
                             }>;
                             expiresAt: z.ZodISODateTime;
                             expiresIn: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            status: z.ZodEnum<{
-                                deleted: "deleted";
-                                "in-progress": "in-progress";
-                            }>;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        400: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        401: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        403: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        429: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        501: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        503: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-    };
-} & {
-    getRoutingPath(): `/v1/account${string}` | `/v1/extension/account${string}`;
-}, {
-    method: "post";
-    path: `/v1/account${string}` | `/v1/extension/account${string}`;
-    summary: string;
-    security?: {
-        ExtensionSession: never[];
-    }[] | undefined;
-    request: {
-        body: {
-            required: true;
-            content: {
-                "application/json": {
-                    schema: z.ZodObject<{
-                        challengeId: z.ZodUUID;
-                        code: z.ZodString;
-                        preferences: z.ZodOptional<z.ZodObject<{
-                            language: z.ZodEnum<{
-                                de: "de";
-                                en: "en";
-                            }>;
-                            citationStyle: z.ZodEnum<{
-                                acs: "acs";
-                                ama: "ama";
-                                apa: "apa";
-                                chicago: "chicago";
-                                "din-iso-690": "din-iso-690";
-                                harvard: "harvard";
-                                ieee: "ieee";
-                                mla: "mla";
-                                oxford: "oxford";
-                                springer: "springer";
-                                vancouver: "vancouver";
-                            }>;
-                            theme: z.ZodDefault<z.ZodEnum<{
-                                dark: "dark";
-                                light: "light";
-                                system: "system";
-                            }>>;
-                        }, z.core.$strict>>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        action: z.ZodEnum<{
-                            "account-deletion": "account-deletion";
-                            "email-change": "email-change";
-                        }>;
-                        language: z.ZodEnum<{
-                            de: "de";
-                            en: "en";
-                        }>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        newEmail: z.ZodEmail;
-                        language: z.ZodEnum<{
-                            de: "de";
-                            en: "en";
-                        }>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        billingRetentionAcknowledged: z.ZodLiteral<true>;
-                        billingRetentionYears: z.ZodLiteral<8>;
-                    }, z.core.$strict>;
-                };
-            };
-        };
-    };
-    responses: {
-        200: {
-            description: string;
-            content: {
-                "application/json": {
-                    schema: z.ZodObject<{
-                        data: z.ZodObject<{
-                            accountId: z.ZodUUID;
-                            ownerId: z.ZodUUID;
-                            email: z.ZodEmail;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            challengeId: z.ZodUUID;
-                            expiresIn: z.ZodNumber;
-                            resendAfter: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            challengeId: z.ZodUUID;
-                            action: z.ZodEnum<{
-                                "account-deletion": "account-deletion";
-                                "email-change": "email-change";
-                            }>;
-                            expiresIn: z.ZodNumber;
-                            resendAfter: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            action: z.ZodEnum<{
-                                "account-deletion": "account-deletion";
-                                "email-change": "email-change";
-                            }>;
-                            expiresAt: z.ZodISODateTime;
-                            expiresIn: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            status: z.ZodEnum<{
-                                deleted: "deleted";
-                                "in-progress": "in-progress";
-                            }>;
+                            sessionCredential: z.ZodString;
                         }, z.core.$strict>;
                         quota: z.ZodUnion<readonly [z.ZodObject<{
                             consumed: z.ZodNumber;
@@ -5954,6 +5188,52 @@ export declare const webSensitiveRoutes: readonly [{
                         }, z.core.$strict>, z.ZodObject<{
                             status: z.ZodLiteral<"unavailable">;
                         }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                            sessionCredential: z.ZodString;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
                     }, z.core.$strip>;
                 };
             };
@@ -6323,6 +5603,956 @@ export declare const webSensitiveRoutes: readonly [{
                                 deleted: "deleted";
                                 "in-progress": "in-progress";
                             }>;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                            sessionCredential: z.ZodString;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        400: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        401: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        403: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        429: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        501: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        503: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+    };
+} & {
+    getRoutingPath(): `/v1/account${string}` | `/v1/extension/account${string}`;
+}, {
+    method: "post";
+    path: `/v1/account${string}` | `/v1/extension/account${string}`;
+    summary: string;
+    security?: {
+        ExtensionSession: never[];
+    }[] | undefined;
+    request: {
+        body: {
+            required: true;
+            content: {
+                "application/json": {
+                    schema: z.ZodObject<{
+                        challengeId: z.ZodUUID;
+                        code: z.ZodString;
+                        preferences: z.ZodOptional<z.ZodObject<{
+                            language: z.ZodEnum<{
+                                de: "de";
+                                en: "en";
+                            }>;
+                            citationStyle: z.ZodEnum<{
+                                acs: "acs";
+                                ama: "ama";
+                                apa: "apa";
+                                chicago: "chicago";
+                                "din-iso-690": "din-iso-690";
+                                harvard: "harvard";
+                                ieee: "ieee";
+                                mla: "mla";
+                                oxford: "oxford";
+                                springer: "springer";
+                                vancouver: "vancouver";
+                            }>;
+                            theme: z.ZodDefault<z.ZodEnum<{
+                                dark: "dark";
+                                light: "light";
+                                system: "system";
+                            }>>;
+                        }, z.core.$strict>>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        action: z.ZodEnum<{
+                            "account-deletion": "account-deletion";
+                            "email-change": "email-change";
+                        }>;
+                        language: z.ZodEnum<{
+                            de: "de";
+                            en: "en";
+                        }>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        newEmail: z.ZodEmail;
+                        language: z.ZodEnum<{
+                            de: "de";
+                            en: "en";
+                        }>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        billingRetentionAcknowledged: z.ZodLiteral<true>;
+                        billingRetentionYears: z.ZodLiteral<8>;
+                    }, z.core.$strict>;
+                };
+            };
+        };
+    };
+    responses: {
+        200: {
+            description: string;
+            content: {
+                "application/json": {
+                    schema: z.ZodObject<{
+                        data: z.ZodObject<{
+                            accountId: z.ZodUUID;
+                            ownerId: z.ZodUUID;
+                            email: z.ZodEmail;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            challengeId: z.ZodUUID;
+                            expiresIn: z.ZodNumber;
+                            resendAfter: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            challengeId: z.ZodUUID;
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresIn: z.ZodNumber;
+                            resendAfter: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            status: z.ZodEnum<{
+                                deleted: "deleted";
+                                "in-progress": "in-progress";
+                            }>;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                            sessionCredential: z.ZodString;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        400: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        401: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        403: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        429: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        501: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        503: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+    };
+} & {
+    getRoutingPath(): `/v1/account${string}` | `/v1/extension/account${string}`;
+}, {
+    method: "post";
+    path: `/v1/account${string}` | `/v1/extension/account${string}`;
+    summary: string;
+    security?: {
+        ExtensionSession: never[];
+    }[] | undefined;
+    request: {
+        body: {
+            required: true;
+            content: {
+                "application/json": {
+                    schema: z.ZodObject<{
+                        challengeId: z.ZodUUID;
+                        code: z.ZodString;
+                        preferences: z.ZodOptional<z.ZodObject<{
+                            language: z.ZodEnum<{
+                                de: "de";
+                                en: "en";
+                            }>;
+                            citationStyle: z.ZodEnum<{
+                                acs: "acs";
+                                ama: "ama";
+                                apa: "apa";
+                                chicago: "chicago";
+                                "din-iso-690": "din-iso-690";
+                                harvard: "harvard";
+                                ieee: "ieee";
+                                mla: "mla";
+                                oxford: "oxford";
+                                springer: "springer";
+                                vancouver: "vancouver";
+                            }>;
+                            theme: z.ZodDefault<z.ZodEnum<{
+                                dark: "dark";
+                                light: "light";
+                                system: "system";
+                            }>>;
+                        }, z.core.$strict>>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        action: z.ZodEnum<{
+                            "account-deletion": "account-deletion";
+                            "email-change": "email-change";
+                        }>;
+                        language: z.ZodEnum<{
+                            de: "de";
+                            en: "en";
+                        }>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        newEmail: z.ZodEmail;
+                        language: z.ZodEnum<{
+                            de: "de";
+                            en: "en";
+                        }>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        billingRetentionAcknowledged: z.ZodLiteral<true>;
+                        billingRetentionYears: z.ZodLiteral<8>;
+                    }, z.core.$strict>;
+                };
+            };
+        };
+    };
+    responses: {
+        200: {
+            description: string;
+            content: {
+                "application/json": {
+                    schema: z.ZodObject<{
+                        data: z.ZodObject<{
+                            accountId: z.ZodUUID;
+                            ownerId: z.ZodUUID;
+                            email: z.ZodEmail;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            challengeId: z.ZodUUID;
+                            expiresIn: z.ZodNumber;
+                            resendAfter: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            challengeId: z.ZodUUID;
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresIn: z.ZodNumber;
+                            resendAfter: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            status: z.ZodEnum<{
+                                deleted: "deleted";
+                                "in-progress": "in-progress";
+                            }>;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                            sessionCredential: z.ZodString;
                         }, z.core.$strict>;
                         quota: z.ZodUnion<readonly [z.ZodObject<{
                             consumed: z.ZodNumber;
@@ -6767,324 +6997,6 @@ export declare const extensionSensitiveRoutes: readonly [{
                         }, z.core.$strict>, z.ZodObject<{
                             status: z.ZodLiteral<"unavailable">;
                         }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        400: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        401: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        403: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        429: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        501: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        503: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-    };
-} & {
-    getRoutingPath(): `/v1/account${string}` | `/v1/extension/account${string}`;
-}, {
-    method: "post";
-    path: `/v1/account${string}` | `/v1/extension/account${string}`;
-    summary: string;
-    security?: {
-        ExtensionSession: never[];
-    }[] | undefined;
-    request: {
-        body: {
-            required: true;
-            content: {
-                "application/json": {
-                    schema: z.ZodObject<{
-                        challengeId: z.ZodUUID;
-                        code: z.ZodString;
-                        preferences: z.ZodOptional<z.ZodObject<{
-                            language: z.ZodEnum<{
-                                de: "de";
-                                en: "en";
-                            }>;
-                            citationStyle: z.ZodEnum<{
-                                acs: "acs";
-                                ama: "ama";
-                                apa: "apa";
-                                chicago: "chicago";
-                                "din-iso-690": "din-iso-690";
-                                harvard: "harvard";
-                                ieee: "ieee";
-                                mla: "mla";
-                                oxford: "oxford";
-                                springer: "springer";
-                                vancouver: "vancouver";
-                            }>;
-                            theme: z.ZodDefault<z.ZodEnum<{
-                                dark: "dark";
-                                light: "light";
-                                system: "system";
-                            }>>;
-                        }, z.core.$strict>>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        action: z.ZodEnum<{
-                            "account-deletion": "account-deletion";
-                            "email-change": "email-change";
-                        }>;
-                        language: z.ZodEnum<{
-                            de: "de";
-                            en: "en";
-                        }>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        newEmail: z.ZodEmail;
-                        language: z.ZodEnum<{
-                            de: "de";
-                            en: "en";
-                        }>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        billingRetentionAcknowledged: z.ZodLiteral<true>;
-                        billingRetentionYears: z.ZodLiteral<8>;
-                    }, z.core.$strict>;
-                };
-            };
-        };
-    };
-    responses: {
-        200: {
-            description: string;
-            content: {
-                "application/json": {
-                    schema: z.ZodObject<{
-                        data: z.ZodObject<{
-                            accountId: z.ZodUUID;
-                            ownerId: z.ZodUUID;
-                            email: z.ZodEmail;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            challengeId: z.ZodUUID;
-                            expiresIn: z.ZodNumber;
-                            resendAfter: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            challengeId: z.ZodUUID;
-                            action: z.ZodEnum<{
-                                "account-deletion": "account-deletion";
-                                "email-change": "email-change";
-                            }>;
-                            expiresIn: z.ZodNumber;
-                            resendAfter: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
                     }, z.core.$strip> | z.ZodObject<{
                         data: z.ZodObject<{
                             action: z.ZodEnum<{
@@ -7093,455 +7005,7 @@ export declare const extensionSensitiveRoutes: readonly [{
                             }>;
                             expiresAt: z.ZodISODateTime;
                             expiresIn: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            status: z.ZodEnum<{
-                                deleted: "deleted";
-                                "in-progress": "in-progress";
-                            }>;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        400: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        401: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        403: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        429: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        501: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-        503: {
-            description: string;
-            content: {
-                "application/problem+json": {
-                    schema: z.ZodObject<{
-                        type: z.ZodString;
-                        title: z.ZodString;
-                        status: z.ZodNumber;
-                        detail: z.ZodOptional<z.ZodString>;
-                        limit: z.ZodOptional<z.ZodNumber>;
-                        available: z.ZodOptional<z.ZodNumber>;
-                        required: z.ZodOptional<z.ZodNumber>;
-                        retryAt: z.ZodOptional<z.ZodISODateTime>;
-                        code: z.ZodString;
-                        i18nKey: z.ZodString;
-                    }, z.core.$strip>;
-                };
-            };
-        };
-    };
-} & {
-    getRoutingPath(): `/v1/account${string}` | `/v1/extension/account${string}`;
-}, {
-    method: "post";
-    path: `/v1/account${string}` | `/v1/extension/account${string}`;
-    summary: string;
-    security?: {
-        ExtensionSession: never[];
-    }[] | undefined;
-    request: {
-        body: {
-            required: true;
-            content: {
-                "application/json": {
-                    schema: z.ZodObject<{
-                        challengeId: z.ZodUUID;
-                        code: z.ZodString;
-                        preferences: z.ZodOptional<z.ZodObject<{
-                            language: z.ZodEnum<{
-                                de: "de";
-                                en: "en";
-                            }>;
-                            citationStyle: z.ZodEnum<{
-                                acs: "acs";
-                                ama: "ama";
-                                apa: "apa";
-                                chicago: "chicago";
-                                "din-iso-690": "din-iso-690";
-                                harvard: "harvard";
-                                ieee: "ieee";
-                                mla: "mla";
-                                oxford: "oxford";
-                                springer: "springer";
-                                vancouver: "vancouver";
-                            }>;
-                            theme: z.ZodDefault<z.ZodEnum<{
-                                dark: "dark";
-                                light: "light";
-                                system: "system";
-                            }>>;
-                        }, z.core.$strict>>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        action: z.ZodEnum<{
-                            "account-deletion": "account-deletion";
-                            "email-change": "email-change";
-                        }>;
-                        language: z.ZodEnum<{
-                            de: "de";
-                            en: "en";
-                        }>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        newEmail: z.ZodEmail;
-                        language: z.ZodEnum<{
-                            de: "de";
-                            en: "en";
-                        }>;
-                    }, z.core.$strict> | z.ZodObject<{
-                        billingRetentionAcknowledged: z.ZodLiteral<true>;
-                        billingRetentionYears: z.ZodLiteral<8>;
-                    }, z.core.$strict>;
-                };
-            };
-        };
-    };
-    responses: {
-        200: {
-            description: string;
-            content: {
-                "application/json": {
-                    schema: z.ZodObject<{
-                        data: z.ZodObject<{
-                            accountId: z.ZodUUID;
-                            ownerId: z.ZodUUID;
-                            email: z.ZodEmail;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            challengeId: z.ZodUUID;
-                            expiresIn: z.ZodNumber;
-                            resendAfter: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            challengeId: z.ZodUUID;
-                            action: z.ZodEnum<{
-                                "account-deletion": "account-deletion";
-                                "email-change": "email-change";
-                            }>;
-                            expiresIn: z.ZodNumber;
-                            resendAfter: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            action: z.ZodEnum<{
-                                "account-deletion": "account-deletion";
-                                "email-change": "email-change";
-                            }>;
-                            expiresAt: z.ZodISODateTime;
-                            expiresIn: z.ZodNumber;
-                        }, z.core.$strict>;
-                        quota: z.ZodUnion<readonly [z.ZodObject<{
-                            consumed: z.ZodNumber;
-                            remaining: z.ZodNumber;
-                            granted: z.ZodNumber;
-                            reserved: z.ZodNumber;
-                            warning: z.ZodEnum<{
-                                eighty: "eighty";
-                                exhausted: "exhausted";
-                                none: "none";
-                            }>;
-                            grants: z.ZodArray<z.ZodObject<{
-                                kind: z.ZodEnum<{
-                                    "check-pack": "check-pack";
-                                    credit: "credit";
-                                    free: "free";
-                                    guest: "guest";
-                                    pro: "pro";
-                                }>;
-                                granted: z.ZodNumber;
-                                remaining: z.ZodNumber;
-                                expiresAt: z.ZodISODateTime;
-                            }, z.core.$strip>>;
-                            features: z.ZodArray<z.ZodString>;
-                            history: z.ZodOptional<z.ZodObject<{
-                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
-                                authorityVersion: z.ZodNumber;
-                                settingsVersion: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
-                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
-                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
-                            }, z.core.$strip>>;
-                        }, z.core.$strip>, z.ZodObject<{
-                            status: z.ZodLiteral<"not-implemented">;
-                        }, z.core.$strict>, z.ZodObject<{
-                            status: z.ZodLiteral<"unavailable">;
-                        }, z.core.$strict>, z.ZodNull]>;
-                    }, z.core.$strip> | z.ZodObject<{
-                        data: z.ZodObject<{
-                            status: z.ZodEnum<{
-                                deleted: "deleted";
-                                "in-progress": "in-progress";
-                            }>;
+                            sessionCredential: z.ZodString;
                         }, z.core.$strict>;
                         quota: z.ZodUnion<readonly [z.ZodObject<{
                             consumed: z.ZodNumber;
@@ -7985,6 +7449,52 @@ export declare const extensionSensitiveRoutes: readonly [{
                         }, z.core.$strict>, z.ZodObject<{
                             status: z.ZodLiteral<"unavailable">;
                         }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                            sessionCredential: z.ZodString;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
                     }, z.core.$strip>;
                 };
             };
@@ -8354,6 +7864,956 @@ export declare const extensionSensitiveRoutes: readonly [{
                                 deleted: "deleted";
                                 "in-progress": "in-progress";
                             }>;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                            sessionCredential: z.ZodString;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        400: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        401: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        403: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        429: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        501: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        503: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+    };
+} & {
+    getRoutingPath(): `/v1/account${string}` | `/v1/extension/account${string}`;
+}, {
+    method: "post";
+    path: `/v1/account${string}` | `/v1/extension/account${string}`;
+    summary: string;
+    security?: {
+        ExtensionSession: never[];
+    }[] | undefined;
+    request: {
+        body: {
+            required: true;
+            content: {
+                "application/json": {
+                    schema: z.ZodObject<{
+                        challengeId: z.ZodUUID;
+                        code: z.ZodString;
+                        preferences: z.ZodOptional<z.ZodObject<{
+                            language: z.ZodEnum<{
+                                de: "de";
+                                en: "en";
+                            }>;
+                            citationStyle: z.ZodEnum<{
+                                acs: "acs";
+                                ama: "ama";
+                                apa: "apa";
+                                chicago: "chicago";
+                                "din-iso-690": "din-iso-690";
+                                harvard: "harvard";
+                                ieee: "ieee";
+                                mla: "mla";
+                                oxford: "oxford";
+                                springer: "springer";
+                                vancouver: "vancouver";
+                            }>;
+                            theme: z.ZodDefault<z.ZodEnum<{
+                                dark: "dark";
+                                light: "light";
+                                system: "system";
+                            }>>;
+                        }, z.core.$strict>>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        action: z.ZodEnum<{
+                            "account-deletion": "account-deletion";
+                            "email-change": "email-change";
+                        }>;
+                        language: z.ZodEnum<{
+                            de: "de";
+                            en: "en";
+                        }>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        newEmail: z.ZodEmail;
+                        language: z.ZodEnum<{
+                            de: "de";
+                            en: "en";
+                        }>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        billingRetentionAcknowledged: z.ZodLiteral<true>;
+                        billingRetentionYears: z.ZodLiteral<8>;
+                    }, z.core.$strict>;
+                };
+            };
+        };
+    };
+    responses: {
+        200: {
+            description: string;
+            content: {
+                "application/json": {
+                    schema: z.ZodObject<{
+                        data: z.ZodObject<{
+                            accountId: z.ZodUUID;
+                            ownerId: z.ZodUUID;
+                            email: z.ZodEmail;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            challengeId: z.ZodUUID;
+                            expiresIn: z.ZodNumber;
+                            resendAfter: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            challengeId: z.ZodUUID;
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresIn: z.ZodNumber;
+                            resendAfter: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            status: z.ZodEnum<{
+                                deleted: "deleted";
+                                "in-progress": "in-progress";
+                            }>;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                            sessionCredential: z.ZodString;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        400: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        401: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        403: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        429: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        501: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+        503: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: z.ZodObject<{
+                        type: z.ZodString;
+                        title: z.ZodString;
+                        status: z.ZodNumber;
+                        detail: z.ZodOptional<z.ZodString>;
+                        limit: z.ZodOptional<z.ZodNumber>;
+                        available: z.ZodOptional<z.ZodNumber>;
+                        required: z.ZodOptional<z.ZodNumber>;
+                        retryAt: z.ZodOptional<z.ZodISODateTime>;
+                        code: z.ZodString;
+                        i18nKey: z.ZodString;
+                    }, z.core.$strip>;
+                };
+            };
+        };
+    };
+} & {
+    getRoutingPath(): `/v1/account${string}` | `/v1/extension/account${string}`;
+}, {
+    method: "post";
+    path: `/v1/account${string}` | `/v1/extension/account${string}`;
+    summary: string;
+    security?: {
+        ExtensionSession: never[];
+    }[] | undefined;
+    request: {
+        body: {
+            required: true;
+            content: {
+                "application/json": {
+                    schema: z.ZodObject<{
+                        challengeId: z.ZodUUID;
+                        code: z.ZodString;
+                        preferences: z.ZodOptional<z.ZodObject<{
+                            language: z.ZodEnum<{
+                                de: "de";
+                                en: "en";
+                            }>;
+                            citationStyle: z.ZodEnum<{
+                                acs: "acs";
+                                ama: "ama";
+                                apa: "apa";
+                                chicago: "chicago";
+                                "din-iso-690": "din-iso-690";
+                                harvard: "harvard";
+                                ieee: "ieee";
+                                mla: "mla";
+                                oxford: "oxford";
+                                springer: "springer";
+                                vancouver: "vancouver";
+                            }>;
+                            theme: z.ZodDefault<z.ZodEnum<{
+                                dark: "dark";
+                                light: "light";
+                                system: "system";
+                            }>>;
+                        }, z.core.$strict>>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        action: z.ZodEnum<{
+                            "account-deletion": "account-deletion";
+                            "email-change": "email-change";
+                        }>;
+                        language: z.ZodEnum<{
+                            de: "de";
+                            en: "en";
+                        }>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        newEmail: z.ZodEmail;
+                        language: z.ZodEnum<{
+                            de: "de";
+                            en: "en";
+                        }>;
+                    }, z.core.$strict> | z.ZodObject<{
+                        billingRetentionAcknowledged: z.ZodLiteral<true>;
+                        billingRetentionYears: z.ZodLiteral<8>;
+                    }, z.core.$strict>;
+                };
+            };
+        };
+    };
+    responses: {
+        200: {
+            description: string;
+            content: {
+                "application/json": {
+                    schema: z.ZodObject<{
+                        data: z.ZodObject<{
+                            accountId: z.ZodUUID;
+                            ownerId: z.ZodUUID;
+                            email: z.ZodEmail;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            challengeId: z.ZodUUID;
+                            expiresIn: z.ZodNumber;
+                            resendAfter: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            challengeId: z.ZodUUID;
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresIn: z.ZodNumber;
+                            resendAfter: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            status: z.ZodEnum<{
+                                deleted: "deleted";
+                                "in-progress": "in-progress";
+                            }>;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                            sessionCredential: z.ZodString;
                         }, z.core.$strict>;
                         quota: z.ZodUnion<readonly [z.ZodObject<{
                             consumed: z.ZodNumber;
@@ -14922,6 +15382,52 @@ export declare const routes: ((({
                                 deleted: "deleted";
                                 "in-progress": "in-progress";
                             }>;
+                        }, z.core.$strict>;
+                        quota: z.ZodUnion<readonly [z.ZodObject<{
+                            consumed: z.ZodNumber;
+                            remaining: z.ZodNumber;
+                            granted: z.ZodNumber;
+                            reserved: z.ZodNumber;
+                            warning: z.ZodEnum<{
+                                eighty: "eighty";
+                                exhausted: "exhausted";
+                                none: "none";
+                            }>;
+                            grants: z.ZodArray<z.ZodObject<{
+                                kind: z.ZodEnum<{
+                                    "check-pack": "check-pack";
+                                    credit: "credit";
+                                    free: "free";
+                                    guest: "guest";
+                                    pro: "pro";
+                                }>;
+                                granted: z.ZodNumber;
+                                remaining: z.ZodNumber;
+                                expiresAt: z.ZodISODateTime;
+                            }, z.core.$strip>>;
+                            features: z.ZodArray<z.ZodString>;
+                            history: z.ZodOptional<z.ZodObject<{
+                                extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+                                authorityVersion: z.ZodNumber;
+                                settingsVersion: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+                                freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+                                paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>, z.ZodObject<{
+                            status: z.ZodLiteral<"not-implemented">;
+                        }, z.core.$strict>, z.ZodObject<{
+                            status: z.ZodLiteral<"unavailable">;
+                        }, z.core.$strict>, z.ZodNull]>;
+                    }, z.core.$strip> | z.ZodObject<{
+                        data: z.ZodObject<{
+                            action: z.ZodEnum<{
+                                "account-deletion": "account-deletion";
+                                "email-change": "email-change";
+                            }>;
+                            expiresAt: z.ZodISODateTime;
+                            expiresIn: z.ZodNumber;
+                            sessionCredential: z.ZodString;
                         }, z.core.$strict>;
                         quota: z.ZodUnion<readonly [z.ZodObject<{
                             consumed: z.ZodNumber;
