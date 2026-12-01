@@ -8,7 +8,11 @@ import {
   QuotaResponse,
   type Check,
 } from "@source-taster/contract-verification/v2";
-import { bothPrograms, eventually } from "./support/both-programs.ts";
+import {
+  bothPrograms,
+  eventually,
+  untilCheckEnded,
+} from "./support/both-programs.ts";
 import { physicsReference } from "./support/doi-fixtures.ts";
 import pg from "pg";
 const cleanup: (() => Promise<void>)[] = [];
@@ -54,18 +58,10 @@ const api = (both: Both, token: string) => {
         }),
       }),
     finished: async (id: string) => {
-      await eventually(
-        async () =>
-          (
-            (await call(`/v2/checks/${id}`).then((r) => r.json())) as {
-              data: Check;
-            }
-          ).data.state === "ended",
-        30000,
-      );
-      return (
-        (await (await call(`/v2/checks/${id}`)).json()) as { data: Check }
-      ).data;
+      await untilCheckEnded(() => call(`/v2/checks/${id}`), 30000);
+      const response = await call(`/v2/checks/${id}`);
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { data: Check }).data;
     },
   };
 };
