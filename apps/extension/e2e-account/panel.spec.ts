@@ -50,6 +50,13 @@ const account = {
   email: "reader@example.org",
 };
 const key = "source-taster-extension-session-v1";
+/** #358: a random UUID written with the credential at sign-in and kept when
+ * fresh proof rotates it, so other panels tell a rotation from a new sign-in.
+ * It is the only other Account key and carries no Account data. */
+const lineageKey = "source-taster-extension-session-lineage-v1";
+const lineage = expect.stringMatching(
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+);
 const guestKey = "source-taster-guest-id-v1";
 const guestId = "44444444-4444-4444-8444-444444444444";
 
@@ -374,6 +381,7 @@ test("native sign-in persists only the opaque extension credential, clears Guest
     expect(await browser.storage()).toEqual({
       [guestKey]: guestId,
       [key]: credential,
+      [lineageKey]: lineage,
     });
     expect(
       await panel.call(
@@ -448,6 +456,7 @@ test("Account verification uses an in-memory access token; sign-out everywhere d
     expect(await browser.storage()).toEqual({
       [guestKey]: guestId,
       [key]: credential,
+      [lineageKey]: lineage,
     });
     await openPanelAccount(panel);
     await panel.click("button", "Sign out everywhere");
@@ -504,6 +513,7 @@ for (const failure of ["unreachable", true, "missing"] as const)
         true,
       );
       expect(await browser.storage()).not.toHaveProperty(key);
+      expect(await browser.storage()).not.toHaveProperty(lineageKey);
       expect(
         await panel.evaluate("localStorage.length + sessionStorage.length"),
       ).toBe(0);
@@ -615,6 +625,7 @@ test("revoked Account renewal stays denied after Reset and never changes into Gu
     expect(await browser.storage()).toEqual({
       [guestKey]: guestId,
       [key]: credential,
+      [lineageKey]: lineage,
       ["source-taster-guest-preferences-v1"]: {
         language: "en",
         citationStyle: "apa",
@@ -814,6 +825,7 @@ test("Account streams reconnect with memory tokens and generic permission cannot
     expect(await browser.storage()).toEqual({
       [guestKey]: guestId,
       [key]: credential,
+      [lineageKey]: lineage,
     });
     await panel.newCheck();
     expect(await panel.query("grid", "References")).toEqual([]);
@@ -1032,6 +1044,7 @@ test("full extension-local storage cannot turn confirmation into successful sign
       "Try again shortly. Sign-in is temporarily unavailable.",
     );
     expect((await browser.storage())[key]).toBeUndefined();
+    expect((await browser.storage())[lineageKey]).toBeUndefined();
     expect((await browser.storage())[guestKey]).toBe(guestId);
     expect(await panel.query("button", "Sign out here")).toEqual([]);
     expect(requests.find((r) => r.path.endsWith("/sign-out"))?.body).toEqual({
@@ -1059,6 +1072,7 @@ test("browser restart restores only the extension session and never restores Che
     expect(await restored.browser.storage()).toEqual({
       [guestKey]: guestId,
       [key]: credential,
+      [lineageKey]: lineage,
     });
   });
 });
@@ -1125,6 +1139,7 @@ test("native Account invoice access uses current extension credentials without w
     expect(await browser.storage()).toEqual({
       [guestKey]: guestId,
       [key]: credential,
+      [lineageKey]: lineage,
     });
   });
 });
