@@ -7,7 +7,11 @@ import {
   type Check,
 } from "@source-taster/contract-verification";
 import { readSseFrames } from "@source-taster/contract-verification/client";
-import { bothPrograms } from "./support/both-programs.ts";
+import {
+  bothPrograms,
+  eventually,
+  untilCheckEnded,
+} from "./support/both-programs.ts";
 import { physicsReference } from "./support/doi-fixtures.ts";
 import { withOrphanGuard } from "./support/orphan-guard.ts";
 const cleanup: (() => Promise<void>)[] = [];
@@ -489,14 +493,8 @@ test("revocation between prefetched SSE frames drains output and reconnect is de
       })
     ).json(),
   ).data;
-  const { eventually } = await import("./support/both-programs.ts");
-  await eventually(
-    async () =>
-      CheckResponse.parse(
-        await (
-          await fetch(`${both.apiUrl}/v1/checks/${created.id}`, { headers })
-        ).json(),
-      ).data.state === "ended",
+  await untilCheckEnded(() =>
+    fetch(`${both.apiUrl}/v1/checks/${created.id}`, { headers }),
   );
   const held = both.trap("check:read", "request", 4);
   const events: unknown[] = [];

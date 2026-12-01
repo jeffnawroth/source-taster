@@ -31,6 +31,32 @@ export async function eventually(
     await new Promise((r) => setTimeout(r, 25));
   }
 }
+/**
+ * Polls a Check read until the Check has ended. A read may fail with a problem
+ * response (an Owner-authority decision can time out on a starved runner), so a
+ * non-200 read counts as "not ended yet"; the last one is named on timeout.
+ */
+export async function untilCheckEnded(
+  read: () => Promise<Response>,
+  ms = 15000,
+) {
+  const deadline = Date.now() + ms;
+  let last: string;
+  for (;;) {
+    const response = await read();
+    if (response.ok) {
+      const body = (await response.json()) as { data?: { state?: string } };
+      if (body.data?.state === "ended") return;
+      last = `state ${String(body.data?.state)}`;
+    } else {
+      last = `HTTP ${response.status}`;
+      await response.body?.cancel();
+    }
+    if (Date.now() > deadline)
+      throw new Error(`Check did not end; last read: ${last}`);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
 export async function bothPrograms(
   options: {
     startWorker?: boolean;
