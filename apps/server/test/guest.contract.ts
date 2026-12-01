@@ -1314,8 +1314,13 @@ test("hosted concurrent workers revalidate the global turn before admitting eith
   for (const name of ["a", "b"]) {
     const references = Array.from({ length: 10 }, (_, i) => {
       const DOI = `10.5555/hosted-fair-${name}${i}`;
-      // Admitted References stay running, so no completion wakes the queue.
-      holds.push(both.fixtures.hold(`/api/handles/${DOI}`));
+      // Both sources hang until their 3 s timeouts and one retry each, so no
+      // admitted Reference completes, and none wakes the queue, while the
+      // first wave fills.
+      holds.push(
+        both.fixtures.hold(`/api/handles/${DOI}`),
+        both.fixtures.hold(`/works/${DOI}`),
+      );
       return { originalText: DOI, fields: { DOI } };
     });
     checks.push(
