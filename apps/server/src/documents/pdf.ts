@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PDF.js is used only for text extraction, never rendering, scripting or OCR.
 
+import { joinPages, pageLines, type PdfRun } from "./pdf-lines.ts";
 import { Rejected } from "./rejected.ts";
 export async function extractPdf(
   bytes: Uint8Array,
@@ -19,34 +20,30 @@ export async function extractPdf(
     const document = await task.promise;
     if (document.numPages > pages) throw new Rejected("page-limit");
     const textPages: string[] = [];
+    // Running heads, footers and footnotes follow the body of the whole document.
+    const furniture: string[] = [];
     let empty = 0;
     for (let number = 1; number <= document.numPages; number++) {
       const page = await document.getPage(number);
       const content = await page.getTextContent();
-      const lines: string[] = [];
-      let line = "";
-      let previousY: number | undefined;
+      const runs: PdfRun[] = [];
       for (const item of content.items) {
         if (!("str" in item)) continue;
-        const y = item.transform[5] as number;
-        if (previousY !== undefined && Math.abs(y - previousY) > 2 && line) {
-          lines.push(line.trimEnd());
-          line = "";
-        }
-        line += item.str;
-        if (item.hasEOL) {
-          lines.push(line.trimEnd());
-          line = "";
-        }
-        previousY = y;
+        runs.push({
+          str: item.str,
+          x: item.transform[4] as number,
+          y: item.transform[5] as number,
+          hasEOL: item.hasEOL,
+        });
       }
-      if (line) lines.push(line.trimEnd());
-      const text = lines.join("\n").trim();
-      if (!text) empty++;
-      else textPages.push(text);
+      const [, bottom = 0, , top = 0] = page.view;
+      const { body, furniture: edge } = pageLines(runs, top - bottom, bottom);
+      if (!body) empty++;
+      else textPages.push(body);
+      furniture.push(...edge);
       page.cleanup();
     }
-    const text = textPages.join("\n\n");
+    const text = joinPages([...textPages, furniture.join("\n")]);
     if (!text.trim()) throw new Rejected("no-text");
     return { text, partialNoText: empty > 0 };
   } catch (error) {

@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Pure owned rules. This module has no transport, persistence or network imports.
+import {
+  barePublisher,
+  knownTail,
+  unfinished,
+  weakEvidence,
+} from "./entry-evidence.ts";
 export interface Span {
   start: number;
   end: number;
@@ -223,6 +229,18 @@ const bookPatterns: Record<Layout, RegExp> = {
     /^\((?<place>[^():]+):\s*(?<publisher>[^()]+?),\s*(?<issued>[12]\d{3}[a-z]?)\)\.(?:\s|$)/du,
 };
 
+/** A line that is only a publisher imprint: its place and publisher are short. */
+function publisherTail(line: string): boolean {
+  return Object.values(bookPatterns).some((pattern) => {
+    const groups = pattern.exec(line)?.groups;
+    return (
+      groups !== undefined &&
+      (groups.place?.length ?? 0) <= 40 &&
+      (groups.publisher?.length ?? 0) <= 40
+    );
+  });
+}
+
 function styledOpening(text: string): boolean {
   return (
     ieeeAuthors.test(text) ||
@@ -233,10 +251,32 @@ function styledOpening(text: string): boolean {
   );
 }
 
+const identifierIn = (text: string) =>
+  /\b10\.\d{4,9}\/|https?:\/\/|\bISBN\b/iu.test(text);
+
+/** "Abendroth D, Fairweather I, ..." with or without spaces between initials. */
+const vancouverAuthors =
+  /^[\p{L}\p{M}’' -]+ \p{Lu}(?:\s?\p{Lu}){0,2}[,.]\s+[\p{L}\p{M}’' -]+ \p{Lu}/u;
+/** Longest blank-line-separated block that is still read as one entry. */
+const maxParagraphLines = 12;
+const vancouverTail = /^(?:1[5-9]|20)\d{2};\s*\d+(?:\(\d+\))?:/u;
+
 /** Preserve the original substring, including CRLF and continuation indentation. */
 function split(text: string): Span[] {
   const spans: Span[] = [];
   let current: Span | undefined;
+  // Hanging indent: the entry opened flush left and has indented tail lines.
+  // The first line of the current entry looks like an entry opening.
+  let headShaped = false;
+  let flushHead = false;
+  let indentedTail = false;
+  // Blank lines separate entries only when every block is short enough to be one
+  // entry; a long unbroken block is a list of adjacent entries (one per line).
+  const paragraphs =
+    /\r?\n[ \t]*\r?\n/u.test(text) &&
+    text
+      .split(/\r?\n[ \t]*\r?\n/u)
+      .every((block) => block.split(/\r?\n/u).length <= maxParagraphLines);
   for (const match of text.matchAll(/[^\r\n]+/gu)) {
     const raw = match[0];
     const trimmed = raw.trim();
@@ -246,19 +286,27 @@ function split(text: string): Span[] {
     }
     const start = match.index + raw.indexOf(trimmed);
     const end = start + trimmed.length;
+    const adjacent =
+      current && !/\r?\n\s*\r?\n/u.test(text.slice(current.end, start));
     const lineDate = date.exec(trimmed);
+    // In blank-line text a year opening a wrapped tail ("(2009) ...", "2009. ...",
+    // or a bare "1996") is a year, not an entry label or a page number.
+    const yearLead = /^\(?(?:1[5-9]|20)\d{2}[a-z]?(?:[.);]|$)/u.test(trimmed);
+    const tailYear = paragraphs && adjacent && yearLead;
+    const labelled = entryMarker.test(trimmed) && !tailYear;
     const prefix = lineDate ? trimmed.slice(0, lineDate.index) : "";
     const authorTitleStart = /^[\p{L}\p{M}'’ -]+,\s*[\p{L}\p{M}.'’ -]+?\.\s+/u;
     const entryStart =
-      entryMarker.test(trimmed) ||
+      labelled ||
       styledOpening(trimmed) ||
       (authorTitleStart.test(trimmed) &&
         !/^[^,]+,\s*(?:vol|no|pp)\./iu.test(trimmed)) ||
+      // With blank lines between entries, a date after the first line of a
+      // paragraph is a wrapped tail, never a new entry.
       (lineDate &&
+        !(paragraphs && adjacent) &&
         /(?:\(|\.|,)\s*$/u.test(prefix) &&
         !/\b(?:vol|no|pp)\./iu.test(prefix));
-    const adjacent =
-      current && !/\r?\n\s*\r?\n/u.test(text.slice(current.end, start));
     const journalContinuation =
       /^.+\s+[12]\d{3}[a-z]?,\s*\d+(?:\s*\([^)]+\))?,\s*(?:\d|e\d)/u.test(
         trimmed,
@@ -274,22 +322,98 @@ function split(text: string): Span[] {
     const previous = current
       ? text.slice(current.start, current.end).replace(entryMarker, "")
       : "";
+    // A finished entry that already carries its evidence is followed by a new
+    // entry, not a tail, when the next line opens with a capital and has its own
+    // year, DOI or URL. This is how adjacent one-line entries (DOCX paragraphs)
+    // in an author form no style recognises are kept apart.
+    const currentText = current ? text.slice(current.start, current.end) : "";
+    const indented = /^[ \t]+\S/u.test(raw);
+    const hangingBreak =
+      adjacent === true &&
+      flushHead &&
+      indentedTail &&
+      !indented &&
+      /^\p{L}/u.test(trimmed) &&
+      !knownTail(trimmed) &&
+      // A line set flush after a line that stops mid-sentence is a wrapped tail
+      // unless it opens like an entry.
+      (!unfinished(currentText) ||
+        styledOpening(trimmed) ||
+        authorTitleStart.test(trimmed) ||
+        vancouverAuthors.test(trimmed));
+    const startsNewEntry =
+      !paragraphs &&
+      current !== undefined &&
+      // After a line that stops mid-sentence the next line may still be its tail
+      // (a journal or publisher line), so only an unrecognised form opens an entry.
+      (!unfinished(currentText) ||
+        (!(journalContinuation && trimmed.search(/(?<!\d)[12]\d{3}/u) < 60) &&
+          !publisherTail(trimmed))) &&
+      weakEvidence(currentText) &&
+      /^\p{L}/u.test(trimmed) &&
+      !knownTail(trimmed) &&
+      weakEvidence(trimmed);
+    // A line that ends mid-sentence is wrapped: the next adjacent line is its tail.
+    const wrappedTail =
+      current &&
+      adjacent &&
+      !hangingBreak &&
+      !startsNewEntry &&
+      unfinished(currentText) &&
+      // Plain lines with no bibliographic shape are not wrapped, each stands alone.
+      (weakEvidence(currentText) || headShaped) &&
+      !labelled &&
+      !heading.test(trimmed) &&
+      (tailYear || !/^\d+$/u.test(trimmed));
+    // After a finished link line, a "Family, I." line opens the next entry.
+    const afterLink =
+      paragraphs &&
+      /(?:10\.\d{4,9}\/\S+|https?:\/\/\S+)$/iu.test(currentText) &&
+      /^[\p{L}\p{M}’' -]+,\s*\p{Lu}\./u.test(trimmed);
     const continuation =
       current &&
       adjacent &&
-      !entryMarker.test(trimmed) &&
-      !styledOpening(trimmed) &&
-      !(entryStart && !journalContinuation && !bookContinuation) &&
-      !heading.test(trimmed) &&
-      !/^\d+$/u.test(trimmed) &&
-      (styledOpening(previous) ||
-        date.test(text.slice(current.start, current.end)) ||
-        authorTitleStart.test(text.slice(current.start, current.end)) ||
-        /https?:|10\.\d{4}/u.test(text.slice(current.start, current.end)));
-    if (continuation && current) current.end = end;
-    else {
+      !afterLink &&
+      !hangingBreak &&
+      (wrappedTail ||
+        // "In O. de Name (ed.), ..." and links only ever continue an entry.
+        (knownTail(trimmed) && !labelled) ||
+        (!startsNewEntry &&
+          !labelled &&
+          !styledOpening(trimmed) &&
+          !(entryStart && !journalContinuation && !bookContinuation) &&
+          !heading.test(trimmed) &&
+          (tailYear || !/^\d+$/u.test(trimmed)) &&
+          // With blank lines between entries, a paragraph is one entry: its
+          // unrecognised lines are wrapped tails, whatever the head looked like.
+          (paragraphs ||
+            styledOpening(previous) ||
+            date.test(currentText) ||
+            authorTitleStart.test(currentText) ||
+            /https?:|10\.\d{4}/u.test(currentText))));
+    //
+    const detachedTail =
+      current !== undefined &&
+      !adjacent &&
+      paragraphs &&
+      ((weakEvidence(currentText) &&
+        currentText.split(/\s+/u).length >= 4 &&
+        ((/^(?:https?:\/\/\S+|doi:\s*\S+)$/iu.test(trimmed) &&
+          !identifierIn(currentText)) ||
+          /^(?:In:|In\s+(?:\p{Lu}\.\s*)+\p{L}|pp?\.\s*\d)/u.test(trimmed))) ||
+        // "2003;4(12):756-770." after a page break that cut the journal line.
+        ((unfinished(currentText) || !weakEvidence(currentText)) &&
+          vancouverTail.test(trimmed)) ||
+        barePublisher(currentText, trimmed));
+    if ((detachedTail || continuation) && current) {
+      current.end = end;
+      if (indented) indentedTail = true;
+    } else {
       current = { start, end };
       spans.push(current);
+      headShaped = entryStart || /^\p{L}[^,]{0,60},\s*\p{Lu}/u.test(trimmed);
+      flushHead = !indented;
+      indentedTail = false;
     }
   }
   return spans;

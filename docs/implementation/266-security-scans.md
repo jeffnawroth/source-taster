@@ -77,4 +77,4 @@ No header needed a narrowed disposition. Evidence:
 
 The mounted Website inherits COOP, COEP and Permissions-Policy from the same middleware. Its own CSP is `'self'`-only, with no frame and no cross-origin load, so the headers change nothing for it.
 
-A ZAP disposition does not close the underlying ASVS row. Since #265 landed, V3.2.1 is `Partial` in the assessment until the private service sends the same headers (`jeffnawroth/source-taster-service`#35).
+A ZAP disposition does not close the underlying ASVS row. V3.2.1 reached `Pass` only once the private service sent the same headers as well (`jeffnawroth/source-taster-service`#35, 2026-12-05).
