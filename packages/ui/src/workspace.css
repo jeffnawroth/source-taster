@@ -674,8 +674,8 @@ body {
 }
 /* Entered text keeps the field open: growing only on focus would move Check
    under the pointer when a press focuses it, and the click is lost. Focus
-   opens it through data-open, which follows focus but waits for a pointer that
-   is down (use-open-on-focus.ts), so focus that lands mid-press, or leaves
+   opens it through data-open, which waits for a pointer that is down and then
+   stays set (use-open-on-focus.ts), so focus that lands mid-press, or leaves
    with one, cannot move a control below the field. */
 .intake-command:is([data-open], :has(.intake-textarea:not(:placeholder-shown)))
   .intake-textarea {
@@ -1739,6 +1739,12 @@ body {
   top: var(--checking-topbar-height, 60px);
   flex: none;
   height: calc(100dvh - var(--checking-topbar-height, 60px));
+  /* The feed can end on a fractional pixel, while the window scrolls to the
+     rounded-up page height. At the end of the scroll the stage's bottom then
+     sits up to a pixel above the viewport's, and a sticky slot that has to
+     stay inside the stage moves up by that fraction, which blurs every line
+     in the detail. A pixel of slack keeps the slot where it is (#361). */
+  margin-bottom: -1px;
   overflow-anchor: none;
 }
 .check-detail {

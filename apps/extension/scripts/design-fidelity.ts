@@ -25,8 +25,11 @@ import {
   normalizeStructuringPrototype,
 } from "../../web/scripts/design-fidelity/fixtures.ts";
 import {
+  projectDisclaimer,
   projectLegal,
+  projectStandaloneFooter,
   readShellFixture,
+  recaseGlossary,
 } from "../../web/scripts/design-fidelity/normalization.ts";
 import {
   interactions,
@@ -569,13 +572,21 @@ if (args.includes("--list")) {
         // layout changes it rests on whatever moved there (a FeedCard lifts
         // on hover in D too). D's prototype page has no pointer over it, so
         // park ours in the TopBar's empty corner. Hover stages set their own
-        // pointer in builtAfter.
-        await panel.send("Input.dispatchMouseEvent", {
-          type: "mouseMoved",
-          x: 1,
-          y: 1,
-        });
+        // pointer in builtAfter; the clicks of the other stages there (Edit
+        // fields, Judge manually, the palette launcher) leave it over the
+        // detail, where the scroll slices would carry a hover that the
+        // prototype has not, so park it again after them, as the web driver
+        // does (#361).
+        const parked = panel;
+        const park = () =>
+          parked.send("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x: 1,
+            y: 1,
+          });
+        await park();
         await builtAfter(panel, state.stage);
+        if (!state.stage.includes("hover")) await park();
         await settle(panel);
         await capture.flush();
         let check = capture.check();
@@ -691,7 +702,21 @@ if (args.includes("--list")) {
               }, fixture.inputText),
             );
           }
+          // The disclaimer swap re-renders D, and a re-render while focus sits
+          // on the command field resizes D's intake field to its empty height.
+          // So the swap comes before the interaction, as in the web harness.
+          normalizations.push(...(await projectDisclaimer(page)));
+          await page.evaluate(
+            () =>
+              new Promise((done) =>
+                requestAnimationFrame(() => setTimeout(done, 50)),
+              ),
+          );
           await sourceAfter(page, state.stage);
+          // The click of a stage leaves D's pointer where the control was;
+          // after the later re-centring it can rest on a control and carry a
+          // hover the built side parks away. Park it as the web driver does.
+          if (!state.stage.includes("hover")) await page.mouse.move(0, 0);
           // D renders a state change on a later frame. Project the shell only
           // after it, or that render restores what the projection removed.
           await page.evaluate(
@@ -702,7 +727,14 @@ if (args.includes("--list")) {
                 ),
               ),
           );
+          // The same settled-voice and standalone amendments the web harness
+          // applies (voice-and-tone.md rules 3 and 5, ADR-0003); the disclaimer
+          // swap was made before the interaction.
           normalizations.push(...(await alignNativeShell(page, fixture)));
+          normalizations.push(
+            ...(await projectStandaloneFooter(page, fixture.devNotice)),
+          );
+          normalizations.push(...(await recaseGlossary(page)));
           const legal = await projectLegal(page, fixture.legal);
           if (legal) normalizations.push(legal);
           normalizations.push(await normalizeBrand(page, root, "extension"));

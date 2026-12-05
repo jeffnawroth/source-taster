@@ -25,7 +25,10 @@ const service = await startTestService(
     ...fixtures.env,
     ...bibliographic?.env,
     ...preview.env,
-    SOURCE_TASTER_CLIENT_LEASE_MS: String(e2eClientLeaseMs),
+    // A long design-fidelity run on a loaded machine sets the production lease
+    // through `pnpm dev:local` (SOURCE_TASTER_E2E_CLIENT_LEASE_MS, #361).
+    SOURCE_TASTER_CLIENT_LEASE_MS:
+      process.env.SOURCE_TASTER_E2E_CLIENT_LEASE_MS ?? String(e2eClientLeaseMs),
     // Test composition with a fake Quota, because the real report feature
     // grant belongs to the private service (see test/support/report-web.ts).
     ...(reports ? { TEST_REPORT_FEATURE: reports } : {}),
