@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { CheckResponse } from "@source-taster/contract-verification/v2";
 import { BibliographyResponse } from "@source-taster/contract-verification/bibliography";
+import { ImportResponse } from "@source-taster/contract-verification/import";
 import { readSseFrames } from "@source-taster/contract-verification/client";
 import { startDoiFixtures } from "./support/doi-fixtures.ts";
 import { startTestService } from "./support/service.ts";
@@ -186,6 +187,68 @@ it("downloads traditional UTF-8 BibTeX, keeping imported keys and escaping only 
   expect(text).toContain("address = {Berlin}");
   expect(text).not.toContain("stale");
   expect(text).not.toContain("Old title");
+  await fetch(`${service.apiUrl}/v2/checks/${check.id}/cancel`, {
+    method: "POST",
+  });
+});
+it("round-trips TeX special characters in a DOI through BibTeX export and import (#384)", async () => {
+  const dois = ["10.1000/a_b#c&d$e", "10.1000/{x}y%z"];
+  const response = await fetch(`${service.apiUrl}/v2/checks`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      references: dois.map((DOI, index) => ({
+        originalText: `Reference ${index}`,
+        fields: {
+          type: "article-journal",
+          title: `Title_${index} & more`,
+          DOI,
+          URL: `https://example.org/${DOI}`,
+        },
+      })),
+    }),
+  });
+  const check = CheckResponse.parse(await response.json()).data;
+  const exported = await download(check.id, {
+    format: "bibtex",
+    mode: "original",
+  });
+  const text = await exported.text();
+  expect(text).toContain("doi = {10.1000/a_b#c&d$e}");
+  expect(text).toContain("doi = {10.1000/\\{x\\}y\\%z}");
+  const reimported = ImportResponse.parse(
+    await (
+      await fetch(`${service.apiUrl}/v2/imports`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ format: "bibtex", text }),
+      })
+    ).json(),
+  ).data;
+  expect(reimported.rejected).toEqual([]);
+  expect(
+    reimported.references.map(({ csl }) => [csl.title, csl.DOI, csl.URL]),
+  ).toEqual(
+    dois.map((DOI, index) => [
+      `Title_${index} & more`,
+      DOI,
+      `https://example.org/${DOI}`,
+    ]),
+  );
+  // Libraries escaped for LaTeX by other tools import the bare identifier.
+  const escaped = ImportResponse.parse(
+    await (
+      await fetch(`${service.apiUrl}/v2/imports`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          format: "bibtex",
+          text: "@article{k, title={T}, doi={10.1000/abc\\_def}}",
+        }),
+      })
+    ).json(),
+  ).data;
+  expect(escaped.references[0]!.csl.DOI).toBe("10.1000/abc_def");
   await fetch(`${service.apiUrl}/v2/checks/${check.id}/cancel`, {
     method: "POST",
   });

@@ -12,6 +12,13 @@ function escape(value: string): string {
     })
     .replace(/[\r\n\t]+/gu, " ");
 }
+// A DOI is a verbatim field in BibLaTeX and DOI-aware tools read it raw; TeX
+// escapes would become part of the identifier on re-import (#384). Only braces
+// and the comment sign are escaped, so the value cannot end the field or the
+// record early; BibTeX import removes these escapes again.
+function verbatim(value: string): string {
+  return value.replace(/[{}%]/gu, "\\$&").replace(/[\r\n\t]+/gu, " ");
+}
 function name(author: Name): string {
   if (author.literal) return `{${escape(author.literal)}}`;
   const family = [author["non-dropping-particle"], author.family]
@@ -94,7 +101,11 @@ export function bibtexFields(
   pairs.push(
     ...mapping.map(([key, value]): [string, string | undefined] => [
       key,
-      value === undefined ? undefined : escape(value),
+      value === undefined
+        ? undefined
+        : key === "doi"
+          ? verbatim(value)
+          : escape(value),
     ]),
   );
   const date = csl.issued?.literal.match(/^(\d{4})(?:-(\d{2}))?(?:-\d{2})?$/u);
