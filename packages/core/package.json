@@ -16,6 +16,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "test": "node --test test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint ."
   },
