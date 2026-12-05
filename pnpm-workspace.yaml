@@ -21,9 +21,6 @@ allowBuilds:
 overrides:
   minimatch: 11.0.10
   effect: 3.22.4
-minimumReleaseAgeExclude:
-  - "@tanstack/query-core@5.105.0"
-  - "@tanstack/react-query@5.105.0"
 # The static website processes no raster images: its only PNG/ICO files are
 # the committed brand favicons, copied byte for byte (#214). Astro's optional
 # sharp/libvips (LGPL-3.0 native) image service stays out of the graph (#115).
