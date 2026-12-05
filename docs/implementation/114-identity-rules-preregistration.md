@@ -37,4 +37,4 @@ A rejected experiment made the boundary inclusive for author scores too. It chan
 - Re-run the independent #114 quality gate under its existing protocol. These Development results do not qualify a release and must not be used to adjust rules during that measurement.
 - Regression witnesses cover title contradiction with a perfect author match, equality at the title boundary, editor-only whole books, author precedence, missing chapter authors, and a title above the boundary. Crossref projection tests preserve editor roles and raw metadata.
 
-Private per-record evidence and machine-readable before/after, ablation and rejected-experiment results: `source-taster-qualification`, branch `analysis/391-identity-rules`, `analysis/391-identity-rules.md` and `analysis/391-identity-rules-results.json`. This document contains no private Reference metadata.
+Private per-record evidence and machine-readable before/after, ablation and rejected-experiment results: `source-taster-qualification` (private pull request #4), `analysis/391-identity-rules.md` and `analysis/391-identity-rules-results.json`. This document contains no private Reference metadata.

@@ -107,7 +107,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm i18n:check
-      - name: Core identity-rule regressions
+      - name: Core unit tests (identity rules, bibliography selection, structuring)
         run: pnpm --filter @source-taster/core test
       - name: Root script tests (local preview wrapper)
         run: pnpm test:scripts
