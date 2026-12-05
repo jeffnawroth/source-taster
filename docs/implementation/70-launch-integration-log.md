@@ -1747,3 +1747,14 @@ transition or merge is part of publication. The five-hour retry job and original
 histories are preserved. The parent resumes hosted CI, human acceptance and owned-worktree
 cleanup.
 
+
+## Q01 native Firefox qualification — 5 December 2026
+
+The agent portion of #276 now has an [actual macOS browser/version matrix and
+failure triage](276-firefox-qualification.md). Native Firefox 160, 161 and current
+ESR run selection, Preferences and real sidebar Check tests; installed Brave
+opens its native panel. Playwright Firefox still fails before product code.
+A private 50-Reference diagnostic replay passes on Firefox 161; additional
+160/ESR diagnostic attempts remain incomplete. The evidence explicitly retains
+those gaps, full AI/restricted-source parity and the owner's Safari gate (#217).
+This entry does not authorize launch or close Q01.

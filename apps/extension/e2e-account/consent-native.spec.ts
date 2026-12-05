@@ -120,3 +120,33 @@ test("allowing the prompt starts sync, and withdrawing the grant in Firefox's pe
     await close();
   }
 });
+
+test("Account Preferences replace Guest values after a grant and survive sign-out locally", async () => {
+  const { firefox, close } = await signedInFirefox();
+  const style = async () => {
+    await firefox.click(await firefox.find("entry", "Reference"));
+    await firefox.shortcut("k");
+    await firefox.click(await firefox.find("menuitem", "Preferences"));
+    const value = (await firefox.find("combobox", "Preferred citation style"))
+      .value;
+    await firefox.click(await firefox.find("pushbutton", "Close"));
+    return value;
+  };
+  try {
+    await firefox.click(await allow(firefox));
+    await firefox.answerPermissionPrompt(true);
+    await sees(firefox, /Preferences sync is on/);
+    await firefox.click(await firefox.find("pushbutton", "Close"));
+    const accountStyle = await style();
+    expect(accountStyle).toMatch(/Chicago/iu);
+    await openFirefoxAccount(firefox);
+    await firefox.click(await firefox.find("pushbutton", "Sign out here"));
+    await firefox.find("pushbutton", "Sign in");
+    expect(await style()).toBe(accountStyle);
+    await firefox.clickToolbarButton();
+    await firefox.clickToolbarButton();
+    expect(await style()).toBe(accountStyle);
+  } finally {
+    await close();
+  }
+});

@@ -580,6 +580,7 @@ export async function launchChromium(
   locale = "en-GB",
 ): Promise<NativeChromium> {
   const context = await chromium.launchPersistentContext(profile, {
+    executablePath: process.env.SOURCE_TASTER_CHROMIUM_BINARY,
     channel: "chromium",
     headless: true,
     locale,

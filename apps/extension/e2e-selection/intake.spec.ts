@@ -76,6 +76,18 @@ test.beforeAll(async () => {
       );
       return;
     }
+    if (req.url === "/lines") {
+      res.end(
+        "<textarea>First Reference (2024).\nSecond Reference (2025).</textarea>",
+      );
+      return;
+    }
+    if (req.url === "/excluded") {
+      res.end(
+        '<input type="password" value="Never transfer this"><canvas width="300" height="100"></canvas>',
+      );
+      return;
+    }
     res.end(
       req.url === "/frame"
         ? '<p id="selection">Frame Reference (2024). Native intake.</p>'
@@ -513,6 +525,44 @@ test("Firefox native selection opens the sidebar, warns at its cap and reads the
       "Firefox selection did not arrive",
     );
     expect(await firefox.text("region", "Reference detail")).toBe("");
+    for (const selector of ['input[type="password"]', "canvas"]) {
+      await firefox.selectFromPage(
+        `${origin}/excluded`,
+        selector,
+        "Check selected text",
+        undefined,
+        false,
+      );
+    }
+    for (const [selector, expected, frameIndex] of [
+      ["textarea", "Field Reference (2024). Native intake.", undefined],
+      ["#editable", "Editable Reference (2024). Native intake.", undefined],
+      ["#selection", "Frame Reference (2024). Native intake.", 0],
+      ["#selection", "Frame Reference (2024). Native intake.", 1],
+    ] as const) {
+      await firefox.selectFromPage(
+        origin,
+        selector,
+        "Check selected text",
+        frameIndex,
+      );
+      await until(
+        async () =>
+          (await firefox.find("entry", "Reference")).value === expected,
+        `Firefox selection did not arrive from ${selector}, frame ${frameIndex}`,
+      );
+    }
+    await firefox.selectFromPage(
+      `${origin}/lines`,
+      "textarea",
+      "Check selected text",
+    );
+    await until(
+      async () =>
+        (await firefox.find("entry", "Reference")).value ===
+        "First Reference (2024).\nSecond Reference (2025).",
+      "Firefox did not preserve selection line breaks",
+    );
     await firefox.selectFromPage(
       `${origin}/long`,
       "textarea",
