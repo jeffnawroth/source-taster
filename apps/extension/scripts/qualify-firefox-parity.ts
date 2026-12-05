@@ -4,7 +4,6 @@
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { startReplay } from "../../server/scripts/quality/replay.ts";
 import { FixtureEntry } from "../../server/scripts/quality/dataset.ts";
@@ -83,6 +82,15 @@ const signalViteGroup = (signal: NodeJS.Signals) => {
     process.kill(-vite.pid, signal);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+  }
+};
+const viteGroupAlive = () => {
+  if (vite.pid === undefined) return false;
+  try {
+    process.kill(-vite.pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ESRCH";
   }
 };
 let build: Awaited<ReturnType<typeof buildExtension>> | undefined;
@@ -234,14 +242,12 @@ try {
 } finally {
   await browser?.close();
   await build?.remove();
-  const exited =
-    vite.exitCode === null && vite.signalCode === null
-      ? once(vite, "exit").then(() => true)
-      : Promise.resolve(true);
-  // Always signal the group: the wrapper may be gone while Vite still runs.
+  // Wait on the process group, not the pnpm wrapper: the wrapper may be gone
+  // while Vite still runs.
   signalViteGroup("SIGTERM");
-  if (!(await Promise.race([exited, delay(5_000).then(() => false)])))
-    signalViteGroup("SIGKILL");
+  const deadline = Date.now() + 5_000;
+  while (viteGroupAlive() && Date.now() < deadline) await delay(100);
+  if (viteGroupAlive()) signalViteGroup("SIGKILL");
   await service.stop();
   await replay.stop();
 }

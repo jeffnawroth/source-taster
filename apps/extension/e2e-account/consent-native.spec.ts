@@ -125,10 +125,9 @@ test("Account Preferences replace Guest values after a grant and survive sign-ou
   const { firefox, close } = await signedInFirefox();
   const style = async () => {
     await firefox.click(await firefox.find("entry", "Reference"));
-    // Cmd+K reaches the sidebar on macOS. Ctrl+K is Firefox's own search
-    // shortcut on Linux and Windows, and in CI it stopped opening the launcher
-    // once the sidebar had been reopened, so those platforms press the visible
-    // launcher button instead.
+    // macOS keeps the Cmd+K shortcut. In Linux CI, Ctrl+K stopped opening the
+    // launcher after the sidebar was reopened; the reason is not established
+    // (#389), so other platforms press the visible launcher button.
     if (process.platform === "darwin") await firefox.shortcut("k");
     else
       await firefox.click(

@@ -13,16 +13,16 @@ Playwright 1.64.1. Every native Firefox launch uses a disposable profile and a
 real target build installed through WebDriver BiDi. Native tests drive the
 sidebar through its accessibility tree and trusted browser input.
 
-| Browser | Source | Result |
-| --- | --- | --- |
-| Firefox 157.0, Playwright revision 1555 | Playwright, force reinstalled | Tooling limitation before product code: profile error or launch timeout |
-| Firefox 162.0b3 Developer Edition | Installed application | Supplementary. Selection/PDF/cap and consent/focus tests passed on an earlier, unattributed run; not part of the final re-run |
-| Firefox 161.0.1 | Mozilla current release DMG, copied to temporary directory | Final run on `a965015e`: selection 1/1; Preferences 7/7; native sidebar/Check 2/2 pass |
-| Firefox 160.0 | Mozilla release archive DMG, copied to temporary directory | Final run on `a965015e`: selection 1/1; Preferences 7/7; native sidebar/Check 2/2 pass |
-| Firefox 153.8.0esr | Mozilla current ESR DMG, copied to temporary directory | Final run on `a965015e`: selection 1/1; Preferences 7/7; native sidebar/Check 2/2 pass (after the harness fixes below) |
-| Brave 158.1.100.58 | Installed application | Run on `a965015e`: native toolbar/panel 1/1 and selection-boundary panel opening 1/1 pass |
-| Edge / Opera | Not installed | Not run; neither installed for this task. Edge is tracked by #321 |
-| Safari | Owner acceptance | Outside this agent run; #217 |
+| Browser                                 | Source                                                     | Result                                                                                                                        |
+| --------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Firefox 157.0, Playwright revision 1555 | Playwright, force reinstalled                              | Tooling limitation before product code: profile error or launch timeout                                                       |
+| Firefox 162.0b3 Developer Edition       | Installed application                                      | Supplementary. Selection/PDF/cap and consent/focus tests passed on an earlier, unattributed run; not part of the final re-run |
+| Firefox 161.0.1                         | Mozilla current release DMG, copied to temporary directory | Final run on `a965015e`: selection 1/1; Preferences 7/7; native sidebar/Check 2/2 pass                                        |
+| Firefox 160.0                           | Mozilla release archive DMG, copied to temporary directory | Final run on `a965015e`: selection 1/1; Preferences 7/7; native sidebar/Check 2/2 pass                                        |
+| Firefox 153.8.0esr                      | Mozilla current ESR DMG, copied to temporary directory     | Final run on `a965015e`: selection 1/1; Preferences 7/7; native sidebar/Check 2/2 pass (after the harness fixes below)        |
+| Brave 158.1.100.58                      | Installed application                                      | Run on `a965015e`: native toolbar/panel 1/1 and selection-boundary panel opening 1/1 pass                                     |
+| Edge / Opera                            | Not installed                                              | Not run; neither installed for this task. Edge is tracked by #321                                                             |
+| Safari                                  | Owner acceptance                                           | Outside this agent run; #217                                                                                                  |
 
 Mozilla's `product-details.mozilla.org/1.0/firefox_versions.json` reported
 161.0.1 as release and 153.8.0esr as current ESR. The previous major was obtained
@@ -33,17 +33,17 @@ and does not stand in for either release major or ESR.
 ## Run provenance
 
 Every row names the public head the run used and the date (UTC, 5 December 2026).
-The final re-runs were made from `a965015e` (and `fdaef596` where stated), the head that follows the review of
+The final re-runs were made from `a965015e`, the head that follows the review of
 `2d8808e5`. A run that cannot be attributed to a commit is marked as such.
 
-| Run | Public head | Date | Notes |
-| --- | --- | --- | --- |
-| Firefox 160.0, 161.0.1, 153.8.0esr: selection, native sidebar/Check; Preferences (7 cases) | `a965015e`; Preferences re-run on `fdaef596` | 11:39–11:45; 11:55–11:58 | Final suite, run serially on a clean working tree. `fdaef596` differs from `a965015e` only in the non-macOS branch of one Account spec (see Continuous integration), so the macOS Preferences suite was re-run on it: 7/7 on each version. Supersedes the earlier composite Preferences result (6/7 on pre-final code plus a separate 1/1 keyboard-route recheck), which is no longer claimed |
-| Brave 158.1.100.58: toolbar/panel and selection-boundary panel | `a965015e` | 11:44 | Command under Reproduction |
-| Extension unit suite | `a965015e` | 11:45 | 57 tests, 57 pass, 0 fail, 0 skipped |
-| Diagnostic parity, Firefox 161.0.1 | `a965015e` | 11:45–11:50 | Re-run from the committed runner: 50 / 50, equal, 0 replay misses, 0 unfinished. Diagnostic only; private result reference below |
-| Earlier 160.0, 161.0.1, ESR runs, Developer Edition 162.0b3, the first parity result and the 160/ESR parity attempts | not attributable | earlier on 5 December | Made from an uncommitted working tree on base `00163a0f`, before `2d8808e5` existed. Their results are kept only as history; none is cited for a claim above |
-| Playwright Firefox 157 revision 1555 probes | not attributable | earlier on 5 December | Tooling probes before the harness changes; they ran no product code |
+| Run                                                                                                                  | Public head      | Date                  | Notes                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Firefox 160.0, 161.0.1, 153.8.0esr: selection, native sidebar/Check; Preferences (7 cases)                           | `a965015e`       | 11:39–11:45           | Final suite, run serially on a clean working tree. Later commits change only the non-macOS branch of one Account spec and the parity runner shutdown, so the macOS results stand for the head. Supersedes the earlier composite Preferences result (6/7 on pre-final code plus a separate 1/1 keyboard-route recheck), which is no longer claimed |
+| Brave 158.1.100.58: toolbar/panel and selection-boundary panel                                                       | `a965015e`       | 11:44                 | Command under Reproduction                                                                                                                                                                                                                                                                                                                        |
+| Extension unit suite                                                                                                 | `a965015e`       | 11:45                 | 57 tests, 57 pass, 0 fail, 0 skipped                                                                                                                                                                                                                                                                                                              |
+| Diagnostic parity, Firefox 161.0.1                                                                                   | `a965015e`       | 11:45–11:50           | Re-run from the committed runner: 50 / 50, equal, 0 replay misses, 0 unfinished. Diagnostic only; private result reference below                                                                                                                                                                                                                  |
+| Earlier 160.0, 161.0.1, ESR runs, Developer Edition 162.0b3, the first parity result and the 160/ESR parity attempts | not attributable | earlier on 5 December | Made from an uncommitted working tree on base `00163a0f`, before `2d8808e5` existed. Their results are kept only as history; none is cited for a claim above                                                                                                                                                                                      |
+| Playwright Firefox 157 revision 1555 probes                                                                          | not attributable | earlier on 5 December | Tooling probes before the harness changes; they ran no product code                                                                                                                                                                                                                                                                               |
 
 The web Firefox projects were last attempted from the uncommitted tree and are
 not attributable either. They count for nothing beyond the recorded launch failure.
@@ -138,7 +138,7 @@ store, not the browser add-on settings UI.
 On 160.0, 161.0.1 and 153.8.0esr, the browser-language tests pass for `fr,de,en` → German and
 `fr,es` → English. An Account transition test verifies that the granted Account's
 Chicago style replaces the Guest default and remains after sign-out and panel
-reopening. The Guest language switch is immediate, preserves unfinished input and citation style, and persists across closing/reopening the sidebar. The final seven-case suite (three consent cases including the Account transition, three language cases and the sidebar-focus case) passes 7/7 on 160.0, 161.0.1 and 153.8.0esr, each run in one invocation on `a965015e` and again on `fdaef596`. An earlier record of "7/7" on 160 and 161 combined 6/7 on pre-final code with a separate 1/1 recheck; that composite is superseded by these runs. Browser process restart is not covered by sidebar reopening. The new language cases are included in the existing native Firefox CI job; see "Continuous integration" below for what that job does and does not qualify.
+reopening. The Guest language switch is immediate, preserves unfinished input and citation style, and persists across closing/reopening the sidebar. The final seven-case suite (three consent cases including the Account transition, three language cases and the sidebar-focus case) passes 7/7 on 160.0, 161.0.1 and 153.8.0esr, each run in one invocation on `a965015e`. An earlier record of "7/7" on 160 and 161 combined 6/7 on pre-final code with a separate 1/1 recheck; that composite is superseded by these runs. Browser process restart is not covered by sidebar reopening. The new language cases are included in the existing native Firefox CI job; see "Continuous integration" below for what that job does and does not qualify.
 
 RTF bibliography interoperability in Word and LibreOffice is not established
 by browser tests. Registration, session expiry, Account deletion, concurrent
@@ -161,14 +161,13 @@ and doi.org CC0 replay, optional arXiv, one active Reference per Check.
 `SOURCE_TASTER_QUALIFICATION_ROOT`, forwards real client requests to the actual
 API/worker, and writes full results only into that private repository. It
 compares parsed fields, Verdicts, Candidate Scores and Field comparisons at
-stored precision. It rejects replay misses and a recognized count other than
-50. Browser stdout is limited to aggregate counts. Input is installed as a test-owned textarea fixture and checked byte for byte before a trusted submit press; this is not native clipboard qualification. The runner now retains per-client checkpoints and failure metadata privately as well as paired results; the recorded 160/ESR attempts predate those checkpoint additions.
+stored precision. It rejects replay misses and a recognized count other than 50. Browser stdout is limited to aggregate counts. Input is installed as a test-owned textarea fixture and checked byte for byte before a trusted submit press; this is not native clipboard qualification. The runner now retains per-client checkpoints and failure metadata privately as well as paired results; the recorded 160/ESR attempts predate those checkpoint additions.
 
-| Diagnostic browser | Web / extension References | Stored equality | Replay misses | Result |
-| --- | --- | --- | --- | --- |
-| Firefox 161.0.1 | 50 / 50 | identical parsed fields, Verdicts, Candidate Scores and Field comparisons; zero unfinished status outcomes | 0 | diagnostic match (tab-hosted UI, parser-only) |
-| Firefox 160.0 | 50 / no extension result | no paired result | not qualified | web Check ended; extension-tab intake did not render within the harness wait |
-| Firefox 153.8.0esr | no completed pair | no paired result | not qualified | the web Check exceeded the runner's 600-second limit during overlapping native probes |
+| Diagnostic browser | Web / extension References | Stored equality                                                                                            | Replay misses | Result                                                                                |
+| ------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------- |
+| Firefox 161.0.1    | 50 / 50                    | identical parsed fields, Verdicts, Candidate Scores and Field comparisons; zero unfinished status outcomes | 0             | diagnostic match (tab-hosted UI, parser-only)                                         |
+| Firefox 160.0      | 50 / no extension result   | no paired result                                                                                           | not qualified | web Check ended; extension-tab intake did not render within the harness wait          |
+| Firefox 153.8.0esr | no completed pair          | no paired result                                                                                           | not qualified | the web Check exceeded the runner's 600-second limit during overlapping native probes |
 
 **Private reference (no private content).** The Firefox 161.0.1 result was produced
 by the committed runner at public head `a965015e` on 5 December 2026 and is held in
@@ -208,15 +207,15 @@ No test in that step was reported skipped. The failure was the Account-transitio
 case in `consent-native`, at its third launcher opening, after the sidebar had been
 closed and reopened with the toolbar button: the first two keyboard-shortcut
 openings in the same test had passed, and the third timed out looking for the
-Preferences menu item. Ctrl+K is Firefox's own search shortcut on Linux, which fits
-a key press that did not reach the sidebar after reopening, but that cause is not
-established. The selection and sidebar-smoke steps were skipped after the failure,
+Preferences menu item. A key press that did not reach the sidebar after reopening
+would fit, but the cause is not established (#389). The selection and sidebar-smoke steps were skipped after the failure,
 so they have no Linux result from that run.
 Commit `fdaef596` changes the test only for non-macOS platforms: macOS keeps the
-Cmd+K shortcut, other platforms press the visible launcher button. That branch
-was executed once locally on macOS with 161.0.1 (1/1); it has not been run on
-Linux by this agent. The CI result for `fdaef596` is on the pull request. The
-keyboard-shortcut path is therefore qualified on macOS only.
+Cmd+K shortcut, other platforms press the visible launcher button. CI run
+47517193396 on `1483cce5` (Linux Developer Edition 160.0b4) passed with that
+branch: Account step 47/47, selection 14/14, native sidebar smoke 2/2, none
+skipped. The keyboard-shortcut path is therefore qualified on macOS only; the
+Linux/Windows shortcut after a sidebar reopen is tracked in #389.
 
 ## Reproduction
 
@@ -262,7 +261,7 @@ content, fixtures or full per-record output to the public repository.
 ## Run output summary and remaining gate
 
 - Native Firefox selection: 1/1 each on 160.0, 161.0.1 and 153.8.0esr (`a965015e`). The test contains page/frames/fields/newlines/cap/PDF assertions and the password/canvas exclusion check with its same-page positive control. Supplementary Developer Edition 162.0b3 passed an earlier, unattributed run.
-- Native Preferences: the seven cases pass 7/7 on 160.0, 161.0.1 and 153.8.0esr (`a965015e`; re-run on `fdaef596`).
+- Native Preferences: the seven cases pass 7/7 on 160.0, 161.0.1 and 153.8.0esr (`a965015e`).
 - Native sidebar/Check: 2/2 each on 160, 161 and ESR (`a965015e`). ESR capture shows the remote sidebar, rather than a blank chrome-only image.
 - Brave 158.1.100.58 (`a965015e`): toolbar/panel 1/1; selection-boundary panel 1/1. The latter forwards the browser API and injects its menu-click boundary, so it does not qualify native context-menu payload fidelity or Chromium line breaks.
 - Web Firefox default project: first launch fails, 232 tests did not run (233 discovered). Bibliographic project: first launch fails, 23 did not run (24 discovered). Both stopped after the first launch failure; zero product acceptance results.
