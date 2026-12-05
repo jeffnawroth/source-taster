@@ -49,6 +49,8 @@ or arXiv request.
 
 A timeout (new evidence reason `timeout`) or a rate-limit wait beyond its bound
 (`rate-budget`) makes a Data source unavailable for the rest of that Reference.
+A permit wait cut by the Reference deadline before its bound is `deadline` since
+#356, and the Reference has no time left for the source.
 Later operations for that source are recorded as `unavailable` /
 `after-source-failure` and send no request. The other sources continue. This
 keeps one slow provider from consuming the 30-second Reference deadline once
@@ -358,7 +360,9 @@ Known limits:
   Scholar's 10 MB. A batch response above it is `response-size` for every member that
   was sent.
 - **Version 1 permit wait.** A permit wait that ends at the Reference deadline still
-  reports `rate-budget`, as Version 1 is frozen.
+  reports `rate-budget`, as Version 1 is frozen. Version 2 reports it as `deadline`
+  since #356 (`permitDeadlineReason`); only a wait that spends the source's
+  `maxWaitMs` is `rate-budget` there.
 
 ### Adapter structure
 

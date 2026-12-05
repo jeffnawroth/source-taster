@@ -187,9 +187,9 @@ describe("one Check's own References (#299, ADR-0029)", () => {
   }, 120_000);
 
   it("launch settings: no permit wait runs out of maxWaitMs even when every answer nears the request timeout", async () => {
-    // Answers this slow end Reference runs at their 30 s deadline, and a permit
-    // wait cut by the deadline is reported as rate-budget too. That is source
-    // latency, not contention: no wait runs out of its own wait budget.
+    // Answers this slow end Reference runs at their 30 s deadline. A permit
+    // wait cut by the deadline is source latency, not contention: it reports
+    // `deadline`, and no wait runs out of its own wait budget (#356).
     const run = await runCheck({
       settings: launch,
       grants: "fifo",
@@ -197,6 +197,15 @@ describe("one Check's own References (#299, ADR-0029)", () => {
       notFindableShare: 1,
     });
     expect(run.stats.waitBudgetSpent).toEqual({});
+    expect(run.rateBudget).toEqual([]);
+    // The deadline ends Crossref waits; each one says `deadline`. Other
+    // `deadline` evidence (a call that reaches the deadline before its wait)
+    // may add to the count.
+    const crossrefWaits = run.stats.deadlineReached.crossref ?? 0;
+    expect(crossrefWaits).toBeGreaterThan(0);
+    expect(
+      run.deadline.filter((e) => e.source === "crossref").length,
+    ).toBeGreaterThanOrEqual(crossrefWaits);
     for (const source of ["openalex", "crossref", "europepmc"] as const)
       expect(run.stats.longestGrantWaitMs[source]).toBeLessThanOrEqual(
         ownCheckPermitWaitMs(launch, launch.sources[source]),

@@ -8,7 +8,7 @@
     "build": "vite build --mode chromium && vite build --mode firefox",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
-    "test": "node --test manifest.test.ts third-party-notices.test.ts scripts/release.test.ts src/preference-sync.test.ts src/platform.test.ts scripts/design-fidelity/native-page.test.ts",
+    "test": "node --test manifest.test.ts third-party-notices.test.ts scripts/release.test.ts src/preference-sync.test.ts src/platform.test.ts src/account-session.test.ts scripts/design-fidelity/native-page.test.ts",
     "release": "node scripts/release.ts build",
     "release:source": "node scripts/release.ts source",
     "release:rehearsal": "node scripts/release.ts build --rehearsal",
@@ -31,7 +31,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.64.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.0",

@@ -57,6 +57,12 @@ and a not-findable Reference that is not `not-found` or whose evidence has any
 `unavailable` source (a fast outage, `rate-budget`, `deadline` or `timeout` is
 not a completed negative search; FA-UEB-41).
 
+Since #356 a Version 2 permit wait reports `rate-budget` only when it spends the
+source's `maxWaitMs`; a wait the Reference deadline ends first reports
+`deadline`. The analysis counts reasons as recorded (`unavailableReasons`) and
+needs no change for this, but `rate-budget` counts from runs before #356
+(below) mix both causes.
+
 A target missed at a reduced scope still fails (more load cannot make it
 faster). A reduced scope can never pass; it reports `incomplete`.
 

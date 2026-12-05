@@ -31,6 +31,32 @@ export async function eventually(
     await new Promise((r) => setTimeout(r, 25));
   }
 }
+/**
+ * Polls a Check read until the Check has ended. A read may fail with a problem
+ * response (an Owner-authority decision can time out on a starved runner), so a
+ * non-200 read counts as "not ended yet"; the last one is named on timeout.
+ */
+export async function untilCheckEnded(
+  read: () => Promise<Response>,
+  ms = 15000,
+) {
+  const deadline = Date.now() + ms;
+  let last: string;
+  for (;;) {
+    const response = await read();
+    if (response.ok) {
+      const body = (await response.json()) as { data?: { state?: string } };
+      if (body.data?.state === "ended") return;
+      last = `state ${String(body.data?.state)}`;
+    } else {
+      last = `HTTP ${response.status}`;
+      await response.body?.cancel();
+    }
+    if (Date.now() > deadline)
+      throw new Error(`Check did not end; last read: ${last}`);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
 export async function bothPrograms(
   options: {
     startWorker?: boolean;
@@ -484,15 +510,25 @@ export async function bothPrograms(
         const cookie = confirmed.headers.get("set-cookie")!.split(";")[0]!;
         const token = await call("/v1/account-tokens", {}, cookie);
         if (!token.ok) throw new Error(`Token ${token.status}`);
+        // Like a browser's cookie jar: confirming fresh proof replaces the
+        // session cookie (ASVS V7.2.4), and later calls carry the new one.
+        let current = cookie;
         return {
-          cookie,
+          get cookie() {
+            return current;
+          },
           token: GuestTokenResponse.parse(await token.json()).data.accessToken,
           data: (
             (await confirmed.json()) as {
               data: { accountId: string; ownerId: string };
             }
           ).data,
-          call: (path: string, body: unknown) => call(path, body, cookie),
+          call: async (path: string, body: unknown) => {
+            const response = await call(path, body, current);
+            const next = response.headers.get("set-cookie")?.split(";")[0];
+            if (response.ok && next?.split("=")[1]) current = next;
+            return response;
+          },
         };
       },
       accountConfigPath,

@@ -8,7 +8,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import type { Db } from "../db/prisma.ts";
-import type { SourceBudget } from "./doi.ts";
+import type { PermitWaitEnd, SourceBudget, SourcePermit } from "./doi.ts";
 
 // A reservation covers the remaining Reference execution, including authority
 // waits. Its durable expiry is the hard deadline, not a timeout started before
@@ -44,6 +44,17 @@ export function permitGrantable(state: {
     (state.concurrency === undefined || state.inFlight < state.concurrency)
   );
 }
+/**
+ * Which bound ended a wait that ran until `waitUntil` without a grant, shared
+ * with the permit model of the tests (#356). The wait budget counts only when
+ * it ends before the Reference deadline; a tie is the deadline.
+ */
+export function permitWaitEnded(
+  waitUntil: number,
+  deadline: number,
+): PermitWaitEnd {
+  return waitUntil < deadline ? "wait-budget" : "deadline";
+}
 // A waiter outlives its own wait budget by this much before others skip it.
 const waiterExpiryMarginMs = 1000;
 export function sourceBudget(
@@ -71,6 +82,7 @@ export function sourceBudget(
           : limits.intervalMs;
       // A source whose permit is not granted within its wait budget becomes
       // unavailable (rate-budget); the search continues with other sources.
+      // A wait the Reference deadline ends first is reported as such (#356).
       const waitUntil = Math.min(deadline, clock.now() + limits.maxWaitMs);
       const waiter = randomUUID();
       const leave = async () => {
@@ -144,7 +156,7 @@ export function sourceBudget(
           });
           if (acquired) {
             granted = true;
-            return {
+            const permit: SourcePermit = {
               release: async () => {
                 await leave();
                 await db.sourceRequest.deleteMany({ where: { id } });
@@ -219,6 +231,7 @@ export function sourceBudget(
                 };
               },
             };
+            return { permit };
           }
           await setTimeout(
             Math.min(25, Math.max(1, waitUntil - clock.now())),
@@ -226,7 +239,7 @@ export function sourceBudget(
             { signal: stop },
           );
         }
-        return null;
+        return { permit: null, ended: permitWaitEnded(waitUntil, deadline) };
       } finally {
         // Not granted (wait budget spent, aborted or failed): leave the queue.
         if (!granted) await leave();

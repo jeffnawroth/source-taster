@@ -466,10 +466,13 @@ export declare function extensionSessionClient(options: {
             expiresIn: number;
             resendAfter: number;
         }>;
+        /** Answers the replacement session credential (ASVS V7.2.4); the one
+         * sent here no longer works once this succeeds. */
         freshProofConfirm: (credential: string, input: z.infer<typeof FreshProofConfirmRequest>) => Promise<{
             action: "account-deletion" | "email-change";
             expiresAt: string;
             expiresIn: number;
+            sessionCredential: string;
         }>;
         emailChangeChallenge: (credential: string, input: z.infer<typeof EmailChangeChallengeRequest>) => Promise<{
             challengeId: string;

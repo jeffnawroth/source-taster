@@ -29,6 +29,14 @@ export interface SourcePermit {
   ): Promise<SourceDispatch | null>;
   release(): Promise<void>;
 }
+/**
+ * Which bound ended a permit wait without a grant (#356): the source's own
+ * wait budget (`maxWaitMs`, reported as `rate-budget`) or the Reference
+ * deadline (reported as `deadline` in Version 2).
+ */
+export type PermitWaitEnd = "wait-budget" | "deadline";
+export type PermitWait =
+  { permit: SourcePermit } | { permit: null; ended: PermitWaitEnd };
 export interface SourceBudget {
   acquire: (
     source: SourceName,
@@ -36,7 +44,7 @@ export interface SourceBudget {
     deadline: number,
     /** Ends the permit wait early (a batch handing its send to another run). */
     handover?: AbortSignal,
-  ) => Promise<SourcePermit | null>;
+  ) => Promise<PermitWait>;
   defer: (source: SourceName, delayMs: number) => Promise<void>;
 }
 const crossrefRecord = z.object({
@@ -96,6 +104,11 @@ export function createDoiAdapters(options: {
   settings?: SearchSettings;
   /** Version 1 reports a timeout as request-unavailable; v2 names it. */
   timeoutReason?: TransportFailure;
+  /**
+   * How a permit wait cut by the Reference deadline is reported. Version 1 is
+   * frozen at `rate-budget`; Version 2 names it `deadline` (#356).
+   */
+  permitDeadlineReason?: "rate-budget" | "deadline";
   clock?: SourceClock;
   signal?: AbortSignal;
   dispatch?: (
@@ -135,16 +148,20 @@ export function createDoiAdapters(options: {
       if (clock.now() >= deadline) break;
       await options.beforeRequest?.(source);
       options.signal?.throwIfAborted();
-      const permit = await options.budget.acquire(
+      const wait = await options.budget.acquire(
         source,
         operation,
         deadline,
         target === undefined ? handover : undefined,
       );
-      if (!permit) {
-        reason = "rate-budget";
+      if (!wait.permit) {
+        reason =
+          wait.ended === "deadline"
+            ? (options.permitDeadlineReason ?? "rate-budget")
+            : "rate-budget";
         break;
       }
+      const permit = wait.permit;
       let retry = false,
         delay = 0;
       const requestAbort = new AbortController();

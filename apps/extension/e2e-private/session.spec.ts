@@ -15,6 +15,8 @@ import { launchChromium, until } from "../e2e/support/chromium.ts";
 import { launchFirefox } from "../e2e/support/firefox.ts";
 import { bothPrograms } from "../../server/test/support/both-programs.ts";
 const key = "source-taster-extension-session-v1";
+/** #358: random UUID kept with the credential; distinguishes rotation from a new sign-in. */
+const lineageKey = "source-taster-extension-session-lineage-v1";
 // Website/proxy origin; overridable so concurrent runs do not collide.
 const proxyPort = Number(
   process.env.SOURCE_TASTER_ACCOUNT_TEST_WEB_PORT ?? 5001,
@@ -174,14 +176,19 @@ for (const language of ["en", "de"] as const)
       const storage = await browser.storage();
       expect(storage[key]).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(
-        Object.keys(storage).filter(
-          (k) =>
-            ![
-              "source-taster-guest-id-v1",
-              "source-taster-guest-preferences-v1",
-            ].includes(k),
-        ),
-      ).toEqual([key]);
+        Object.keys(storage)
+          .filter(
+            (k) =>
+              ![
+                "source-taster-guest-id-v1",
+                "source-taster-guest-preferences-v1",
+              ].includes(k),
+          )
+          .sort(),
+      ).toEqual([key, lineageKey].sort());
+      expect(storage[lineageKey]).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
       expect(await panel.axe()).toEqual([]);
       await panel.fill(
         "textbox",
@@ -206,10 +213,12 @@ for (const language of ["en", "de"] as const)
         ),
       ).toBe("");
       expect((await browser.storage())[key]).toBe(storage[key]);
+      expect((await browser.storage())[lineageKey]).toBe(storage[lineageKey]);
       await openPanelAccount(panel);
       await panel.click("button", labels.everywhere);
       await panel.find("button", labels.signin);
       expect((await browser.storage())[key]).toBeUndefined();
+      expect((await browser.storage())[lineageKey]).toBeUndefined();
       panel.detach();
     } finally {
       await browser?.close();

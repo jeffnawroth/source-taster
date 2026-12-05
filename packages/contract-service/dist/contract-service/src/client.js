@@ -1,7 +1,7 @@
 import { CommerceInvoicesResponse } from "./commerce.js";
 import { dpaClient } from "./dpa-client.js";
 export { dpaClient } from "./dpa-client.js";
-import { AccountPreferencesPatch, AccountPreferencesResponse, ExtensionCredential, ExtensionSignInChallengeResponse, ExtensionSignInConfirmRequest, ExtensionSignInConfirmResponse, SignInChallengeRequest, SignInChallengeResponse, SignInConfirmRequest, AccountSessionResponse, AccountTokenResponse, SignOutResponse, SignOutRequest, GuestTokenRequest, GuestTokenResponse, ProblemDetails, AccountDeletionRequest, AccountDeletionResponse, EmailChangeChallengeRequest, EmailChangeChallengeResponse, EmailChangeConfirmRequest, FreshProofChallengeRequest, FreshProofChallengeResponse, FreshProofConfirmRequest, FreshProofResponse, } from "./index.js";
+import { AccountPreferencesPatch, AccountPreferencesResponse, ExtensionCredential, ExtensionSignInChallengeResponse, ExtensionSignInConfirmRequest, ExtensionSignInConfirmResponse, SignInChallengeRequest, SignInChallengeResponse, SignInConfirmRequest, AccountSessionResponse, AccountTokenResponse, SignOutResponse, SignOutRequest, GuestTokenRequest, GuestTokenResponse, ProblemDetails, AccountDeletionRequest, AccountDeletionResponse, EmailChangeChallengeRequest, EmailChangeChallengeResponse, EmailChangeConfirmRequest, FreshProofChallengeRequest, FreshProofChallengeResponse, FreshProofConfirmRequest, FreshProofResponse, ExtensionFreshProofResponse, } from "./index.js";
 export class GuestTokenError extends Error {
     status;
     problem;
@@ -124,7 +124,9 @@ export function extensionSessionClient(options) {
         signOut: async (credential, everywhere) => SignOutResponse.parse(await call("/sign-out", "POST", credential, SignOutRequest.parse({ everywhere }))).data,
         sensitive: {
             freshProofChallenge: async (credential, input) => FreshProofChallengeResponse.parse(await call("/account/fresh-proof/challenges", "POST", credential, FreshProofChallengeRequest.parse(input))).data,
-            freshProofConfirm: async (credential, input) => FreshProofResponse.parse(await call("/account/fresh-proof/confirm", "POST", credential, FreshProofConfirmRequest.parse(input))).data,
+            /** Answers the replacement session credential (ASVS V7.2.4); the one
+             * sent here no longer works once this succeeds. */
+            freshProofConfirm: async (credential, input) => ExtensionFreshProofResponse.parse(await call("/account/fresh-proof/confirm", "POST", credential, FreshProofConfirmRequest.parse(input))).data,
             emailChangeChallenge: async (credential, input) => EmailChangeChallengeResponse.parse(await call("/account/email-change/challenges", "POST", credential, EmailChangeChallengeRequest.parse(input))).data,
             emailChangeConfirm: async (credential, input) => AccountSessionResponse.parse(await call("/account/email-change/confirm", "POST", credential, EmailChangeConfirmRequest.parse(input))).data,
             deleteAccount: async (credential, input) => AccountDeletionResponse.parse(await call("/account/deletion", "POST", credential, AccountDeletionRequest.parse(input))).data,

@@ -29,7 +29,7 @@
     "@source-taster/contract-service": "workspace:*"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.64.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.0",

@@ -3132,6 +3132,87 @@
           "data",
           "quota"
         ]
+      },
+      "ExtensionFreshProofResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "email-change",
+                  "account-deletion"
+                ]
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "expiresIn": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 300
+              },
+              "sessionCredential": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{32,512}$"
+              }
+            },
+            "required": [
+              "action",
+              "expiresAt",
+              "expiresIn",
+              "sessionCredential"
+            ],
+            "additionalProperties": false
+          },
+          "quota": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quota"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "not-implemented"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unavailable"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "quota"
+        ]
       }
     },
     "parameters": {}
@@ -7619,7 +7700,7 @@
     },
     "/v1/account/fresh-proof/confirm": {
       "post": {
-        "summary": "Consume the code; fresh proof (at most five minutes, one action, this session) is recorded server-side",
+        "summary": "Consume the code; fresh proof (at most five minutes, one action, this session) is recorded server-side. The session credential is replaced: a new __Host-st-session cookie is set and the previous one stops working",
         "requestBody": {
           "required": true,
           "content": {
@@ -8118,7 +8199,7 @@
     },
     "/v1/extension/account/fresh-proof/confirm": {
       "post": {
-        "summary": "Consume the code; fresh proof (at most five minutes, one action, this session) is recorded server-side",
+        "summary": "Consume the code; fresh proof (at most five minutes, one action, this session) is recorded server-side. The session credential is replaced: the answer carries the new one and the previous one stops working",
         "security": [
           {
             "ExtensionSession": []
@@ -8140,7 +8221,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FreshProofResponse"
+                  "$ref": "#/components/schemas/ExtensionFreshProofResponse"
                 }
               }
             }

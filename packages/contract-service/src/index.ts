@@ -123,6 +123,16 @@ export const FreshProofResponse = envelope(
   }),
 ).meta({ id: "FreshProofResponse" });
 export type FreshProof = z.infer<typeof FreshProofResponse>["data"];
+/** ASVS V7.2.4: confirming fresh proof is a re-authentication, so the service
+ * replaces the session credential and the previous one stops working at once.
+ * The web transport receives the replacement as its `__Host-st-session` cookie;
+ * the extension receives it here and must swap its stored credential. The proof
+ * stays bound to the same session, now reachable only with this credential. */
+export const ExtensionFreshProofResponse = envelope(
+  FreshProofResponse.shape.data.extend({
+    sessionCredential: ExtensionCredential,
+  }),
+).meta({ id: "ExtensionFreshProofResponse" });
 export const EmailChangeChallengeRequest = z.strictObject({
   newEmail: z.email().max(254),
   language: z.enum(["de", "en"]),

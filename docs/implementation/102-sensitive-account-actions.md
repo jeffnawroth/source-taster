@@ -63,7 +63,7 @@ appears in any URL.
 | Call                           | Request                                                       | Success data                                              |
 | ------------------------------ | ------------------------------------------------------------- | --------------------------------------------------------- |
 | `POST …/fresh-proof/challenges` | `{action: "email-change" \| "account-deletion", language}`    | `{challengeId, action, expiresIn ≤ 300, resendAfter}`     |
-| `POST …/fresh-proof/confirm`    | `{challengeId, code}` (six digits)                            | `{action, expiresAt, expiresIn ≤ 300}`                    |
+| `POST …/fresh-proof/confirm`    | `{challengeId, code}` (six digits)                            | `{action, expiresAt, expiresIn ≤ 300}`; extension also `sessionCredential` (#358) |
 | `POST …/email-change/challenges` | `{newEmail, language}`                                       | `{challengeId, expiresIn, resendAfter}` (same for every address) |
 | `POST …/email-change/confirm`   | `{challengeId, code}`                                         | the updated `AccountSession` (same Account and Owner IDs) |
 | `POST …/deletion`               | `{billingRetentionAcknowledged: true, billingRetentionYears: 8}` | `{status: "deleted" \| "in-progress"}`                 |
@@ -76,6 +76,19 @@ appears in any URL.
   not authorize the other, and is consumed by the action it was issued for.
 - The email-change and deletion calls re-check the proof on every call. The UI
   clock is only a display.
+- Confirming the proof is a reauthentication (ASVS V7.2.4, #358). The service
+  replaces the session credential: the web gets a new `__Host-st-session`
+  cookie with sign-in's security attributes (HttpOnly, Secure,
+  SameSite=Strict, Path=/), expiring with the session; the extension gets
+  `sessionCredential` in the answer (`ExtensionFreshProofResponse`). The previous credential stops
+  working at once, and the proof is usable only with the new one. The
+  extension swaps its stored credential under the session lock, so no request
+  leaves with the revoked one; its other panels follow the same session
+  without being signed out. They recognise the rotation by a random lineage
+  UUID stored beside the credential at sign-in, kept on rotation and removed
+  on sign-out; it is the only other Account key in extension storage. The session keeps its absolute lifetime, and the
+  user stays signed in through an email change. Account access tokens already
+  issued for the session stay valid until they expire (at most 5 minutes).
 - Failure statuses the client maps (anything else is "unknown", never success):
 
 | Situation                                              | Status | `code`                                  | Client meaning               |
