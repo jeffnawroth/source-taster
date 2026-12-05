@@ -124,3 +124,71 @@ Two qualifications:
 
 The export defect and the unicode categories are separate from FA-ERF-05 and
 are not part of its escalation.
+
+## Second run: `bibliography-rules/2` (#383)
+
+The four `bibliography-rules/1` behaviours were changed and the gate was re-run
+once on the final rule state (commit `cb9c398d`, clean tree; runner and rules
+as in that commit, `citation-styles/2` unchanged).
+
+What changed, all deterministic and without AI:
+
+- Entry starts and continuations read one shared set of cues (`entry-evidence.ts`)
+  in both bibliography selection and entry splitting: author forms without a
+  full stop after the initials, year and identifier evidence, wrapped lines,
+  detached tails (link, publisher, volume line).
+- The PDF extractor keeps line geometry: a vertical gap becomes a blank line, a
+  line set in from its column's left edge keeps an indent, page-edge furniture
+  is moved behind the body, and a page that ends mid-sentence continues on the
+  next page without a blank line.
+- A section-heading word at the start of a wrapped title no longer ends the
+  region.
+- Adjacent DOCX paragraphs in different author forms stay separate entries.
+- Blank lines separate entries only when no block is longer than 12 lines.
+- Accepted input is not narrowed and no low-confidence Verdict is added: the
+  existing server structuring, document and bibliography-selection tests pass
+  unchanged apart from the recorded rules version.
+
+### Development corpus
+
+`fa-erf-05-dev-v1`: 60 synthetic documents (30 German, 30 English; standard,
+two-column, footnotes, bibliography in the middle of the text and hanging
+indent, 12 each), each as PDF, DOCX and plain text. A hash-only overlap check
+found no shared entry with `fa-erf-05-v1`. The same pass criterion as the gate;
+the corpus was used for rule work, so its result is not a gate result.
+
+| Documents passed (all three renderings) | `bibliography-rules/1` | `bibliography-rules/2` |
+| --------------------------------------- | ---------------------- | ---------------------- |
+| All renderings                          | 0 / 60                 | 60 / 60                |
+| PDF                                     | 0 / 60                 | 60 / 60                |
+| DOCX                                    | 21 / 60                | 60 / 60                |
+| Plain text                              | 33 / 60                | 60 / 60                |
+
+### FA-ERF-05 outcome
+
+**14 of 20 documents passed. The gate (at least 19) failed.**
+
+| Rendering  | Passed |
+| ---------- | ------ |
+| PDF        | 14 / 20 |
+| DOCX       | 20 / 20 |
+| Plain text | 20 / 20 |
+
+| Language | Documents passed |
+| -------- | ---------------- |
+| English  | 8 / 10           |
+| German   | 6 / 10           |
+
+| Layout                           | Documents passed |
+| -------------------------------- | ---------------- |
+| Standard                         | 3 / 4            |
+| Two columns                      | 0 / 4            |
+| Footnotes                        | 4 / 4            |
+| Bibliography in the middle       | 3 / 4            |
+| Hanging indent                   | 4 / 4            |
+
+Per ADR-0011 the rules were not iterated on the held-out result: no per-document
+output was read, and none was used. The per-document results are stored only in
+the private qualification repository. `fa-erf-05-v1` has now been run twice and
+is spent for further rule work; the failed gate goes to the owner as an ADR-0011
+change request.
