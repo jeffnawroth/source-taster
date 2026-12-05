@@ -219,12 +219,13 @@ async function documents() {
                 ).text
               : new TextDecoder().decode(bytes);
         const selection = detectBibliography(text, { list: format !== "txt" });
-        const structured = structureSelection(
-          parser,
-          text,
-          selection.regions,
-          1000,
-        );
+        // Pasted text without a detected region falls back to a list parse
+        // of the whole text, as the product's structuring route does
+        // (`structureCurrent` without AI); the upload route has no fallback.
+        const structured =
+          format === "txt" && selection.regions.length === 0
+            ? parser.structure(text)
+            : structureSelection(parser, text, selection.regions, 1000);
         const emitted = structured.references.map((r) =>
           normalizeText(r.originalText),
         );

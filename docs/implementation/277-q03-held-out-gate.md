@@ -21,15 +21,9 @@ only.
 Rules measured: `bibliography-rules/1` and `citation-styles/2`. Renderer
 `citeproc-2.4.63:styles-d2cc4207…:locales-8bef426f…:adapter-2`.
 
-Frozen sets, all verified against their manifest hashes before the run:
-
-| Set                  | Tag                   | Content hash (SHA-256)                                             |
-| -------------------- | --------------------- | ------------------------------------------------------------------ |
-| FA-ERF-05 documents  | `fa-erf-05-v1`        | `d66a9a5824307684a61149e713ab47d63062e152ca7fb6bd0ba820486acaef69` |
-| Import               | `import-v1`           | `6114b432842ea78fc2305defbc362425c4a5be1415de3ff73b9487dffcc72bf6` |
-| Export round trip    | `export-roundtrip-v1` | `2a8244e5564759eca7f8401ac6bdad36f753a806a07ad9df350ab3d5d1336450` |
-| CSL rendering        | `csl-rendering-v1`    | `57f9cad71d5f7ac173f82af4cb88c7fa351ba7534a6731542c1baea30a9b0b1b` |
-| Unicode              | `unicode-v1`          | `859aab0893350bb0d22d717810edbca1097c5f754d90c8d2038d1a81f75ba1de` |
+Frozen sets, all verified against their private manifest hashes before the
+run: `fa-erf-05-v1`, `import-v1`, `export-roundtrip-v1`, `csl-rendering-v1` and
+`unicode-v1`. The hashes are recorded with the private results.
 
 ## What the gate measures
 
@@ -45,12 +39,17 @@ plain-text renderings all pass. The criteria were written down before the run
 Intake follows the product: PDF and DOCX go through the product extractors and
 `detectBibliography(text, {list: true})` as in the upload route; plain text is
 pasted full text with `list: false`. Structuring is `structureSelection` with
-the non-AI parser. The Docker isolation of ADR-0015 is bypassed in the runner;
+the non-AI parser. When pasted text yields no region, the product parses the
+whole text as a list (`structureCurrent` without AI); the registered run scored
+that case as zero entries. The runner now follows the product here (see below). The Docker isolation of ADR-0015 is bypassed in the runner;
 the adapter code is the same.
 
 ## FA-ERF-05 outcome
 
-0 of 20 documents passed. Per rendering: PDF 0/20, DOCX 0/20, plain text 2/20.
+0 of 20 documents passed. Per rendering: PDF 0/20, DOCX 0/20, plain text 2/20
+in the registered run. An independent review rescored plain text with the
+product's no-region fallback: 6/20. The four extra plain-text passes still fail
+as PDF and DOCX, so the document result stays 0/20.
 By language: German 0/10, English 0/10. By layout (4 documents each): standard,
 two-column, footnotes, bibliography in the middle of the text and hanging
 indent all 0/4.
@@ -63,7 +62,10 @@ Failure categories, by what the rules did:
   every format and layout: `bibliography-rules/1` stops at the first line that
   neither starts nor continues an entry, so mixed citation styles in one list
   cut the region short.
-- **Wrapped lines become extra entries** (PDF).
+- **Wrapped lines end the region** (PDF). The PDF extractor builds lines from
+  text and vertical position only, so no PDF line is ever indented; the first
+  ordinary wrap line then counts as neither an entry start nor a continuation,
+  and the region stops after the first fragment.
 - **Adjacent entries merge** (DOCX).
 
 The gate does not narrow accepted input and does not add a low-confidence
@@ -100,7 +102,8 @@ Two qualifications:
   preservation, the edit check and the CSL-JSON export passed on all five cases,
   including RIS. All three failures are one defect: the traditional BibTeX
   export writes an underscore in a DOI as `\_`, and BibTeX import does not
-  unescape it, so the re-imported DOI differs. Titles were unaffected. RIS
+  unescape it, so the re-imported DOI differs. `%`, `#`, `&` and `$` behave the
+  same in every escaped field (DOI, URL, ISBN, ISSN, pages, publisher, note). Titles were unaffected. RIS
   export is a hook (ADR-0011); only imported-format byte preservation exists for
   RIS.
 - **CSL rendering.** 660/660: 11 styles × 60 items, English 374 and German 286
@@ -111,7 +114,11 @@ Two qualifications:
   deviation kept 1/11, parse-only 8/8. By variant: NFD 10/10, no-break space
   1/1, script coverage 8/8, typographic quotes and dashes 3/9, soft hyphen in a
   title word 2/12, fullwidth digits in the year 1/12, Cyrillic homoglyph in the
-  title 1/11, zero-width space in a title word 0/12. Failures: title differs 28,
+  title 1/11, zero-width space in a title word 0/12. The homoglyph count is
+  partly a criterion artifact: in most homoglyph cases the substitution sits in
+  the author span, and the deviation check reads only the title. A field-aware
+  deviation check would pass 9 of 11 (34/75 overall). Zero-width space, soft
+  hyphen and fullwidth year digits are genuine product sensitivities. Failures: title differs 28,
   year differs 11, deviation lost 10, DOI not recovered 9, input not one
   reference 1, canonical not parsed 1.
 
