@@ -172,8 +172,9 @@ stored precision. It rejects replay misses and a recognized count other than 50.
 **Private reference (no private content).** The Firefox 161.0.1 result was produced
 by the committed runner at public head `a965015e` on 5 December 2026 and is held in
 the private qualification repository (`jeffnawroth/source-taster-qualification`)
-in the result directory `browser-parity/2026-12-05T11-45-52.650Z`, which is not
-committed. The frozen input is the private `parity-v1` tag, which resolves to
+in the result directory `browser-parity/2026-12-05T11-45-52.650Z`, committed
+there in `0579f1b9f1c3ef30e074804d453d3632bfae43ab` (compressed, with SHA-256 of the
+uncompressed runner output). The frozen input is the private `parity-v1` tag, which resolves to
 commit `adb1b4b0eb17ba9c018a325be6cbe525144912a8`; the private repository's HEAD
 when this was recorded was `b1f4f1137dc731d89d8bbc67dec093c3d4c21a0d`. An
 earlier 161.0.1 run (result directory `browser-parity/2026-12-05T11-10-43.685Z`,
