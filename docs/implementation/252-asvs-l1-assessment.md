@@ -15,7 +15,7 @@ Part of #70. This is the first assessment of the repositories against OWASP ASVS
 | Assessor | implementation agent (self-assessment), 2026-11-20 |
 | Row owner | the repository owner for every row; Account and Quota rows are implemented in the private repository |
 | Method | Code review (CR) of the paths cited per row, plus the existing automated tests named where they exist. No dynamic testing and no hosted-environment checks were run. |
-| Amendment | 2026-11-30, #267: V6.3.2 and V14.3.1 re-assessed with new tests and moved to Pass; V11.4.1 decision recorded; current authority on background jobs assessed with new contract tests; V7.2.4 stays Partial pending the owner decision in #358. Public evidence in #360; private evidence in `jeffnawroth/source-taster-service`#69 (results only here). 2026-11-30, #358: the owner chose to rotate the session credential on fresh proof; V7.2.4 re-assessed with new tests and moved to Pass. Private evidence in `jeffnawroth/source-taster-service`#70 (results only here). |
+| Amendment | 2026-11-30, #267: V6.3.2 and V14.3.1 re-assessed with new tests and moved to Pass; V11.4.1 decision recorded; current authority on background jobs assessed with new contract tests; V7.2.4 stays Partial pending the owner decision in #358. Public evidence in #360; private evidence in `jeffnawroth/source-taster-service`#69 (results only here). 2026-11-30, #358: the owner chose to rotate the session credential on fresh proof; V7.2.4 re-assessed with new tests and moved to Pass. Private evidence in `jeffnawroth/source-taster-service`#70 (results only here). 2026-12-05, #267: the private counterpart `jeffnawroth/source-taster-service`#35 is fixed (private PR #75, merge `53e30efb`); V3.2.1 re-assessed and moved to Pass, V3.4.1 moved to Pass, hosted evidence pending (#116). Results only here. |
 | Regeneration | `docs/implementation/252-asvs-l1-assessment.md` was generated from the CSV above; the 70 L1 row IDs and wording come from the file unchanged |
 
 Requirement text is quoted from OWASP ASVS 5.0.0, which is licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). This note is distributed under the same licence terms for the quoted text; the assessments are the repository's own.
@@ -24,21 +24,21 @@ Requirement text is quoted from OWASP ASVS 5.0.0, which is licensed under CC BY-
 
 | Result | Meaning | Rows |
 | --- | --- | ---: |
-| Pass | Met by code or design as reviewed; no hosted evidence needed | 47 |
-| Pass, hosted evidence pending | Met by design or code; needs evidence from the real hostnames (#116 `hosting` and `isolation` gates) | 5 |
-| Partial | Partly met; follow-up tracked in the private counterpart `jeffnawroth/source-taster-service`#35 | 2 |
+| Pass | Met by code or design as reviewed; no hosted evidence needed | 48 |
+| Pass, hosted evidence pending | Met by design or code; needs evidence from the real hostnames (#116 `hosting` and `isolation` gates) | 6 |
+| Partial | Partly met; follow-up issue named in the row | 0 |
 | Fail | Not met; finding issue filed | 0 |
 | N/A | Does not apply; rationale given | 16 |
 | Total | | 70 |
 
-ADR-0015 says critical findings block release. The first assessment had two `Fail` rows: the missing HSTS header (#264) and the missing CSP and baseline headers on the web-app shell (#265). Both are fixed in the public program (2026-11-29, see `docs/implementation/265-security-headers.md`). Each row stays `Partial` until its private counterpart, `jeffnawroth/source-taster-service`#35, is fixed in the private service; V3.4.1 also needs the header recorded from the real hostname under #116. #266 (Semgrep CE, Gitleaks, ZAP Baseline in CI) closed the ADR-0015 tooling gap: the three reports are CI artifacts named in [the #266 note](266-security-scans.md), and they are not a row result.
+ADR-0015 says critical findings block release. The first assessment had two `Fail` rows: the missing HSTS header (#264) and the missing CSP and baseline headers on the web-app shell (#265). Both are fixed in the public program (2026-11-29, see `docs/implementation/265-security-headers.md`). Their private counterpart, `jeffnawroth/source-taster-service`#35, is fixed too (2026-12-05): V3.2.1 is `Pass`, and V3.4.1 is `Pass, hosted evidence pending` until the header is recorded from the real hostnames under #116. #266 (Semgrep CE, Gitleaks, ZAP Baseline in CI) closed the ADR-0015 tooling gap: the three reports are CI artifacts named in [the #266 note](266-security-scans.md), and they are not a row result.
 
 ## Findings and follow-ups
 
 | Row | Result | Issue |
 | --- | --- | --- |
-| V3.2.1 | Partial | public program fixed by #265; private counterpart `jeffnawroth/source-taster-service`#35 open |
-| V3.4.1 | Partial | public program fixed by #264; private counterpart `jeffnawroth/source-taster-service`#35 open; real-hostname evidence #116 |
+| V3.2.1 | Pass (#267) | public program fixed by #265; private counterpart fixed by `jeffnawroth/source-taster-service`#35 |
+| V3.4.1 | Pass, hosted evidence pending (#267) | public program fixed by #264; private counterpart fixed by `jeffnawroth/source-taster-service`#35; real-hostname evidence #116 |
 | V6.3.2 | Pass (#267) | closed by test; private `jeffnawroth/source-taster-service`#69 |
 | V7.2.4 | Pass (#358) | closed by test: the session credential is rotated on fresh proof; private `jeffnawroth/source-taster-service`#70 |
 | V11.4.1 | Pass | decision recorded in the row (#267); no change |
@@ -55,7 +55,7 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 | Cookies | The public program and Website set none. Account uses `__Host-` prefixed `Secure`, `HttpOnly`, `SameSite=Strict` cookies, web only; the Extension uses a bearer credential in extension-local storage restricted to trusted contexts. | V3.3.1, V7.2.3, V14.3.1 |
 | CORS | One exact-origin route on the public API (`/v2/history/consent`), exact-string allowlists on Account, no wildcard or reflection. | V3.4.2 |
 | CSRF | The public API has no ambient credential (bearer only). Account checks `Origin` against an allowlist and uses `SameSite=Strict`. | V3.5.1-V3.5.3 |
-| CSP | Website and Extension pages have one. The web-app shell's policy is written into the build (`apps/web/shell-csp.ts`) and sent as a header with `frame-ancestors 'none'` (`apps/server/src/http/web-shell.ts`): `script-src 'self'` with no inline or remote script and no `eval`, `style-src 'self'` plus the hashes of React Aria's two fixed runtime styles, `connect-src` limited to the API's own origin and, in the hosted client, the configured service origin. API, problem, stream and health responses carry `default-src 'none'; frame-ancestors 'none'` (`apps/server/src/http/security-headers.ts`). `apps/web/e2e-shell-hosted/csp.spec.ts` loads both builds in Chromium, signs in and runs a Check with zero violations. | V3.2.1 Partial (#265 fixed; private #35) |
+| CSP | Website and Extension pages have one. The web-app shell's policy is written into the build (`apps/web/shell-csp.ts`) and sent as a header with `frame-ancestors 'none'` (`apps/server/src/http/web-shell.ts`): `script-src 'self'` with no inline or remote script and no `eval`, `style-src 'self'` plus the hashes of React Aria's two fixed runtime styles, `connect-src` limited to the API's own origin and, in the hosted client, the configured service origin. API, problem, stream and health responses carry `default-src 'none'; frame-ancestors 'none'` (`apps/server/src/http/security-headers.ts`). `apps/web/e2e-shell-hosted/csp.spec.ts` loads both builds in Chromium, signs in and runs a Check with zero violations. | V3.2.1 Pass (#265; private #35) |
 | Static, secret and dynamic scans | Semgrep CE (`semgrep-evidence`), Gitleaks over PR range and full history (`gitleaks-evidence`) and ZAP Baseline against the built web app and API (`zap-baseline-evidence`), each pinned, each with a seeded fail-closed self-test. | [#266 note](266-security-scans.md) |
 | Extension message trust | Only the extension's own `panel.html` may open the selection port; sender id and URL are checked; no generic message intake; no `externally_connectable`. | `apps/extension/src/background.ts` (`onConnect`), V3.5.1 |
 | OTP budgets | 6 digits, 5 minutes, 3 attempts, 60 s resend, HMAC-hashed, per-address advisory lock, separate budget for unsolicited requests. | V6.1.1, V6.3.1, V6.4.1 |
@@ -219,7 +219,7 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 - **Result:** Pass
 - **Findings:** None
 
-### V3.2.1 - Partial
+### V3.2.1 - Pass
 
 > Verify that security controls are in place to prevent browsers from rendering content or functionality in HTTP responses in an incorrect context (e.g., when an API, a user-uploaded file or other resource is requested directly). Possible controls could include: not serving the content unless HTTP request header fields (such as Sec-Fetch-\*) indicate it is the correct context, using the sandbox directive of the Content-Security-Policy header field or using the attachment disposition type in the Content-Disposition header field.
 
@@ -227,9 +227,9 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 - **Applicability and rationale:** Applicable. The API serves JSON, PDF and export files; the Web shell is served by the same process.
 - **Surfaces:** API, Web
 - **Method:** code review
-- **Evidence:** Export and report-PDF downloads use `Content-Disposition: attachment`, a fixed `Content-Type`, `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` (`apps/server/src/http/app.ts`). Since #265 every response of the web process passes through `apps/server/src/http/security-headers.ts`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, a deny-all `Permissions-Policy` (clipboard writes only), `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`, `Cross-Origin-Resource-Policy: same-origin` (the Website sends `same-site`; #334, reasons in `docs/implementation/266-security-scans.md`) and, unless the page sets its own, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`. That includes JSON successes, problem responses, 404s, Check event streams and health. The web-app shell carries its build-time policy as a header and meta element (`apps/web/shell-csp.ts`, `apps/server/src/http/web-shell.ts`); the web process refuses to serve a shell without it. The Website keeps its own CSP. Tests: `apps/server/test/security-headers.test.ts` (shell, asset, JSON success, problem, stream, health) and `apps/web/e2e-shell-hosted/csp.spec.ts` (built app in Chromium, zero violations, cross-origin isolated). ZAP alerts 10063 and 90004 are fixed, not dispositioned. The private service's web process is not covered by this change.
-- **Result:** Partial
-- **Findings:** #265 fixed for the public program; private counterpart `jeffnawroth/source-taster-service`#35 open
+- **Evidence:** Export and report-PDF downloads use `Content-Disposition: attachment`, a fixed `Content-Type`, `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` (`apps/server/src/http/app.ts`). Since #265 every response of the web process passes through `apps/server/src/http/security-headers.ts`: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, a deny-all `Permissions-Policy` (clipboard writes only), `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`, `Cross-Origin-Resource-Policy: same-origin` (the Website sends `same-site`; #334, reasons in `docs/implementation/266-security-scans.md`) and, unless the page sets its own, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`. That includes JSON successes, problem responses, 404s, Check event streams and health. The web-app shell carries its build-time policy as a header and meta element (`apps/web/shell-csp.ts`, `apps/server/src/http/web-shell.ts`); the web process refuses to serve a shell without it. The Website keeps its own CSP. Tests: `apps/server/test/security-headers.test.ts` (shell, asset, JSON success, problem, stream, health) and `apps/web/e2e-shell-hosted/csp.spec.ts` (built app in Chromium, zero violations, cross-origin isolated). ZAP alerts 10063 and 90004 are fixed, not dispositioned. Since `jeffnawroth/source-taster-service`#35 the private service's web process sends the same baseline headers on every response, `Cache-Control: no-store` on dynamic, authenticated and Account pages, and a build-derived CSP on the Account and Operator pages with `frame-ancestors 'none'`, `base-uri 'none'` and `form-action 'self'`; its header tests cover an Account page, a JSON success and a problem response, and its browser suites run with zero policy violations (results only here).
+- **Result:** Pass
+- **Findings:** None (#265 public; private counterpart `jeffnawroth/source-taster-service`#35)
 
 ### V3.2.2 - Pass
 
@@ -255,7 +255,7 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 - **Result:** Pass
 - **Findings:** None
 
-### V3.4.1 - Partial
+### V3.4.1 - Pass, hosted evidence pending
 
 > Verify that a Strict-Transport-Security header field is included on all responses to enforce an HTTP Strict Transport Security (HSTS) policy. A maximum age of at least 1 year must be defined, and for L2 and up, the policy must apply to all subdomains as well.
 
@@ -263,9 +263,9 @@ ADR-0015 names evidence that the assessment must show. Where the row text is too
 - **Applicability and rationale:** Applicable. Both programs terminate TLS at the platform edge.
 - **Surfaces:** API, Web, Website, SVC
 - **Method:** code review (private repository read-only)
-- **Evidence:** Since #264 the web process sends `Strict-Transport-Security: max-age=31536000` (one year, no `includeSubDomains`) on every response, including API successes, problems, streams, health, the web-app shell, its assets and the mounted Website, when `SOURCE_TASTER_HSTS=enabled` (`apps/server/src/http/security-headers.ts`, `apps/server/src/config.ts`). It is off by default and refused with the loopback previews, so plain-HTTP development never sends it. It does not depend on `X-Forwarded-Proto`, because TLS ends at the Scalingo edge. The provider postbuild check refuses a production configuration without it (`apps/server/ops/platform-check.mjs`). Tests: `apps/server/test/security-headers.test.ts` (present when enabled, absent by default) and `apps/server/test/website.test.ts` (absent in preview). The private service does not send it yet, and the header from the real hostname is a #116 `hosting` gate item.
-- **Result:** Partial
-- **Findings:** #264 fixed for the public program; private counterpart `jeffnawroth/source-taster-service`#35 open; real-hostname evidence under #116
+- **Evidence:** Since #264 the web process sends `Strict-Transport-Security: max-age=31536000` (one year, no `includeSubDomains`) on every response, including API successes, problems, streams, health, the web-app shell, its assets and the mounted Website, when `SOURCE_TASTER_HSTS=enabled` (`apps/server/src/http/security-headers.ts`, `apps/server/src/config.ts`). It is off by default and refused with the loopback previews, so plain-HTTP development never sends it. It does not depend on `X-Forwarded-Proto`, because TLS ends at the Scalingo edge. The provider postbuild check refuses a production configuration without it (`apps/server/ops/platform-check.mjs`). Tests: `apps/server/test/security-headers.test.ts` (present when enabled, absent by default) and `apps/server/test/website.test.ts` (absent in preview). Since `jeffnawroth/source-taster-service`#35 the private service sends `Strict-Transport-Security: max-age=31536000` (without `includeSubDomains`) on every response in production, covered by its header tests (results only here). The header from the real hostnames is a #116 `hosting` gate item.
+- **Result:** Pass, hosted evidence pending
+- **Findings:** #264 public; private counterpart `jeffnawroth/source-taster-service`#35; real-hostname evidence under #116
 
 ### V3.4.2 - Pass
 

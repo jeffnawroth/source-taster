@@ -7,6 +7,11 @@
 //   node scripts/q03-gate.ts documents --root <private> --out <dir-in-private>
 //   node scripts/q03-gate.ts suites    --root <private> --out <dir-in-private>
 //
+// Development corpus (#383, ADR-0011): `documents --documents fa-erf-05-dev-documents`
+// scores the same pass criterion on the separate 60-document development set;
+// add `--detail` to print per-entry differences for rule work. `--detail` is
+// refused for the frozen gate set `fa-erf-05-v1`, so rule work stays blind to it.
+//
 // `--root` may be given as SOURCE_TASTER_QUALIFICATION_ROOT instead. `--out` is
 // a directory inside `--root` and must not exist yet or must not contain the
 // result file. `--documents <dir>` and `--suites <dir>` override the set
@@ -38,7 +43,7 @@ import { importLibrary, roundTrip } from "../src/imports/library.ts";
 import { codeVersion } from "../src/quality/code-version.ts";
 
 const usage =
-  "Usage: node scripts/q03-gate.ts <documents|suites> --root <private-checkout> --out <directory-in-private-checkout> [--documents <dir>] [--suites <dir>]";
+  "Usage: node scripts/q03-gate.ts <documents|suites> --root <private-checkout> --out <directory-in-private-checkout> [--documents <dir>] [--suites <dir>] [--detail]";
 function refuse(message: string): never {
   console.error(`${message}\n${usage}`);
   process.exit(64);
@@ -50,6 +55,7 @@ const { positionals, values } = parseArgs({
     out: { type: "string" },
     documents: { type: "string" },
     suites: { type: "string" },
+    detail: { type: "boolean" },
   },
 });
 const command = positionals[0];
@@ -125,6 +131,7 @@ function normalizeText(value: string) {
     .replace(/\s+/gu, "");
 }
 
+const heldOutTag = "fa-erf-05-v1";
 type Format = "pdf" | "docx" | "txt";
 interface TruthDocument {
   id: string;
@@ -188,6 +195,9 @@ interface DocumentResult {
 async function documents() {
   const directory = resolve(root, values.documents ?? "fa-erf-05-documents");
   const identity = await setIdentity(directory);
+  // Held-out discipline: no per-entry output for the frozen gate set.
+  if (values.detail && identity.tag === heldOutTag)
+    refuse("--detail is refused for the held-out set.");
   const truth = await json<TruthDocument[]>(join(directory, "documents.json"));
   const parser = createParser();
   const results: DocumentResult[] = [];
@@ -237,6 +247,15 @@ async function documents() {
           emitted: emitted.length,
           failures: pass ? [] : classify(emitted, expected),
         };
+        if (values.detail && !pass) {
+          console.log(
+            `${document.id} ${format} expected=${expected.length} emitted=${emitted.length}`,
+          );
+          for (const entry of emitted.filter((e) => !expected.includes(e)))
+            console.log(`  extra   ${entry.slice(0, 160)}`);
+          for (const entry of expected.filter((e) => !emitted.includes(e)))
+            console.log(`  missing ${entry.slice(0, 160)}`);
+        }
       } catch {
         perFormat[format] = {
           pass: false,
@@ -282,6 +301,9 @@ async function documents() {
     documents: results.length,
     passed,
     bound: 19,
+    // The 19/20 bound applies to the 20-document gate only; other sets
+    // (the development corpus) report the same ratio as a rate.
+    passRate: Number((passed / results.length).toFixed(3)),
     gate:
       results.length !== 20
         ? "not-applicable"
