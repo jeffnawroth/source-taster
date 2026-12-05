@@ -85,6 +85,13 @@ await test("only the preview lease passes through, and only in standalone", () =
   const standalone = compositionEnvironment(parseArguments([]), inherited);
   assert.equal(standalone.SOURCE_TASTER_E2E_CLIENT_LEASE_MS, "75000");
   assert.equal(standalone.SOURCE_TASTER_CLIENT_LEASE_MS, undefined);
+  const hosted = compositionEnvironment(
+    parseArguments(["--hosted"]),
+    inherited,
+    { worktree: "/service" },
+  );
+  assert.equal(hosted.SOURCE_TASTER_E2E_CLIENT_LEASE_MS, undefined);
+  assert.equal(hosted.SOURCE_TASTER_CLIENT_LEASE_MS, undefined);
   assert.equal(
     compositionEnvironment(parseArguments([]), {})
       .SOURCE_TASTER_E2E_CLIENT_LEASE_MS,
