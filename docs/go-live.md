@@ -12,17 +12,17 @@ An issue is **go-live** when at least one answer is yes:
 2. Does it hold a mandatory **Q01–Q11 gate** that the release log ([#255](implementation/255-release-log.md)) has to record?
 3. Would `apps/server/scripts/release-check.ts` still refuse without it?
 
-The usual cases of these, each as a question:
+The usual cases of these, each as a question. The G-IDs are shorthand: cite one when it fits, otherwise name the must requirement, Q gate or release check directly.
 
 | ID | Criterion | Question |
 | --- | --- | --- |
 | G1 | Legal and tax | Do we need it to sell lawfully? Examples: legal notice, terms and withdrawal, the cancellation button (§312k BGB), e-invoicing, the AGPL source offer, rights to use a Data source. |
-| G2 | Security and data protection | Is an ASVS 5.0.0 L1 row not Pass? Is a retention period or GDPR duty of ADR-0005 or ADR-0012 broken? Is there an open runtime dependency alert of severity medium or higher? |
+| G2 | Security and data protection | Is an ASVS 5.0.0 L1 row not Pass? Is a retention period or GDPR duty of ADR-0005 or ADR-0012 broken? Is there an open runtime dependency alert of severity medium or higher? For launch this is stricter than ADR-0015, by owner decision. |
 | G3 | Quality gate and activation | Is it needed so that #114 may activate a Measured configuration? |
 | G4 | Payment and ordering | Would purchase, invoice, cancellation or Quota accounting be wrong without it? |
 | G5 | Core flow | Does it reproducibly give users a wrong Verdict, a wrong Quota or lost data? Looks alone do not count. |
 | G6 | Accessibility | Does a must surface miss WCAG 2.2 AA? Whether the BFSG applies is a question for #257, not for this test. |
-| G7 | Release and operations | Is it needed for deploy, backup and restore, the status page, store submission, key custody or the release order in #255? Is a required CI check on `main` permanently red? |
+| G7 | Release and operations | Is it needed for deploy, backup and restore, the status page, store submission, key custody or the release-order constraint recorded on #255? Is a required CI check on `main` permanently red? |
 
 Two rules set with the owner on 2026-12-05:
 

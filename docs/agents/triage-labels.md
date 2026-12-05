@@ -20,5 +20,5 @@ Until launch, every open issue also carries exactly one of these. The rule for c
 
 | Label         | Meaning                                                     |
 | ------------- | ----------------------------------------------------------- |
-| `go-live`     | Meets a go-live criterion; also in the Go-Live milestone     |
+| `go-live`     | Meets a go-live criterion; also in the Go-Live milestone    |
 | `post-launch` | Meets none; picked up after launch                          |
