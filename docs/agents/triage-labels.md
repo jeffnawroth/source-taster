@@ -13,3 +13,12 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+
+## Launch labels
+
+Until launch, every open issue also carries exactly one of these. The rule for choosing is in [`go-live.md`](go-live.md).
+
+| Label         | Meaning                                                     |
+| ------------- | ----------------------------------------------------------- |
+| `go-live`     | Meets a go-live criterion; also in the Go-Live milestone     |
+| `post-launch` | Meets none; picked up after launch                          |
