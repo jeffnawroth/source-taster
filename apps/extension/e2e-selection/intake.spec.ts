@@ -76,6 +76,18 @@ test.beforeAll(async () => {
       );
       return;
     }
+    if (req.url === "/lines") {
+      res.end(
+        "<textarea>First Reference (2024).\nSecond Reference (2025).</textarea>",
+      );
+      return;
+    }
+    if (req.url === "/excluded") {
+      res.end(
+        '<p id="control">Control Reference (2024). Native intake.</p><input type="password" value="Never transfer this"><canvas width="300" height="100"></canvas>',
+      );
+      return;
+    }
     res.end(
       req.url === "/frame"
         ? '<p id="selection">Frame Reference (2024). Native intake.</p>'
@@ -513,6 +525,56 @@ test("Firefox native selection opens the sidebar, warns at its cap and reads the
       "Firefox selection did not arrive",
     );
     expect(await firefox.text("region", "Reference detail")).toBe("");
+    // Positive control: on the same page and through the same real right-click
+    // path, an ordinary text selection must offer the entry. Only then does its
+    // absence on the password and canvas surfaces say anything about the extension.
+    expect(
+      await firefox.menuEntryVisible(
+        `${origin}/excluded`,
+        "#control",
+        "Check selected text",
+      ),
+      "the control selection must offer the entry on the excluded-surface page",
+    ).toBe(true);
+    for (const selector of ['input[type="password"]', "canvas"]) {
+      expect(
+        await firefox.menuEntryVisible(
+          `${origin}/excluded`,
+          selector,
+          "Check selected text",
+        ),
+        `${selector} must not offer the selection entry`,
+      ).toBe(false);
+    }
+    for (const [selector, expected, frameIndex] of [
+      ["textarea", "Field Reference (2024). Native intake.", undefined],
+      ["#editable", "Editable Reference (2024). Native intake.", undefined],
+      ["#selection", "Frame Reference (2024). Native intake.", 0],
+      ["#selection", "Frame Reference (2024). Native intake.", 1],
+    ] as const) {
+      await firefox.selectFromPage(
+        origin,
+        selector,
+        "Check selected text",
+        frameIndex,
+      );
+      await until(
+        async () =>
+          (await firefox.find("entry", "Reference")).value === expected,
+        `Firefox selection did not arrive from ${selector}, frame ${frameIndex}`,
+      );
+    }
+    await firefox.selectFromPage(
+      `${origin}/lines`,
+      "textarea",
+      "Check selected text",
+    );
+    await until(
+      async () =>
+        (await firefox.find("entry", "Reference")).value ===
+        "First Reference (2024).\nSecond Reference (2025).",
+      "Firefox did not preserve selection line breaks",
+    );
     await firefox.selectFromPage(
       `${origin}/long`,
       "textarea",
