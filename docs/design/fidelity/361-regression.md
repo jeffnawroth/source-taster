@@ -43,7 +43,7 @@ are unchanged. Fidelity in CI remains outside this change (#363).
   database deadlocks. These outcomes alter feed height because D includes a
   zero-step row and Retry for a failed result while the built failed card is
   shorter. A separate post-launch issue tracks the investigation; the final
-  counts below retain these failures.
+  PR counts retain these failures.
 
 ## Proposed deviations — owner acceptance needed
 
