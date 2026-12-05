@@ -90,18 +90,20 @@ export async function readShellFixture(page: Page): Promise<ShellFixture> {
   }));
 }
 
-/** Explicit mode/owner amendments, separate from fixture normalization and source styles. */
-export async function normalizeShell(
-  page: Page,
-  fixture: ShellFixture,
-  hosted: boolean,
-) {
-  const changes: {
-    field: string;
-    reason: string;
-    before: string;
-    after: string;
-  }[] = [];
+export interface ShellChange {
+  field: string;
+  reason: string;
+  before: string;
+  after: string;
+}
+
+/**
+ * The settled-voice and mode amendments that both the web and the native panel
+ * harness apply to #194 D before they compare. They live here once, so the two
+ * harnesses cannot drift apart on what is amended.
+ */
+export async function projectDisclaimer(page: Page): Promise<ShellChange[]> {
+  const changes: ShellChange[] = [];
   // docs/design/voice-and-tone.md rule 3: Befund replaces #194's Urteil (DE).
   const disclaimer = await page.evaluate(
     (copy) => {
@@ -134,6 +136,123 @@ export async function normalizeShell(
         "docs/design/voice-and-tone.md rule 3 replaces Urteil with Befund; the product disclaimer is the source sentence in the settled voice",
       ...disclaimer,
     });
+  return changes;
+}
+
+export async function recaseGlossary(page: Page): Promise<ShellChange[]> {
+  const changes: ShellChange[] = [];
+  // docs/design/voice-and-tone.md rule 5 supersedes the #194 capitalised English terms.
+  const recased = await page.evaluate(() => {
+    const source = (window as unknown as { ST: { lang(): string } }).ST;
+    if (source.lang() !== "en") return [];
+    const seen = new Set<string>();
+    const term =
+      /(?<=[a-z0-9,;:)] )(Checks?|References?|Quota|Plans?|History|Accounts?|Verdicts?|Guests?|Evidence|Candidates?)\b/g;
+    const fix = (root: Node) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.nodeValue ?? "";
+        const next = text.replace(term, (word) => {
+          seen.add(word);
+          return word.toLowerCase();
+        });
+        if (next !== text) node.nodeValue = next;
+      }
+    };
+    const root = document.querySelector(".v-D") ?? document.body;
+    fix(root);
+    // The source re-renders on every action; keep later renders on the same rule.
+    new MutationObserver(() => fix(root)).observe(root, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return [...seen];
+  });
+  if (recased.length)
+    changes.push({
+      field: "copy.case",
+      reason:
+        "docs/design/voice-and-tone.md rule 5 (settled in #192, wins over prototypes): English UI copy uses lower-case domain nouns mid-sentence; the #194 source capitalises them as domain markers",
+      before: recased.join(", "),
+      after: recased.map((word) => word.toLowerCase()).join(", "),
+    });
+  return changes;
+}
+
+/**
+ * ADR-0003 standalone: the feed footer's storage line is the development notice
+ * and the Quota consumption line is absent, as in the product.
+ */
+export async function projectStandaloneFooter(
+  page: Page,
+  devNotice: string | undefined,
+): Promise<ShellChange[]> {
+  await page.evaluate((devNotice) => {
+    // The feed footer is re-rendered (and morphed) with every source state
+    // change, so drive it through the source's own strings: its storage
+    // line becomes the development notice, the Quota consumption line is
+    // hidden, and the storage icon follows the product's info icon.
+    const source = (
+      window as unknown as {
+        ST: { strings(value: unknown): void };
+      }
+    ).ST;
+    const style = document.createElement("style");
+    style.textContent = `.v-D .feed .foot>.nrow:has(use[href='#i-list'])${devNotice ? "" : ",.v-D .feed .foot>.nrow:first-child"}{display:none!important}`;
+    document.head.append(style);
+    if (devNotice) {
+      source.strings({
+        de: { storageTemp: devNotice },
+        en: { storageTemp: devNotice },
+      });
+      // No re-render here: it would reset states opened before this
+      // step. Later source renders read the string; patch the current
+      // footer once.
+      for (const span of document.querySelectorAll(
+        ".v-D .feed .foot>.nrow:first-child>span",
+      ))
+        span.textContent = devNotice;
+      const root = document.querySelector(".v-D") ?? document.body;
+      const fix = () => {
+        for (const use of root.querySelectorAll(
+          ".feed .foot>.nrow:first-child use[href='#i-lock']",
+        ))
+          use.setAttribute("href", "#i-info");
+      };
+      fix();
+      new MutationObserver(fix).observe(root, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["href"],
+      });
+    }
+  }, devNotice);
+  return [
+    {
+      field: "feed.footer",
+      reason:
+        "ADR-0003 standalone keeps no Checks and has no Quota: the feed footer's storage line is the development notice and the consumption line is absent, as in the product",
+      before: "Storage line, disclaimer, consumption and Quota line",
+      after: `${devNotice ?? ""}\nDisclaimer`,
+    },
+  ];
+}
+
+/** Explicit mode/owner amendments, separate from fixture normalization and source styles. */
+export async function normalizeShell(
+  page: Page,
+  fixture: ShellFixture,
+  hosted: boolean,
+) {
+  const changes: {
+    field: string;
+    reason: string;
+    before: string;
+    after: string;
+  }[] = [];
+  changes.push(...(await projectDisclaimer(page)));
   const removedPager = await page
     .locator(".v-D .dhead .pos,.v-D .dhead .pg")
     .allTextContents();
@@ -214,47 +333,9 @@ export async function normalizeShell(
   }
   if (!hosted) {
     const before = await page.locator(".v-D .intake .nrow").allTextContents();
+    changes.push(...(await projectStandaloneFooter(page, fixture.devNotice)));
     await page.evaluate(
-      ({ notice, devNotice }) => {
-        // The feed footer is re-rendered (and morphed) with every source state
-        // change, so drive it through the source's own strings: its storage
-        // line becomes the development notice, the Quota consumption line is
-        // hidden, and the storage icon follows the product's info icon.
-        const source = (
-          window as unknown as {
-            ST: { strings(value: unknown): void };
-          }
-        ).ST;
-        const style = document.createElement("style");
-        style.textContent = `.v-D .feed .foot>.nrow:has(use[href='#i-list'])${devNotice ? "" : ",.v-D .feed .foot>.nrow:first-child"}{display:none!important}`;
-        document.head.append(style);
-        if (devNotice) {
-          source.strings({
-            de: { storageTemp: devNotice },
-            en: { storageTemp: devNotice },
-          });
-          // No re-render here: it would reset states opened before this
-          // step. Later source renders read the string; patch the current
-          // footer once.
-          for (const span of document.querySelectorAll(
-            ".v-D .feed .foot>.nrow:first-child>span",
-          ))
-            span.textContent = devNotice;
-          const root = document.querySelector(".v-D") ?? document.body;
-          const fix = () => {
-            for (const use of root.querySelectorAll(
-              ".feed .foot>.nrow:first-child use[href='#i-lock']",
-            ))
-              use.setAttribute("href", "#i-info");
-          };
-          fix();
-          new MutationObserver(fix).observe(root, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ["href"],
-          });
-        }
+      ({ notice }) => {
         document
           .querySelectorAll(
             '.v-D .hbtn,.v-D .acct,.v-D [data-act="src:selection"]',
@@ -270,7 +351,7 @@ export async function normalizeShell(
           .querySelectorAll(".v-D .feed > .nrow")
           .forEach((node) => node.remove());
       },
-      { notice: fixture.notice, devNotice: fixture.devNotice },
+      { notice: fixture.notice },
     );
     changes.push({
       field: "shell.mode",
@@ -278,13 +359,6 @@ export async function normalizeShell(
         "ADR-0003 standalone exposes no Account, History, Plan or Quota service; development notice remains visible",
       before: before.join("\n"),
       after: fixture.notice ?? "",
-    });
-    changes.push({
-      field: "feed.footer",
-      reason:
-        "ADR-0003 standalone keeps no Checks and has no Quota: the feed footer's storage line is the development notice and the consumption line is absent, as in the product",
-      before: "Storage line, disclaimer, consumption and Quota line",
-      after: `${fixture.devNotice ?? ""}\nDisclaimer`,
     });
     changes.push({
       field: "intake.sources",
@@ -503,42 +577,7 @@ export async function normalizeShell(
         after: "quotaUpgrade note and Change Plan button",
       });
   }
-  // docs/design/voice-and-tone.md rule 5 supersedes the #194 capitalised English terms.
-  const recased = await page.evaluate(() => {
-    const source = (window as unknown as { ST: { lang(): string } }).ST;
-    if (source.lang() !== "en") return [];
-    const seen = new Set<string>();
-    const term =
-      /(?<=[a-z0-9,;:)] )(Checks?|References?|Quota|Plans?|History|Accounts?|Verdicts?|Guests?|Evidence|Candidates?)\b/g;
-    const fix = (root: Node) => {
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = node.nodeValue ?? "";
-        const next = text.replace(term, (word) => {
-          seen.add(word);
-          return word.toLowerCase();
-        });
-        if (next !== text) node.nodeValue = next;
-      }
-    };
-    const root = document.querySelector(".v-D") ?? document.body;
-    fix(root);
-    // The source re-renders on every action; keep later renders on the same rule.
-    new MutationObserver(() => fix(root)).observe(root, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-    return [...seen];
-  });
-  if (recased.length)
-    changes.push({
-      field: "copy.case",
-      reason:
-        "docs/design/voice-and-tone.md rule 5 (settled in #192, wins over prototypes): English UI copy uses lower-case domain nouns mid-sentence; the #194 source capitalises them as domain markers",
-      before: recased.join(", "),
-      after: recased.map((word) => word.toLowerCase()).join(", "),
-    });
+  changes.push(...(await recaseGlossary(page)));
   if (hosted && (fixture.lead || fixture.devNotice)) {
     // Hosted normalizations re-render the source after the lead projection
     // above, so keep both projections live across later renders.

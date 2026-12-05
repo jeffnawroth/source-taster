@@ -1701,7 +1701,6 @@ export function CheckWorkspace({
             className="intake-command st-glass"
             data-open={intakeFocus.open || undefined}
             onFocus={intakeFocus.onFocus}
-            onBlur={intakeFocus.onBlur}
           >
             {sourceDocument || intakeSource === "file" ? (
               <div className="intake-file-card">
