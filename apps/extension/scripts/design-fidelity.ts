@@ -25,8 +25,11 @@ import {
   normalizeStructuringPrototype,
 } from "../../web/scripts/design-fidelity/fixtures.ts";
 import {
+  projectDisclaimer,
   projectLegal,
+  projectStandaloneFooter,
   readShellFixture,
+  recaseGlossary,
 } from "../../web/scripts/design-fidelity/normalization.ts";
 import {
   interactions,
@@ -710,7 +713,21 @@ if (args.includes("--list")) {
                 ),
               ),
           );
+          // The same settled-voice and standalone amendments the web harness
+          // applies (voice-and-tone.md rules 3 and 5, ADR-0003). The disclaimer
+          // swap re-renders D, so it comes before the shell projection.
+          normalizations.push(...(await projectDisclaimer(page)));
+          await page.evaluate(
+            () =>
+              new Promise((done) =>
+                requestAnimationFrame(() => setTimeout(done, 50)),
+              ),
+          );
           normalizations.push(...(await alignNativeShell(page, fixture)));
+          normalizations.push(
+            ...(await projectStandaloneFooter(page, fixture.devNotice)),
+          );
+          normalizations.push(...(await recaseGlossary(page)));
           const legal = await projectLegal(page, fixture.legal);
           if (legal) normalizations.push(legal);
           normalizations.push(await normalizeBrand(page, root, "extension"));
