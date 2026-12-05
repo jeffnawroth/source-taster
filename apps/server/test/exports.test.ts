@@ -192,7 +192,15 @@ it("downloads traditional UTF-8 BibTeX, keeping imported keys and escaping only 
   });
 });
 it("round-trips TeX special characters in a DOI through BibTeX export and import (#384)", async () => {
-  const dois = ["10.1000/a_b#c&d$e", "10.1000/{x}y%z"];
+  // A backslash must neither end the field early nor be taken for an escape.
+  const dois = [
+    "10.1000/a_b#c&d$e",
+    "10.1000/{x}y%z",
+    "10.1000/x\\",
+    "10.1000/x\\}",
+    "10.1000/x\\%",
+    "10.1000/a\\_b",
+  ];
   const response = await fetch(`${service.apiUrl}/v2/checks`, {
     method: "POST",
     headers,
@@ -203,7 +211,8 @@ it("round-trips TeX special characters in a DOI through BibTeX export and import
           type: "article-journal",
           title: `Title_${index} & more`,
           DOI,
-          URL: `https://example.org/${DOI}`,
+          URL: `https://example.org/${index}`,
+          ISSN: "1234-5678",
         },
       })),
     }),
@@ -227,12 +236,18 @@ it("round-trips TeX special characters in a DOI through BibTeX export and import
   ).data;
   expect(reimported.rejected).toEqual([]);
   expect(
-    reimported.references.map(({ csl }) => [csl.title, csl.DOI, csl.URL]),
+    reimported.references.map(({ csl }) => [
+      csl.title,
+      csl.DOI,
+      csl.URL,
+      csl.ISSN,
+    ]),
   ).toEqual(
     dois.map((DOI, index) => [
       `Title_${index} & more`,
       DOI,
-      `https://example.org/${DOI}`,
+      `https://example.org/${index}`,
+      "1234-5678",
     ]),
   );
   // Libraries escaped for LaTeX by other tools import the bare identifier.
@@ -243,12 +258,12 @@ it("round-trips TeX special characters in a DOI through BibTeX export and import
         headers,
         body: JSON.stringify({
           format: "bibtex",
-          text: "@article{k, title={T}, doi={10.1000/abc\\_def}}",
+          text: "@article{k, title={T}, doi={10.1000/abc\\_d\\%e\\{f\\}}}",
         }),
       })
     ).json(),
   ).data;
-  expect(escaped.references[0]!.csl.DOI).toBe("10.1000/abc_def");
+  expect(escaped.references[0]!.csl.DOI).toBe("10.1000/abc_d%e{f}");
   await fetch(`${service.apiUrl}/v2/checks/${check.id}/cancel`, {
     method: "POST",
   });

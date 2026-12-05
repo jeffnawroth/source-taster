@@ -13,11 +13,13 @@ function escape(value: string): string {
     .replace(/[\r\n\t]+/gu, " ");
 }
 // A DOI is a verbatim field in BibLaTeX and DOI-aware tools read it raw; TeX
-// escapes would become part of the identifier on re-import (#384). Only braces
-// and the comment sign are escaped, so the value cannot end the field or the
-// record early; BibTeX import removes these escapes again.
+// escapes would become part of the identifier on re-import (#384). Only the
+// backslash, braces and the comment sign are escaped, so the value cannot end
+// the field or the record early; BibTeX import removes exactly these escapes.
+// Biber reads the `\%` literally; it stays because this importer refuses a raw
+// `%` in a value.
 function verbatim(value: string): string {
-  return value.replace(/[{}%]/gu, "\\$&").replace(/[\r\n\t]+/gu, " ");
+  return value.replace(/[\\{}%]/gu, "\\$&").replace(/[\r\n\t]+/gu, " ");
 }
 function name(author: Name): string {
   if (author.literal) return `{${escape(author.literal)}}`;

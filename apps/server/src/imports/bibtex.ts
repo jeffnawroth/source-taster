@@ -517,7 +517,8 @@ export const bibtexImporter: LibraryImporter = {
         if (entry.fields[from]) fields[to] = plain(entry.fields[from]);
       // BiblioJSON keeps the verbatim DOI raw, so TeX escapes written by other
       // tools or by earlier exports would stay in the identifier (#384).
-      if (fields.DOI) fields.DOI = fields.DOI.replace(/\\([_%#&${}])/gu, "$1");
+      if (fields.DOI)
+        fields.DOI = fields.DOI.replace(/\\([\\_%#&${}])/gu, "$1");
       // BiblioJSON exports BibTeX number as collection-number even for articles.
       if (fields.type?.startsWith("article") && entry.fields.number)
         fields.issue = plain(entry.fields.number);
