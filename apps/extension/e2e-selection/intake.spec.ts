@@ -84,7 +84,7 @@ test.beforeAll(async () => {
     }
     if (req.url === "/excluded") {
       res.end(
-        '<input type="password" value="Never transfer this"><canvas width="300" height="100"></canvas>',
+        '<p id="control">Control Reference (2024). Native intake.</p><input type="password" value="Never transfer this"><canvas width="300" height="100"></canvas>',
       );
       return;
     }
@@ -525,14 +525,26 @@ test("Firefox native selection opens the sidebar, warns at its cap and reads the
       "Firefox selection did not arrive",
     );
     expect(await firefox.text("region", "Reference detail")).toBe("");
-    for (const selector of ['input[type="password"]', "canvas"]) {
-      await firefox.selectFromPage(
+    // Positive control: on the same page and through the same real right-click
+    // path, an ordinary text selection must offer the entry. Only then does its
+    // absence on the password and canvas surfaces say anything about the extension.
+    expect(
+      await firefox.menuEntryVisible(
         `${origin}/excluded`,
-        selector,
+        "#control",
         "Check selected text",
-        undefined,
-        false,
-      );
+      ),
+      "the control selection must offer the entry on the excluded-surface page",
+    ).toBe(true);
+    for (const selector of ['input[type="password"]', "canvas"]) {
+      expect(
+        await firefox.menuEntryVisible(
+          `${origin}/excluded`,
+          selector,
+          "Check selected text",
+        ),
+        `${selector} must not offer the selection entry`,
+      ).toBe(false);
     }
     for (const [selector, expected, frameIndex] of [
       ["textarea", "Field Reference (2024). Native intake.", undefined],

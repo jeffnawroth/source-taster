@@ -78,8 +78,15 @@ export interface NativeFirefox {
     selector: string,
     menuLabel: string,
     frameIndex?: number,
-    expectEntry?: boolean,
   ): Promise<void>;
+  /** The same page selection and real right-click, then whether the settled
+   * native context menu offers the entry. Closes the menu without activating. */
+  menuEntryVisible(
+    url: string,
+    selector: string,
+    menuLabel: string,
+    frameIndex?: number,
+  ): Promise<boolean>;
   version: string;
   extensionId: string;
   /** Trusted pointer click on the extension's toolbar button. */
@@ -321,6 +328,110 @@ export async function launchFirefox(
       if (exceptionDetails) throw new Error(exceptionDetails.text);
       return JSON.parse(result.value) as T;
     };
+    /** Navigates, selects and right-clicks the surface, leaving the native
+     * context menu open. Shared by the activating and the probing path, so an
+     * absent entry is judged on exactly the mechanism that shows a present one. */
+    const openSelectionMenu = async (
+      url: string,
+      selector: string,
+      frameIndex: number | undefined,
+    ) => {
+      await until(
+        () => evaluate<boolean>(MENU_CLOSED),
+        "A native context menu was already open",
+      );
+      const { contexts } = await send<{ contexts: { context: string }[] }>(
+        "browsingContext.getTree",
+      );
+      let content = contexts[0]!.context;
+      await send("browsingContext.navigate", {
+        context: content,
+        url,
+        wait: "complete",
+      });
+      if (frameIndex !== undefined) {
+        const tree = await send<{
+          contexts: { children: { context: string }[] }[];
+        }>("browsingContext.getTree");
+        content = tree.contexts[0]!.children[frameIndex]!.context;
+      }
+      const { result } = await send<{ result: { value: string } }>(
+        "script.evaluate",
+        {
+          target: { context: content },
+          awaitPromise: true,
+          expression: `(async () => {
+          let node;
+          for (let tries = 0; tries < 150; tries++) {
+            node = document.querySelector(${JSON.stringify(selector)});
+            if (node) break;
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          if (!node) throw new Error("The test selection surface did not render");
+          node.scrollIntoView();
+          node.focus();
+          if (node instanceof HTMLTextAreaElement || node instanceof HTMLInputElement) node.select();
+          else {
+            const range = document.createRange(); range.selectNodeContents(node);
+            const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+          }
+          const r = node.getBoundingClientRect();
+          return JSON.stringify({ x: r.x + 8, y: r.y + 8 });
+        })()`,
+        },
+      );
+      const { x, y } = JSON.parse(result.value) as { x: number; y: number };
+      await send("input.performActions", {
+        context: content,
+        actions: [
+          {
+            type: "pointer",
+            id: "menu-mouse",
+            parameters: { pointerType: "mouse" },
+            actions: [
+              { type: "pointerMove", x: Math.round(x), y: Math.round(y) },
+              { type: "pointerDown", button: 2 },
+              { type: "pointerUp", button: 2 },
+            ],
+          },
+        ],
+      });
+    };
+    const MENU_CLOSED =
+      'JSON.stringify((document.getElementById("contentAreaContextMenu")?.state ?? "closed") === "closed")';
+    const MENU_ITEMS = `(() => {
+      const menu = document.getElementById("contentAreaContextMenu");
+      return JSON.stringify(menu?.state === "open"
+        ? [...menu.querySelectorAll("menuitem")].filter(n => !n.hidden).map(n => n.getAttribute("label") ?? "")
+        : false);
+    })()`;
+    /** The visible entries of the open menu once the list is stable: identical
+     * across consecutive polls, so a menu still being populated is not read. */
+    const settledMenuItems = async () => {
+      let last = "";
+      let stable = 0;
+      return until(async () => {
+        const items = await evaluate<string[] | false>(MENU_ITEMS);
+        if (!items) {
+          stable = 0;
+          return false;
+        }
+        const key = JSON.stringify(items);
+        stable = key === last ? stable + 1 : 1;
+        last = key;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return stable >= 3 && items;
+      }, "Native context menu did not open and settle");
+    };
+    const closeSelectionMenu = async () => {
+      await evaluate(
+        '(() => { document.getElementById("contentAreaContextMenu").hidePopup(); return JSON.stringify(true); })()',
+      );
+      await until(
+        () => evaluate<boolean>(MENU_CLOSED),
+        "Native context menu did not close",
+      );
+    };
     return {
       async navigate(url) {
         await send("browsingContext.navigate", {
@@ -369,97 +480,18 @@ export async function launchFirefox(
           })()`,
         );
       },
-      async selectFromPage(
-        url,
-        selector,
-        menuLabel,
-        frameIndex,
-        expectEntry = true,
-      ) {
-        const { contexts } = await send<{ contexts: { context: string }[] }>(
-          "browsingContext.getTree",
-        );
-        let content = contexts[0]!.context;
-        await send("browsingContext.navigate", {
-          context: content,
-          url,
-          wait: "complete",
-        });
-        if (frameIndex !== undefined) {
-          const tree = await send<{
-            contexts: { children: { context: string }[] }[];
-          }>("browsingContext.getTree");
-          content = tree.contexts[0]!.children[frameIndex]!.context;
-        }
-        const { result } = await send<{ result: { value: string } }>(
-          "script.evaluate",
-          {
-            target: { context: content },
-            awaitPromise: true,
-            expression: `(async () => {
-            let node;
-            for (let tries = 0; tries < 150; tries++) {
-              node = document.querySelector(${JSON.stringify(selector)});
-              if (node) break;
-              await new Promise(resolve => setTimeout(resolve, 100));
-            }
-            if (!node) throw new Error("The test selection surface did not render");
-            node.scrollIntoView();
-            node.focus();
-            if (node instanceof HTMLTextAreaElement || node instanceof HTMLInputElement) node.select();
-            else {
-              const range = document.createRange(); range.selectNodeContents(node);
-              const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
-            }
-            const r = node.getBoundingClientRect();
-            return JSON.stringify({ x: r.x + 8, y: r.y + 8 });
-          })()`,
-          },
-        );
-        const { x, y } = JSON.parse(result.value) as { x: number; y: number };
-        await send("input.performActions", {
-          context: content,
-          actions: [
-            {
-              type: "pointer",
-              id: "menu-mouse",
-              parameters: { pointerType: "mouse" },
-              actions: [
-                { type: "pointerMove", x: Math.round(x), y: Math.round(y) },
-                { type: "pointerDown", button: 2 },
-                { type: "pointerUp", button: 2 },
-              ],
-            },
-          ],
-        });
-        if (!expectEntry) {
-          await until(
-            () =>
-              evaluate<boolean>(
-                'JSON.stringify(document.getElementById("contentAreaContextMenu")?.state === "open")',
-              ),
-            "Native context menu did not open",
-          );
-          const present = await evaluate<boolean>(
-            `JSON.stringify([...document.getElementById("contentAreaContextMenu").querySelectorAll("menuitem")].some(n => n.getAttribute("label") === ${JSON.stringify(menuLabel)} && !n.hidden))`,
-          );
-          if (present)
-            throw new Error("Selection entry appeared on an excluded surface");
-          await evaluate(
-            '(() => { document.getElementById("contentAreaContextMenu").hidePopup(); return JSON.stringify(true); })()',
-          );
-          return;
-        }
+      async selectFromPage(url, selector, menuLabel, frameIndex) {
+        await openSelectionMenu(url, selector, frameIndex);
         const [menuX, menuY] = await until(
           () =>
             evaluate<[number, number] | false>(`(() => {
-          const menu = document.getElementById("contentAreaContextMenu");
-          if (menu?.state !== "open") return "false";
-          const item = [...menu.querySelectorAll("menuitem")].find(n => n.getAttribute("label") === ${JSON.stringify(menuLabel)});
-          if (!item) return "false";
-          const r = item.getBoundingClientRect();
-          return JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]);
-        })()`),
+        const menu = document.getElementById("contentAreaContextMenu");
+        if (menu?.state !== "open") return "false";
+        const item = [...menu.querySelectorAll("menuitem")].find(n => n.getAttribute("label") === ${JSON.stringify(menuLabel)});
+        if (!item) return "false";
+        const r = item.getBoundingClientRect();
+        return JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]);
+      })()`),
           "Native selection context-menu entry was not shown",
         );
         if (!chromeInput) {
@@ -467,12 +499,20 @@ export async function launchFirefox(
           // coordinate input supported by its WebDriver implementation. Use
           // XUL's native menu activation; never invoke extension callbacks.
           await evaluate(`(() => {
-            const menu = document.getElementById("contentAreaContextMenu");
-            const item = [...menu.querySelectorAll("menuitem")].find(n => n.getAttribute("label") === ${JSON.stringify(menuLabel)});
-            menu.activateItem(item);
-            return JSON.stringify(true);
-          })()`);
+          const menu = document.getElementById("contentAreaContextMenu");
+          const item = [...menu.querySelectorAll("menuitem")].find(n => n.getAttribute("label") === ${JSON.stringify(menuLabel)});
+          menu.activateItem(item);
+          return JSON.stringify(true);
+        })()`);
         } else await pointer(menuX, menuY);
+      },
+      async menuEntryVisible(url, selector, menuLabel, frameIndex) {
+        await openSelectionMenu(url, selector, frameIndex);
+        try {
+          return (await settledMenuItems()).includes(menuLabel);
+        } finally {
+          await closeSelectionMenu();
+        }
       },
       version: session.capabilities.browserVersion,
       extensionId,

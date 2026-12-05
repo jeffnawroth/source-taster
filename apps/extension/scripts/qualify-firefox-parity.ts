@@ -2,15 +2,20 @@
 // Optional diagnostic qualification. Private inputs and full results stay outside
 // this checkout; stdout contains counts only. This is not the AI release gate.
 import { readFile, mkdir, writeFile } from "node:fs/promises";
-import { resolve, join } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 import { startReplay } from "../../server/scripts/quality/replay.ts";
 import { FixtureEntry } from "../../server/scripts/quality/dataset.ts";
 import { startTestService } from "../../server/test/support/service.ts";
 import { buildExtension } from "../e2e/support/build.ts";
 import { launchFirefox } from "../e2e/support/firefox.ts";
 import { until } from "../e2e/support/chromium.ts";
+import {
+  qualificationApiPort,
+  qualificationWebPort,
+} from "../e2e/support/qualification-ports.ts";
 import type { Check } from "@source-taster/contract-verification/v2";
 
 const privateRoot = process.env.SOURCE_TASTER_QUALIFICATION_ROOT;
@@ -19,7 +24,17 @@ if (!privateRoot)
     "Set SOURCE_TASTER_QUALIFICATION_ROOT to the private qualification checkout",
   );
 const root = resolve(privateRoot);
-if (root.startsWith(resolve(import.meta.dirname, "../../..")))
+const checkout = resolve(import.meta.dirname, "../../..");
+const fromCheckout = relative(checkout, root);
+// Inside the checkout (or the checkout itself) unless the relative path leaves it.
+const insideCheckout =
+  fromCheckout === "" ||
+  !(
+    fromCheckout === ".." ||
+    fromCheckout.startsWith(`..${sep}`) ||
+    isAbsolute(fromCheckout)
+  );
+if (insideCheckout)
   throw new Error("Qualification data must remain outside the public checkout");
 const directory = join(
   root,
@@ -40,29 +55,36 @@ const configuration = JSON.parse(
 const replay = await startReplay(
   fixtures.entries.map((entry) => FixtureEntry.parse(entry)),
 );
-const service = await startTestService(
-  Number(process.env.SOURCE_TASTER_Q01_API_PORT ?? "3392"),
-  0,
-  {
-    ...replay.env,
-    SOURCE_TASTER_DOI_PREVIEW: "uncalibrated",
-    SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
-    SOURCE_TASTER_ARXIV_ENABLED: String(
-      configuration.enabledSources.includes("arxiv"),
-    ),
-    SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify(configuration.searchSettings),
-  },
-);
-const webPort = process.env.SOURCE_TASTER_Q01_WEB_PORT ?? "5392";
+const service = await startTestService(qualificationApiPort, 0, {
+  ...replay.env,
+  SOURCE_TASTER_DOI_PREVIEW: "uncalibrated",
+  SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+  SOURCE_TASTER_ARXIV_ENABLED: String(
+    configuration.enabledSources.includes("arxiv"),
+  ),
+  SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify(configuration.searchSettings),
+});
+const webPort = String(qualificationWebPort);
+// Detached: the pnpm wrapper and Vite share one process group that is
+// terminated as a whole, so a failed run cannot orphan the dev server.
 const vite = spawn(
   "pnpm",
   ["--filter", "@source-taster/web", "dev", "--port", webPort, "--strictPort"],
   {
-    cwd: resolve(import.meta.dirname, "../../.."),
+    cwd: checkout,
     env: { ...process.env, SOURCE_TASTER_API_URL: service.apiUrl },
     stdio: "ignore",
+    detached: true,
   },
 );
+const signalViteGroup = (signal: NodeJS.Signals) => {
+  if (vite.pid === undefined) return;
+  try {
+    process.kill(-vite.pid, signal);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+  }
+};
 let build: Awaited<ReturnType<typeof buildExtension>> | undefined;
 let browser: Awaited<ReturnType<typeof launchFirefox>> | undefined;
 try {
@@ -212,11 +234,14 @@ try {
 } finally {
   await browser?.close();
   await build?.remove();
-  if (vite.exitCode === null && vite.signalCode === null) {
-    const exited = once(vite, "exit");
-    vite.kill("SIGTERM");
-    await exited;
-  }
+  const exited =
+    vite.exitCode === null && vite.signalCode === null
+      ? once(vite, "exit").then(() => true)
+      : Promise.resolve(true);
+  // Always signal the group: the wrapper may be gone while Vite still runs.
+  signalViteGroup("SIGTERM");
+  if (!(await Promise.race([exited, delay(5_000).then(() => false)])))
+    signalViteGroup("SIGKILL");
   await service.stop();
   await replay.stop();
 }

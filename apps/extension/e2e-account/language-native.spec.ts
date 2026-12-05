@@ -2,6 +2,10 @@
 import { expect, test } from "@playwright/test";
 import { buildExtension } from "../e2e/support/build.ts";
 import { launchFirefox } from "../e2e/support/firefox.ts";
+import {
+  qualificationApiUrl,
+  qualificationWebUrl,
+} from "../e2e/support/qualification-ports.ts";
 
 for (const [languages, label] of [
   ["fr,de,en", "Referenz"],
@@ -9,8 +13,8 @@ for (const [languages, label] of [
 ]) {
   test(`native Firefox selects the first supported browser language from ${languages}`, async () => {
     const build = await buildExtension("firefox", {
-      SOURCE_TASTER_EXTENSION_API_URL: "http://127.0.0.1:3392",
-      SOURCE_TASTER_EXTENSION_WEBSITE_URL: "http://127.0.0.1:5392",
+      SOURCE_TASTER_EXTENSION_API_URL: qualificationApiUrl,
+      SOURCE_TASTER_EXTENSION_WEBSITE_URL: qualificationWebUrl,
     });
     const browser = await launchFirefox(build.outDir, languages);
     try {
@@ -25,8 +29,8 @@ for (const [languages, label] of [
 
 test("native Firefox persists a Guest language switch without changing input or citation style", async () => {
   const build = await buildExtension("firefox", {
-    SOURCE_TASTER_EXTENSION_API_URL: "http://127.0.0.1:3392",
-    SOURCE_TASTER_EXTENSION_WEBSITE_URL: "http://127.0.0.1:5392",
+    SOURCE_TASTER_EXTENSION_API_URL: qualificationApiUrl,
+    SOURCE_TASTER_EXTENSION_WEBSITE_URL: qualificationWebUrl,
   });
   const browser = await launchFirefox(build.outDir);
   try {
