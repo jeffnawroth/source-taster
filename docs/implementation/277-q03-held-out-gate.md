@@ -102,8 +102,8 @@ Two qualifications:
   preservation, the edit check and the CSL-JSON export passed on all five cases,
   including RIS. All three failures are one defect: the traditional BibTeX
   export writes an underscore in a DOI as `\_`, and BibTeX import does not
-  unescape it, so the re-imported DOI differs. `%`, `#`, `&` and `$` behave the
-  same in every escaped field (DOI, URL, ISBN, ISSN, pages, publisher, note). Titles were unaffected. RIS
+  unescape it, so the re-imported DOI differs. `%`, `#`, `&` and `$` in a DOI
+  behave the same; the other escaped fields come back unescaped. Fixed in #384. RIS
   export is a hook (ADR-0011); only imported-format byte preservation exists for
   RIS.
 - **CSL rendering.** 660/660: 11 styles × 60 items, English 374 and German 286
