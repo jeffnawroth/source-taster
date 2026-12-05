@@ -77,6 +77,34 @@ await test("options select the fixture families", () => {
   assert.throws(() => parseArguments(["--production"]));
 });
 
+await test("only the preview lease passes through, and only in standalone", () => {
+  const inherited = {
+    SOURCE_TASTER_E2E_CLIENT_LEASE_MS: "75000",
+    SOURCE_TASTER_CLIENT_LEASE_MS: "1",
+  };
+  const standalone = compositionEnvironment(parseArguments([]), inherited);
+  assert.equal(standalone.SOURCE_TASTER_E2E_CLIENT_LEASE_MS, "75000");
+  assert.equal(standalone.SOURCE_TASTER_CLIENT_LEASE_MS, undefined);
+  const hosted = compositionEnvironment(
+    parseArguments(["--hosted"]),
+    inherited,
+    { worktree: "/service" },
+  );
+  assert.equal(hosted.SOURCE_TASTER_E2E_CLIENT_LEASE_MS, undefined);
+  assert.equal(hosted.SOURCE_TASTER_CLIENT_LEASE_MS, undefined);
+  assert.equal(
+    compositionEnvironment(parseArguments([]), {})
+      .SOURCE_TASTER_E2E_CLIENT_LEASE_MS,
+    undefined,
+  );
+  for (const bad of ["abc", "999", "-5", "6s"])
+    assert.throws(() =>
+      compositionEnvironment(parseArguments([]), {
+        SOURCE_TASTER_E2E_CLIENT_LEASE_MS: bad,
+      }),
+    );
+});
+
 await test("missing build output is named with the command that creates it", () => {
   assert.deepEqual(
     missingPrerequisites(() => true),

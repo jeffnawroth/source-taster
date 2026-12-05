@@ -534,6 +534,33 @@ export interface WebsiteFixture {
   legalLinks: { text: string; href: string }[];
 }
 
+interface LegalDocument {
+  version: string;
+  title: string;
+  summary: string;
+  paragraphs: string[];
+}
+
+/** The legal document the website publishes for a page, read from the same
+ * publication.json and content/legal files the website build uses. */
+function currentLegalDocument(
+  language: "en" | "de",
+  id: string,
+): LegalDocument | undefined {
+  const website = new URL("../../../website/", import.meta.url);
+  const publication = JSON.parse(
+    readFileSync(new URL("publication.json", website), "utf8"),
+  ) as { legalVersions: Record<string, Record<string, string | undefined>> };
+  const version = publication.legalVersions[language]?.[id];
+  if (!version) return undefined;
+  return JSON.parse(
+    readFileSync(
+      new URL(`content/legal/${language}/${id}/${version}.json`, website),
+      "utf8",
+    ),
+  ) as LegalDocument;
+}
+
 export async function assertWebsiteAssets(page: Page) {
   await page.evaluate(async () => {
     const sheets = [
@@ -616,8 +643,18 @@ export async function normalizeWebsiteFixture(
   const guides = websitePages[language].filter(
     (candidate) => candidate.section === "docs",
   );
+  const legalDocument = currentLegalDocument(language, id);
   return page.evaluate(
-    ({ id, data, navigation, copy, fixture, language, guides }) => {
+    ({
+      id,
+      data,
+      navigation,
+      copy,
+      fixture,
+      language,
+      guides,
+      legalDocument,
+    }) => {
       const changes: {
         path: string;
         reason: string;
@@ -738,6 +775,49 @@ export async function normalizeWebsiteFixture(
             );
         }
       }
+      if (legalDocument) {
+        // The legal pages render the current draft from publication.json
+        // (#257 replaced the source's draft). Project its text into the
+        // source's own elements so only the wrapping is measured.
+        const reason =
+          "Current legal draft from publication.json (#257, review-ready drafts of 20 November 2026); legal copy is a content input, original source element/style retained";
+        text(
+          document.querySelector("main h1"),
+          legalDocument.title,
+          "legal.title",
+          reason,
+        );
+        text(
+          document.querySelector("main > .note .mono"),
+          legalDocument.version,
+          "legal.version",
+          reason,
+        );
+        text(
+          document.querySelector("main > .lead"),
+          legalDocument.summary,
+          "legal.summary",
+          reason,
+        );
+        const stack = document.querySelector("main > .stack");
+        const template = stack?.querySelector("p");
+        if (stack && template) {
+          const before = [...stack.querySelectorAll("p")]
+            .map((node) => node.textContent ?? "")
+            .join("\n");
+          const after = legalDocument.paragraphs.join("\n");
+          if (before !== after) {
+            stack.replaceChildren(
+              ...legalDocument.paragraphs.map((paragraph) => {
+                const node = template.cloneNode(false) as HTMLElement;
+                node.textContent = paragraph;
+                return node;
+              }),
+            );
+            changes.push({ path: "legal.paragraphs", reason, before, after });
+          }
+        }
+      }
       const chapters = [
         copy.overview,
         copy.how,
@@ -855,6 +935,6 @@ export async function normalizeWebsiteFixture(
       }
       return changes;
     },
-    { id, data, navigation, copy, fixture, language, guides },
+    { id, data, navigation, copy, fixture, language, guides, legalDocument },
   );
 }
