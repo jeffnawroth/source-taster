@@ -25,7 +25,7 @@ it("detects all chapter bibliographies, excludes running text and keeps document
     await response.json(),
   );
   expect(data.selection).toEqual({
-    version: "bibliography-rules/1",
+    version: "bibliography-rules/2",
     regions: [
       { start: 62, end: 105 },
       { start: 163, end: 210 },

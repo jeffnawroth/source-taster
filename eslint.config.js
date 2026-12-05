@@ -36,6 +36,11 @@ export default defineConfig(
     },
   },
   {
+    // node:test registers tests as a side effect; the runner awaits them.
+    files: ["packages/core/test/*.test.ts", "apps/server/unit/*.test.ts"],
+    rules: { "@typescript-eslint/no-floating-promises": "off" },
+  },
+  {
     files: ["**/*.js", "**/*.mjs"],
     extends: [tseslint.configs.disableTypeChecked],
   },
