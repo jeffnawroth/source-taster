@@ -611,7 +611,7 @@ it("uses shorter Reference-position prefixes before Candidate-position ties and 
   });
   expect(candidate.score).toEqual({ value: 52380952, fullAgreement: false });
   expect(outcome.scoringRules.version).toContain(
-    "comparison-75-3-date-ranges-20261028",
+    "comparison-391-4-edited-book-creators",
   );
 });
 it("scores only received attested journal abbreviations and respects canonical qualifier evidence", async () => {

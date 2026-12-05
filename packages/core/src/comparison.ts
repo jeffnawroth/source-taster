@@ -535,6 +535,10 @@ export function compare(
   for (const field of Object.keys(weights)) {
     let av: unknown = a[field as keyof Csl],
       bv: unknown = b[field as keyof Csl];
+    // Editors identify a whole edited book, never the authors of a chapter.
+    // Preserve the actual names compared in the field evidence.
+    if (field === "author" && !b.author?.length && b.type === "book")
+      bv = b.editor;
     if (field === "container-title" && a["container-title-short"])
       av = a["container-title-short"];
     if (field === "page") {
@@ -641,7 +645,7 @@ export function compare(
       } else if (field === "author") {
         result = authorScore(
           a.author!,
-          b.author!,
+          bv as Name[],
           Boolean(reference.authorsTruncated),
           profile,
         );

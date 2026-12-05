@@ -9,7 +9,7 @@ import {
 import { scoringRulesCalibration } from "./scoring-calibration.ts";
 export function scoringRules(profile: ComparisonProfile) {
   return {
-    version: `comparison-75-3-date-ranges-20261028-${journalAbbreviationRules.version}-entities-4.5.0-uncalibrated-${createHash(
+    version: `comparison-391-4-edited-book-creators-${journalAbbreviationRules.version}-entities-4.5.0-uncalibrated-${createHash(
       "sha256",
     )
       .update(

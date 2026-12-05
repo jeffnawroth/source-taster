@@ -59,6 +59,15 @@ const crossrefRecord = z.object({
       }),
     )
     .optional(),
+  editor: z
+    .array(
+      z.object({
+        family: z.string().optional(),
+        given: z.string().optional(),
+        name: z.string().optional(),
+      }),
+    )
+    .optional(),
   "container-title": z.array(z.string()).optional(),
   "short-container-title": z.array(z.string()).optional(),
   published: z
@@ -436,11 +445,21 @@ export function createDoiAdapters(options: {
               ...(m.edition ? { edition: m.edition } : {}),
             }
           : {}),
+        ...(m.type === "edited-book" ? { type: "book" } : {}),
         DOI: m.DOI,
         ...(m.title?.[0] ? { title: m.title[0] } : {}),
         ...(m.author
           ? {
               author: m.author.map((a) =>
+                a.name
+                  ? { literal: a.name }
+                  : { family: a.family, given: a.given },
+              ),
+            }
+          : {}),
+        ...(m.editor
+          ? {
+              editor: m.editor.map((a) =>
                 a.name
                   ? { literal: a.name }
                   : { family: a.family, given: a.given },
