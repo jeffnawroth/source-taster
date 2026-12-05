@@ -20,6 +20,7 @@
     "test:native-report": "playwright test --config report.playwright.config.ts",
     "test:native-guest": "playwright test --config guest.playwright.config.ts",
     "test:native-firefox": "playwright test --config firefox.playwright.config.ts",
+    "test:qualify-firefox-parity": "node scripts/qualify-firefox-parity.ts",
     "test:native-history": "playwright test --config history.playwright.config.ts"
   },
   "dependencies": {
