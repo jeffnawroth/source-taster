@@ -11,7 +11,7 @@ allowBuilds:
   core-js-pure: false
 # GHSA-g3hv-75wg-m249 (CVE-2026-118764): minimatch <11.0.1 amplifies globParts;
 # GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 are fixed in
-# 11.0.8.
+# 11.0.8, GHSA-3924-r96c-gp9w in 11.0.10.
 # eslint's @eslint/config-array and typescript-estree still range ^10, so the
 # patched release is forced exact until they publish a fixed range; drop this
 # override then. The audit blocks on every actual advisory and has no waiver.
@@ -19,7 +19,7 @@ allowBuilds:
 # @prisma/config 7.10.1 pins effect 3.20.0 exactly, so the patched 3.x release
 # is forced until Prisma ships a fixed pin; drop this override then.
 overrides:
-  minimatch: 11.0.9
+  minimatch: 11.0.10
   effect: 3.22.4
 minimumReleaseAgeExclude:
   - "@tanstack/query-core@5.105.0"
