@@ -103,12 +103,13 @@ export const articleSearchConfiguration = Object.freeze({
     "continue-and-name-transport-failed;http-error-per-call;timeout-or-rate-budget-skips-remaining-source-calls;data-findings-not-failed;all-applicable-transport-failed-not-verifiable",
   nameProjection: "openalex-display-name-last-token-family-1",
   receivedEvidence: "normalized-pmcid-arxiv-affirmative-retraction-2",
-  identityEvidence: "consistent-connected-groups-counterevidence-4",
+  identityEvidence:
+    "consistent-connected-groups-inclusive-title-counterevidence-391-5",
 });
 // Article Verdict derivation (identity groups, missing comparisons and
 // counterevidence, tie and Mixed citation precedence) beyond the shared #75
 // comparison rules. Every outcome-changing edit needs a new value.
-export const articleVerdictRules = "article-verdict-78-2";
+export const articleVerdictRules = "article-verdict-391-3";
 // ADR-0007 per-call rule: an HTTP error or unreachable source is retried at
 // most once per call, and later operations of that source still run. Only a
 // timeout or an exhausted rate budget makes a Data source unavailable for the
@@ -449,14 +450,24 @@ export function createBibliographicVerification(ports: {
     const hasCounterevidence = (c: Candidate) =>
       ["title", "author"].some((f) => {
         const score = fieldScore(c, f);
-        return score !== undefined && score < profile.counterevidence;
+        // A half-matching title is not enough to leave identity open.
+        // Half-matching creator lists can reflect omitted coauthors, so their
+        // boundary remains non-negative evidence.
+        return (
+          score !== undefined &&
+          (f === "title"
+            ? score <= profile.counterevidence
+            : score < profile.counterevidence)
+        );
       });
     const matching = (c: Candidate) =>
-      (c.score?.value ?? -1) >= profile.overallScore ||
-      strong(c) ||
-      ["title", "author"].some(
-        (f) => (fieldScore(c, f) ?? -1) >= profile.strongField,
-      );
+      // A shared creator (or title) cannot revive contradicted identity.
+      !hasCounterevidence(c) &&
+      ((c.score?.value ?? -1) >= profile.overallScore ||
+        strong(c) ||
+        ["title", "author"].some(
+          (f) => (fieldScore(c, f) ?? -1) >= profile.strongField,
+        ));
     const topTie = () => {
       const top = result.candidates[0];
       return result.candidates.filter(
@@ -878,7 +889,14 @@ export function createBibliographicVerification(ports: {
       result.reasons = ["identity-unresolved"];
     else if (!(article || book) || (!book && reference.csl.ISBN))
       result.reasons = ["development-route-incomplete"];
-    else if (result.candidates.some((c) => unsafe(c) || matching(c)))
+    else if (
+      result.candidates.some(
+        (c) =>
+          unsafe(c) ||
+          matching(c) ||
+          identityGroup(c, result.candidates).conflicting,
+      )
+    )
       result.reasons = ["ambiguous-identity"];
     else if (
       !unsupportedIdentifier &&

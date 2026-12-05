@@ -107,6 +107,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm i18n:check
+      - name: Core identity-rule regressions
+        run: pnpm --filter @source-taster/core test
       - name: Root script tests (local preview wrapper)
         run: pnpm test:scripts
       - name: Extension manifest test (built Firefox and Chromium manifests)
