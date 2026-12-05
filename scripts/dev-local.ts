@@ -158,6 +158,26 @@ export interface HostedSetup {
   validator?: string;
 }
 
+/**
+ * The preview holds a Check for the e2e lease (6 s, renewed every 2 s), so a
+ * browser that stalls for a few seconds on a loaded machine lets a running Check
+ * lapse and every unfinished Reference ends Cancelled. A long design-fidelity run
+ * (#361) sets SOURCE_TASTER_E2E_CLIENT_LEASE_MS to the production lease (75000).
+ * It is the one SOURCE_TASTER_ setting that passes through, and only in standalone.
+ */
+function clientLeaseOverride(
+  options: Options,
+  inherited: NodeJS.ProcessEnv,
+): Record<string, string> {
+  const raw = inherited.SOURCE_TASTER_E2E_CLIENT_LEASE_MS;
+  if (raw === undefined || options.hosted) return {};
+  if (!/^\d+$/.test(raw) || Number(raw) < 1000)
+    throw new Error(
+      "SOURCE_TASTER_E2E_CLIENT_LEASE_MS must be a whole number of milliseconds, at least 1000.",
+    );
+  return { SOURCE_TASTER_E2E_CLIENT_LEASE_MS: raw };
+}
+
 /** Environment of the composition process; nothing from the caller's shell leaks in. */
 const hostedPassThrough =
   /^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TMP|TEMP|LANG|LC_[A-Z_]+|TERM|COLORTERM|TZ|NO_COLOR|FORCE_COLOR|PLAYWRIGHT_BROWSERS_PATH|npm_[A-Za-z0-9_]+|PNPM_[A-Z0-9_]+|COREPACK_[A-Z0-9_]+)$/;
@@ -192,6 +212,7 @@ export function compositionEnvironment(
     SOURCE_TASTER_E2E_WEB_PORT: String(ports.web),
     ...(options.basic ? {} : { SOURCE_TASTER_E2E_BIBLIOGRAPHIC: "true" }),
     ...(options.web ? { SOURCE_TASTER_E2E_WEB_FIXTURES: "true" } : {}),
+    ...clientLeaseOverride(options, inherited),
     ...(options.reports && !options.hosted
       ? { SOURCE_TASTER_E2E_REPORTS: "granted" }
       : {}),
