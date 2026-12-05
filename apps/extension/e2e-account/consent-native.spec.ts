@@ -125,7 +125,14 @@ test("Account Preferences replace Guest values after a grant and survive sign-ou
   const { firefox, close } = await signedInFirefox();
   const style = async () => {
     await firefox.click(await firefox.find("entry", "Reference"));
-    await firefox.shortcut("k");
+    // Cmd+K reaches the sidebar on macOS. Ctrl+K is Firefox's own search
+    // shortcut on Linux and Windows and never opens the launcher there, so those
+    // platforms press the visible launcher button instead.
+    if (process.platform === "darwin") await firefox.shortcut("k");
+    else
+      await firefox.click(
+        await firefox.find("pushbutton", "Search or command …"),
+      );
     await firefox.click(await firefox.find("menuitem", "Preferences"));
     const value = (await firefox.find("combobox", "Preferred citation style"))
       .value;
