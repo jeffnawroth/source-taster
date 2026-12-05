@@ -40,7 +40,7 @@
     "vitest": "5.1.2"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.6",
+    "@hono/node-server": "2.1.11",
     "@hono/zod-openapi": "1.6.3",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
@@ -54,7 +54,7 @@
     "@source-taster/website": "workspace:*",
     "bibliojson": "4.1.0",
     "citeproc": "2.4.63",
-    "hono": "4.13.21",
+    "hono": "4.13.23",
     "jszip": "3.10.2",
     "pdfjs-dist": "6.5.438",
     "pdfkit": "0.21.0",
