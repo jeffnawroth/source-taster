@@ -252,29 +252,29 @@ test("the Structuring preview is documented in both languages and found by searc
   }
 });
 
-test("FAQ and documentation explain the same opt-in DOI limits without a release claim", async ({
+test("FAQ and documentation explain the same public-preview limits without a quality claim", async ({
   page,
 }) => {
   for (const [language, limits, human] of [
     [
       "en",
       [
-        "doi.org",
-        "Crossref",
-        "explicitly enabled",
+        "uncalibrated",
+        "accuracy has not been measured",
         "Not checked",
-        "not qualified",
+        "Not verifiable",
+        "not qualified for decisions",
       ],
       "A verdict is not proof of deception",
     ],
     [
       "de",
       [
-        "doi.org",
-        "Crossref",
-        "ausdrücklich aktiviert",
+        "nicht kalibriert",
+        "Genauigkeit wurde nicht gemessen",
         "Nicht geprüft",
-        "nicht qualifiziert",
+        "Nicht verifizierbar",
+        "nicht für Entscheidungen qualifiziert",
       ],
       "Ein Befund ist kein Beweis für Täuschung",
     ],
