@@ -10,7 +10,7 @@ The owner delegated this decision to the agent on 2026-12-06. It was taken on #1
 
 ## Decision
 
-1. **The product launches as a public preview.** Verdicts are computed exactly as today. The development-preview notices (`skeleton_notice`, `doi_uncalibrated`) stay in both languages. Only the sentence "No public service is available" is rewritten, because a public preview makes it untrue ([#404](https://github.com/jeffnawroth/source-taster/issues/404)).
+1. **The product launches as a public preview.** Verdicts are computed exactly as today. The development-preview notices (`skeleton_notice`, `doi_uncalibrated`) stay in both languages. `skeleton_notice` changes only where a public preview makes it untrue: it now opens "Public preview" instead of "Development preview" and ends "Accuracy has not been measured" instead of "No public service is available" ([#404](https://github.com/jeffnawroth/source-taster/issues/404)).
 2. **No quality claim.** No store listing, website page, sales copy or release image claims a detection rate, accuracy or quality certification. Every release imagery claim stays `qualified: null`.
 3. **Deferred to the end of the preview:** every must requirement whose remaining step is a third-party contract, right or key, or the Quality gate itself:
    - AI extraction: FA-STR-02, FA-STR-03 and FA-UEB-12 ([#159](https://github.com/jeffnawroth/source-taster/issues/159));

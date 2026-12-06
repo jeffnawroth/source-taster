@@ -17,7 +17,7 @@
   "status_connection_lost": "Verbindung unterbrochen",
   "status_cancelled": "Abgebrochen",
   "status_failed": "Technischer Fehler",
-  "skeleton_notice": "Entwicklungsvorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Kein öffentlicher Dienst verfügbar.",
+  "skeleton_notice": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen.",
   "problem_input_empty": "Fügen Sie zuerst eine Referenz ein.",
   "problem_invalid_request": "Prüfen Sie Ihre Eingabe und versuchen Sie es erneut. Die Anfrage konnte nicht verstanden werden.",
   "problem_check_not_found": "Starten Sie mit Ihren Referenzen eine neue Prüfung. Diese Prüfung ist nicht mehr verfügbar.",
