@@ -23,6 +23,21 @@ let language: "en" | "de" = "en",
 const reference =
   "Aspelmeyer, M. (2009). Measured measurement. Nature Physics, 5, 11–12. https://doi.org/10.1038/nphys1170";
 let serviceCalls: string[] = [];
+let catalogCookies: unknown[] = [];
+const commerceCatalog = {
+  packs: [
+    {
+      version: "1",
+      quota: 100,
+      validityDays: 365,
+      grossCents: 990,
+      currency: "EUR",
+      vatBps: 1900,
+    },
+  ],
+  pro: [],
+  legal: { version: "1", terms: "", consent: "", withdrawal: "" },
+};
 test.beforeAll(async () => {
   api = await startAccountApi({
     worker: true,
@@ -43,6 +58,11 @@ test.beforeAll(async () => {
       });
       if (request.method === "OPTIONS")
         return Promise.resolve({ status: 204, headers });
+      // #431: the hosted shell offers Plans while the catalog sells something.
+      if (request.url === "/v1/commerce/catalog") {
+        catalogCookies.push(request.headers.cookie);
+        return Promise.resolve(ok(commerceCatalog));
+      }
       if (request.url === "/v1/session" && unavailable)
         return Promise.resolve({
           status: 503,
@@ -154,6 +174,7 @@ test.beforeEach(async ({ page }) => {
   identity.ownerId = newAccount().ownerId;
   unavailable = false;
   serviceCalls = [];
+  catalogCookies = [];
 });
 for (const locale of ["en", "de"] as const) {
   test(`History is modal, restores focus and confirms restart safely (${locale})`, async ({
@@ -293,6 +314,10 @@ for (const locale of ["en", "de"] as const) {
       exact: true,
     });
     await expect(entry).not.toHaveAttribute("aria-modal", "true");
+    // The Plan link waits on the catalog read.
+    await expect(
+      entry.locator(`a[href="${api.serviceUrl}/plan?language=${locale}"]`),
+    ).toHaveCount(1);
     const links = await entry
       .getByRole("link")
       .evaluateAll((elements) =>
@@ -300,6 +325,9 @@ for (const locale of ["en", "de"] as const) {
       );
     expect(links).toContain(`${api.serviceUrl}/account?language=${locale}`);
     expect(links).toContain(`${api.serviceUrl}/plan?language=${locale}`);
+    // #431: the offer follows the anonymous public catalog read.
+    expect(catalogCookies.length).toBeGreaterThan(0);
+    expect(catalogCookies.every((cookie) => cookie === undefined)).toBe(true);
     expect(links.join(" ")).not.toMatch(/Private|draft|Reference|checkId/);
     await page.keyboard.press("Escape");
     await expect(entry).toBeHidden();

@@ -171,6 +171,30 @@ async function withPanel(
       );
       return;
     }
+    if (req.url === "/v1/commerce/catalog") {
+      // #431: the hosted panel offers Plans while the catalog sells something.
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          data: {
+            packs: [
+              {
+                version: "1",
+                quota: 100,
+                validityDays: 365,
+                grossCents: 990,
+                currency: "EUR",
+                vatBps: 1900,
+              },
+            ],
+            pro: [],
+            legal: { version: "1", terms: "", consent: "", withdrawal: "" },
+          },
+          quota: null,
+        }),
+      );
+      return;
+    }
     if (req.url === "/.well-known/jwks.json") {
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify(extensionFixtureJwks));
@@ -658,11 +682,13 @@ test("extension sign-in remains gated off without explicit private-phase activat
     await panel.find("textbox", "Reference");
     expect(await panel.query("button", "Sign in")).toEqual([]);
     // #99: the Guest reads its Quota on load; nothing Account-related is asked.
+    // #431: the anonymous catalog read decides the Plan offers.
     expect(
       requests.filter(
         (r) =>
           r.path !== "/v1/guest-tokens" &&
-          !r.path.startsWith("/internal/quota/"),
+          !r.path.startsWith("/internal/quota/") &&
+          !(r.path === "/v1/commerce/catalog" && r.auth === undefined),
       ),
     ).toEqual([]);
   }, false);
@@ -1097,8 +1123,15 @@ test("purchasing and Plan entries open the private web Plan management page with
       () => requests.some((r) => r.path === "/plan?language=en"),
       "web Plan management page was not opened",
     );
-    expect(requests.filter((r) => r.path.startsWith("/v1/commerce"))).toEqual(
-      [],
+    // #431: the only commerce request is the anonymous catalog read.
+    const commerce = requests.filter((r) => r.path.startsWith("/v1/commerce"));
+    expect(commerce.length).toBeGreaterThan(0);
+    expect(commerce).toEqual(
+      commerce.map(() => ({
+        path: "/v1/commerce/catalog",
+        auth: undefined,
+        body: null,
+      })),
     );
     expect(
       requests.find((r) => r.path === "/plan?language=en")?.auth,
