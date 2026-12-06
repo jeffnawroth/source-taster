@@ -42,7 +42,7 @@ The signed deployment configuration selects the profile with its `profile` field
 **Public preview** (`deploy/scalingo-preview.example.json`). The guard never resolves, creates or activates a Measured configuration and imports no quality module. It keeps the commit, configuration SHA, program, region, app, runtime, mode, extraction and provider-register checks, and the packet signature, commit, configuration SHA and time checks. It additionally refuses when:
 
 - the configuration names `measuredConfiguration`, `configurationDigest`, `measuredConfigurationEvidence` or `registrySha256`, even as `null`;
-- `processes.web.environment` or `processes.worker.environment` lacks `SOURCE_TASTER_LAUNCH_PROFILE=public-preview`, sets `SOURCE_TASTER_MEASURED_CONFIGURATIONS` or `SOURCE_TASTER_QUALITY_EXTRACTION`, or enables a route ADR-0030 defers (`SOURCE_TASTER_<ROUTE>_ENABLED=true` for Semantic Scholar, Open Library, Google Books, URL, Internet Archive or OpenAlex, or any `SOURCE_TASTER_AI_EXTRACTION`). This block is the reviewed runtime configuration of both verification processes; the Operator sets the same values on the Scalingo app, where the preview launch profile (#409, implemented in #414) refuses them at startup. Applying the block to the app through the deploy workflow is #422;
+- `processes.web.environment` or `processes.worker.environment` lacks `SOURCE_TASTER_LAUNCH_PROFILE=public-preview`, sets `SOURCE_TASTER_MEASURED_CONFIGURATIONS` or `SOURCE_TASTER_QUALITY_EXTRACTION`, or enables a route ADR-0030 defers (`SOURCE_TASTER_<ROUTE>_ENABLED=true` for Semantic Scholar, Open Library, Google Books, URL, Internet Archive or OpenAlex, or any `SOURCE_TASTER_AI_EXTRACTION`). This block is the reviewed runtime configuration of both verification processes; the Operator sets the same values on the Scalingo app, where the preview launch profile (#409, implemented in #414) refuses them at startup. The deploy workflow sets no app environment;
 - the signed packet lacks real reviewed evidence for any remaining gate: ci, security, licenses, source-publication, load-replay, live-load, sources, providers, isolation, browser, legal-tax, selected-dependencies, hosting, recovery;
 - the signed packet carries a `quality`, `calibration` or `active-configuration` gate, which means it was signed for the wrong profile;
 - the preflight environment lacks `SOURCE_TASTER_LOAD_REPORT` or sets `SOURCE_TASTER_MEASURED_CONFIGURATIONS` or `SOURCE_TASTER_QUALITY_EXTRACTION`;
@@ -73,7 +73,19 @@ The publication is:
 }
 ```
 
-Field names are identical in both shapes; the private service verifies them (service #88). `apps/server/test/operations/deploy.test.mjs` covers the preview publication and each refusal with keys and packets generated inside the test and a stub release check; none of it is release evidence. The manual workflow still loads only normal-profile inputs; #422 tracks its preview path.
+Field names are identical in both shapes; the private service verifies them (service #88). `apps/server/test/operations/deploy.test.mjs` covers the preview publication and each refusal with keys and packets generated inside the test and a stub release check; none of it is release evidence.
+
+The manual workflow reads the profile from the protected `DEPLOY_CONFIGURATION_JSON` bytes, after checking that their SHA-256 equals the `config_sha256` input, never from a separate input (#422). It loads these inputs per profile:
+
+| Input | Normal | Public preview |
+| --- | --- | --- |
+| `LOAD_REPORT` → `SOURCE_TASTER_LOAD_REPORT` | required | required |
+| `MEASURED_CONFIGURATIONS_JSON` → `SOURCE_TASTER_MEASURED_CONFIGURATIONS` | required | not read, not exported |
+| `QUALITY_EXTRACTION` → `SOURCE_TASTER_QUALITY_EXTRACTION` | required file | not read, not exported |
+| `QUALITY_CONFIGURATION_FILE` → `SOURCE_TASTER_QUALITY_CONFIGURATION` | required, inside `.qualification/` | optional; when set, inside `.qualification/` and compared with the replay |
+| `QUALITY_ROOT` → `SOURCE_TASTER_QUALITY_ROOT` | required directory | not read, not exported |
+
+`apps/server/test/operations/deploy-workflow.test.mjs` runs that workflow step for both profiles.
 
 `deploy/*.example.json` are deliberately invalid provisioning templates, never fallback production settings. Exact reviewed config bytes are protected `DEPLOY_CONFIGURATION_JSON`; its SHA is supplied to the workflow. Protected `DEPLOY_APPROVAL_JSON`, `DEPLOY_APPROVAL_SIGNATURE`, and `DEPLOY_APPROVAL_PUBLIC_KEY` supply the signed review. Store the signing private key offline. `QUALIFICATION_REPOSITORY`, exact `QUALIFICATION_COMMIT`, and read-only `QUALIFICATION_READ_TOKEN` mount private test/qualification material at `.qualification`; `QUALITY_ROOT`, `LOAD_REPORT`, and `QUALITY_CONFIGURATION_FILE` must refer to the actual reviewed files. The configuration file stays inside the immutable `.qualification/` checkout so relative calibration/adapter paths and exact reviewed bytes remain intact; it is not rewritten into another directory. This is test material only, never customer content. Restricted files are removed and never uploaded as public CI artifacts.
 
