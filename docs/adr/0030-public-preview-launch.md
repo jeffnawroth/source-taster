@@ -15,7 +15,7 @@ The owner delegated this decision to the agent on 2026-12-06. It was taken on #1
 3. **Deferred to the end of the preview:** every must requirement whose remaining step is a third-party contract, right or key, or the Quality gate itself:
    - AI extraction: FA-STR-02, FA-STR-03 and FA-UEB-12 ([#159](https://github.com/jeffnawroth/source-taster/issues/159));
    - the §7 sources that need rights or keys, with the book and web routes of FA-SUC-01: Semantic Scholar ([#136](https://github.com/jeffnawroth/source-taster/issues/136)), book catalogs ([#138](https://github.com/jeffnawroth/source-taster/issues/138)), web pages and Internet Archive ([#140](https://github.com/jeffnawroth/source-taster/issues/140)), OpenAlex ([#390](https://github.com/jeffnawroth/source-taster/issues/390));
-   - the Measured configuration: FA-BTR-05 and FA-UEB-30 (#114).
+   - the Measured configuration: FA-BTR-05, FA-UEB-30 and the release part of FA-ABG-15 ("uncalibrated configurations can be neither released nor activated"). The preview releases the current uncalibrated configuration, and the `doi_uncalibrated` notice says so. Activation stays forbidden: nothing is activated as a Measured configuration until it passes (#114).
 
    References these routes would cover end Not verifiable. That is truthful, not a wrong Verdict.
 4. **Not deferred:** everything else. That includes all agent-doable work, every other must requirement (for example FA-ERF-05, [#383](https://github.com/jeffnawroth/source-taster/issues/383)), legal and tax review, accounts, accessibility, security, and the fifty-Check load report.
@@ -37,7 +37,7 @@ Path A continues in parallel. A Measured configuration that passes the Quality g
 
 ## Consequences
 
-- G3 in [`go-live.md`](../go-live.md) no longer blocks launch. Its items end the preview instead.
+- In [`go-live.md`](../go-live.md), items that are go-live only through G3 and fall under the boundary rule in decision 3 no longer block launch; they end the preview instead. Agent-doable work, and items another criterion marks go-live, still block launch.
 - The owner's launch-blocking contract list shrinks to legal, tax, accounts and the payment provider (if paid Plans are sold).
 - The product claims less until A completes, and the notices say so in every surface.
 - Reversible until launch: choosing A or B instead means reverting this ADR, #404 and the go-live boundary. No Verdict behaviour depends on it.

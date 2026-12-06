@@ -18,7 +18,7 @@ The usual cases of these, each as a question. The G-IDs are shorthand: cite one 
 | --- | --- | --- |
 | G1 | Legal and tax | Do we need it to sell lawfully? Examples: legal notice, terms and withdrawal, the cancellation button (§312k BGB), e-invoicing, the AGPL source offer, rights to use a Data source. |
 | G2 | Security and data protection | Is an ASVS 5.0.0 L1 row not Pass? Is a retention period or GDPR duty of ADR-0005 or ADR-0012 broken? Is there an open runtime dependency alert of severity medium or higher? For launch this is stricter than ADR-0015, by owner decision. |
-| G3 | Quality gate and activation | Is it needed so that #114 may activate a Measured configuration? During the public preview (ADR-0030) such items end the preview and are `post-launch`. |
+| G3 | Quality gate and activation | Is it needed so that #114 may activate a Measured configuration? During the public preview (ADR-0030), an item that is go-live only through G3 and whose remaining step is a third-party contract, right or key, or the Quality gate itself ends the preview and is `post-launch`. Agent-doable work, and items that another criterion marks go-live, stay go-live. |
 | G4 | Payment and ordering | Would purchase, invoice, cancellation or Quota accounting be wrong without it? |
 | G5 | Core flow | Does it reproducibly give users a wrong Verdict, a wrong Quota or lost data? Looks alone do not count. |
 | G6 | Accessibility | Does a must surface miss WCAG 2.2 AA? Whether the BFSG applies is a question for #257, not for this test. |
