@@ -255,6 +255,26 @@ test("public-preview profile refuses a packet signature, commit or config mismat
       packet: (p) => (p.expiresAt = new Date(Date.now() - 1_000).toISOString()),
     }),
   );
+  for (const issuedAt of [
+    new Date(Date.now() + 60_000).toISOString(),
+    new Date(Date.now() - 86_400_000 - 60_000).toISOString(),
+    "not-a-date",
+  ])
+    assertRefused(run({ packet: (p) => (p.issuedAt = issuedAt) }));
+});
+
+test("public-preview profile refuses each wrong deployment field", () => {
+  for (const mutate of [
+    (c) => (c.program = "service"),
+    (c) => (c.region = "osc-secnum-fr1"),
+    (c) => (c.appId = "not-an-app-id"),
+    (c) => (c.runtime = "node22-pg17"),
+    (c) => (c.mode = "standalone"),
+    (c) => (c.extraction.enforcement = "advisory"),
+    (c) => (c.extraction.image = "latest"),
+    (c) => (c.providerRegisterSha256 = "unreviewed"),
+  ])
+    assertRefused(run({ config: mutate }));
 });
 
 test("public-preview profile refuses a Measured configuration in the config", () => {
@@ -294,6 +314,20 @@ test("public-preview profile requires the launch profile on both runtime process
             (c.processes[name].environment[key] = "/reviewed/file"),
         }),
       );
+    for (const [key, value] of [
+      ["SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED", "true"],
+      ["SOURCE_TASTER_OPENLIBRARY_ENABLED", "true"],
+      ["SOURCE_TASTER_GOOGLEBOOKS_ENABLED", "true"],
+      ["SOURCE_TASTER_URL_ENABLED", "true"],
+      ["SOURCE_TASTER_INTERNETARCHIVE_ENABLED", "true"],
+      ["SOURCE_TASTER_OPENALEX_ENABLED", "true"],
+      ["SOURCE_TASTER_AI_EXTRACTION", ""],
+    ])
+      assertRefused(
+        run({
+          config: (c) => (c.processes[name].environment[key] = value),
+        }),
+      );
   }
 });
 
@@ -309,7 +343,16 @@ test("public-preview preflight refuses Measured inputs and needs the load report
 test("a missing or misspelled profile follows the normal path", () => {
   // The fixture names no Measured configuration, which the normal path
   // requires, so it refuses before reading the packet or any release check.
-  for (const profile of [undefined, "Public-Preview", "public_preview", ""])
+  for (const profile of [
+    undefined,
+    "Public-Preview",
+    "public_preview",
+    "",
+    null,
+    true,
+    ["public-preview"],
+    { profile: "public-preview" },
+  ])
     assertRefused(
       run({
         config: (c) => {

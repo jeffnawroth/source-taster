@@ -41,6 +41,22 @@ const measuredEnvironment = [
   "SOURCE_TASTER_MEASURED_CONFIGURATIONS",
   "SOURCE_TASTER_QUALITY_EXTRACTION",
 ];
+// Mirrors `deferredRoutes` in apps/server/src/quality/public-preview.ts
+// (ADR-0030): the reviewed runtime environment enables none of them.
+const deferredSourceRoutes = [
+  "semanticscholar",
+  "openlibrary",
+  "googlebooks",
+  "url",
+  "internetarchive",
+  "openalex",
+];
+const enablesDeferredRoute = (environment) =>
+  environment.SOURCE_TASTER_AI_EXTRACTION !== undefined ||
+  deferredSourceRoutes.some(
+    (route) =>
+      environment[`SOURCE_TASTER_${route.toUpperCase()}_ENABLED`] === "true",
+  );
 // Never resolves, creates or activates a Measured configuration.
 async function publishPreview(c, sha) {
   const head = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" });
@@ -63,7 +79,8 @@ async function publishPreview(c, sha) {
       const environment = c.processes?.[name]?.environment;
       return (
         environment?.SOURCE_TASTER_LAUNCH_PROFILE === previewProfile &&
-        measuredEnvironment.every((key) => environment[key] === undefined)
+        measuredEnvironment.every((key) => environment[key] === undefined) &&
+        !enablesDeferredRoute(environment)
       );
     })
   )
