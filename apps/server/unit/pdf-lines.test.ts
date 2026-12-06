@@ -736,6 +736,18 @@ test("rotated margin text is never read between the columns", () => {
   ]);
 });
 
+test("a page set entirely in rotated text keeps its text in stream order", () => {
+  // A landscape page: every run is rotated, and the page before had a gutter.
+  const runs = [
+    wide("Firstname, A. (2001). A made-up title.", 45, 700),
+    wide("Secondname, B. (2002). Another title.", 45, 686),
+    wide("Thirdname, C. (2003). A third title.", 320, 700),
+  ].map((run): PdfRun => ({ ...run, rotated: true }));
+  const page = pageLines(runs, 842, 0, 300);
+  assert.equal(page.gutter, undefined);
+  assert.equal(page.body, plainOrder(runs));
+});
+
 test("a two-column page of right-to-left text keeps stream order", () => {
   const runs = [
     wide("שורה ראשונה בטור הימני של הדף", 320, 700),
