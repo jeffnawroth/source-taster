@@ -24,6 +24,7 @@ const reference =
   "Aspelmeyer, M. (2009). Measured measurement. Nature Physics, 5, 11–12. https://doi.org/10.1038/nphys1170";
 let serviceCalls: string[] = [];
 let catalogCookies: unknown[] = [];
+let catalog: "selling" | "empty" | "failing" = "selling";
 const commerceCatalog = {
   packs: [
     {
@@ -61,7 +62,15 @@ test.beforeAll(async () => {
       // #431: the hosted shell offers Plans while the catalog sells something.
       if (request.url === "/v1/commerce/catalog") {
         catalogCookies.push(request.headers.cookie);
-        return Promise.resolve(ok(commerceCatalog));
+        if (catalog === "failing")
+          return Promise.resolve({ status: 503, headers, body: {} });
+        return Promise.resolve(
+          ok(
+            catalog === "empty"
+              ? { ...commerceCatalog, packs: [], pro: [] }
+              : commerceCatalog,
+          ),
+        );
       }
       if (request.url === "/v1/session" && unavailable)
         return Promise.resolve({
@@ -175,6 +184,7 @@ test.beforeEach(async ({ page }) => {
   unavailable = false;
   serviceCalls = [];
   catalogCookies = [];
+  catalog = "selling";
 });
 for (const locale of ["en", "de"] as const) {
   test(`History is modal, restores focus and confirms restart safely (${locale})`, async ({
@@ -342,6 +352,34 @@ for (const locale of ["en", "de"] as const) {
     ).toEqual([]);
   });
 }
+for (const locale of ["en", "de"] as const)
+  for (const state of ["empty", "failing"] as const)
+    test(`a catalog that sells nothing offers no Plan (${state}, ${locale})`, async ({
+      page,
+    }) => {
+      // #431: the hosted shell fails closed when nothing is sold.
+      catalog = state;
+      language = locale;
+      const en = locale === "en";
+      const read = page.waitForResponse((r) =>
+        r.url().endsWith("/v1/commerce/catalog"),
+      );
+      await page.goto(url);
+      await read;
+      await page
+        .getByRole("button", { name: en ? /^Account:/ : /^Konto:/ })
+        .click();
+      const entry = page.getByRole("dialog", {
+        name: en ? "Account" : "Konto",
+        exact: true,
+      });
+      await expect(
+        entry.locator(`a[href="${api.serviceUrl}/account?language=${locale}"]`),
+      ).toHaveCount(1);
+      await expect(page.locator(`a[href*="/plan"]`)).toHaveCount(0);
+      expect(catalogCookies.length).toBeGreaterThan(0);
+      expect(catalogCookies.every((cookie) => cookie === undefined)).toBe(true);
+    });
 test("hosted session failure stays closed and never requests a guest token", async ({
   page,
 }) => {

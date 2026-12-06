@@ -121,7 +121,10 @@ async function withPanel(
       auth: req.headers.authorization,
       body: body ? JSON.parse(body) : null,
     });
-    if (req.url?.startsWith("/v1/extension/"))
+    if (
+      req.url?.startsWith("/v1/extension/") ||
+      req.url === "/v1/commerce/catalog"
+    )
       expect(req.headers.cookie).toBeUndefined();
     if (
       state.unavailable === "unreachable" &&
@@ -1123,16 +1126,11 @@ test("purchasing and Plan entries open the private web Plan management page with
       () => requests.some((r) => r.path === "/plan?language=en"),
       "web Plan management page was not opened",
     );
-    // #431: the only commerce request is the anonymous catalog read.
-    const commerce = requests.filter((r) => r.path.startsWith("/v1/commerce"));
-    expect(commerce.length).toBeGreaterThan(0);
-    expect(commerce).toEqual(
-      commerce.map(() => ({
-        path: "/v1/commerce/catalog",
-        auth: undefined,
-        body: null,
-      })),
-    );
+    // #431: the only commerce request is one anonymous catalog read per
+    // panel load, without cookies and without polling.
+    expect(requests.filter((r) => r.path.startsWith("/v1/commerce"))).toEqual([
+      { path: "/v1/commerce/catalog", auth: undefined, body: null },
+    ]);
     expect(
       requests.find((r) => r.path === "/plan?language=en")?.auth,
     ).toBeUndefined();
