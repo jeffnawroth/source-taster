@@ -192,7 +192,7 @@ export const pages: Record<Language, Page[]> = {
       title: "How the check works",
       summary: "Understand the distinction between progress and evidence.",
       paragraphs: [
-        "The public preview resolves a supplied DOI through doi.org and compares Crossref metadata. Article searches may use OpenAlex and Crossref when enabled. It shows a verdict with icon, color and text, field differences and source evidence. Missing Crossref metadata or unavailable mandatory DOI resolution gives Not verifiable. Some source types cannot yet be fully checked; their references end Not checked or Not verifiable. The separate structuring action does not start a check. The comparison rules are uncalibrated and not qualified for decisions, and accuracy has not been measured.",
+        "The public preview resolves a supplied DOI through doi.org and compares Crossref metadata. Article searches may also use Crossref. It shows a verdict with icon, color and text, field differences and source evidence. Missing Crossref metadata or unavailable mandatory DOI resolution gives Not verifiable. Some source types cannot yet be fully checked; their references end Not checked or Not verifiable. The separate structuring action does not start a check. The comparison rules are uncalibrated and not qualified for decisions, and accuracy has not been measured.",
         "A status describes progress or an incomplete check. A verdict describes a fully checked reference. A verdict is not proof of deception. A human makes the decision and must review the underlying evidence.",
         "Do not rely on the public preview alone to decide whether a source exists or whether a person fabricated a reference.",
       ],
@@ -207,7 +207,7 @@ export const pages: Record<Language, Page[]> = {
       paragraphs: [
         "In the web workspace, Structure references splits pasted author-date references in APA, Harvard, Chicago author-date and MLA layouts into fields such as authors, year, title, journal and identifiers. It keeps the original text of every reference and lists text it did not recognize as a reference.",
         "Fields are shown exactly as written; uncertain fields stay empty. Structuring consumes no quota, and the sources have not been verified: it does not search data sources and produces no verdict.",
-        "In PDFs and pasted text, the bibliography and its entries are found less reliably than in DOCX, so check the bibliography selection before you start a check. Other citation styles and AI extraction are not available yet. At most 1,000 references can be structured at once; split longer lists.",
+        "In PDFs and pasted text, the bibliography and its references are found less reliably than in DOCX, so check the bibliography selection before you start a check. Other citation styles and AI extraction are not available yet. At most 1,000 references can be structured at once; split longer lists.",
       ],
       claim: "structuring",
     },
@@ -242,8 +242,8 @@ export const pages: Record<Language, Page[]> = {
       title: "Availability and limits",
       summary: "What the public preview offers and where it stops.",
       paragraphs: [
-        "Source Taster is a public preview: a hosted service that you use through the web app or the browser extension. Its comparison rules are uncalibrated and not qualified for decisions, and accuracy has not been measured. Some source types cannot yet be fully checked; their references end Not checked or Not verifiable. AI extraction is not available. In PDFs and pasted text, the bibliography and its entries are found less reliably than in DOCX, so check the bibliography selection before you start a check.",
-        "You can use the service as a guest or with an account. The service shows the plan and quota that apply to you; this website sells nothing. No measured accuracy, completion-time guarantee or quality certification is offered.",
+        "Source Taster is a public preview: a hosted service that you use through the web app or the browser extension. Its comparison rules are uncalibrated and not qualified for decisions, and accuracy has not been measured. Some source types cannot yet be fully checked; their references end Not checked or Not verifiable. AI extraction is not available. In PDFs and pasted text, the bibliography and its references are found less reliably than in DOCX, so check the bibliography selection before you start a check.",
+        "You can use the service as a guest or with an account. The service shows your quota, and your plan when you sign in; these help pages sell nothing. No measured accuracy, completion-time guarantee or quality certification is offered.",
         "The privacy policy states how long the service keeps checks and their results, including the optional history.",
       ],
       claim: "availability",
@@ -257,7 +257,7 @@ export const pages: Record<Language, Page[]> = {
         "Can I check my bibliography here? Not on this website. Checks run in the web app or the browser extension of the public preview. Its comparison rules are uncalibrated and not qualified for decisions, and accuracy has not been measured. Some source types cannot yet be fully checked; their references end Not checked or Not verifiable.",
         "Does a verdict establish misconduct? No. A verdict is not proof of deception. A human makes the decision and must review the evidence.",
         "Where does a documentation search go? It runs locally in your browser over a public index for the selected language. Do not enter private material into a public documentation search.",
-        "Can I buy a plan or install the extension? Not on this website. The service shows the plans and quota available to you, and you install the extension from the extension store of a supported browser. The documentation states the current limits.",
+        "Can I buy a plan or install the extension? Not on this website. The service shows your quota, and your plan when you sign in. You install the extension from the extension store of a supported browser. The documentation states the current limits.",
       ],
       claim: "faq",
     },
@@ -310,7 +310,7 @@ export const pages: Record<Language, Page[]> = {
       summary:
         "Beginnen Sie mit den Möglichkeiten und Grenzen der aktuellen Version.",
       paragraphs: [
-        "Diese Dokumentation beschreibt die öffentliche Vorschau, kein fertiges Produkt mit gemessener Genauigkeit.",
+        "Diese Dokumentation beschreibt die öffentliche Vorschau, nicht ein fertiges Produkt mit gemessener Genauigkeit.",
         "Wählen Sie unten eine Anleitung. Hilfe und rechtliche Seiten sind öffentliche Informationen: Sie erfordern keine Anmeldung und benötigen niemals Ihre Referenzen.",
       ],
       claim: "help",
@@ -321,7 +321,7 @@ export const pages: Record<Language, Page[]> = {
       title: "So funktioniert die Prüfung",
       summary: "Fortschritt und Belege sind unterschiedliche Dinge.",
       paragraphs: [
-        "Die öffentliche Vorschau löst eine angegebene DOI über doi.org auf und vergleicht Crossref-Metadaten. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Sie zeigt einen Befund mit Symbol, Farbe und Text, Feldabweichungen und Quellenbelegen. Fehlende Crossref-Metadaten oder eine nicht verfügbare erforderliche DOI-Auflösung ergeben Nicht verifizierbar. Einige Quellentypen sind noch nicht vollständig prüfbar; ihre Referenzen enden mit Nicht geprüft oder Nicht verifizierbar. Die gesonderte Strukturierung startet keine Prüfung. Die Vergleichsregeln sind nicht kalibriert und nicht für Entscheidungen qualifiziert, und die Genauigkeit wurde nicht gemessen.",
+        "Die öffentliche Vorschau löst eine angegebene DOI über doi.org auf und vergleicht Crossref-Metadaten. Artikelsuchen können zusätzlich Crossref nutzen. Sie zeigt einen Befund mit Symbol, Farbe und Text, Feldabweichungen und Quellenbelegen. Fehlende Crossref-Metadaten oder eine nicht verfügbare erforderliche DOI-Auflösung ergeben Nicht verifizierbar. Einige Quellentypen sind noch nicht vollständig prüfbar; ihre Referenzen enden mit Nicht geprüft oder Nicht verifizierbar. Die gesonderte Strukturierung startet keine Prüfung. Die Vergleichsregeln sind nicht kalibriert und nicht für Entscheidungen qualifiziert, und die Genauigkeit wurde nicht gemessen.",
         "Ein Status beschreibt den Fortschritt oder eine unvollständige Prüfung. Ein Befund beschreibt eine vollständig geprüfte Referenz. Ein Befund ist kein Beweis für Täuschung. Ein Mensch entscheidet und muss die zugrunde liegenden Belege prüfen.",
         "Verlassen Sie sich nicht allein auf die öffentliche Vorschau, um über die Existenz einer Quelle oder eine erfundene Referenz zu entscheiden.",
       ],
@@ -336,7 +336,7 @@ export const pages: Record<Language, Page[]> = {
       paragraphs: [
         "Im Web-Arbeitsbereich zerlegt „Referenzen strukturieren“ eingefügte Autor-Jahr-Referenzen in den Layouts APA, Harvard, Chicago (Autor-Jahr) und MLA in Felder wie Autoren, Jahr, Titel, Zeitschrift und Kennungen. Der Originaltext jeder Referenz bleibt erhalten; nicht als Referenz erkannter Text wird gesondert aufgeführt.",
         "Felder werden genau wie eingegeben angezeigt; unsichere Felder bleiben leer. Strukturieren verbraucht kein Kontingent, und die Quellen wurden nicht geprüft: Es werden keine Datenquellen durchsucht und kein Befund erzeugt.",
-        "In PDFs und eingefügtem Text werden das Literaturverzeichnis und seine Einträge weniger zuverlässig erkannt als in DOCX. Prüfen Sie daher die Literaturauswahl, bevor Sie eine Prüfung starten. Weitere Zitierstile und KI-Extraktion sind noch nicht verfügbar. Höchstens 1.000 Referenzen können gleichzeitig strukturiert werden; teilen Sie längere Listen auf.",
+        "In PDFs und eingefügtem Text werden das Literaturverzeichnis und seine Referenzen weniger zuverlässig erkannt als in DOCX. Prüfen Sie daher die Literaturauswahl, bevor Sie eine Prüfung starten. Weitere Zitierstile und KI-Extraktion sind noch nicht verfügbar. Höchstens 1.000 Referenzen können gleichzeitig strukturiert werden; teilen Sie längere Listen auf.",
       ],
       claim: "structuring",
     },
@@ -372,8 +372,8 @@ export const pages: Record<Language, Page[]> = {
       summary:
         "Was die öffentliche Vorschau bietet und wo ihre Grenzen liegen.",
       paragraphs: [
-        "Source Taster ist eine öffentliche Vorschau: ein gehosteter Dienst, den Sie über die Web-App oder die Browsererweiterung nutzen. Die Vergleichsregeln sind nicht kalibriert und nicht für Entscheidungen qualifiziert, und die Genauigkeit wurde nicht gemessen. Einige Quellentypen sind noch nicht vollständig prüfbar; ihre Referenzen enden mit Nicht geprüft oder Nicht verifizierbar. KI-Extraktion ist nicht verfügbar. In PDFs und eingefügtem Text werden das Literaturverzeichnis und seine Einträge weniger zuverlässig erkannt als in DOCX. Prüfen Sie daher die Literaturauswahl, bevor Sie eine Prüfung starten.",
-        "Sie können den Dienst als Gast oder mit einem Konto nutzen. Der Dienst zeigt den Plan und das Kontingent, die für Sie gelten; auf dieser Website wird nichts verkauft. Es gibt keine gemessene Genauigkeit, keine garantierte Fertigstellungszeit und keine Qualitätszertifizierung.",
+        "Source Taster ist eine öffentliche Vorschau: ein gehosteter Dienst, den Sie über die Web-App oder die Browsererweiterung nutzen. Die Vergleichsregeln sind nicht kalibriert und nicht für Entscheidungen qualifiziert, und die Genauigkeit wurde nicht gemessen. Einige Quellentypen sind noch nicht vollständig prüfbar; ihre Referenzen enden mit Nicht geprüft oder Nicht verifizierbar. KI-Extraktion ist nicht verfügbar. In PDFs und eingefügtem Text werden das Literaturverzeichnis und seine Referenzen weniger zuverlässig erkannt als in DOCX. Prüfen Sie daher die Literaturauswahl, bevor Sie eine Prüfung starten.",
+        "Sie können den Dienst als Gast oder mit einem Konto nutzen. Der Dienst zeigt Ihr Kontingent und, wenn Sie angemeldet sind, Ihren Plan; auf diesen Hilfeseiten wird nichts verkauft. Es gibt keine gemessene Genauigkeit, keine garantierte Fertigstellungszeit und keine Qualitätszertifizierung.",
         "Die Datenschutzerklärung nennt, wie lange der Dienst Prüfungen und ihre Ergebnisse aufbewahrt, auch im optionalen Verlauf.",
       ],
       claim: "availability",
@@ -387,7 +387,7 @@ export const pages: Record<Language, Page[]> = {
         "Kann ich hier mein Literaturverzeichnis prüfen? Nicht auf dieser Website. Prüfungen laufen in der Web-App oder der Browsererweiterung der öffentlichen Vorschau. Ihre Vergleichsregeln sind nicht kalibriert und nicht für Entscheidungen qualifiziert, und die Genauigkeit wurde nicht gemessen. Einige Quellentypen sind noch nicht vollständig prüfbar; ihre Referenzen enden mit Nicht geprüft oder Nicht verifizierbar.",
         "Belegt ein Befund wissenschaftliches Fehlverhalten? Nein. Ein Befund ist kein Beweis für Täuschung. Die Entscheidung trifft ein Mensch und erfordert die Prüfung der Belege.",
         "Wohin geht eine Dokumentationssuche? Sie läuft lokal in Ihrem Browser über einen öffentlichen Index der gewählten Sprache. Geben Sie keine privaten Inhalte in eine öffentliche Dokumentationssuche ein.",
-        "Kann ich einen Plan kaufen oder die Erweiterung installieren? Nicht auf dieser Website. Der Dienst zeigt die Pläne und das Kontingent, die Ihnen offenstehen, und die Erweiterung installieren Sie aus dem Erweiterungsstore eines unterstützten Browsers. Die Dokumentation nennt die aktuellen Grenzen.",
+        "Kann ich einen Plan kaufen oder die Erweiterung installieren? Nicht auf dieser Website. Der Dienst zeigt Ihr Kontingent und, wenn Sie angemeldet sind, Ihren Plan. Die Erweiterung installieren Sie aus dem Add-on-Store eines unterstützten Browsers. Die Dokumentation nennt die aktuellen Grenzen.",
       ],
       claim: "faq",
     },

@@ -39,7 +39,7 @@
         "../../docs/implementation/74-doi-tracer.md",
         "../../docs/adr/0030-public-preview-launch.md"
       ],
-      "state": "public-preview uncalibrated DOI resolution via doi.org and Crossref, article searches when enabled; no calibration, quality, source-rights or full-search claim"
+      "state": "public-preview uncalibrated DOI resolution via doi.org and Crossref, Crossref article searches; no calibration, quality, source-rights or full-search claim"
     },
     "structuring": {
       "requirements": ["FA-ERF-01", "FA-ERF-12", "FA-STR-01"],

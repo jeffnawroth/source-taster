@@ -116,11 +116,11 @@ AMO "Summary" (up to 250 characters) takes the same text.
 ```text
 Source Taster checks whether the references in a text point to sources that exist, and shows one Verdict for each Reference together with the Evidence behind it.
 
-This is a public preview. Its comparison rules are not calibrated, some source types cannot yet be fully checked, and its accuracy has not been measured.
+This is a public preview. Its comparison rules are not calibrated and its accuracy has not been measured. Some source types cannot yet be fully checked; their References end Not checked or Not verifiable. AI extraction is not available.
 
 How it works
 - Paste references into the side panel, or select text on a page and choose "Check selected text" from the context menu.
-- Each Reference is compared with bibliographic sources; article searches may use OpenAlex and Crossref when enabled. The panel shows a Verdict per Reference, for example Correct, Exists, with deviations, or DOI conflict. Each Verdict is shown with a symbol and a label and lists the fields that matched or differed.
+- Each Reference is compared with bibliographic data sources such as Crossref. The panel shows a Verdict per Reference, for example Correct, Exists, with deviations, or DOI conflict. Each Verdict is shown with a symbol and a label and lists the fields that matched or differed.
 - A Verdict states what the comparison found. It does not state that a Reference is true, and it does not replace reading the source.
 
 What leaves your browser
@@ -139,11 +139,11 @@ Source Taster is free software under the AGPL-3.0-or-later. The source of this e
 ```text
 Source Taster prüft, ob die Referenzen in einem Text auf Quellen verweisen, die existieren, und zeigt je Referenz einen Befund zusammen mit den Belegen dafür.
 
-Dies ist eine öffentliche Vorschau. Die Vergleichsregeln sind nicht kalibriert, manche Quellenarten lassen sich noch nicht vollständig prüfen, und die Genauigkeit wurde nicht gemessen.
+Dies ist eine öffentliche Vorschau. Die Vergleichsregeln sind nicht kalibriert, und die Genauigkeit wurde nicht gemessen. Manche Quellenarten lassen sich noch nicht vollständig prüfen; ihre Referenzen enden mit Nicht geprüft oder Nicht verifizierbar. KI-Extraktion ist nicht verfügbar.
 
 So funktioniert es
 - Fügen Sie Referenzen in den Seitenbereich ein oder markieren Sie Text auf einer Seite und wählen Sie im Kontextmenü "Ausgewählten Text prüfen".
-- Jede Referenz wird mit bibliografischen Quellen verglichen; Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Der Seitenbereich zeigt je Referenz einen Befund, zum Beispiel Korrekt, Existiert, mit Abweichungen oder DOI-Konflikt. Jeder Befund trägt ein Symbol und eine Beschriftung und nennt die Felder, die übereinstimmten oder abwichen.
+- Jede Referenz wird mit bibliografischen Datenquellen wie Crossref verglichen. Der Seitenbereich zeigt je Referenz einen Befund, zum Beispiel Korrekt, Existiert, mit Abweichungen oder DOI-Konflikt. Jeder Befund trägt ein Symbol und eine Beschriftung und nennt die Felder, die übereinstimmten oder abwichen.
 - Ein Befund sagt, was der Vergleich ergeben hat. Er sagt nicht, dass eine Referenz wahr ist, und ersetzt nicht das Lesen der Quelle.
 
 Was Ihren Browser verlässt

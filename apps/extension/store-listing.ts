@@ -2,7 +2,7 @@
 // Store-facing manifest text, one source for the store channel's `_locales`
 // and for the listing texts in docs/implementation/259-store-submission.md
 // (scripts/release.test.ts keeps both equal). Product vocabulary follows
-// GLOSSARY.md; the public-preview wording (ADR-0030) follows `skeleton_notice`.
+// GLOSSARY.md; the public-preview wording (ADR-0030) matches `skeleton_notice`'s opening.
 export const storeLocales = ["en", "de"] as const;
 export type StoreLocale = (typeof storeLocales)[number];
 
