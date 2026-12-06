@@ -82,6 +82,10 @@ export interface ServiceReply {
 export async function startAccountApi(
   options: {
     worker?: boolean;
+    /** ADR-0030: run the deployable web/worker entrypoints, with a fake service HTTP edge. */
+    runtimePreview?: boolean;
+    apiPort?: number;
+    servicePort?: number;
     database?: { adminUrl: string; appUrl: string };
     maintainOnStart?: boolean;
     /** A built web app (apps/web) to serve at `/`, as `SOURCE_TASTER_WEB_DIRECTORY` does. */
@@ -100,13 +104,16 @@ export async function startAccountApi(
     ) => Promise<ServiceReply | undefined> | ServiceReply | undefined;
   } = {},
 ) {
-  if (!process.env.DATABASE_ADMIN_URL || !process.env.DATABASE_TEST_URL)
+  if (
+    !options.database &&
+    (!process.env.DATABASE_ADMIN_URL || !process.env.DATABASE_TEST_URL)
+  )
     throw new Error("#102 needs its explicitly owned PostgreSQL URLs");
   const { adminUrl, appUrl } = options.database ?? testDatabase();
   const owned = new URL(appUrl);
   const directory = await mkdtemp(join(tmpdir(), "st102-api-"));
-  const issuer = `http://127.0.0.1:${servicePort}`;
-  const audience = `http://127.0.0.1:${apiPort}`;
+  const issuer = `http://127.0.0.1:${options.servicePort ?? servicePort}`;
+  const audience = `http://127.0.0.1:${options.apiPort ?? apiPort}`;
   let now = Date.now();
   const access = generateKeyPairSync("ed25519");
   const peer = generateKeyPairSync("ed25519");
@@ -133,6 +140,25 @@ export async function startAccountApi(
     }),
     { mode: 0o600 },
   );
+
+  const originPath = join(directory, "origin.json");
+  if (options.runtimePreview)
+    await writeFile(
+      originPath,
+      JSON.stringify({
+        ipv4Prefix: 32,
+        ipv6Prefix: 64,
+        keys: [
+          {
+            id: "preview",
+            secret: "13".repeat(32),
+            from: 0,
+            until: 9000000000000,
+          },
+        ],
+      }),
+      { mode: 0o600 },
+    );
 
   // --- the private service, at its HTTP edge only -----------------------------
   const state = {
@@ -223,6 +249,31 @@ export async function startAccountApi(
         );
       }
       res.setHeader("content-type", "application/json");
+      if (options.runtimePreview && req.url === "/internal/abuse/policy") {
+        const budget = { limit: 1000, windowMs: 60000 };
+        const budgets = {
+          principal: { free: budget },
+          guest: budget,
+          allGuests: budget,
+          origin: budget,
+        };
+        return void res.end(
+          JSON.stringify({
+            version: "preview-test",
+            cacheMs: 1000,
+            public: budgets,
+            shared: budgets,
+          }),
+        );
+      }
+      if (options.runtimePreview && req.url === "/internal/abuse/entrances")
+        return void res.end(
+          JSON.stringify({
+            allowed: true,
+            policyVersion: "preview-test",
+            planId: "free",
+          }),
+        );
       if (req.url === "/.well-known/jwks.json")
         return void res.end(
           JSON.stringify({ keys: [jwk(access.publicKey, "st102-access")] }),
@@ -282,7 +333,7 @@ export async function startAccountApi(
       res.end("{}");
     });
   });
-  service.listen(servicePort, "127.0.0.1");
+  service.listen(options.servicePort ?? servicePort, "127.0.0.1");
   await once(service, "listening");
 
   const fixtures = await startDoiFixtures();
@@ -297,7 +348,9 @@ export async function startAccountApi(
   async function launch(args: string[] = []) {
     const child = spawn(
       process.execPath,
-      ["test/support/guest-process.ts", ...args],
+      options.runtimePreview
+        ? [args[0] === "worker" ? "src/worker.ts" : "src/web.ts"]
+        : ["test/support/guest-process.ts", ...args],
       {
         cwd: new URL("../..", import.meta.url),
         env: withOrphanGuard({
@@ -305,7 +358,7 @@ export async function startAccountApi(
           NODE_ENV: "test",
           TEST_CLOCK: String(now),
           DATABASE_URL: appUrl,
-          SOURCE_TASTER_PORT: String(apiPort),
+          SOURCE_TASTER_PORT: String(options.apiPort ?? apiPort),
           SOURCE_TASTER_AUTH_CONFIG: authPath,
           ...(options.maintainOnStart
             ? { SOURCE_TASTER_TEST_MAINTAIN_ON_START: "1" }
@@ -322,6 +375,16 @@ export async function startAccountApi(
               }
             : {}),
           ...fixtures.env,
+          ...(options.runtimePreview
+            ? {
+                SOURCE_TASTER_MODE: "hosted",
+                SOURCE_TASTER_LAUNCH_PROFILE: "public-preview",
+                SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+                SOURCE_TASTER_ABUSE_ORIGIN_CONFIG: originPath,
+                SOURCE_TASTER_HSTS: "enabled",
+                SOURCE_TASTER_PLACEHOLDER_DELAY_MS: "0",
+              }
+            : {}),
         }),
         stdio: ["ignore", "pipe", "pipe", "ipc"],
       },
@@ -339,6 +402,19 @@ export async function startAccountApi(
         clearTimeout(timer);
         reject(new Error(output));
       });
+      if (options.runtimePreview)
+        child.stdout!.on("data", () => {
+          if (
+            output.includes(
+              args[0] === "worker"
+                ? '"code":"worker-started"'
+                : "web listening",
+            )
+          ) {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
       child.on("message", (m: { ready?: boolean }) => {
         if (m.ready) {
           clearTimeout(timer);

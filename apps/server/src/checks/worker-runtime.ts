@@ -55,7 +55,7 @@ export async function startWorkerRuntime(
   );
   const selection =
     options.configuration ??
-    (config.mode === "hosted" && config.hosted
+    (config.mode === "hosted" && config.hosted && !config.launchProfile
       ? configurationSelection(config.hosted, registry, options.clock, db)
       : undefined);
   const settings = {

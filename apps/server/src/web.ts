@@ -38,7 +38,7 @@ await runMain(async (config) => {
   const boss = await createQueue(config.databaseUrl);
   const events = await listenForEvents(config.databaseUrl);
   const selection =
-    config.mode === "hosted" && config.hosted
+    config.mode === "hosted" && config.hosted && !config.launchProfile
       ? configurationSelection(config.hosted, undefined, undefined, db)
       : undefined;
   const checks = createCheckStore(db, boss, {
@@ -58,8 +58,8 @@ await runMain(async (config) => {
     config.mode === "hosted" && config.hosted
       ? hostedAuthority(config.hosted, config.databaseUrl, checks)
       : undefined;
-  // Deployable hosted activation remains gated in loadConfig (#94/#100).
-  // Once qualified, it cannot silently omit either the service or ingress keys.
+  // ADR-0030 waives Measured selection only. Hosted authority and ingress
+  // controls remain mandatory for the public preview as for activation.
   const entrance =
     authority && config.hosted
       ? createAbuseLimiter(
@@ -93,7 +93,8 @@ await runMain(async (config) => {
       : undefined,
     entrance,
     structuring: createParser({ referenceLimit: config.referenceLimit }),
-    extraction: selection ? undefined : await activeExtraction(),
+    extraction:
+      selection || config.launchProfile ? undefined : await activeExtraction(),
     configuration: selection,
     events,
     heartbeatMs: config.sseHeartbeatMs,
@@ -133,7 +134,9 @@ await runMain(async (config) => {
     {
       fetch: app.fetch,
       port: config.port,
-      ...(config.doiPreview || config.website?.mode === "preview"
+      ...((config.doiPreview &&
+        !(config.mode === "hosted" && config.launchProfile)) ||
+      config.website?.mode === "preview"
         ? { hostname: "127.0.0.1" }
         : {}),
     },
