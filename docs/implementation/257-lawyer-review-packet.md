@@ -95,6 +95,10 @@ Liability and warranty clauses, the clause on changing quotas and scope (ADR-000
 4. Is it correct that the private service, which depends only on the dual-licensed contract packages under MIT, is not a work based on the AGPL program?
 5. Does the missing CLA make the MIT branch of the contract and token packages unsafe to rely on until #207 is resolved?
 
+### 8. Paid public preview (from [#114](https://github.com/jeffnawroth/source-taster/issues/114), [ADR-0030](../adr/0030-public-preview-launch.md))
+
+The product launches as a public preview. The development-preview notices stay in both clients, and no store listing, website page or sales copy claims a detection rate, accuracy or quality certification. Is selling paid Plans during that preview acceptable? If so, what must the terms, the order flow and the listings say about the preview status? If the answer is no or still open at launch, the preview launches free.
+
 ## Materials to hand over
 
 - This note and the eight `draft-2026-11-20.1` files.
