@@ -71,7 +71,7 @@ The wizard sends only the approval public key to GitHub. Neither private key is 
 
 These cannot be done by an agent and the wizard only prepares them:
 
-- Register the domain, the provider accounts and the three developer accounts, with identity papers, payment method and two-factor devices.
+- Keep the domain registered and renewed, and register the provider accounts and the three developer accounts, with identity papers, payment method and two-factor devices.
 - Pass Stripe business verification and connect the bank account.
 - Sign each release's approval packet with the offline key.
 - Decide the open provider choices in [#159](https://github.com/jeffnawroth/source-taster/issues/159) (AI extraction) and [#160](https://github.com/jeffnawroth/source-taster/issues/160) (e-invoicing), then sign those contracts and the data processing agreements.
