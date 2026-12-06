@@ -26,6 +26,7 @@ export interface Name {
 export interface Csl {
   type?: string;
   author?: Name[];
+  editor?: Name[];
   issued?: { literal: string };
   title?: string;
   "container-title"?: string;
@@ -475,7 +476,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     };
   }
   function field(
-    key: Exclude<keyof Csl, "author" | "issued">,
+    key: Exclude<keyof Csl, "author" | "editor" | "issued">,
     raw: string,
     offset: number,
     normalized?: string,
@@ -593,7 +594,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     if (names.length) csl.author = names;
   }
   function take(
-    key: Exclude<keyof Csl, "author" | "issued">,
+    key: Exclude<keyof Csl, "author" | "editor" | "issued">,
     match: RegExpExecArray,
     group: number | string,
     base: number,
