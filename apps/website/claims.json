@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
-  "scope": "Local development preview; no public launch capabilities are asserted",
+  "scope": "Public preview (ADR-0030); no accuracy, detection-rate or quality claim is asserted",
   "claims": {
     "availability": {
       "requirements": ["FA-EIN-01"],
       "evidence": [
         "src/content.ts",
-        "../../docs/adr/0020-website-documentation-help.md"
+        "../../docs/adr/0020-website-documentation-help.md",
+        "../../docs/adr/0030-public-preview-launch.md"
       ],
-      "state": "development limitations; unavailable features explicitly withheld"
+      "state": "hosted public preview via web app and extension; uncalibrated rules, unmeasured accuracy, deferred routes Not checked or Not verifiable, PDF and pasted-text bibliography detection limitation (#383); no price, URL or quality claim"
     },
     "help": {
       "requirements": ["FA-UEB-02"],
@@ -35,9 +36,10 @@
         "../web/e2e/paste-and-watch.spec.ts",
         "../server/test/doi.test.ts",
         "../web/e2e/doi.spec.ts",
-        "../../docs/implementation/74-doi-tracer.md"
+        "../../docs/implementation/74-doi-tracer.md",
+        "../../docs/adr/0030-public-preview-launch.md"
       ],
-      "state": "opt-in local uncalibrated DOI tracer using neutral doi.org and Crossref; no launch, calibration, quality, source-rights or full-search claim"
+      "state": "public-preview uncalibrated DOI resolution via doi.org and Crossref, article searches when enabled; no calibration, quality, source-rights or full-search claim"
     },
     "structuring": {
       "requirements": ["FA-ERF-01", "FA-ERF-12", "FA-STR-01"],
@@ -63,7 +65,7 @@
         "../../packages/contract-verification/src/client.ts",
         "../server/test/check-events.test.ts"
       ],
-      "state": "automatic stream reconnect while the page stays open, with last-event resume; permanent client errors stop retries; no reload persistence or cancellation"
+      "state": "automatic stream reconnect while the page stays open, with last-event resume; permanent client errors stop retries; reload can lose the displayed check"
     },
     "faq": {
       "requirements": ["FA-UEB-02"],
@@ -72,9 +74,10 @@
         "../server/src/config.ts",
         "../server/src/checks/scoring-calibration.ts",
         "../../docs/implementation/74-doi-tracer.md",
-        "../../docs/implementation/94-quality-measurement.md"
+        "../../docs/implementation/94-quality-measurement.md",
+        "../../docs/adr/0030-public-preview-launch.md"
       ],
-      "state": "information preview; explicit opt-in uncalibrated DOI resolution with doi.org and Crossref, otherwise Not checked in the documented DOI profile; no qualified release or human-decision substitute"
+      "state": "no checking on the website; checks run in the public preview's web app or extension with uncalibrated rules and unmeasured accuracy; no human-decision substitute"
     },
     "support": {
       "requirements": ["FA-UEB-20", "FA-UEB-23"],

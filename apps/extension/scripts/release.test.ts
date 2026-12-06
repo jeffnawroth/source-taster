@@ -163,7 +163,7 @@ await test("the store listing text fits the store limits and says what the produ
     const { name, description } = storeListing[locale];
     assert.equal(name, "Source Taster");
     assert.ok(description.length <= maxManifestDescription, locale);
-    assert.match(description, /Development preview|Entwicklungsvorschau/);
+    assert.match(description, /^(Public preview|Öffentliche Vorschau): /);
   }
 });
 

@@ -2,7 +2,7 @@
 // Store-facing manifest text, one source for the store channel's `_locales`
 // and for the listing texts in docs/implementation/259-store-submission.md
 // (scripts/release.test.ts keeps both equal). Product vocabulary follows
-// GLOSSARY.md; the development-preview wording follows `skeleton_notice`.
+// GLOSSARY.md; the public-preview wording (ADR-0030) follows `skeleton_notice`.
 export const storeLocales = ["en", "de"] as const;
 export type StoreLocale = (typeof storeLocales)[number];
 
@@ -16,12 +16,12 @@ export const storeListing: Record<
   en: {
     name: "Source Taster",
     description:
-      "Development preview: checks whether references point to existing sources and shows a Verdict for each, with its evidence.",
+      "Public preview: checks whether references point to existing sources and shows a Verdict for each, with its evidence.",
   },
   de: {
     name: "Source Taster",
     description:
-      "Entwicklungsvorschau: prüft, ob Referenzen auf existierende Quellen verweisen, und zeigt je Referenz einen Befund mit Belegen.",
+      "Öffentliche Vorschau: prüft, ob Referenzen auf existierende Quellen verweisen, und zeigt je Referenz einen Befund mit Belegen.",
   },
 };
 
