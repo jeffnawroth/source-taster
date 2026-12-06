@@ -3,8 +3,9 @@
 // bibliography detection and by entry splitting so both read a line the same way.
 const year = /(?<![\d./])(?:1[5-9]|20)\d{2}[a-z]?(?!\d)/u;
 const identifier = /\b10\.\d{4,9}\/|https?:\/\/|\bISBN\b/iu;
+// "vol.", "p." and "no." count only before a number, so an initial "P." does not.
 const secondMarker =
-  /\b10\.\d{4,9}\/|https?:\/\/|\d\s*[–-]\s*\d|\p{L}:\s*\p{Lu}|\b(?:vol|pp?|no)\.|\d\(\d+\)/iu;
+  /\b10\.\d{4,9}\/|https?:\/\/|\d\s*[–-]\s*\d|\p{L}:\s*\p{Lu}|\b(?:vol|pp?|no)\.\s*\d|\d\(\d+\)/iu;
 
 /** Year, DOI, URL or ISBN: some bibliographic evidence. */
 export const weakEvidence = (text: string) =>
@@ -16,7 +17,10 @@ export const strongEvidence = (text: string) =>
 
 /** True when the text ends mid-sentence, so the next line is a wrapped tail. */
 export function unfinished(text: string) {
-  if (/(?:10\.\d{4,9}\/\S+|https?:\/\/\S+|\d\s*[–-]\s*\d+)$/iu.test(text))
+  // A link that ends on a hyphen was cut there by a line break.
+  if (
+    /(?:10\.\d{4,9}\/\S+|https?:\/\/\S+)(?<!-)$|\d\s*[–-]\s*\d+$/iu.test(text)
+  )
     return false;
   // A closing year or "Month day, year" ends an entry that has no final full stop.
   if (/(?<![\d./])(?:1[5-9]|20)\d{2}[a-z]?\)?$/u.test(text)) return false;
