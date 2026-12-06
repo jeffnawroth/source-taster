@@ -17,7 +17,7 @@
   "status_connection_lost": "Connection lost",
   "status_cancelled": "Cancelled",
   "status_failed": "Technical error",
-  "skeleton_notice": "Development preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. No public service is available.",
+  "skeleton_notice": "Development preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. This is a public preview without measured accuracy.",
   "problem_input_empty": "Paste a reference first.",
   "problem_invalid_request": "Review your input and try again. The request could not be understood.",
   "problem_check_not_found": "Start a new check with your references. This check is no longer available.",
