@@ -21,6 +21,8 @@ import {
 } from "@source-taster/contract-service/client";
 import type { AccountSession } from "@source-taster/contract-service";
 import { m } from "@source-taster/i18n";
+import { quotaWarningText } from "./plan-offer.tsx";
+import { usePlanUpgradeUrl } from "./plan-catalog.ts";
 import {
   Meter,
   Button,
@@ -498,6 +500,8 @@ export function WebAccountWorkspace({
       }),
     [serviceUrl],
   );
+  // #431: offers only while the service's catalog lists something for sale.
+  const upgradeUrl = usePlanUpgradeUrl(serviceUrl);
   return (
     <AccountWorkspace
       initial={initial}
@@ -512,7 +516,7 @@ export function WebAccountWorkspace({
           ? `${serviceUrl.replace(/\/$/, "")}/account`
           : undefined
       }
-      upgradeUrl={`${serviceUrl.replace(/\/$/, "")}/plan`}
+      upgradeUrl={upgradeUrl}
     />
   );
 }
@@ -821,9 +825,7 @@ export function AccountWorkspace({
                   warning={
                     quota.warning === "none"
                       ? undefined
-                      : quota.warning === "exhausted"
-                        ? m.quota_warning_exhausted()
-                        : m.quota_warning_eighty()
+                      : quotaWarningText(quota.warning, upgradeUrl)
                   }
                   value={quota.remaining}
                   maxValue={Math.max(1, quota.granted)}

@@ -27,9 +27,9 @@ and stay a draft for the legal review in #257.
 | Source offer                          | Listing text and the source package are ready. The in-extension link is #270, still open.                                                                    |
 | Accounts, fees, real origins, submit  | **Owner.** Section 8.                                                                                                                                       |
 
-The extension is a development preview: its comparison rules are uncalibrated
-and no public service exists yet (see `skeleton_notice`, #222). Every text
-below says so. A submission only makes sense once the owner has a live API origin
+The extension is a public preview (ADR-0030): its comparison rules are
+uncalibrated and its accuracy has not been measured (see `skeleton_notice`,
+#222). Every text below says so and makes no quality claim. A submission only makes sense once the owner has a live API origin
 (#116, #258). The release script refuses to build a store package without one.
 
 ## 2. Versioning and release builds
@@ -87,7 +87,7 @@ repository test builds both targets twice and compares them.
 ## 3. Listing texts
 
 Product vocabulary follows `GLOSSARY.md`: Reference, Check, Verdict, Evidence.
-The tone is plain. No superlatives and no claim of accuracy. The development
+The tone is plain. No superlatives and no claim of accuracy. The public
 preview notice stays in the first sentence.
 
 ### 3.1 Name and manifest description
@@ -100,13 +100,13 @@ enforces it). This is also the Chrome and Edge short description.
 EN:
 
 ```text
-Development preview: checks whether references point to existing sources and shows a Verdict for each, with its evidence.
+Public preview: checks whether references point to existing sources and shows a Verdict for each, with its evidence.
 ```
 
 DE:
 
 ```text
-Entwicklungsvorschau: prüft, ob Referenzen auf existierende Quellen verweisen, und zeigt je Referenz einen Befund mit Belegen.
+Öffentliche Vorschau: prüft, ob Referenzen auf existierende Quellen verweisen, und zeigt je Referenz einen Befund mit Belegen.
 ```
 
 AMO "Summary" (up to 250 characters) takes the same text.
@@ -116,11 +116,11 @@ AMO "Summary" (up to 250 characters) takes the same text.
 ```text
 Source Taster checks whether the references in a text point to sources that exist, and shows one Verdict for each Reference together with the Evidence behind it.
 
-This is a development preview. Its comparison rules are not calibrated, some source types cannot yet be fully checked, and no public service is available yet.
+This is a public preview. Its comparison rules are not calibrated and its accuracy has not been measured. Some source types cannot yet be fully checked; their References end Not checked or Not verifiable. AI extraction is not available.
 
 How it works
 - Paste references into the side panel, or select text on a page and choose "Check selected text" from the context menu.
-- Each Reference is compared with sources such as OpenAlex and Crossref. The panel shows a Verdict per Reference, for example Correct, Exists, with deviations, or DOI conflict. Each Verdict is shown with a symbol and a label and lists the fields that matched or differed.
+- Each Reference is compared with bibliographic data sources such as Crossref. The panel shows a Verdict per Reference, for example Correct, Exists, with deviations, or DOI conflict. Each Verdict is shown with a symbol and a label and lists the fields that matched or differed.
 - A Verdict states what the comparison found. It does not state that a Reference is true, and it does not replace reading the source.
 
 What leaves your browser
@@ -139,11 +139,11 @@ Source Taster is free software under the AGPL-3.0-or-later. The source of this e
 ```text
 Source Taster prüft, ob die Referenzen in einem Text auf Quellen verweisen, die existieren, und zeigt je Referenz einen Befund zusammen mit den Belegen dafür.
 
-Dies ist eine Entwicklungsvorschau. Die Vergleichsregeln sind nicht kalibriert, manche Quellenarten lassen sich noch nicht vollständig prüfen, und ein öffentlicher Dienst ist noch nicht verfügbar.
+Dies ist eine öffentliche Vorschau. Die Vergleichsregeln sind nicht kalibriert, und die Genauigkeit wurde nicht gemessen. Manche Quellenarten lassen sich noch nicht vollständig prüfen; ihre Referenzen enden mit Nicht geprüft oder Nicht verifizierbar. KI-Extraktion ist nicht verfügbar.
 
 So funktioniert es
 - Fügen Sie Referenzen in den Seitenbereich ein oder markieren Sie Text auf einer Seite und wählen Sie im Kontextmenü "Ausgewählten Text prüfen".
-- Jede Referenz wird mit Quellen wie OpenAlex und Crossref verglichen. Der Seitenbereich zeigt je Referenz einen Befund, zum Beispiel Korrekt, Existiert, mit Abweichungen oder DOI-Konflikt. Jeder Befund trägt ein Symbol und eine Beschriftung und nennt die Felder, die übereinstimmten oder abwichen.
+- Jede Referenz wird mit bibliografischen Datenquellen wie Crossref verglichen. Der Seitenbereich zeigt je Referenz einen Befund, zum Beispiel Korrekt, Existiert, mit Abweichungen oder DOI-Konflikt. Jeder Befund trägt ein Symbol und eine Beschriftung und nennt die Felder, die übereinstimmten oder abwichen.
 - Ein Befund sagt, was der Vergleich ergeben hat. Er sagt nicht, dass eine Referenz wahr ist, und ersetzt nicht das Lesen der Quelle.
 
 Was Ihren Browser verlässt
@@ -285,7 +285,7 @@ Chromium zip is used as is. Edge has not been run in this work (see section 9).
 
 All images exist in `packages/release-imagery/exports` (#223) and
 `packages/brand/exports`. They show the accepted design only: no gradient, no
-invented interface, and each captured screen carries the development-preview
+invented interface, and each captured screen carries the public-preview
 notice. `manifest.json` in the imagery folder records the SHA-256 of each file,
 the alt text in EN and DE and which claims the image supports.
 **`releaseQualified` is `false`** in that manifest: the captures come from the
@@ -337,7 +337,7 @@ can do it.
 3. **Owner:** upload the zip, set availability and markets, choose the category,
    add the search terms and the privacy policy URL.
 4. **Owner:** add the notes for certification: how to try the extension and that
-   the service is a development preview. Provide a test account if the hosted build needs one.
+   the service is a public preview. Provide a test account if the hosted build needs one.
 5. **Owner:** submit. **Check first** that the side panel opens in a current Edge
    (not verified here, section 9).
 
@@ -380,8 +380,8 @@ can do it.
     `140.0` is below Firefox for Android 142, the first Android version that
     knows `data_collection_permissions`. Another reason to leave Android unticked.
 - To test the add-on a reviewer needs a reachable API origin. The service is a
-  development preview with no public deployment; **Owner:** give the reviewers
-  a test origin and, if the build is hosted, a test Account.
+  public preview; **Owner:** give the reviewers the hosted origin and, if the
+  build needs one, a test Account.
 
 ## 8. Owner-only steps in one list
 

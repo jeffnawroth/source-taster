@@ -71,12 +71,10 @@ the mark keeps it from being uploaded by mistake; it is not a second AMO set.
 The product's own notice (`skeleton_notice` in `packages/i18n/messages/*.json`,
 read by `productNotice(locale)` in `src/copy.ts`, never retyped) is composed
 verbatim, in the image's language, below the copy of every store screenshot
-and every social and X preview. A single panel capture cannot show the notice (it
-sits at the top of the workspace) and a scrolled detail at once, so the
-overview and evidence images carry it as composed text rather than as part of
-the capture. The manifest records it per image in `devPreviewNotice`
-(`carried`, `locale`, `text`); `manifestProblems` fails when the text differs
-from the product's own string.
+and every social and X preview. The composed notice stays visible regardless
+of the panel's scroll position. The manifest records it per image in
+`devPreviewNotice` (`carried`, `locale`, `text`). `manifestProblems` fails
+when the text differs from the product's own string.
 
 The two promo tiles do not carry it. The recorded reason (also in the
 manifest): "mark and name only: the tile pictures and states no product
@@ -100,15 +98,26 @@ recommendations are kept apart on purpose.
 The opaque RGB PNG policy is this repository's own recommendation. No checked
 source states a no-alpha or 24-bit rule for the Chrome Web Store.
 
-Against the CWS promo recommendations: avoiding text is met: the promo tiles
-carry only the mark and the name "Source Taster". The store screenshots carry
-a headline and a caption beside the capture, which the CWS page does not
-forbid. **Not met:** saturated colours, avoiding heavy white and light grey,
-assuming a light-grey store background, and filling the region with
-well-defined edges. The tiles use the calm `#f3f5f9` canvas and will fade
-into a light-grey background; this is a design-review item tracked in #223, not a
-requirement. The AMO page advises against text in images, so the AMO candidates are
-a design question tracked in #223.
+The store guidance was rechecked on 6 December 2026.
+
+- **Decision under the owner's delegation (2026-12-06) — CWS promos.** Keep
+  the mark and product name on the calm canvas. Google recommends saturated
+  colour where possible, little white or light grey, full use of the region,
+  defined edges and a half-size check. The pale canvas can blend into the
+  store background, and the centred lockup uses only part of the tile. The
+  brand rule reserves colour for meaning and rules out decorative colour fields
+  and background gradients. The current lockup preserves that hierarchy and remains
+  legible at half size. [Chrome Web Store image guidance](https://developer.chrome.com/docs/webstore/images#promo)
+- **Decision under the owner's delegation (2026-12-06) — AMO screenshots.**
+  Keep the headline, caption and notice alongside the panel in the English
+  upload candidates. Mozilla advises highlighting key features and putting
+  explanatory text in localizable screenshot descriptions, with minimal text
+  in the images themselves. The composed notice keeps the public-preview
+  limitation attached to each image when the panel is scrolled or the image
+  is seen on its own. The concise headline and caption identify what the panel
+  shows, and the quiet canvas distinguishes them from the product UI. The
+  same decision covers the English 1280×800 fallback.
+  [Mozilla Extension Workshop screenshot guidance](https://extensionworkshop.com/documentation/develop/create-an-appealing-listing/#focus-on-key-features-in-your-screenshots)
 
 ## Copy and alt text
 
@@ -184,7 +193,7 @@ For X, the proposal is `x-en-1200x600.png` and `x-de-1200x600.png` with the same
 alt text. The quoted card page covers the image, not the markup names, so the
 tags stay unspecified here.
 
-Absolute `og:image` URLs need the production domain, which is not configured,
+Absolute `og:image` URLs need the production domain. It is `sourcetaster.com` (ADR-0020), but no build reads it yet,
 so stable metadata URLs stay open until it is. Also set `og:image:width`
 1200, `og:image:height` 630 and `og:image:alt`; ogp.me defines all three and
 says a page that specifies `og:image` should specify `og:image:alt`.
@@ -255,10 +264,21 @@ alone was not enough (one of six test captures was still tiled), which is why th
 check exists. In the final run all six raw captures pass it, and the four
 workspace store images and both X cards were opened and inspected.
 
-Every store image and raw capture was regenerated, so their bytes differ from the
-earlier commit; the two promo tiles and the two Open Graph files are composed
-without a capture and keep their pictures. One existing behaviour was noticed and
-not changed: the last line of `cws-de-3-evidence` is cut by the panel frame.
+**#223 capture investigation (6 December 2026).** The detector flagged both
+960×1800 archived workspace PNGs from `50b7b23a` and passed all six committed
+public-preview panel PNGs. A complete current dry run passed. A temporary
+probe drove the same native Chromium panel and screenshot call, resetting
+and reapplying the metrics before each shot. Across both languages and all
+three stories it found zero matches in 192 shots (48 per configuration):
+480×900 at 2× and 1×, 480×600 at 2×, and 480×900 at 2× with an explicit
+`document.fonts.ready` wait. The immediate 2× shots removed the usual settle
+delay to exercise the viewport transition. The symptom was reproduced from
+the archived pixels, but no fresh tiled frame was captured to isolate the
+cause. The results leave compositor timing, font readiness and raster size
+unconfirmed. The five-attempt guard remains sufficient for this observed
+pattern because it rejects a match against the archived grid signature and
+aborts if all attempts match. It provides no guarantee against different
+image defects, so recaptured exports also receive a visual check.
 
 The X-card size limit is read as "less than 5 MB" = fewer than 5,000,000 bytes,
 the stricter of the two readings of MB.
@@ -275,9 +295,15 @@ the stricter of the two readings of MB.
   Chrome Web Store sets and the listing text, which AMO can localise.
 - **X card (12 November 2026):** `x-{en,de}-1200x600` meet the 2:1 large-image
   card from the primary source in the requirements table.
-- The panel's sticky top bar still overlays content that scrolls underneath
-  it, as in the real product; the captures are scrolled so the pictured
-  content itself is clear of every sticky layer (checked, fail-closed).
+- **Decision under the owner's delegation (2026-12-06) — framing.** Use a
+  960 CSS px viewport for overview so both footer rows fit. Use 940 CSS px
+  for evidence so the action row clears the sticky header and the notice,
+  Data sources, Candidate and evidence trail are visible in full. The
+  workspace uses 900 CSS px. Store export dimensions stay fixed. The taller
+  viewports make the panel slightly smaller on the composed canvas.
+  The final recapture from `ce7aec9e` passed manifest validation. All 18 exports
+  were inspected at half size and all six raw panels at CSS size in both
+  languages. The two promo tiles remain legible at half size.
 
 ## Tracked gates
 
@@ -288,10 +314,7 @@ tracked in an issue:
 - [#223](https://github.com/jeffnawroth/source-taster/issues/223), publication
   of this imagery: recapture once the notice is gone, claims and
   `releaseQualified`, stable metadata URLs and the website's Open Graph and
-  X card markup, the AMO `content-optimization` check at upload, the design
-  review of the CWS promo tiles (saturated colour, no light grey, fill the
-  region; mark and name only) and of text in the AMO images, the tiled-capture
-  root cause and the framing of the scrolled captures.
+  X card markup, and the AMO `content-optimization` check at upload.
 - [#222](https://github.com/jeffnawroth/source-taster/issues/222), the
   development-preview notice: it stays on every image until the rules it
   describes are qualified; every capture is redone afterwards.
