@@ -13,6 +13,7 @@
     "./check-workspace": "./src/check-workspace.tsx",
     "./workspace.css": "./src/workspace.css",
     "./web-account-workspace": "./src/web-account-workspace.tsx",
+    "./plan-catalog": "./src/plan-catalog.ts",
     "./primitives": "./src/primitives/index.ts",
     "./recipes": "./src/recipes.ts",
     "./primitives.css": "./src/primitives.css",

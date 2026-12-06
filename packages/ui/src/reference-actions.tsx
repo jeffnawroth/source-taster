@@ -55,6 +55,7 @@ export function ReferenceActions({
   comparison,
   evidence,
   provenance,
+  upgradeUrl,
 }: {
   /** Renders the field table with this slot's Edit fields action and, while a
    *  draft is open, its inputs in the table and `form` (note and actions) below.
@@ -71,6 +72,8 @@ export function ReferenceActions({
   /** This slot's draft and in-flight operation, kept across navigation. */
   work: SlotWork;
   gate: SnapshotGate;
+  /** Where the host sells Plans: a Quota refusal may then offer one. */
+  upgradeUrl?: string;
 }) {
   const api = useMemo(() => verificationClient(transport), [transport]);
   const { draft, pending } = work;
@@ -141,7 +144,7 @@ export function ReferenceActions({
       (resultBinding(check.id, now) === started ||
         (error instanceof ApiError && error.status === 409))
     )
-      setError(errorMessage(error));
+      setError(errorMessage(error, upgradeUrl));
   }
   async function submit(recheck: boolean, save: boolean) {
     if (running || (save && (stale || !draft)) || !work.begin()) return;

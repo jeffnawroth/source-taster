@@ -1,4 +1,7 @@
-import { CommerceInvoicesResponse } from "./commerce.ts";
+import {
+  CommerceCatalogResponse,
+  CommerceInvoicesResponse,
+} from "./commerce.ts";
 import { dpaClient } from "./dpa-client.ts";
 export { dpaClient, type DpaClient } from "./dpa-client.ts";
 // SPDX-License-Identifier: AGPL-3.0-or-later OR MIT
@@ -430,3 +433,24 @@ export function invoiceClient(options: {
   };
 }
 export type InvoiceClient = ReturnType<typeof invoiceClient>;
+
+/** The public commerce catalog: what the service sells right now. Anonymous,
+ * so the request carries no credential; a non-OK reply or an invalid body
+ * throws. */
+export async function readCommerceCatalog(options: {
+  baseUrl: string;
+  fetch?: typeof fetch;
+  signal?: AbortSignal;
+}): Promise<z.infer<typeof CommerceCatalogResponse>["data"]> {
+  const response = await (options.fetch ?? fetch)(
+    `${options.baseUrl}/v1/commerce/catalog`,
+    {
+      credentials: "omit",
+      redirect: "error",
+      cache: "no-store",
+      signal: options.signal,
+    },
+  );
+  if (!response.ok) throw new GuestTokenError(response.status);
+  return CommerceCatalogResponse.parse(await response.json()).data;
+}

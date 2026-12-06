@@ -5,6 +5,7 @@ import { Button, LinkButton } from "./primitives/index.ts";
 import { Shield } from "lucide-react";
 import { List } from "./workspace-icons.tsx";
 import { usedPercent, type OwnerQuota } from "./quota.ts";
+import { quotaChoiceText, quotaWarningText } from "./plan-offer.tsx";
 
 export function UpgradeLink({ href }: { href?: string }) {
   return href ? (
@@ -58,9 +59,7 @@ export function QuotaBalance({
           data-testid={`quota-warning-${quota.warning}`}
         >
           <span>
-            {quota.warning === "exhausted"
-              ? m.quota_warning_exhausted()
-              : m.quota_warning_eighty()}
+            {quotaWarningText(quota.warning, upgradeUrl)}
             <UpgradeLink href={upgradeUrl} />
           </span>
         </p>
@@ -111,9 +110,7 @@ export function QuotaMeter({
           data-testid={`quota-warning-${quota.warning}`}
           className="mt-3 rounded-lg border border-border-emphasis bg-surface-sunken p-3 text-text"
         >
-          {quota.warning === "exhausted"
-            ? m.quota_warning_exhausted()
-            : m.quota_warning_eighty()}
+          {quotaWarningText(quota.warning, upgradeUrl)}
           <UpgradeLink href={upgradeUrl} />
         </p>
       )}
@@ -181,12 +178,7 @@ export function QuotaChoice({
       </h2>
       {layout !== "strip" && (
         <p className="my-2">
-          {available > 0
-            ? m.quota_choice_body({
-                required: String(required),
-                available: String(available),
-              })
-            : m.quota_choice_none({ required: String(required) })}
+          {quotaChoiceText(required, available, upgradeUrl)}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
