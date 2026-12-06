@@ -26,9 +26,9 @@ const regionText = (text: string, list = false) =>
     text.slice(r.start, r.end),
   );
 
-test("rules version is bibliography-rules/2", () => {
-  assert.equal(bibliographyRulesVersion, "bibliography-rules/2");
-  assert.equal(detectBibliography("x").version, "bibliography-rules/2");
+test("rules version is bibliography-rules/3", () => {
+  assert.equal(bibliographyRulesVersion, "bibliography-rules/3");
+  assert.equal(detectBibliography("x").version, "bibliography-rules/3");
 });
 
 test("author-year entries without punctuation after the initials start an entry", () => {
@@ -261,4 +261,190 @@ test("a section word after a line that stops mid-sentence is a wrapped tail", ()
     "Marrow, B. (2010) Another invented title. J Test 3(2):1-9.",
   ].join("\n");
   assert.equal(regionText(text)[0]?.includes("Marrow"), true);
+});
+
+test("an initial P. is not a page marker: the title after an author-year head stays", () => {
+  const text = [
+    "References",
+    "",
+    "Marlowe, Q., Oduya, R. P., & Falk, N. (2003).",
+    "Invented title about tidal flats.",
+    "In P. A. Thornbury, Q. Marrow (eds.), An invented",
+    "book about harbours (pp.",
+    "12–30). Harbourline Press.",
+    "",
+    "Falk, N. (2021) Third invented title. Testville: Press of Nowhere.",
+  ].join("\n");
+  assert.equal(emitted(text).length, 2);
+  assert.equal(regionText(text)[0]?.includes("Falk, N. (2021)"), true);
+});
+
+test("an indented tail shaped like an author form does not hide the year of its entry", () => {
+  const text = [
+    "References",
+    "",
+    "Marlowe, Q. (2019). Invented first title. Testville: Press of Nowhere.",
+    "",
+    'Open Invented Consortium. "An invented',
+    "  title on lamp glass – instruments, archives",
+    '  and open questions."',
+    "  Annual of Invented Studies, vol. 4, no. 1, 2006,",
+    "  pp. 10-19.",
+    "",
+    "Falk, N. (2021) Third invented title. Testville: Press of Nowhere.",
+  ].join("\n");
+  assert.equal(emitted(text).length, 3);
+});
+
+test("a page range cut after its dash is not split at the next line's number", () => {
+  const text = [
+    "References",
+    "",
+    'Marlowe, Q. "Invented title on harbours." Annual of Invented Studies, vol. 2, 2019, pp. 1262-',
+    "1286. https://doi.org/10.1000/abc.9",
+    "",
+    "Falk, N. (2021) Third invented title. Testville: Press of Nowhere.",
+  ].join("\n");
+  assert.equal(emitted(text).length, 2);
+  assert.match(emitted(text)[0]!, /1262- 1286\. https/u);
+});
+
+test("an author line whose names carry lower-case particles is the head of its wrapped entry", () => {
+  const text = [
+    "References",
+    "",
+    "Marlowe, Q. (2019). Invented first title. Testville: Press of Nowhere.",
+    "",
+    "van den Oduya R, zur Falk E C, von",
+    "der Marrow V G. Invented title about harbours. Ann Test.",
+    "2010;28(2):1249-1268.",
+    "",
+    "Falk, N. (2021) Third invented title. Testville: Press of Nowhere.",
+  ].join("\n");
+  assert.equal(emitted(text).length, 3);
+  assert.match(emitted(text)[1]!, /^van den Oduya R/u);
+});
+
+test("a line that ends on a dash is continued by the next line", () => {
+  const text = [
+    "References",
+    "",
+    "Marlowe, Q. (2019). Invented first title. Testville: Press of Nowhere.",
+    "",
+    "Invented Institute of Lamps. A study of lamp glass –",
+    "Instruments, archives and open questions. Lamp",
+    "Atlas. Published 1992. https://example.org/entry31",
+    "",
+    "Falk, N. (2021) Third invented title. Testville: Press of Nowhere.",
+  ].join("\n");
+  assert.equal(emitted(text).length, 3);
+  assert.match(emitted(text)[1]!, /^Invented Institute of Lamps/u);
+});
+
+test("a link cut after a hyphen continues on the next line", () => {
+  const text = [
+    "References",
+    "",
+    "Marlowe, Q. (2019). Invented first title. Lamp Atlas. https://lamp-",
+    "atlas.example.org/entry19",
+    "",
+    "Falk, N. (2021) Third invented title. Testville: Press of Nowhere.",
+  ].join("\n");
+  assert.equal(emitted(text).length, 2);
+  assert.equal(regionText(text)[0]?.includes("Falk, N. (2021)"), true);
+});
+
+test("a journal line with a volume does not open an entry and hide its year", () => {
+  const text = [
+    "References",
+    "",
+    "Marlowe, Q. (2019). Invented first title. Testville: Press of Nowhere.",
+    "",
+    'Open Invented Consortium. "An invented title',
+    'about lamp glass in the isles."',
+    "Annals of Invented Studies, vol. 6, no. 10,",
+    "2005, pp. 136-173.",
+    "",
+    "Falk, N. (2021) Third invented title. Testville: Press of Nowhere.",
+  ].join("\n");
+  assert.equal(emitted(text).length, 3);
+});
+
+test("a container line after a paragraph break stays with a head that has no year yet", () => {
+  const text = [
+    "References",
+    "",
+    "Marlowe, Q. (2019). Invented first title. Testville: Press of Nowhere.",
+    "",
+    "O'Oduya J T, ter Falk F. Invented title about hay",
+    "drying in the isles.",
+    "",
+    "In: Marrow YN, Thornbury OG, eds. An invented book.",
+    "Bristol: Harbourline Press; 2000:113-122.",
+    "",
+    'Falk, Nora, and Quentin Marlowe. "An invented chapter',
+    'title."',
+    "",
+    "An invented book about harbours, edited by Rose",
+    "Thornbury, Harbourline Press, 2007, pp. 56-73.",
+    "",
+    "Marrow, B. (2010) Another invented title. J Test 3(2):1-9.",
+  ].join("\n");
+  assert.deepEqual(
+    emitted(text).map((entry) => entry.slice(0, 16)),
+    [
+      "Marlowe, Q. (201",
+      "O'Oduya J T, ter",
+      "Falk, Nora, and ",
+      "Marrow, B. (2010",
+    ],
+  );
+});
+
+test("an author-year head set apart from its title by a break still takes the title", () => {
+  const text = [
+    "References",
+    "",
+    "Marlowe, Q. (2019). Invented first title. Testville: Press of Nowhere.",
+    "",
+    "Oduya G, Falk-Reich H, Marrow F (2017)",
+    "",
+    "An invented title about shade trees. Harbourline",
+    "Press, Turku",
+  ].join("\n");
+  assert.deepEqual(
+    emitted(text).map((entry) => entry.slice(0, 16)),
+    ["Marlowe, Q. (201", "Oduya G, Falk-Re"],
+  );
+  assert.match(emitted(text)[1]!, /Press, Turku$/u);
+});
+
+test("a head and title with no year yet take the source line after a break", () => {
+  const text = [
+    "References",
+    "",
+    "Marlowe, Q. (2019). Invented first title. Testville: Press of Nowhere.",
+    "",
+    "Oduya MR. Field data on invented harbours from four sites.",
+    "",
+    "Lamp Atlas. Published 2022. Accessed June 8, 2022. https://example.org/entry65",
+    "",
+    "Falk, N. (2021) Third invented title. Testville: Press of Nowhere.",
+  ].join("\n");
+  assert.equal(emitted(text).length, 3);
+  assert.match(emitted(text)[1]!, /sites\. Lamp Atlas/u);
+});
+
+test("an issue and page tail after a break stays with its entry", () => {
+  const text = [
+    "References",
+    "",
+    'Oduya, Gesa, et al. 2011. "An invented title." Bulletin of Invented Acoustics 8',
+    "",
+    "(8):1404-1427. https://doi.org/10.1000/abc.7",
+    "",
+    "Falk, N. (2021) Third invented title. Testville: Press of Nowhere.",
+  ].join("\n");
+  assert.equal(emitted(text).length, 2);
+  assert.match(emitted(text)[0]!, /Acoustics 8 \(8\):1404/u);
 });

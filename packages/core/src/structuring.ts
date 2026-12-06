@@ -293,7 +293,13 @@ function split(text: string): Span[] {
     // or a bare "1996") is a year, not an entry label or a page number.
     const yearLead = /^\(?(?:1[5-9]|20)\d{2}[a-z]?(?:[.);]|$)/u.test(trimmed);
     const tailYear = paragraphs && adjacent && yearLead;
-    const labelled = entryMarker.test(trimmed) && !tailYear;
+    // A page range cut after its dash ("pp. 1262-") continues with its end page
+    // ("1286. https://..."), which only looks like a label.
+    const rangeEnd =
+      adjacent === true &&
+      /\d\s*[–-]$/u.test(text.slice(current!.start, current!.end)) &&
+      /^\d+[.)]?(?:\s|$)/u.test(trimmed);
+    const labelled = entryMarker.test(trimmed) && !tailYear && !rangeEnd;
     const prefix = lineDate ? trimmed.slice(0, lineDate.index) : "";
     const authorTitleStart = /^[\p{L}\p{M}'’ -]+,\s*[\p{L}\p{M}.'’ -]+?\.\s+/u;
     const entryStart =
@@ -361,7 +367,10 @@ function split(text: string): Span[] {
       !startsNewEntry &&
       unfinished(currentText) &&
       // Plain lines with no bibliographic shape are not wrapped, each stands alone.
-      (weakEvidence(currentText) || headShaped) &&
+      (weakEvidence(currentText) ||
+        headShaped ||
+        // Text cannot end on a dash: the next line goes on.
+        /[–—-]$/u.test(currentText)) &&
       !labelled &&
       !heading.test(trimmed) &&
       (tailYear || !/^\d+$/u.test(trimmed));
@@ -396,7 +405,7 @@ function split(text: string): Span[] {
       current !== undefined &&
       !adjacent &&
       paragraphs &&
-      ((weakEvidence(currentText) &&
+      (((weakEvidence(currentText) || headShaped) &&
         currentText.split(/\s+/u).length >= 4 &&
         ((/^(?:https?:\/\/\S+|doi:\s*\S+)$/iu.test(trimmed) &&
           !identifierIn(currentText)) ||
@@ -404,14 +413,33 @@ function split(text: string): Span[] {
         // "2003;4(12):756-770." after a page break that cut the journal line.
         ((unfinished(currentText) || !weakEvidence(currentText)) &&
           vancouverTail.test(trimmed)) ||
-        barePublisher(currentText, trimmed));
+        barePublisher(currentText, trimmed) ||
+        // "(8):1404-1427." only ever continues the journal line before it.
+        /^\(\d+\)[:,]\s*\d/u.test(trimmed) ||
+        // An entry that so far is only its head goes on after a page or column
+        // break: an author-year head without a title ("Family G (2017)"), or an
+        // author and title with no date yet, followed by a source line that
+        // carries one ("An invented book, edited by ..., 2007").
+        (headShaped &&
+          !entryStart &&
+          !styledOpening(trimmed) &&
+          (/\((?:1[5-9]|20)\d{2}[a-z]?\)\.?$/u.test(currentText) ||
+            (!weakEvidence(currentText) &&
+              !date.test(currentText) &&
+              weakEvidence(
+                text.slice(start).split(/\r?\n[ \t]*\r?\n/u)[0]!,
+              )))));
     if ((detachedTail || continuation) && current) {
       current.end = end;
       if (indented) indentedTail = true;
     } else {
       current = { start, end };
       spans.push(current);
-      headShaped = entryStart || /^\p{L}[^,]{0,60},\s*\p{Lu}/u.test(trimmed);
+      // "Family, I." or "Family I, van den Other I": lower-case name particles
+      // may follow the comma.
+      headShaped =
+        entryStart ||
+        /^\p{L}[^,]{0,60},\s*(?:\p{Ll}{1,3}\s+){0,2}\p{Lu}/u.test(trimmed);
       flushHead = !indented;
       indentedTail = false;
     }
