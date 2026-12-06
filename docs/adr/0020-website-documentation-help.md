@@ -16,7 +16,7 @@ The approved baseline remains [requirements v3.3](../requirements-specification.
 - **Search:** Pagefind **1.5** for a locally hosted documentation index/UI. Ship its required assets locally; no external search endpoint receives queries. Native build binaries, bundled client code/WASM and transitive dependencies belong in the toolchain/license/security inventory, not an implicit new production service.
 - **Version qualification:** these are selected release lines, not a qualified lockfile. Pin exact versions during setup and prove the complete runtime/build/bundled graph, licenses, advisories and actual Node/TypeScript compatibility under ADR-0002/0015 and the bounded F12 exception. Omitting Starlight alone does not clear Astro/Pagefind or the fallback. Unresolved blockers outside F12 return for a concrete decision; ADR-0017's PDF-only exception remains separate.
 - **Hosting:** serve the static build from the open verification program's existing Scalingo web container. No separate website host/container is selected. The intended saving is no separate hosting subscription; the existing container's domain/TLS/routing, bandwidth/resource capacity and effect on availability still require qualification. The original hosting estimates do not guarantee zero incremental operating cost. Preserve ADR-0012's capacity triggers and infrastructure ceiling.
-- **Domains:** website on the apex with `/de/` and `/en/`, documentation beneath `/docs/` with corresponding DE/EN pages, web app on `app.<domain>`. The actual domain remains unselected. Keep page identities and language counterparts explicit so help can deep-link reliably; no language cookie is needed.
+- **Domains:** website on the apex with `/de/` and `/en/`, documentation beneath `/docs/` with corresponding DE/EN pages, web app on `app.<domain>`. The domain is `sourcetaster.com`; see the amendment below. Keep page identities and language counterparts explicit so help can deep-link reliably; no language cookie is needed.
 
 The evidence snapshot is Astro **7.4.2**, Pagefind **1.5.2** and Docusaurus **3.10.2**. Astro's executed compiler/Markdown/configuration paths include `@astrojs/compiler-rs` 0.5.x, `@astrojs/markdown-satteri` 0.4.5 and `@astrojs/internal-helpers` 0.13.0. Pagefind's native/WASM locks contain structural 0.x components, including `wax` 0.7.0 and `wasm-bindgen` 0.2.117. Docusaurus declares `eval` 0.1.x. Astro also declares a prerelease `get-tsconfig` version requiring separate resolution. These are documented blockers, not an exhaustive production graph or a vulnerability finding. The research has installed/built none of them.
 
@@ -50,7 +50,7 @@ For FA-EIN-01, maintain an internal requirement-ID reference for each feature cl
 
 Each interface has a **Help** entry opening documentation in its current language, deep-linked where useful. Include FAQ and the direct [ADR-0016](0016-results-presentation-workflow.md) **How the check works** explanation: Verdicts are not proof of deception, and a human makes the decision. Document actual error/retry, Quota, History/consent/expiry and report behavior without promising deferred functionality. Help remains reachable in one click under FA-UEB-02.
 
-Use **`support@<domain>`**, also the monitored Reply-To from ADR-0019. An EU mailbox provider is required in the FA-UEB-13 register, covering storage, backups and support/control-plane access. Mailbox.org Standard at roughly €3/month was an example, not a selected/purchased provider or a verified total-cost quote. Final domain, mailbox service/terms and sender configuration are setup/qualification work.
+Use **`support@<domain>`**, also the monitored Reply-To from ADR-0019. An EU mailbox provider is required in the FA-UEB-13 register, covering storage, backups and support/control-plane access. Mailbox.org Standard at roughly €3/month was an example, not a selected/purchased provider or a verified total-cost quote. Mailbox service/terms and sender configuration are setup/qualification work; the domain is settled in the amendment below.
 
 No contact form, chat widget or ticket service is selected for launch. The Operator can correlate an ordinary support request through the existing Account search; knowing an address, invoice or profile is not proof for Account takeover or export access. Keep ADR-0013/0014's verification and permissions intact. Contact/help links must not automatically attach current Check text, titles, documents, session credentials or search queries. This does not promote the consent-bound reported-wrong-Verdict UI or create a new verification-content path into the private backend/mailbox.
 
@@ -103,3 +103,13 @@ The public information build and its local search add a build/dependency invento
 - Starlight as an unselected extra plugin, a general pre-1.0 waiver, or assuming a ≥1.0 top-level version automatically clears bundled/transitive structural dependencies.
 - A new website hosting subscription, contact form, chat or ticket system before the accepted small information offering requires one.
 - Advertising disabled/unmeasured features, publishing a private corpus, or treating the microenterprise assumption as a WCAG waiver/legal sign-off.
+
+## Amendment (6 December 2026, #258)
+
+Decision under the owner's delegation (2026-12-06): the domain is **`sourcetaster.com`**. The owner holds it in their own name and renewed it on 6 December 2026.
+
+- Website and documentation: `https://sourcetaster.com/` with `/de/`, `/en/` and `/docs/`.
+- Web app: `https://app.sourcetaster.com/`.
+- Support address and Reply-To: `support@sourcetaster.com`.
+
+The registrar stays Namecheap (US). It holds only the owner's registrant data, and moving it would add a transfer without changing what any user sends. DNS moves to Scaleway Domains and DNS (Paris), which already runs storage and transactional e-mail, so the zone, the sender records and the status subdomain stay with one EU provider. The domain reaches no build or deployment by this amendment: origins stay deployment values (`DOMAIN` in the owner values file, #258), and the publication gate keeps the legal-notice fields closed until #257.

@@ -292,9 +292,10 @@ pause "Continue?"
 # ── 2 Domain ──────────────────────────────────────────────────────────────
 stage "Domain and registrar"
 say "You need one domain for the website, the web app, the API and e-mail."
-step "Pick a registrar in an EU country and register the domain in your own name."
+say "ADR-0020 settles it: sourcetaster.com, held in your name at Namecheap."
+step "Keep it registered in your own name, with auto-renew on."
 step "Turn on registrar two-factor sign-in and registrar lock."
-ask DOMAIN "Registered domain (for example example.org):"
+ask DOMAIN "Registered domain (sourcetaster.com):"
 write_env DOMAIN "$DOMAIN"
 note "Domain, support address and seller fields in apps/website/publication.json stay null until the legal review (#257) is approved."
 
@@ -383,9 +384,12 @@ note "These go to the backup job's private configuration (OPS_CONFIG), never to 
 
 # ── 8 Scaleway mail ───────────────────────────────────────────────────────
 stage "Scaleway Transactional Email: sending domain"
+open_url "https://console.scaleway.com/"
+step "Add $DOMAIN as an external domain in Scaleway Domains and DNS (ADR-0020: DNS lives at Scaleway)."
+step "At your registrar, replace the nameservers with the ones Scaleway shows. Wait until Scaleway reports the zone as active."
 open_url "https://console.scaleway.com/transactional-email/domains"
 step "Add the domain $DOMAIN. Choose the Essential plan."
-step "At your DNS host, add the records the console shows: SPF, DKIM, and a DMARC record."
+step "In the Scaleway DNS zone, add the records the console shows: SPF, DKIM, and a DMARC record."
 step "Wait until the console shows the domain as verified. Labels may differ."
 step "Create SMTP credentials for the service. Copy them."
 ask SMTP_USER "SMTP username:"

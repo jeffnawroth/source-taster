@@ -193,7 +193,7 @@ For X, the proposal is `x-en-1200x600.png` and `x-de-1200x600.png` with the same
 alt text. The quoted card page covers the image, not the markup names, so the
 tags stay unspecified here.
 
-Absolute `og:image` URLs need the production domain, which is not configured,
+Absolute `og:image` URLs need the production domain. It is `sourcetaster.com` (ADR-0020), but no build reads it yet,
 so stable metadata URLs stay open until it is. Also set `og:image:width`
 1200, `og:image:height` 630 and `og:image:alt`; ogp.me defines all three and
 says a page that specifies `og:image` should specify `og:image:alt`.
