@@ -2,7 +2,7 @@
   "status": "final",
   "releaseQualified": false,
   "fixtureSha256": "ef7ba8f99a16418cdd5051b456bb7687728dbb8ee3007e6a1d3ded3d7c3e0eb3",
-  "commit": "ce7aec9e",
+  "commit": "8bc9ae7b",
   "gate": {
     "ok": true,
     "reason": "0a1c6ac5cd13abb3f8c9fe818ea8fa708e17cf44 is an ancestor of HEAD"
@@ -30,7 +30,7 @@
     },
     {
       "file": "captures/en-evidence.png",
-      "sha256": "246de4746a12766ad9a3580627f6c3fd954dd8c60671d4bf2373da4d8dba3320",
+      "sha256": "33d0f53500522a4c323cf0387f61b16e51ce4acf939014231b03406fb69d86b8",
       "language": "en",
       "story": "evidence",
       "devPreviewNoticeInViewport": true,
@@ -62,7 +62,7 @@
     },
     {
       "file": "captures/de-evidence.png",
-      "sha256": "f7847df610125b2e27cfb5c1eac4ba7520a0a6151848a490c3f3dbef6cce9ae0",
+      "sha256": "721146ba0e27d4e05c07b49f41cdd8582272f521ba7e69a9ec10bf2770c1c990",
       "language": "de",
       "story": "evidence",
       "devPreviewNoticeInViewport": true,
@@ -136,7 +136,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "6f2961a456d7e2ce25fa27ad8324b79fef4acb876f07a0a506f510ad6e46b6c3",
+      "sha256": "e2ca6745bb00ceee3829d9af23584b22b3f43312a893298ae080b2afac37f210",
       "claims": [
         "source-evidence-disclosure"
       ],
@@ -218,7 +218,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "297b86ddd54a2cb02453b1390dbad9f6750e83907d271b98e32367834ff5319d",
+      "sha256": "1150e53649d2813f1a01bcd3487e33cd04f2f6764be97623e4b503da9ada195a",
       "claims": [
         "source-evidence-disclosure"
       ],
@@ -302,7 +302,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "61f995186f10f2cb5c20477572bab74cf116e3e78d3bc897a1476be01dad529f",
+      "sha256": "fff62ec24b01e6cd237c54effaad6180f51c13e4769fb150e038c0f4fbf46e85",
       "amoUpload": true,
       "claims": [
         "source-evidence-disclosure"
@@ -387,7 +387,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "149ca816a76aa2e4cb07a31478037f6077ab65976eb70e74633bb7c8c5e63e43",
+      "sha256": "f1f4267bad39bd74c438729af6348da0f54567b4e24d0c6d659b586d5ca7bfac",
       "amoUpload": false,
       "claims": [
         "source-evidence-disclosure"
