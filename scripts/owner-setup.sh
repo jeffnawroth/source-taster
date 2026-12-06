@@ -292,9 +292,10 @@ pause "Continue?"
 # ── 2 Domain ──────────────────────────────────────────────────────────────
 stage "Domain and registrar"
 say "You need one domain for the website, the web app, the API and e-mail."
-step "Pick a registrar in an EU country and register the domain in your own name."
+say "ADR-0020 settles it: sourcetaster.com, held in your name at Namecheap."
+step "Keep it registered in your own name, with auto-renew on."
 step "Turn on registrar two-factor sign-in and registrar lock."
-ask DOMAIN "Registered domain (for example example.org):"
+ask DOMAIN "Registered domain (sourcetaster.com):"
 write_env DOMAIN "$DOMAIN"
 note "Domain, support address and seller fields in apps/website/publication.json stay null until the legal review (#257) is approved."
 
@@ -302,7 +303,7 @@ note "Domain, support address and seller fields in apps/website/publication.json
 stage "Support mailbox"
 say "The legal notice needs a fast electronic contact. Create a real mailbox."
 step "Create the mailbox, for example support@$DOMAIN, at your mail host."
-step "Send yourself a test message and reply to it."
+step "Note the MX, SPF and verification records it shows. They go into the Scaleway DNS zone in stage 8, where you also test the mailbox."
 ask SUPPORT_ADDRESS "Support address:"
 write_env SUPPORT_ADDRESS "$SUPPORT_ADDRESS"
 
@@ -383,10 +384,14 @@ note "These go to the backup job's private configuration (OPS_CONFIG), never to 
 
 # ── 8 Scaleway mail ───────────────────────────────────────────────────────
 stage "Scaleway Transactional Email: sending domain"
+open_url "https://console.scaleway.com/"
+step "Add $DOMAIN as an external domain in Scaleway Domains and DNS (ADR-0020: DNS lives at Scaleway)."
+step "At your registrar, replace the nameservers with the ones Scaleway shows. Wait until Scaleway reports the zone as active."
 open_url "https://console.scaleway.com/transactional-email/domains"
 step "Add the domain $DOMAIN. Choose the Essential plan."
-step "At your DNS host, add the records the console shows: SPF, DKIM, and a DMARC record."
+step "In the Scaleway DNS zone, add the mailbox records from stage 3, then the records this console shows: SPF, DKIM, and a DMARC record. Merge both senders into one SPF record."
 step "Wait until the console shows the domain as verified. Labels may differ."
+step "Send the support mailbox a test message and reply to it."
 step "Create SMTP credentials for the service. Copy them."
 ask SMTP_USER "SMTP username:"
 ask_secret SMTP_PASSWORD "SMTP password (hidden):"
