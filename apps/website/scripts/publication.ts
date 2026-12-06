@@ -4,7 +4,13 @@ import { createHash } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { resolve, relative } from "node:path";
 import type { LegalDocument } from "../src/legal.ts";
-import { languages, legalIds, type Review } from "../src/metadata.ts";
+import {
+  languages,
+  legalIds,
+  socialImageFiles,
+  type Review,
+  type SocialImage,
+} from "../src/metadata.ts";
 export interface Publication {
   schemaVersion: number;
   domain: string | null;
@@ -43,6 +49,29 @@ export async function websiteBrandFiles(project: string): Promise<string[]> {
   return record.exports
     .filter((entry) => entry.group === "website")
     .map((entry) => entry.file);
+}
+/**
+ * The Open Graph and X card images of every page language (#223), from the
+ * committed release imagery manifest (#215). Only these four files are
+ * published by the website; store screenshots, promo tiles and the manifest
+ * itself stay unpublished.
+ */
+export async function websiteSocialImages(
+  project: string,
+): Promise<SocialImage[]> {
+  const { images } = JSON.parse(
+    await readFile(
+      resolve(project, "packages/release-imagery/exports/manifest.json"),
+      "utf8",
+    ),
+  ) as { images: SocialImage[] };
+  return languages
+    .flatMap((language) => Object.values(socialImageFiles(language)))
+    .map((file) => {
+      const image = images.find((entry) => entry.file === file);
+      if (!image) throw new Error(`Release imagery manifest lacks ${file}`);
+      return image;
+    });
 }
 export async function reviewDigest(root: string): Promise<string> {
   const files: string[] = [];
@@ -92,6 +121,11 @@ export async function reviewDigest(root: string): Promise<string> {
     "brand/src/web-head.ts",
     ...(await websiteBrandFiles(resolve(root, "../.."))).map(
       (file) => `brand/exports/${file}`,
+    ),
+    // The Open Graph and X card images and their alt text (#223).
+    "release-imagery/exports/manifest.json",
+    ...(await websiteSocialImages(resolve(root, "../.."))).map(
+      ({ file }) => `release-imagery/exports/${file}`,
     ),
   ]) {
     const path = `../../packages/${file}`;

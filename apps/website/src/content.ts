@@ -267,7 +267,7 @@ export const pages: Record<Language, Page[]> = {
       title: "Contact",
       summary: "Support is not yet open.",
       paragraphs: [
-        "The domain, monitored support address and mailbox provider have not been selected. No working support address or response-time promise can be published yet.",
+        "The monitored support address and mailbox provider are not set up yet. No working support address or response-time promise can be published yet.",
         "Do not send manuscripts, references, document titles, account secrets or search queries. Help links attach none of these details. There is no contact form, chat or automatic attachment.",
         "The intended support policy deletes conversations 12 months after the last message. Specific billing or legal evidence may require separately allocated retention. Final legal review must confirm the periods, mailbox backups and deletion process.",
       ],
@@ -397,7 +397,7 @@ export const pages: Record<Language, Page[]> = {
       title: "Kontakt",
       summary: "Der Support ist noch nicht eröffnet.",
       paragraphs: [
-        "Domain, überwachte Supportadresse und Postfachanbieter sind noch nicht ausgewählt. Eine funktionierende Supportadresse oder Antwortfrist kann noch nicht veröffentlicht werden.",
+        "Überwachte Supportadresse und Postfachanbieter sind noch nicht eingerichtet. Eine funktionierende Supportadresse oder Antwortfrist kann noch nicht veröffentlicht werden.",
         "Senden Sie keine Manuskripte, Referenzen, Dokumenttitel, Kontogeheimnisse oder Suchbegriffe. Hilfelinks übermitteln keine dieser Angaben. Es gibt kein Kontaktformular, keinen Chat und keinen automatischen Anhang.",
         "Die vorgesehene Supportrichtlinie löscht Unterhaltungen zwölf Monate nach der letzten Nachricht. Bestimmte Belege für Abrechnung oder Rechtsansprüche können eine gesonderte Aufbewahrung erfordern. Die abschließende rechtliche Prüfung muss Fristen, Postfachsicherungen und Löschverfahren bestätigen.",
       ],

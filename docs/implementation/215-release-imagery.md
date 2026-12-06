@@ -181,22 +181,31 @@ not show one) and local apply. Both claims were removed.
 
 ## Website metadata mapping
 
-No Open Graph or Twitter markup exists in `apps/website` today, and none was
-added. The mapping below is a proposal for later wiring, with no domain:
+`apps/website` wires these images since #223. The website build copies the
+four files below byte for byte from `exports/` to the site root, in draft and
+publication builds alike. The store screenshots, promo tiles and
+`manifest.json` stay unpublished. `socialImageTags` in
+`apps/website/src/metadata.ts` builds the head tags; `Page.astro` renders them
+for every page in the page language:
 
-| Page language | Image (published path, relative) | Alt (from the manifest)           |
-| ------------- | -------------------------------- | --------------------------------- |
-| `/en/`        | `social-en-1200x630.png`         | `images[].alt.en`                 |
-| `/de/`        | `social-de-1200x630.png`         | `images[].alt.de`                 |
+| Page language | Open Graph image (1200×630) | X card image (1200×600) | Alt (from the manifest) |
+| ------------- | --------------------------- | ----------------------- | ----------------------- |
+| `/en/`        | `social-en-1200x630.png`    | `x-en-1200x600.png`     | `images[].alt.en`       |
+| `/de/`        | `social-de-1200x630.png`    | `x-de-1200x600.png`     | `images[].alt.de`       |
 
-For X, the proposal is `x-en-1200x600.png` and `x-de-1200x600.png` with the same
-alt text. The quoted card page covers the image, not the markup names, so the
-tags stay unspecified here.
+A publication build emits `og:image`, `og:image:width`, `og:image:height` and
+`og:image:alt`, then `twitter:card` (`summary_large_image`), `twitter:image`
+and `twitter:image:alt`. Width and height come from the manifest entry.
+ogp.me defines all three `og:image:*` properties and says a page that
+specifies `og:image` should specify `og:image:alt`.
 
-Absolute `og:image` URLs need the production domain. It is `sourcetaster.com` (ADR-0020), but no build reads it yet,
-so stable metadata URLs stay open until it is. Also set `og:image:width`
-1200, `og:image:height` 630 and `og:image:alt`; ogp.me defines all three and
-says a page that specifies `og:image` should specify `og:image:alt`.
+Image URLs are absolute, built from the gate-checked `domain` in
+`apps/website/publication.json`. The production domain is `sourcetaster.com`
+(ADR-0020); the field stays `null` until the publication inputs are filled
+after the legal review (#257). A draft build has no domain and emits no image
+tags, since a relative `og:image` is wrong per ogp.me. The publication review
+fingerprint covers the four images and `manifest.json`, so changed images or
+alt text need a new review.
 
 ## Tests
 
@@ -313,8 +322,7 @@ tracked in an issue:
 
 - [#223](https://github.com/jeffnawroth/source-taster/issues/223), publication
   of this imagery: recapture once the notice is gone, claims and
-  `releaseQualified`, stable metadata URLs and the website's Open Graph and
-  X card markup, and the AMO `content-optimization` check at upload.
+  `releaseQualified`, and the AMO `content-optimization` check at upload.
 - [#222](https://github.com/jeffnawroth/source-taster/issues/222), the
   development-preview notice: it stays on every image until the rules it
   describes are qualified; every capture is redone afterwards.

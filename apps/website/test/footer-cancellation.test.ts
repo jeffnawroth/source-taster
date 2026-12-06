@@ -4,6 +4,8 @@
 // the browser suites serve has no origin (see e2e/page-chrome.spec.ts), so this
 // renders the real Page.astro through Astro's in-process dev server instead: no
 // second website build, no Pagefind, and the preview build stays unchanged.
+// #223: the same server renders the page head in publication mode, which the
+// browser suites cannot reach, to check the Open Graph and X image tags.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -92,3 +94,70 @@ for (const language of ["en", "de"] as const) {
     });
   }
 }
+
+const metaTags = (html: string) =>
+  [
+    ...(html.match(/<head>([^]*?)<\/head>/u)?.[1] ?? "").matchAll(
+      /<meta\b([^>]*)>/gu,
+    ),
+  ]
+    .map(([, tag = ""]) => attributes(tag))
+    .filter((tag) =>
+      /^(og|twitter):/u.test(tag.get("property") ?? tag.get("name") ?? ""),
+    )
+    .map((tag) => Object.fromEntries(tag));
+async function render(path: string, variables: Record<string, string>) {
+  const saved = Object.fromEntries(
+    Object.keys(variables).map((key) => [key, process.env[key]]),
+  );
+  Object.assign(process.env, variables);
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${server.address.port}${path}`,
+    );
+    assert.equal(response.status, 200);
+    return await response.text();
+  } finally {
+    for (const [key, value] of Object.entries(saved))
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  }
+}
+const alt = {
+  en: "Source Taster. Check references against sources. Source Taster compares each reference with public sources and shows the evidence. The decision stays with you.",
+  de: "Source Taster. Referenzen mit Quellen abgleichen. Source Taster gleicht jede Referenz mit öffentlichen Quellen ab und zeigt die Belege. Entscheiden Sie selbst.",
+} as const;
+
+for (const language of ["en", "de"] as const)
+  for (const path of [`/${language}/`, `/docs/${language}/`]) {
+    void test(`a publication head carries absolute Open Graph and X image tags in its language (${path})`, async () => {
+      const html = await render(path, {
+        SOURCE_TASTER_WEBSITE_PREVIEW: "0",
+        SOURCE_TASTER_WEBSITE_DOMAIN: "https://sourcetaster.com",
+        [variable]: origin,
+      });
+      assert.deepEqual(metaTags(html), [
+        {
+          property: "og:image",
+          content: `https://sourcetaster.com/social-${language}-1200x630.png`,
+        },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: alt[language] },
+        { name: "twitter:card", content: "summary_large_image" },
+        {
+          name: "twitter:image",
+          content: `https://sourcetaster.com/x-${language}-1200x600.png`,
+        },
+        { name: "twitter:image:alt", content: alt[language] },
+      ]);
+    });
+
+    void test(`a draft head has no image tags even when a domain is in the environment (${path})`, async () => {
+      const html = await render(path, {
+        SOURCE_TASTER_WEBSITE_PREVIEW: "1",
+        SOURCE_TASTER_WEBSITE_DOMAIN: "https://sourcetaster.com",
+      });
+      assert.deepEqual(metaTags(html), []);
+    });
+  }
