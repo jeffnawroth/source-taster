@@ -52,8 +52,10 @@ function store(spec: ImageSpec, markSvg: string) {
   const text = copy[story];
   const margin = 56;
   const panelHeight = spec.height - 2 * 48;
-  const scale = panelHeight / panelViewport.height;
-  const panelWidth = Math.round(panelViewport.width * scale);
+  const viewport = panelViewport(story);
+  const panelWidth = Math.round(
+    (viewport.width * panelHeight) / viewport.height,
+  );
   const textWidth = spec.width - panelWidth - 3 * margin;
   return page(
     spec.width,
