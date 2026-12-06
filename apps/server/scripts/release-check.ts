@@ -5,14 +5,45 @@
 // private measurement log for exactly this code version. The fifty-Check replay
 // of the same configuration (#117, ADR-0007) is required on every release and
 // is recomputed from its private report. Exit 78 refuses.
+//
+// `--profile public-preview` (#404, ADR-0030) selects the public-preview
+// profile, which waives only the Measured configuration requirement. It is
+// chosen by this argument alone, never by an environment setting, and its
+// output names the profile.
+import { fileURLToPath } from "node:url";
 import { scoringRulesCalibration } from "../src/checks/scoring-calibration.ts";
 import { codeVersion } from "./quality/code-version.ts";
 import { checkRelease } from "./quality/release.ts";
+import {
+  checkPreviewRelease,
+  previewProfile,
+  releaseProfiles,
+} from "../src/quality/preview-release.ts";
 import {
   loadExtraction,
   resolveConfiguration,
   readConfigurationFile,
 } from "./quality/configuration.ts";
+
+function selectedProfile(args: string[]) {
+  const values: string[] = [];
+  args.forEach((arg, index) => {
+    if (arg === "--profile") values.push(args[index + 1] ?? "");
+    else if (arg.startsWith("--profile=")) values.push(arg.slice(10));
+  });
+  if (values.length > 1) return { error: "--profile was given more than once" };
+  const name = values[0] ?? "normal";
+  if (!(releaseProfiles as readonly string[]).includes(name))
+    return {
+      error: `unknown release profile "${name}" (known: ${releaseProfiles.join(", ")})`,
+    };
+  return { name: name as (typeof releaseProfiles)[number] };
+}
+const profile = selectedProfile(process.argv.slice(2));
+if ("error" in profile) {
+  console.error(`Release refused: ${profile.error}.`);
+  process.exit(78);
+}
 
 let expected;
 let configurationDigest: string | undefined;
@@ -20,9 +51,12 @@ try {
   const file = process.env.SOURCE_TASTER_QUALITY_CONFIGURATION;
   if (file) {
     configurationDigest = (await readConfigurationFile(file)).digest;
-    const extraction = process.env.SOURCE_TASTER_QUALITY_EXTRACTION
-      ? await loadExtraction(process.env.SOURCE_TASTER_QUALITY_EXTRACTION)
-      : undefined;
+    // The preview never loads an AI adapter: it refuses when one is configured.
+    const extraction =
+      process.env.SOURCE_TASTER_QUALITY_EXTRACTION &&
+      profile.name !== previewProfile
+        ? await loadExtraction(process.env.SOURCE_TASTER_QUALITY_EXTRACTION)
+        : undefined;
     expected = {
       extractionCodeDigest: extraction?.codeDigest,
       configuration: await resolveConfiguration(
@@ -39,6 +73,35 @@ try {
     `Release refused: invalid Measured configuration: ${(error as Error).message}`,
   );
   process.exit(78);
+}
+
+if (profile.name === previewProfile) {
+  // The reviewed configuration is optional here: when given it is compared
+  // with the replay exactly as in the normal profile.
+  const preview = await checkPreviewRelease({
+    repositoryRoot: fileURLToPath(new URL("../../../", import.meta.url)),
+    loadReport: process.env.SOURCE_TASTER_LOAD_REPORT || undefined,
+    code: codeVersion(),
+    env: process.env,
+    expected: expected && {
+      configurationDigest,
+      enabledSources: expected.configuration.enabledSources,
+      searchSettings: expected.configuration.searchSettings ?? null,
+    },
+  });
+  if (!preview.releasable) {
+    console.error(
+      [
+        `Release refused (profile ${preview.profile}): the public-preview conditions of ADR-0030 do not hold (#404).`,
+        ...preview.reasons.map((reason) => `- ${reason}`),
+      ].join("\n"),
+    );
+    process.exit(78);
+  }
+  console.log(
+    `Release check passed (profile ${preview.profile}): a public preview with no quality claim. No Measured configuration was required or checked, so nothing here says the product is accurate.`,
+  );
+  process.exit(0);
 }
 
 const result = await checkRelease({
