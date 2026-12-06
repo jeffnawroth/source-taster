@@ -2,7 +2,7 @@
   "status": "final",
   "releaseQualified": false,
   "fixtureSha256": "ef7ba8f99a16418cdd5051b456bb7687728dbb8ee3007e6a1d3ded3d7c3e0eb3",
-  "commit": "a5fc2986",
+  "commit": "ce7aec9e",
   "gate": {
     "ok": true,
     "reason": "0a1c6ac5cd13abb3f8c9fe818ea8fa708e17cf44 is an ancestor of HEAD"
@@ -18,7 +18,7 @@
     },
     {
       "file": "captures/en-overview.png",
-      "sha256": "889375b35ec76aef80165ada9521c29e649aa672b90a73c6c37d02eb85ada2e4",
+      "sha256": "9f4bbe3cbd9d9c5c6436cab9ddff0d9b09e4b4032d7c30fd9da2363474f7cd07",
       "language": "en",
       "story": "overview",
       "devPreviewNoticeInViewport": true,
@@ -30,7 +30,7 @@
     },
     {
       "file": "captures/en-evidence.png",
-      "sha256": "5734d73500a5e8bca6c798127a3a6fac8b439cf72cb1f7d7af30c3c8caae130a",
+      "sha256": "246de4746a12766ad9a3580627f6c3fd954dd8c60671d4bf2373da4d8dba3320",
       "language": "en",
       "story": "evidence",
       "devPreviewNoticeInViewport": true,
@@ -50,7 +50,7 @@
     },
     {
       "file": "captures/de-overview.png",
-      "sha256": "db8c966284670581c1e64f6f837be46f0f5c34daa10267c28a576839b0ccc250",
+      "sha256": "71a2f4989a5032aad7b49941d8efff3c06c5c48cc0628f9f0ab80036a28cc74f",
       "language": "de",
       "story": "overview",
       "devPreviewNoticeInViewport": true,
@@ -62,7 +62,7 @@
     },
     {
       "file": "captures/de-evidence.png",
-      "sha256": "00165a26cd9351651adae473952a706b8df35b77e4a591e709be6129ef5f3380",
+      "sha256": "f7847df610125b2e27cfb5c1eac4ba7520a0a6151848a490c3f3dbef6cce9ae0",
       "language": "de",
       "story": "evidence",
       "devPreviewNoticeInViewport": true,
@@ -108,7 +108,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "d2d1d6a9fb8205c77326f24f0e217e71452435a7771a7b8a92fb628674e93cde",
+      "sha256": "d3e888537d2ce767f59d2dee20dad6d7887dbc2241fc460ab8b77cf474e043a2",
       "claims": [
         "verdict-per-reference",
         "summary-counts",
@@ -136,7 +136,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "8c13f3f34f6f6f87fb213d94888297fcdd538b50170412433c6fbc60d5070f63",
+      "sha256": "6f2961a456d7e2ce25fa27ad8324b79fef4acb876f07a0a506f510ad6e46b6c3",
       "claims": [
         "source-evidence-disclosure"
       ],
@@ -190,7 +190,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "e2c568af1f94a0ae7e0399b25c8a89fe99cb4a63db4d45e49fe72e687271a794",
+      "sha256": "62203ba2eab74cd9727fade5fc84ab6579a127d412b1c132790a58ab3ae499ed",
       "claims": [
         "verdict-per-reference",
         "summary-counts",
@@ -218,7 +218,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "141eea7a6d76de185074108786e03f73f4c46313ca5e5585e5b79548d886a079",
+      "sha256": "297b86ddd54a2cb02453b1390dbad9f6750e83907d271b98e32367834ff5319d",
       "claims": [
         "source-evidence-disclosure"
       ],
@@ -273,7 +273,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "05bdb51a27379c8be75781d4804f6d478fd1f66b035b29cbdcd7bed93ea19eee",
+      "sha256": "5b46bf538fd0a892fd4e06313ca75d29b07e25d0a17f7014c55e616ad936e952",
       "amoUpload": true,
       "claims": [
         "verdict-per-reference",
@@ -302,7 +302,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "2e6cf32903eab7299b9e4faa649ea7609e81b50de3aea661edf3023a91e78ebe",
+      "sha256": "61f995186f10f2cb5c20477572bab74cf116e3e78d3bc897a1476be01dad529f",
       "amoUpload": true,
       "claims": [
         "source-evidence-disclosure"
@@ -358,7 +358,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "33e3f06f13e6face912a43ccc0296656c1645c8bb8ea53d5bdfd65364d39a1d6",
+      "sha256": "fc8ef07bd6df812d7063234ce1637014465eb9ff6900ef3390700d97c310e97b",
       "amoUpload": false,
       "claims": [
         "verdict-per-reference",
@@ -387,7 +387,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "cd87ca67c5e010cc0f62ae0231b110169fe27a29bbae8d73e7a999d39c05339c",
+      "sha256": "149ca816a76aa2e4cb07a31478037f6077ab65976eb70e74633bb7c8c5e63e43",
       "amoUpload": false,
       "claims": [
         "source-evidence-disclosure"
