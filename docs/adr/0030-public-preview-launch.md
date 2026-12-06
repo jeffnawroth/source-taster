@@ -10,7 +10,7 @@ The owner delegated this decision to the agent on 2026-12-06. It was taken on #1
 
 ## Decision
 
-1. **The product launches as a public preview.** Verdicts are computed exactly as today. The development-preview notices (`skeleton_notice`, `doi_uncalibrated`) stay in both languages. `skeleton_notice` changes only where a public preview makes it untrue: it now opens "Public preview" instead of "Development preview" and ends "Accuracy has not been measured" instead of "No public service is available" ([#404](https://github.com/jeffnawroth/source-taster/issues/404)).
+1. **The product launches as a public preview.** Verdicts are computed exactly as today. The development-preview notices (`skeleton_notice`, `doi_uncalibrated`) stay in both languages. `skeleton_notice` changes only where a public preview makes it untrue: it now opens "Public preview" instead of "Development preview" and ends "Accuracy has not been measured" instead of "No public service is available" ([#404](https://github.com/jeffnawroth/source-taster/issues/404)). `doi_uncalibrated` changes only its label, "Public preview:" instead of "Development preview:", so one screen names the product state once ([#416](https://github.com/jeffnawroth/source-taster/issues/416)).
 2. **No quality claim.** No store listing, website page, sales copy or release image claims a detection rate, accuracy or quality certification. Every release imagery claim stays `qualified: null`.
 3. **Deferred to the end of the preview:** every must requirement whose remaining step is a third-party contract, right or key, or the Quality gate itself:
    - AI extraction: FA-STR-02, FA-STR-03 and FA-UEB-12 ([#159](https://github.com/jeffnawroth/source-taster/issues/159));
@@ -40,4 +40,5 @@ Path A continues in parallel. A Measured configuration that passes the Quality g
 - In [`go-live.md`](../go-live.md), items that are go-live only through G3 and fall under the boundary rule in decision 3 no longer block launch; they end the preview instead. Agent-doable work, and items another criterion marks go-live, still block launch.
 - The owner's launch-blocking contract list shrinks to legal, tax, accounts and the payment provider (if paid Plans are sold).
 - The product claims less until A completes, and the notices say so in every surface.
+- Bibliography detection (FA-ERF-05) is not deferred, but its held-out measurement passed only for DOCX ([#383](https://github.com/jeffnawroth/source-taster/issues/383)). The preview names that limitation where the user reviews the Bibliography selection: entries are found less reliably in PDFs and pasted text than in DOCX. Accepted input is not narrowed.
 - Reversible until launch: choosing A or B instead means reverting this ADR, #404 and the go-live boundary. No Verdict behaviour depends on it.

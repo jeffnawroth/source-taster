@@ -269,3 +269,33 @@ in #410:
 - one two-column link wrapped mid-token without a hyphen.
 
 Per-document results are stored only in the private qualification repository.
+
+## Held-out run: `bibliography-rules/3` on `fa-erf-05-v2` (#383)
+
+Run once against `main` at `502d4436` (the merge of #411) without `--detail`.
+The frozen set matched its aggregate SHA-256 (`a5a9f6b8…adba5a`). Nobody read
+any per-document output. `fa-erf-05-v2` is now spent.
+
+| Check                                       | Result             | Bound       |
+| ------------------------------------------- | ------------------ | ----------- |
+| FA-ERF-05 gate (documents passed)           | **0 / 20, failed** | at least 19 |
+| PDF / DOCX / plain text                     | 0 / 20, 20 / 20, 0 / 20 |        |
+| English / German                            | 0 / 10, 0 / 10     |             |
+| Each layout (standard, two columns, footnotes, middle, hanging indent) | 0 / 4 |  |
+
+**Decision under the owner's delegation (2026-12-06):** the plan recorded on
+#383 before the run applies (A1), with no v3. The product launches with a named
+limitation instead of a passed gate: the bibliography and its entries are found
+less reliably in PDFs and pasted text than in DOCX. The `selection_help` text
+says so wherever the user reviews the Bibliography selection, and ADR-0030
+records it. Accepted input is not narrowed, and no low-confidence Verdict is
+added (ADR-0008, ADR-0011). Passing FA-ERF-05 needs a new rules state and a
+fresh held-out set.
+
+No cause is stated here, because a cause could only be inferred from the
+held-out set. The aggregate result did guide one development-only probe: TXT
+variants of both development corpora (132 documents) scored
+`bibliography-rules/2` against `bibliography-rules/3`. The newer rules lose no
+document that the older rules pass, so #411 is not a regression on paste. In
+both states, entries hard-wrapped with no blank line between them fail
+(5 / 132); this is tracked in #418.
