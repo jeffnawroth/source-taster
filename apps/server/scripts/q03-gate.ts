@@ -10,7 +10,8 @@
 // Development corpus (#383, ADR-0011): `documents --documents fa-erf-05-dev-documents`
 // scores the same pass criterion on the separate 60-document development set;
 // add `--detail` to print per-entry differences for rule work. `--detail` is
-// refused for the frozen gate set `fa-erf-05-v1`, so rule work stays blind to it.
+// refused for the held-out sets `fa-erf-05-v1` and `fa-erf-05-v2`, so rule work
+// stays blind to them.
 //
 // `--root` may be given as SOURCE_TASTER_QUALIFICATION_ROOT instead. `--out` is
 // a directory inside `--root` and must not exist yet or must not contain the
@@ -131,7 +132,8 @@ function normalizeText(value: string) {
     .replace(/\s+/gu, "");
 }
 
-const heldOutTag = "fa-erf-05-v1";
+// Held-out sets: rule work never sees their per-entry differences.
+const heldOutTags = new Set(["fa-erf-05-v1", "fa-erf-05-v2"]);
 type Format = "pdf" | "docx" | "txt";
 interface TruthDocument {
   id: string;
@@ -196,7 +198,7 @@ async function documents() {
   const directory = resolve(root, values.documents ?? "fa-erf-05-documents");
   const identity = await setIdentity(directory);
   // Held-out discipline: no per-entry output for the frozen gate set.
-  if (values.detail && identity.tag === heldOutTag)
+  if (values.detail && heldOutTags.has(identity.tag))
     refuse("--detail is refused for the held-out set.");
   const truth = await json<TruthDocument[]>(join(directory, "documents.json"));
   const parser = createParser();
