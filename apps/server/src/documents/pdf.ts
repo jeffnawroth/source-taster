@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // PDF.js is used only for text extraction, never rendering, scripting or OCR.
 
-import { joinPages, pageLines, type PdfRun } from "./pdf-lines.ts";
+import { documentText, pageLines, rotated, type PdfRun } from "./pdf-lines.ts";
 import { Rejected } from "./rejected.ts";
 export async function extractPdf(
   bytes: Uint8Array,
@@ -23,6 +23,8 @@ export async function extractPdf(
     // Running heads, footers and footnotes follow the body of the whole document.
     const furniture: string[] = [];
     let empty = 0;
+    // A page with too little text to show its own gutter keeps the one before.
+    let gutter: number | undefined;
     for (let number = 1; number <= document.numPages; number++) {
       const page = await document.getPage(number);
       const content = await page.getTextContent();
@@ -34,16 +36,21 @@ export async function extractPdf(
           x: item.transform[4] as number,
           y: item.transform[5] as number,
           hasEOL: item.hasEOL,
+          width: item.width,
+          height: item.height,
+          ...(rotated(item.transform as number[]) ? { rotated: true } : {}),
         });
       }
       const [, bottom = 0, , top = 0] = page.view;
-      const { body, furniture: edge } = pageLines(runs, top - bottom, bottom);
+      const lines = pageLines(runs, top - bottom, bottom, gutter);
+      const { body, furniture: edge } = lines;
+      gutter = lines.gutter;
       if (!body) empty++;
       else textPages.push(body);
       furniture.push(...edge);
       page.cleanup();
     }
-    const text = joinPages([...textPages, furniture.join("\n")]);
+    const text = documentText(textPages, furniture);
     if (!text.trim()) throw new Rejected("no-text");
     return { text, partialNoText: empty > 0 };
   } catch (error) {

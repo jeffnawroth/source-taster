@@ -192,3 +192,80 @@ output was read, and none was used. The per-document results are stored only in
 the private qualification repository. `fa-erf-05-v1` has now been run twice and
 is spent for further rule work; the failed gate goes to the owner as an ADR-0011
 change request.
+
+## Rules state `bibliography-rules/3` (#383): development only
+
+`bibliography-rules/2` failed only on PDF, and all four two-column documents
+failed. `bibliography-rules/3` reads two-column PDFs in column order. No
+held-out set was run for this state: neither `fa-erf-05-v1` (spent) nor
+`fa-erf-05-v2`. The single run on `fa-erf-05-v2` is a separate step after the
+merge.
+
+What changed, all deterministic and without AI:
+
+- **Two-column pages.** When a page shows a gutter, the PDF extractor rebuilds
+  its lines from geometry. Columns that share a baseline in the content stream
+  stay apart. Each band is read left column, then right column. Full-width rows,
+  such as a title or an abstract, form their own groups. A column moves on to
+  the next column without a blank line when it ends mid-entry. A footnote in a
+  column, set in smaller type and starting with a note mark, leaves the body as
+  furniture. A page with too little text to show its own gutter keeps the
+  previous page's gutter. Text that is not set left to right on a horizontal
+  baseline, such as a stamp up the margin, never joins a column and is placed
+  with the furniture.
+- **Pages kept in stream order.** A page keeps the stream order of
+  `bibliography-rules/2` when it shows no gutter, more than one gutter (three or
+  more columns), or a gap that only splits table cells rather than running text,
+  or when most of its letters are in a right-to-left script.
+- **Effect on other PDFs.** Single-column pages keep the stream order. On both
+  development corpora the extracted text of every single-column document is
+  identical to `bibliography-rules/2`. Two changes apply to every PDF and are
+  intended:
+  - running heads, footers and footnotes always follow the body after a blank
+    line, so they cannot continue the last entry;
+  - a line that ends on an en or em dash, or on an author initial after a comma
+    ("Smith, J."), continues on the next line or page instead of closing the
+    paragraph.
+- **Shared entry cues** (`entry-evidence.ts`, used by selection and splitting)
+  cover the shapes that a column break exposes:
+  - a page range or link cut after its dash;
+  - an author-year head set apart from its title;
+  - a container line ("In:", MLA) or an issue-and-page tail after a break;
+  - a journal line with a volume does not open an entry;
+  - an initial "P." is not a page marker.
+
+### Development corpora
+
+`fa-erf-05-dev-v2` has 72 synthetic documents: 36 German and 36 English, 48 of
+them in two columns from five PDF producer variants, and 6 in each of the other
+layouts. Each document comes as PDF, DOCX and plain text. A hash-only overlap
+check found no shared entry, DOI or word six-gram with `fa-erf-05-v1`,
+`fa-erf-05-v2`, `fa-erf-05-dev-v1` or the Development pool.
+
+dev-v2 was used for rule work document by document. Its figures are in-sample
+development results, not a held-out estimate. The pass criterion is the same as
+the gate's.
+
+| Documents passed (all three renderings) | `bibliography-rules/2` | `bibliography-rules/3` |
+| --------------------------------------- | ---------------------- | ---------------------- |
+| dev-v1, all layouts                     | 60 / 60                | 60 / 60                |
+| dev-v2, all layouts                     | 28 / 72                | 67 / 72                |
+| dev-v2, two columns                     | 10 / 48                | 47 / 48                |
+| dev-v2, footnotes                       | 1 / 6                  | 2 / 6                  |
+| dev-v2, hanging indent                  | 5 / 6                  | 6 / 6                  |
+| dev-v2, standard and mid-text           | 12 / 12                | 12 / 12                |
+
+The `bibliography-rules/3` figures were measured again after the review fixes
+(the stream-order fallbacks above, rotated text, row height, line-joining cues
+and footnote marks). They are unchanged, and the extracted text of every
+development document is identical before and after those fixes.
+
+DOCX and plain text pass 72 / 72 in both states. All misses are PDF. No
+document that passed under `bibliography-rules/2` fails under
+`bibliography-rules/3`. The five remaining misses fall into two kinds, tracked
+in #410:
+
+- four single-column page footnotes inside an entry that spans a page break;
+- one two-column link wrapped mid-token without a hyphen.
+
+Per-document results are stored only in the private qualification repository.
