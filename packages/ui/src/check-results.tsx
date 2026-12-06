@@ -685,6 +685,7 @@ function CheckResultsStage({
               <ReferenceActions
                 key={selected.slot}
                 check={check}
+                upgradeUrl={upgradeUrl}
                 reference={selected}
                 bibliography={bibliography}
                 transport={transport}
@@ -779,6 +780,7 @@ function CheckResultsStage({
       >
         <ReferenceListActions
           check={check}
+          upgradeUrl={upgradeUrl}
           transport={transport}
           onSnapshot={onSnapshot}
           autoStart

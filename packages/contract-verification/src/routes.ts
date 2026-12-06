@@ -42,7 +42,7 @@ export const createCheck = createRoute({
     ...authorityProblems,
     201: {
       description:
-        "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. DOI verification is an opt-in uncalibrated local development preview.",
+        "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. DOI verification uses the uncalibrated public-preview rules.",
       content: { "application/json": { schema: CheckResponse } },
     },
     400: problem(

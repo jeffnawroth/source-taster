@@ -72,22 +72,41 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          test -n "$CONFIG" && test -n "$APPROVAL" && test -n "$APPROVAL_SIGNATURE" && test -n "$APPROVAL_KEY"
-          [[ "$QUALITY_CONFIGURATION_FILE" == .qualification/* ]]
-          test -n "$MEASURED_REGISTRY" && test -f "$QUALITY_CONFIGURATION_FILE" && test -d "$QUALITY_ROOT" && test -f "$LOAD_REPORT" && test -f "$QUALITY_EXTRACTION"
+          # One check per line: `set -e` ignores a failure before the last `&&`.
+          test -n "$CONFIG"
+          test -n "$APPROVAL"
+          test -n "$APPROVAL_SIGNATURE"
+          test -n "$APPROVAL_KEY"
           printf '%s' "$CONFIG" > "$RUNNER_TEMP/deploy.json"
+          # The profile comes only from the configuration bytes the input SHA binds (#422).
+          profile=$(node --input-type=module -e 'import fs from "node:fs"; import { createHash } from "node:crypto"; const b=fs.readFileSync(process.env.RUNNER_TEMP+"/deploy.json"); if(createHash("sha256").update(b).digest("hex")!==process.env.OPS_CONFIG_SHA256)process.exit(78); console.log(JSON.parse(b).profile==="public-preview"?"public-preview":"normal")')
+          test -f "$LOAD_REPORT"
+          if [[ "$profile" == public-preview ]]; then
+            # ADR-0030: no Measured registry and no AI extraction; the reviewed configuration file is optional.
+            if [[ -n "$QUALITY_CONFIGURATION_FILE" ]]; then
+              [[ "$QUALITY_CONFIGURATION_FILE" == .qualification/* ]]
+              test -f "$QUALITY_CONFIGURATION_FILE"
+              echo "SOURCE_TASTER_QUALITY_CONFIGURATION=$QUALITY_CONFIGURATION_FILE" >> "$GITHUB_ENV"
+            fi
+          else
+            [[ "$QUALITY_CONFIGURATION_FILE" == .qualification/* ]]
+            test -n "$MEASURED_REGISTRY"
+            test -f "$QUALITY_CONFIGURATION_FILE"
+            test -d "$QUALITY_ROOT"
+            test -f "$QUALITY_EXTRACTION"
+            printf '%s' "$MEASURED_REGISTRY" > "$RUNNER_TEMP/registry.json"
+            echo "SOURCE_TASTER_MEASURED_CONFIGURATIONS=$RUNNER_TEMP/registry.json" >> "$GITHUB_ENV"
+            echo "SOURCE_TASTER_QUALITY_EXTRACTION=$QUALITY_EXTRACTION" >> "$GITHUB_ENV"
+            echo "SOURCE_TASTER_QUALITY_CONFIGURATION=$QUALITY_CONFIGURATION_FILE" >> "$GITHUB_ENV"
+            echo "SOURCE_TASTER_QUALITY_ROOT=$QUALITY_ROOT" >> "$GITHUB_ENV"
+          fi
           printf '%s' "$APPROVAL" > "$RUNNER_TEMP/approval.json"
           printf '%s' "$APPROVAL_SIGNATURE" > "$RUNNER_TEMP/approval.sig"
           printf '%s' "$APPROVAL_KEY" > "$RUNNER_TEMP/approval.pem"
-          printf '%s' "$MEASURED_REGISTRY" > "$RUNNER_TEMP/registry.json"
           echo "OPS_DEPLOY_CONFIG=$RUNNER_TEMP/deploy.json" >> "$GITHUB_ENV"
           echo "OPS_APPROVAL_PACKET=$RUNNER_TEMP/approval.json" >> "$GITHUB_ENV"
           echo "OPS_APPROVAL_SIGNATURE=$RUNNER_TEMP/approval.sig" >> "$GITHUB_ENV"
           echo "OPS_APPROVAL_PUBLIC_KEY=$RUNNER_TEMP/approval.pem" >> "$GITHUB_ENV"
-          echo "SOURCE_TASTER_MEASURED_CONFIGURATIONS=$RUNNER_TEMP/registry.json" >> "$GITHUB_ENV"
-          echo "SOURCE_TASTER_QUALITY_EXTRACTION=$QUALITY_EXTRACTION" >> "$GITHUB_ENV"
-          echo "SOURCE_TASTER_QUALITY_CONFIGURATION=$QUALITY_CONFIGURATION_FILE" >> "$GITHUB_ENV"
-          echo "SOURCE_TASTER_QUALITY_ROOT=$QUALITY_ROOT" >> "$GITHUB_ENV"
           echo "SOURCE_TASTER_LOAD_REPORT=$LOAD_REPORT" >> "$GITHUB_ENV"
       - name: Recompute exact release and all approval fences
         run: node apps/server/ops/deployment.mjs > "$RUNNER_TEMP/deployment-receipt.json"

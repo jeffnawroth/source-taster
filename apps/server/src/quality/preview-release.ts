@@ -23,26 +23,13 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { checkLoadReplay, type LoadReplayInput } from "../load/release.ts";
 
-export const releaseProfiles = ["normal", "public-preview"] as const;
+import { deferredRoutes, previewProfile } from "./public-preview.ts";
+
+export const releaseProfiles = ["normal", previewProfile] as const;
 export type ReleaseProfile = (typeof releaseProfiles)[number];
-export const previewProfile = "public-preview" satisfies ReleaseProfile;
+export { deferredRoutes, previewProfile } from "./public-preview.ts";
 
-/**
- * The one place that names the routes ADR-0030 defers until their own issue
- * records the rights, key or contract. A route joins the preview by removing
- * its entry here in that issue's change, never by an environment setting.
- */
-export const deferredRoutes = [
-  { route: "semanticscholar", kind: "source", issue: 136 },
-  { route: "openlibrary", kind: "source", issue: 138 },
-  { route: "googlebooks", kind: "source", issue: 138 },
-  { route: "url", kind: "source", issue: 140 },
-  { route: "internetarchive", kind: "source", issue: 140 },
-  { route: "openalex", kind: "source", issue: 390 },
-  { route: "ai-extraction", kind: "ai", issue: 159 },
-] as const;
-
-/** The development-preview notices of #222, which stay for the whole preview. */
+/** The preview notices of #222 (labelled "Public preview" by #404 and #416), which stay for the whole preview. */
 export const previewNotices = ["skeleton_notice", "doi_uncalibrated"] as const;
 const locales = ["en", "de"] as const;
 const clients = [
