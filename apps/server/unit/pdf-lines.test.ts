@@ -281,17 +281,17 @@ test("a full-width row between two column bands is read between them", () => {
 
 test("a superscript note mark stays on its line", () => {
   const body = columnPage([
-    ["Left one", 45, 700],
+    ["Left one runs on", 45, 700],
     ["Left two with a mark", 45, 686],
     ["1", 145, 689],
-    ["Left three", 45, 672],
+    ["Left three runs on", 45, 672],
     ["Right one", 320, 700],
     ["Right two", 320, 686],
     ["Right three", 320, 672],
   ]);
   assert.equal(
     body,
-    "Left one\nLeft two with a mark1\nLeft three\nRight one\nRight two\nRight three",
+    "Left one runs on\nLeft two with a mark1\nLeft three runs on\nRight one\nRight two\nRight three",
   );
 });
 
@@ -492,10 +492,10 @@ test("a numbered list in small type at the foot of a column stays in place", () 
   });
   const page = pageLines(
     [
-      wide("Left one", 45, 700),
-      wide("Left two", 45, 686),
-      wide("Left three", 45, 672),
-      wide("Left four", 45, 658),
+      wide("Left one runs on to the gutter", 45, 700),
+      wide("Left two runs on to the gutter", 45, 686),
+      wide("Left three runs to the gutter", 45, 672),
+      wide("Left four runs on to the gutter", 45, 658),
       small("1 Firstname A. A title. 2001.", 45, 640),
       small("2 Secondname B. A title. 2002.", 45, 631),
       wide("Right one", 320, 700),
@@ -504,10 +504,11 @@ test("a numbered list in small type at the foot of a column stays in place", () 
     ],
     842,
   );
+  assert.notEqual(page.gutter, undefined);
   assert.deepEqual(page.furniture, []);
   assert.match(
     page.body,
-    /Left four\n1 Firstname A\. A title\. 2001\.\n2 Secondname/,
+    /Left four runs on to the gutter\n1 Firstname A\. A title\. 2001\.\n2 Secondname/,
   );
 });
 
@@ -539,26 +540,33 @@ test("a column whose baselines sit a little off the other column's keeps its own
 });
 
 test("a column that ends on an initial or a dash goes on in the next column", () => {
-  const body = (last: string) =>
-    columnPage([
-      ["Left one", 45, 700],
-      ["Left two", 45, 686],
-      [last, 45, 672],
-      ["Right one", 320, 700],
-      ["Right two", 320, 686],
-      ["Right three", 320, 672],
-    ]);
+  const body = (last: string) => {
+    const page = pageLines(
+      [
+        wide("Left one runs on to the gutter", 45, 700),
+        wide("Left two runs on to the gutter", 45, 686),
+        wide(last, 45, 672),
+        wide("Right one", 320, 700),
+        wide("Right two", 320, 686),
+        wide("Right three", 320, 672),
+      ],
+      842,
+    );
+    assert.notEqual(page.gutter, undefined);
+    return page.body;
+  };
+  const left = "Left one runs on to the gutter\nLeft two runs on to the gutter";
   assert.equal(
     body("Firstname, A. and Second, P."),
-    "Left one\nLeft two\nFirstname, A. and Second, P.\nRight one\nRight two\nRight three",
+    `${left}\nFirstname, A. and Second, P.\nRight one\nRight two\nRight three`,
   );
   assert.equal(
     body("A title on lamp glass –"),
-    "Left one\nLeft two\nA title on lamp glass –\nRight one\nRight two\nRight three",
+    `${left}\nA title on lamp glass –\nRight one\nRight two\nRight three`,
   );
   assert.equal(
     body("A finished sentence."),
-    "Left one\nLeft two\nA finished sentence.\n\nRight one\nRight two\nRight three",
+    `${left}\nA finished sentence.\n\nRight one\nRight two\nRight three`,
   );
 });
 
@@ -615,4 +623,247 @@ test("the gutter of the page before is not forced on a page set in one column", 
     one.body,
     "A single-column line that runs right across the page width\nand another one that crosses the middle of the page as well\nand a third.",
   );
+});
+
+// Review findings on #411. Each fixture is invented text and geometry.
+const plainOrder = (runs: PdfRun[]) =>
+  pageLines(
+    runs.map(({ str, x, y, hasEOL }) => ({ str, x, y, hasEOL })),
+    842,
+  ).body;
+
+test("a page set in three columns falls back to stream order", () => {
+  // Three columns of 30 characters (150 units) with 30-unit gutters, drawn
+  // column by column as a typesetter would.
+  const runs: PdfRun[] = [];
+  for (const [column, x] of [45, 225, 405].entries())
+    for (let line = 0; line < 4; line++)
+      runs.push(
+        wide(
+          `c${column + 1} line ${line} running text fills`,
+          x,
+          700 - line * 14,
+        ),
+      );
+  const page = pageLines(runs, 842);
+  assert.equal(page.gutter, undefined);
+  assert.equal(page.body, plainOrder(runs));
+  assert.doesNotMatch(page.body, /fillsc\d/u);
+});
+
+test("a table set under single-column prose keeps its rows whole", () => {
+  const prose = [
+    "Single-column running text that fills the whole measure of the page wid",
+    "and goes on for a few more lines of an invented paragraph about a coast",
+    "before it introduces a small table of the instruments that were used at",
+    "the invented station, which follows directly under the paragraph here.",
+  ];
+  const runs: PdfRun[] = [
+    ...prose.map((text, index) => wide(text, 45, 700 - index * 14)),
+    ...[
+      ["Year ", "2001"],
+      ["Instrument ", "A tide gauge on the pier"],
+      ["Site ", "North harbour"],
+      ["Method ", "Daily reading at noon"],
+    ].flatMap(([term, value], index) => [
+      wide(term!, 45, 630 - index * 14),
+      wide(value!, 300, 630 - index * 14),
+    ]),
+  ];
+  const page = pageLines(runs, 842);
+  assert.equal(page.gutter, undefined);
+  assert.equal(page.body, plainOrder(runs));
+  assert.match(page.body, /\nInstrument A tide gauge on the pier\n/u);
+});
+
+test("a table in the right column beside prose in the left one is read column by column, rows whole", () => {
+  const prose = [
+    "Left column prose that runs out to the gutter at",
+    "the end of nearly every one of its lines, as any",
+    "running text set to a narrow measure does in an",
+    "invented two-column paper about a tidal station.",
+  ];
+  const table = [
+    ["Year ", "2001"],
+    ["Instrument ", "A tide gauge on the pier"],
+    ["Site ", "North harbour wall"],
+    ["Method ", "Daily reading at noon"],
+  ];
+  // Drawn row by row, so stream order would interleave prose and table.
+  const runs = prose.flatMap((text, index) => [
+    wide(text, 45, 700 - index * 14),
+    wide(table[index]![0]!, 320, 700 - index * 14),
+    // The table's own whitespace column is wider than the gutter.
+    wide(table[index]![1]!, 420, 700 - index * 14),
+  ]);
+  const page = pageLines(runs, 842);
+  assert.equal(
+    page.body,
+    [
+      ...prose,
+      "",
+      "Year 2001",
+      "Instrument A tide gauge on the pier",
+      "Site North harbour wall",
+      "Method Daily reading at noon",
+    ].join("\n"),
+  );
+});
+
+test("rotated margin text is never read between the columns", () => {
+  const stamp: PdfRun = {
+    ...wide("arXiv:0000.00000v1 [invented] 1 Jan 2001", 20, 300),
+    rotated: true,
+  };
+  const page = pageLines(
+    [
+      stamp,
+      wide("Firstname, A. (2001). A made-up", 45, 700),
+      wide("title. Journal, 1, 2-3.", 45, 686),
+      wide("Secondname, B. (2002). Another", 45, 664),
+      wide("made-up title about tidal", 45, 650),
+      wide("flats in the north and", 45, 636),
+      wide("the south. Journal, 4, 5-6.", 320, 700),
+      wide("Thirdname, C. (2003). A third", 320, 678),
+      wide("title. Journal, 7, 8-9.", 320, 664),
+    ],
+    842,
+  );
+  assert.match(page.body, /flats in the north and\nthe south\. Journal/u);
+  assert.doesNotMatch(page.body, /arXiv/u);
+  assert.deepEqual(page.furniture, [
+    "arXiv:0000.00000v1 [invented] 1 Jan 2001",
+  ]);
+});
+
+test("a two-column page of right-to-left text keeps stream order", () => {
+  const runs = [
+    wide("שורה ראשונה בטור הימני של הדף", 320, 700),
+    wide("שורה שנייה בטור הימני של הדף", 320, 686),
+    wide("שורה שלישית בטור הימני של הדף", 320, 672),
+    wide("שורה ראשונה בטור השמאלי של הדף", 45, 700),
+    wide("שורה שנייה בטור השמאלי של הדף", 45, 686),
+    wide("שורה שלישית בטור השמאלי של הדף", 45, 672),
+  ];
+  const page = pageLines(runs, 842);
+  assert.equal(page.gutter, undefined);
+  assert.equal(page.body, plainOrder(runs));
+});
+
+test("a large heading does not swallow the body line under it", () => {
+  const heading: PdfRun = {
+    str: "Invented Title",
+    x: 45,
+    y: 714,
+    width: 14 * 20,
+    height: 36,
+  };
+  const body = pageLines(
+    [
+      heading,
+      wide("Left one", 45, 700),
+      wide("Right one", 320, 700),
+      wide("Left two", 45, 686),
+      wide("Right two", 320, 686),
+      wide("Left three", 45, 672),
+      wide("Right three", 320, 672),
+    ],
+    842,
+  ).body;
+  assert.deepEqual(body.split("\n").filter(Boolean), [
+    "Invented Title",
+    "Left one",
+    "Left two",
+    "Left three",
+    "Right one",
+    "Right two",
+    "Right three",
+  ]);
+});
+
+test("a small raised note mark stays on its line", () => {
+  const line = (str: string, x: number, y: number): PdfRun => ({
+    ...wide(str, x, y),
+    height: 10,
+  });
+  const body = pageLines(
+    [
+      line("Left one runs on", 45, 700),
+      line("Left two with a mark", 45, 686),
+      { str: "2", x: 145, y: 689.5, width: 3, height: 6 },
+      line("Left three runs on", 45, 672),
+      line("Right one", 320, 700),
+      line("Right two", 320, 686),
+      line("Right three", 320, 672),
+    ],
+    842,
+  ).body;
+  assert.equal(
+    body,
+    "Left one runs on\nLeft two with a mark2\nLeft three runs on\nRight one\nRight two\nRight three",
+  );
+});
+
+test("only an author initial after a comma leaves a line open", () => {
+  assert.equal(
+    joinPages(["Firstname, A. and Second, P.", "Next part"]),
+    "Firstname, A. and Second, P.\nNext part",
+  );
+  assert.equal(
+    joinPages(["Firstname, A. B.", "Next part"]),
+    "Firstname, A. B.\nNext part",
+  );
+  for (const closed of [
+    "Printed in Washington, D.C.",
+    "Funded in the U.S.",
+    "See Appendix A.",
+    "Low in Vitamin D.",
+  ])
+    assert.equal(joinPages([closed, "Next entry"]), `${closed}\n\nNext entry`);
+});
+
+test("a small-type list whose entries open with an asterisk stays in its column", () => {
+  const small = (str: string, x: number, y: number): PdfRun => ({
+    ...wide(str, x, y),
+    width: str.length * 4,
+    height: 7,
+  });
+  const page = pageLines(
+    [
+      wide("Left one runs on to the gutter", 45, 700),
+      wide("Left two runs on to the gutter", 45, 686),
+      wide("Left three runs on to the gut", 45, 672),
+      small("*Adams, A. (2001). An invented study.", 45, 650),
+      small("*Baker, B. (2002). A second invented one.", 45, 641),
+      small("*Clark, C. (2003). A third.", 45, 632),
+      wide("Right one", 320, 700),
+      wide("Right two", 320, 686),
+      wide("Right three", 320, 672),
+    ],
+    842,
+  );
+  assert.deepEqual(page.furniture, []);
+  assert.match(page.body, /\*Adams.*\n\*Baker.*\n\*Clark/u);
+});
+
+test("a single symbol-marked note at the foot of a column is still furniture", () => {
+  const small = (str: string, x: number, y: number): PdfRun => ({
+    ...wide(str, x, y),
+    width: str.length * 4,
+    height: 7,
+  });
+  const page = pageLines(
+    [
+      wide("Left one runs on to the gutter", 45, 700),
+      wide("Left two runs on to the gutter", 45, 686),
+      wide("Left three runs on to the gut", 45, 672),
+      small("* Corresponding author, invented.", 45, 641),
+      wide("Right one", 320, 700),
+      wide("Right two", 320, 686),
+      wide("Right three", 320, 672),
+    ],
+    842,
+  );
+  assert.deepEqual(page.furniture, ["* Corresponding author, invented."]);
+  assert.doesNotMatch(page.body, /Corresponding/u);
 });

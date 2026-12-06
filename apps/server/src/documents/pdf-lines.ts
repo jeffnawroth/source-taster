@@ -11,6 +11,8 @@ export interface PdfRun {
   /** Advance width and font height, when the extractor knows them. */
   width?: number;
   height?: number;
+  /** The baseline does not run left to right (a stamp set up the margin). */
+  rotated?: boolean;
 }
 export interface PdfPageLines {
   /** Body text: lines joined by "\n", paragraph gaps as a blank line. */
@@ -36,17 +38,30 @@ const indentTolerance = 4;
 const paragraphGapRatio = 1.3;
 /**
  * A line that stops mid-sentence: its entry continues on the next page or column.
- * That includes a line ending on a dash or on an initial ("Second, P.").
+ * That includes a line ending on a dash or on an author's initials after a comma
+ * ("Second, P.", "Family, A. B."), but not "Washington, D.C." or "Appendix A.".
  */
-const open = /[\p{L},;:(&–—-]$|[,;:]["”'’]$|(?:^|[\s(.])\p{Lu}\.$/u;
+const open = /[\p{L},;:(&–—-]$|[,;:]["”'’]$|,(?:\s+\p{Lu}\.)+$/u;
 const bareNumber = /^(?:[-–—]\s*)?\d{1,4}(?:\s*[-–—])?$/u;
-/** Narrowest empty strip between two columns. */
+/** Narrowest empty strip between two columns: wider than a stretched word space. */
 const minGutter = 6;
-/** Fewest lines on each side before a strip counts as a gutter. */
+/** Fewest lines on each side before a strip counts as a gutter: one or two can line up by chance. */
 const minColumnRows = 3;
-/** A footnote opens with a note mark and is set clearly smaller than the body. */
-const noteMark = /^(?:[\u00b9\u00b2\u00b3\u2070\u2074-\u2079]+|[*†‡])/u;
+/** A footnote opens with a note mark: superscript digits, or a symbol used in turn. */
+const noteDigits = /^[\u00b9\u00b2\u00b3\u2070\u2074-\u2079]+/u;
+const noteSymbol = /^[*†‡]+/u;
+/** Note type (8 on 10, 9 on 11 points) is clearly below this share of the body size. */
 const noteSizeRatio = 0.85;
+/**
+ * Running text fills its measure: at least `fillShare` of a column's lines end in
+ * the last third (`fillReach`) of the column's width. Table cells stop wherever
+ * their content does.
+ */
+const fillShare = 0.5;
+const fillReach = 2 / 3;
+/** Letters of the right-to-left scripts. */
+const rightToLeftLetter =
+  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/gu;
 
 function rawLines(runs: PdfRun[]): Line[] {
   const lines: Line[] = [];
@@ -85,16 +100,8 @@ function rows(runs: Measured[]): Row[] {
   const result: Row[] = [];
   for (const run of [...runs].sort((a, b) => b.y - a.y || a.x - b.x)) {
     const row = result.at(-1);
-    // A raised note mark or a small shift stays on its line.
-    const tolerance = Math.max(
-      lineTolerance,
-      0.4 *
-        Math.max(
-          run.height ?? 0,
-          ...(row?.runs.map((r) => r.height ?? 0) ?? [0]),
-        ),
-    );
-    if (row && row.runs[0]!.y - run.y <= tolerance) row.runs.push(run);
+    if (row && row.runs[0]!.y - run.y <= rowTolerance(row, run))
+      row.runs.push(run);
     else result.push({ y: run.y, runs: [run] });
   }
   for (const row of result) {
@@ -102,6 +109,22 @@ function rows(runs: Measured[]): Row[] {
     row.runs.sort((a, b) => a.x - b.x);
   }
   return result;
+}
+
+/**
+ * How far below a row's first run another run may sit and still be on its line.
+ * Up to 0.4 of the larger size keeps a raised or lowered note mark on its line.
+ * No more than 0.7 of the smaller size: the line under a large heading sits a
+ * whole line step of its own size below, so the heading does not swallow it.
+ */
+function rowTolerance(row: Row, run: Measured): number {
+  let rowSize = 0;
+  for (const r of row.runs) rowSize = Math.max(rowSize, r.height ?? 0);
+  const larger = Math.max(rowSize, run.height ?? 0);
+  const smaller = Math.min(rowSize, run.height ?? 0);
+  const size =
+    smaller > 0 ? Math.min(0.4 * larger, 0.7 * smaller) : 0.4 * larger;
+  return Math.max(lineTolerance, size);
 }
 
 /** The baseline of a line is that of its widest run, not of a note mark. */
@@ -118,46 +141,67 @@ function baseline(runs: Measured[]): number {
  * lines on both sides, and be crossed by fewer lines than it separates (full-width
  * titles, abstracts and captions cross it). The lines right of it must share a
  * left edge, so a single-column page with a few short or split lines never
- * qualifies. Failing that, `hint` (the gutter of the page before) is kept when a
- * strip around it is clear and has a line on each side.
+ * qualifies, and the lines left of it must be running text, so the whitespace
+ * column of a table does not either. A page with two such strips is set in three
+ * or more columns: undefined, and the stream order stands. Failing all that,
+ * `hint` (the gutter of the page before) is kept when a strip around it is clear
+ * and has a line on each side.
  */
 function gutter(body: Row[], hint?: number): number | undefined {
-  const text = body.flatMap((row) => row.runs.filter((r) => r.str.trim()));
-  if (!text.length) return undefined;
-  const left = Math.min(...text.map((r) => r.x));
-  const right = Math.max(...text.map((r) => r.end));
+  let left = Infinity;
+  let right = -Infinity;
+  for (const row of body)
+    for (const r of row.runs)
+      if (r.str.trim()) {
+        left = Math.min(left, r.x);
+        right = Math.max(right, r.end);
+      }
+  if (left === Infinity) return undefined;
   const crossing = (x: number) =>
     body.filter((row) =>
       row.runs.some((r) => r.str.trim() && r.x < x && r.end > x),
     ).length;
+  // A gutter lies in the middle half of the text; a strip nearer an edge is an
+  // indent or the ragged end of short lines.
   const from = Math.ceil(left + (right - left) / 4);
   const to = Math.floor(left + ((right - left) * 3) / 4);
   const counts: number[] = [];
   for (let x = from; x <= to; x++) counts.push(crossing(x));
-  // The widest stretch crossed by at most `limit` lines, for the lowest limit that
-  // gives a stretch wide enough for a gutter.
-  const widest = (limit: number) => {
-    let found: [number, number] | undefined;
+  // Every stretch crossed by at most `limit` lines.
+  const stretches = (limit: number) => {
+    const found: Array<[number, number]> = [];
     for (let i = 0; i < counts.length; i++) {
       if (counts[i]! > limit) continue;
       let j = i;
       while (j + 1 < counts.length && counts[j + 1]! <= limit) j++;
-      if (!found || j - i > found[1] - found[0]) found = [from + i, from + j];
+      found.push([from + i, from + j]);
       i = j;
     }
     return found;
   };
-  let strip: [number, number] | undefined;
+  // The candidates are the stretches wide enough for a gutter at the lowest
+  // limit that gives one.
+  let strips: Array<[number, number]> = [];
   for (const limit of [...new Set(counts)].sort((a, b) => a - b)) {
-    strip = widest(limit);
-    if (strip && strip[1] - strip[0] >= minGutter) break;
+    strips = stretches(limit).filter(([a, b]) => b - a >= minGutter);
+    if (strips.length) break;
   }
-  const found =
-    strip && strip[1] - strip[0] >= minGutter
-      ? (strip[0] + strip[1]) / 2
-      : undefined;
-  if (found !== undefined && separates(body, found, 0, minColumnRows))
-    return found;
+  const found: number[] = [];
+  // Left to right: a candidate is a gutter when the text left of it, back to
+  // the gutter before, is running text.
+  let since = -Infinity;
+  for (const [a, b] of strips) {
+    const centre = (a + b) / 2;
+    if (
+      separates(body, centre, 0, minColumnRows) &&
+      runningText(body, since, centre)
+    ) {
+      found.push(centre);
+      since = centre;
+    }
+  }
+  if (found.length > 1) return undefined;
+  if (found.length) return found[0];
   // The last page of a list may hold only a line or two in its right column: the
   // gutter of the page before still stands when the strip around it is clear.
   if (hint !== undefined && separates(body, hint, minGutter / 2, 1))
@@ -165,17 +209,18 @@ function gutter(body: Row[], hint?: number): number | undefined {
   return undefined;
 }
 
+const crosses = (row: Row, centre: number, half: number) =>
+  row.runs.some(
+    (r) => r.str.trim() && r.x < centre + half && r.end > centre - half,
+  );
+
 /**
  * Whether the strip `half` either side of `centre` separates two columns: at
  * least `rows` lines on each side, the right-hand lines sharing a left edge, and
  * fewer full-width lines across it than lines it separates.
  */
 function separates(body: Row[], centre: number, half: number, rows: number) {
-  const across = (row: Row) =>
-    row.runs.some(
-      (r) => r.str.trim() && r.x < centre + half && r.end > centre - half,
-    );
-  const split = body.filter((row) => !across(row));
+  const split = body.filter((row) => !crosses(row, centre, half));
   const leftRows = split.filter((row) =>
     row.runs.some((r) => r.str.trim() && r.end <= centre),
   );
@@ -183,7 +228,7 @@ function separates(body: Row[], centre: number, half: number, rows: number) {
     const first = row.runs.find((r) => r.str.trim() && r.x >= centre);
     return first ? [Math.round(first.x)] : [];
   });
-  const edge = Math.min(...rightStarts);
+  const edge = rightStarts.reduce((a, b) => Math.min(a, b), Infinity);
   const full = body.length - split.length;
   return (
     leftRows.length >= rows &&
@@ -191,6 +236,35 @@ function separates(body: Row[], centre: number, half: number, rows: number) {
     rightStarts.filter((x) => x - edge <= 1).length >= rows &&
     full < leftRows.length + rightStarts.length
   );
+}
+
+/**
+ * Whether the lines between `since` and the strip at `centre` are running text:
+ * at least `fillShare` of them end in the last third of the block they form.
+ * Text set to a measure runs out to the gutter; the cells before a table's
+ * whitespace column stop wherever their content does. A table whose left-hand
+ * cells are all about as long as each other still passes, and is then read as
+ * two columns.
+ */
+function runningText(body: Row[], since: number, centre: number) {
+  const ends: number[] = [];
+  let start = Infinity;
+  let end = -Infinity;
+  for (const row of body) {
+    if (crosses(row, centre, 0)) continue;
+    let cell = -Infinity;
+    for (const r of row.runs)
+      if (r.str.trim() && r.x >= since && r.end <= centre) {
+        start = Math.min(start, r.x);
+        cell = Math.max(cell, r.end);
+      }
+    if (cell > -Infinity) {
+      ends.push(cell);
+      end = Math.max(end, cell);
+    }
+  }
+  const reach = start + (end - start) * fillReach;
+  return ends.filter((cell) => cell >= reach).length >= ends.length * fillShare;
 }
 
 /**
@@ -204,9 +278,13 @@ function lineOf(runs: Measured[]): Line | undefined {
     .join("")
     .trimEnd();
   if (!text.trim()) return undefined;
-  const shown = runs.filter((r) => r.str.trim());
-  const x = Math.min(...shown.map((r) => r.x));
-  const size = Math.max(...shown.map((r) => r.height ?? 0));
+  let x = Infinity;
+  let size = 0;
+  for (const r of runs)
+    if (r.str.trim()) {
+      x = Math.min(x, r.x);
+      size = Math.max(size, r.height ?? 0);
+    }
   return { text, x, y: baseline(runs), size };
 }
 
@@ -214,7 +292,9 @@ function lineOf(runs: Measured[]): Line | undefined {
  * Takes the footnotes off the foot of a column: the trailing lines from the first
  * one that opens with a note mark, when all of them are set clearly smaller than
  * the body text. Plain digits do not count as a mark, so a numbered list set in
- * small type stays in place.
+ * small type stays in place. Notes take the symbols in turn (*, †, ‡), so a
+ * symbol that opens several of the small lines marks the entries of a list
+ * (starred studies in a reference list), not notes.
  */
 function footnote(group: Line[], body: number): Line[] {
   // A page number set below the note does not end the run of small print.
@@ -223,10 +303,29 @@ function footnote(group: Line[], body: number): Line[] {
     bareNumber.test(line.text.trim());
   let from = group.length;
   while (from > 0 && small(group[from - 1]!)) from--;
-  const start = group.findIndex(
-    (line, index) => index >= from && noteMark.test(line.text.trimStart()),
-  );
+  const symbols = group
+    .slice(from)
+    .flatMap((line) => noteSymbol.exec(line.text.trimStart()) ?? []);
+  const listMarks = new Set(symbols).size < symbols.length;
+  const start = group.findIndex((line, index) => {
+    const text = line.text.trimStart();
+    return (
+      index >= from &&
+      (noteDigits.test(text) || (!listMarks && noteSymbol.test(text)))
+    );
+  });
   return start < 0 ? [] : group.splice(start);
+}
+
+/** Whether most of the letters on a page belong to right-to-left scripts. */
+function rightToLeft(runs: PdfRun[]): boolean {
+  let letters = 0;
+  let rightToLeft = 0;
+  for (const run of runs) {
+    letters += run.str.match(/\p{L}/gu)?.length ?? 0;
+    rightToLeft += run.str.match(rightToLeftLetter)?.length ?? 0;
+  }
+  return rightToLeft * 2 > letters;
 }
 
 /**
@@ -235,7 +334,10 @@ function footnote(group: Line[], body: number): Line[] {
  * geometry, so columns that share a baseline in the content stream are not joined
  * and a heading drawn after the body is read in its place. Bands are read top to
  * bottom, the left column before the right one. Undefined when the page has no
- * gutter or a run has no width; the stream order then stands.
+ * gutter, a run has no width, or the text is mostly in a right-to-left script
+ * (whose columns are read right first); the stream order then stands. Rotated
+ * runs (a stamp up the margin) have no horizontal extent to place: they never
+ * decide the columns and leave the page as furniture.
  */
 function columnGroups(
   runs: PdfRun[],
@@ -244,10 +346,11 @@ function columnGroups(
   hint?: number,
 ): { centre: number; groups: Line[][]; notes: Line[] } | undefined {
   if (runs.some((r) => r.str.trim() && r.width === undefined)) return undefined;
+  if (rightToLeft(runs)) return undefined;
   // Blank runs (word spaces, gutter fillers) keep their text but never decide
   // the geometry.
   const measured = runs
-    .filter((r) => r.str)
+    .filter((r) => r.str && !r.rotated)
     .map((r) => ({ ...r, width: r.width ?? 0, end: r.x + (r.width ?? 0) }));
   const all = rows(measured);
   const inBody = (y: number) =>
@@ -284,6 +387,7 @@ function columnGroups(
   const sizes = groups.flat().map((line) => line.size ?? 0);
   const body = lowerMedian(sizes.filter((size) => size > 0));
   const notes = body ? groups.flatMap((group) => footnote(group, body)) : [];
+  notes.push(...rawLines(runs.filter((r) => r.rotated)));
   return { centre, groups: groups.filter((group) => group.length), notes };
 }
 
@@ -353,7 +457,7 @@ export function pageLines(
     else if (out.length && out.at(-1) && !open.test(out.at(-1)!.trimEnd()))
       out.push("");
     last = column.at(-1);
-    const left = Math.min(...column.map((line) => line.x));
+    const left = column.reduce((x, line) => Math.min(x, line.x), Infinity);
     column.forEach((line, index) => {
       const previous = column[index - 1];
       if (previous && step && previous.y - line.y > step * paragraphGapRatio)

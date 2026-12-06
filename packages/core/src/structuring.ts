@@ -277,6 +277,14 @@ function split(text: string): Span[] {
     text
       .split(/\r?\n[ \t]*\r?\n/u)
       .every((block) => block.split(/\r?\n/u).length <= maxParagraphLines);
+  // The text from a line to the next blank line. Searched forward from the line,
+  // not split off a copy of the rest of the text, so the scan stays linear.
+  const blankLine = /\r?\n[ \t]*\r?\n/gu;
+  const paragraphFrom = (start: number) => {
+    blankLine.lastIndex = start;
+    const next = blankLine.exec(text);
+    return text.slice(start, next ? next.index : text.length);
+  };
   for (const match of text.matchAll(/[^\r\n]+/gu)) {
     const raw = match[0];
     const trimmed = raw.trim();
@@ -426,9 +434,7 @@ function split(text: string): Span[] {
           (/\((?:1[5-9]|20)\d{2}[a-z]?\)\.?$/u.test(currentText) ||
             (!weakEvidence(currentText) &&
               !date.test(currentText) &&
-              weakEvidence(
-                text.slice(start).split(/\r?\n[ \t]*\r?\n/u)[0]!,
-              )))));
+              weakEvidence(paragraphFrom(start))))));
     if ((detachedTail || continuation) && current) {
       current.end = end;
       if (indented) indentedTail = true;

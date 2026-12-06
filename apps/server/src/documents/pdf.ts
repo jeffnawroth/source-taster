@@ -31,6 +31,9 @@ export async function extractPdf(
       const runs: PdfRun[] = [];
       for (const item of content.items) {
         if (!("str" in item)) continue;
+        // The baseline runs left to right when the text matrix has no rotation
+        // part; a slanted (oblique) font keeps a horizontal baseline.
+        const [a = 0, b = 0] = item.transform as number[];
         runs.push({
           str: item.str,
           x: item.transform[4] as number,
@@ -38,6 +41,7 @@ export async function extractPdf(
           hasEOL: item.hasEOL,
           width: item.width,
           height: item.height,
+          ...(a > 0 && Math.abs(b) <= a * 1e-3 ? {} : { rotated: true }),
         });
       }
       const [, bottom = 0, , top = 0] = page.view;
