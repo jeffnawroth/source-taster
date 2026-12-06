@@ -118,6 +118,47 @@ test("the browser accepts the manifest under the site's content security policy"
   ]);
 });
 
+// #223: the Open Graph and X card images, served from the root in both modes.
+const imageryExport = (file: string) =>
+  readFile(
+    new URL(
+      `../../../packages/release-imagery/exports/${file}`,
+      import.meta.url,
+    ),
+  );
+const socialImages = ["en", "de"].flatMap((language) => [
+  `social-${language}-1200x630.png`,
+  `x-${language}-1200x600.png`,
+]);
+
+test("the Open Graph and X card images are served with the exact release imagery bytes", async ({
+  request,
+}) => {
+  for (const file of socialImages) {
+    const response = await request.get(`/${file}`);
+    expect(response.status(), file).toBe(200);
+    expect(response.headers()["content-type"], file).toBe("image/png");
+    expect(
+      Buffer.compare(await response.body(), await imageryExport(file)),
+      file,
+    ).toBe(0);
+  }
+});
+
+test("a draft page head has no Open Graph or X image tags", async ({
+  page,
+}) => {
+  // ogp.me requires absolute image URLs and a draft build has no domain; the
+  // publication head is rendered in test/footer-cancellation.test.ts.
+  for (const path of ["/en/", "/de/", "/docs/en/", "/de/contact/"]) {
+    await page.goto(path);
+    await expect(
+      page.locator('meta[property^="og:"], meta[name^="twitter:"]'),
+      path,
+    ).toHaveCount(0);
+  }
+});
+
 test("store and extension artwork is not published by the website", async ({
   request,
 }) => {
@@ -128,6 +169,11 @@ test("store and extension artwork is not published by the website", async ({
     "extension-128.png",
     "toolbar-default-16.png",
     "manifest.json",
+    // Release imagery beyond the Open Graph and X card images (#223).
+    "cws-en-1-workspace.png",
+    "amo-de-3-evidence.png",
+    "promo-marquee-1400x560.png",
+    "promo-small-440x280.png",
   ])
     expect((await request.get(`/${file}`)).status(), file).toBe(404);
 });

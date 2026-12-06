@@ -11,7 +11,12 @@ import {
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
-import { checkPublication, digest, websiteBrandFiles } from "./publication.ts";
+import {
+  checkPublication,
+  digest,
+  websiteBrandFiles,
+  websiteSocialImages,
+} from "./publication.ts";
 import "./content-check.ts";
 import { assertPreviewAllowed, languages } from "../src/metadata.ts";
 import type { NativeLoad } from "../../../scripts/website-evidence.ts";
@@ -59,6 +64,9 @@ const buildEnvironment = {
   // #270: resolved here, outside the guard, which refuses `git` inside Astro.
   [sourceRevisionVariable]: sourceRevision(process.env, project),
   SOURCE_TASTER_WEBSITE_PREVIEW: preview ? "1" : "0",
+  // #223: only the gate-checked publication domain reaches the page head; an
+  // ambient value never leaks into a draft build.
+  SOURCE_TASTER_WEBSITE_DOMAIN: review?.config.domain ?? "",
   SOURCE_TASTER_WEBSITE_OUTPUT: `./${output}`,
 };
 await rm(buildEnvironment.SOURCE_TASTER_NATIVE_TRACE, { force: true });
@@ -201,6 +209,14 @@ await writeFile(
 for (const file of await websiteBrandFiles(project))
   await copyFile(
     resolve(project, "packages/brand/exports", file),
+    resolve(output, file),
+  );
+// The Open Graph and X card images (#223), copied byte for byte from the
+// committed release imagery exports in both modes, so the draft build proves
+// they are served. Only a publication build's head refers to them.
+for (const { file } of await websiteSocialImages(project))
+  await copyFile(
+    resolve(project, "packages/release-imagery/exports", file),
     resolve(output, file),
   );
 const files: Record<string, string> = {};

@@ -26,6 +26,7 @@ async function inputTree() {
     "packages/brand",
     "packages/design-tokens",
     "packages/i18n",
+    "packages/release-imagery/exports",
     "packages/ui",
   ])
     await cp(join(repo, path), join(copy, path), {
@@ -76,6 +77,11 @@ test("the publication review fingerprint binds local fonts and shared rendered i
     "../../packages/brand/exports/safari-pinned-tab.svg",
     "../../packages/brand/src/web-head.ts",
     "../../packages/brand/NOTICE.md",
+    // The Open Graph and X card images and the manifest holding their alt
+    // text are published too (#223).
+    "../../packages/release-imagery/exports/manifest.json",
+    "../../packages/release-imagery/exports/social-en-1200x630.png",
+    "../../packages/release-imagery/exports/x-de-1200x600.png",
   ]) {
     const file = tree.path(input);
     const original = await readFile(file);
@@ -100,6 +106,8 @@ test("unpublished store and extension artwork is not a review input", async () =
   for (const input of [
     "../../packages/brand/exports/store-edge-300.png",
     "../../packages/brand/exports/extension-128.png",
+    "../../packages/release-imagery/exports/cws-en-1-workspace.png",
+    "../../packages/release-imagery/exports/promo-marquee-1400x560.png",
   ]) {
     const file = tree.path(input);
     const original = await readFile(file);
