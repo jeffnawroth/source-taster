@@ -21,6 +21,7 @@ import {
 } from "@source-taster/contract-service/client";
 import type { AccountSession } from "@source-taster/contract-service";
 import { m } from "@source-taster/i18n";
+import { quotaWarningText } from "./plan-offer.tsx";
 import {
   Meter,
   Button,
@@ -821,9 +822,7 @@ export function AccountWorkspace({
                   warning={
                     quota.warning === "none"
                       ? undefined
-                      : quota.warning === "exhausted"
-                        ? m.quota_warning_exhausted()
-                        : m.quota_warning_eighty()
+                      : quotaWarningText(quota.warning, upgradeUrl)
                   }
                   value={quota.remaining}
                   maxValue={Math.max(1, quota.granted)}

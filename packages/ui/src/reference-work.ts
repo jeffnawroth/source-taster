@@ -8,6 +8,7 @@ import type {
 import { ApiError } from "@source-taster/contract-verification/client-v2";
 import { m } from "@source-taster/i18n";
 import { abuseMessage } from "./abuse-message.tsx";
+import { offerProblemKey } from "./plan-offer.tsx";
 
 /**
  * Identity of the result a draft is taken from: revision and result, never
@@ -69,7 +70,7 @@ export function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /** The one message a failed Reference request shows. */
-export function errorMessage(error: unknown) {
+export function errorMessage(error: unknown, upgradeUrl?: string) {
   const limited = abuseMessage(error);
   if (limited) return limited;
   if (error instanceof ApiError && error.status === 409)
@@ -77,7 +78,10 @@ export function errorMessage(error: unknown) {
   if (error instanceof ApiError && error.status === 410)
     return m.problem_check_expired();
   const key = error instanceof ApiError ? error.problem?.i18nKey : undefined;
-  if (key && key in m) return (m[key as keyof typeof m] as () => string)();
+  if (key && key in m)
+    return (
+      m[offerProblemKey(key as keyof typeof m, upgradeUrl)] as () => string
+    )();
   return m.problem_connection();
 }
 

@@ -101,6 +101,7 @@ import {
 } from "./structuring-results.tsx";
 import { CheckResults, type IntakeSource } from "./check-results.tsx";
 import { QuotaChoice, QuotaBalance, QuotaPending } from "./quota-panel.tsx";
+import { offerProblemKey, quotaChoiceText } from "./plan-offer.tsx";
 import { ownerQuota, planStart, type OwnerQuota } from "./quota.ts";
 import { renewWithRetry } from "./lease-renewal.ts";
 const apple =
@@ -1033,10 +1034,11 @@ export function CheckWorkspace({
     (!!check ||
       !sourceDocument.selection.regions.length ||
       !validRegions(sourceDocument.text, sourceDocument.selection.regions));
-  const errorKey =
+  const shownKey =
     fileError ??
     streamError ??
     (requestError ? problemKey(requestError, "problem_connection") : null);
+  const errorKey = shownKey && offerProblemKey(shownKey, upgradeUrl);
   const completed =
     check?.references.filter(
       (reference) =>
@@ -1635,14 +1637,11 @@ export function CheckWorkspace({
           sourceLabel={sourceLabel}
           consumption={
             quotaChoice
-              ? quotaChoice.available > 0
-                ? m.quota_choice_body({
-                    required: String(quotaChoice.required),
-                    available: String(quotaChoice.available),
-                  })
-                : m.quota_choice_none({
-                    required: String(quotaChoice.required),
-                  })
+              ? quotaChoiceText(
+                  quotaChoice.required,
+                  quotaChoice.available,
+                  upgradeUrl,
+                )
               : hostedQuota && quotaNote
                 ? `${m.quota_preview_fits({
                     required: String(quotaNote.required),
