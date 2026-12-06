@@ -23,7 +23,15 @@ import { isTiledCapture } from "../src/tiling.ts";
 import { startCaptureService } from "./capture-serve.ts";
 
 /** CSS size of the captured panel; exported so composition lays it out at 1:1. */
-export const panelViewport = { width: 480, height: 900 } as const;
+const panelHeights: Record<Story, number> = {
+  workspace: 900,
+  overview: 960,
+  evidence: 940,
+};
+export const panelViewport = (story: Story) => ({
+  width: 480,
+  height: panelHeights[story],
+});
 const browserLocale = { en: "en-GB", de: "de-DE" } as const;
 
 const messages = async (language: Locale) =>
@@ -111,11 +119,13 @@ export async function captureLanguage(
   const records: CaptureRecord[] = [];
   try {
     const panel = await browser.openPanel();
-    await panel.send("Emulation.setDeviceMetricsOverride", {
-      ...panelViewport,
-      deviceScaleFactor: 2,
-      mobile: false,
-    });
+    const setViewport = (story: Story) =>
+      panel.send("Emulation.setDeviceMetricsOverride", {
+        ...panelViewport(story),
+        deviceScaleFactor: 2,
+        mobile: false,
+      });
+    await setViewport("workspace");
     await panel.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: "light" }],
     });
@@ -132,9 +142,7 @@ export async function captureLanguage(
           return r.top >= 0 && r.bottom <= innerHeight;
         })()`,
       );
-      // Right after the viewport override and a scroll the compositor may not
-      // have produced a frame at the new size yet; a screenshot then comes back
-      // as a tiled copy of the panel. Two frames settle it.
+      // Let the viewport and scroll settle before asking Chromium for a frame.
       const settle = () =>
         panel.evaluate(
           `new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))`,
@@ -209,6 +217,7 @@ export async function captureLanguage(
       },
     );
     verdictsRead = captureReferences.map((r) => r.verdict[language]);
+    await setViewport("overview");
     await scrollRegionIntoView(panel, text.workspace_summary!);
     const stripCovered = await stickyOverlap(
       panel,
@@ -220,6 +229,7 @@ export async function captureLanguage(
       );
     await shoot("overview");
 
+    await setViewport("evidence");
     const [open] = await panel.query(
       "button",
       new RegExp(
@@ -241,25 +251,22 @@ export async function captureLanguage(
       "The candidate list did not open",
       5_000,
     );
-    // The story starts at the Data sources queried, placed just below the
-    // sticky layers, with the opened candidate list beneath it.
-    const sources = `[...document.querySelectorAll("#reference-detail section.detail-section")].find((n) => n.querySelector("h3")?.textContent?.trim() === ${JSON.stringify(text.shell_sources_queried)})`;
+    // Frame the preview notice and Data sources queried below the sticky
+    // header, with the opened candidate list beneath them.
+    const detailNotice = `document.querySelector("#reference-detail .detail-evidence > .detail-nrow")`;
     await panel.evaluate(
       `(() => {
-        const section = ${sources};
-        let scroller = section.parentElement;
-        while (scroller && scroller.scrollHeight <= scroller.clientHeight + 1)
-          scroller = scroller.parentElement;
-        scroller ??= document.scrollingElement;
+        const notice = ${detailNotice};
+        const scroller = notice.closest(".check-detail");
         const layers = [...document.querySelectorAll(${JSON.stringify(stickyLayers)})];
         const clear = Math.max(...layers.map((layer) => layer.getBoundingClientRect().bottom));
-        scroller.scrollBy(0, section.getBoundingClientRect().top - clear - 16);
+        scroller.scrollBy(0, notice.getBoundingClientRect().top - clear - 8);
       })()`,
     );
-    const covered = await stickyOverlap(panel, sources);
+    const covered = await stickyOverlap(panel, detailNotice);
     if (covered > 0)
       throw new Error(
-        `The Data sources queried sit ${covered}px under a sticky layer in ${language}`,
+        `The detail preview notice sits ${covered}px under a sticky layer in ${language}`,
       );
     // A source that returned a candidate and the candidate itself must both be
     // on the picture.
