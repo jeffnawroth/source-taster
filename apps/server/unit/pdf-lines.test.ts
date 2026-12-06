@@ -951,4 +951,24 @@ test("a run is rotated only when its baseline leans more than a few degrees", ()
   assert.equal(rotated(turn(90)), true);
   assert.equal(rotated(turn(180)), true);
   assert.equal(rotated([0, 0]), true);
+  assert.equal(rotated([-10, 0]), true);
+});
+
+test("a three-line left column with a ragged edge keeps its gutter", () => {
+  const left = [
+    "Lastname, A. (2001). A made-up one",
+    "title. J.",
+    "Othername, B. (2002). Two",
+  ];
+  const right = ["Right one", "Right two", "Right three"];
+  const runs = left.flatMap((text, index) => [
+    wide(text, 45, 700 - index * 14),
+    wide(right[index]!, 330, 700 - index * 14),
+  ]);
+  const page = pageLines(runs, 842);
+  assert.notEqual(page.gutter, undefined);
+  assert.equal(
+    page.body.split("\n").filter(Boolean).join("\n"),
+    [...left, ...right].join("\n"),
+  );
 });

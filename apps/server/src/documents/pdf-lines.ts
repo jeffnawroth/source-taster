@@ -54,8 +54,8 @@ const noteSymbol = /^[*†‡]+/u;
 const noteSizeRatio = 0.85;
 /**
  * Running text fills its measure: at least `fillShare` of a column's lines, and
- * never fewer than `minColumnRows`, end in the last third (`fillReach`) of the
- * column's width. A bibliography entry may end in two short tails (a year, a
+ * never fewer than `minColumnRows` (or half the lines of a shorter column), end
+ * in the last third (`fillReach`) of the column's width. A bibliography entry may end in two short tails (a year, a
  * DOI pushed onto its own line), so the share is low; the floor keeps a short
  * table, whose longest left cell is often alone in reaching, from passing.
  */
@@ -247,8 +247,8 @@ function separates(body: Row[], centre: number, half: number, rows: number) {
 
 /**
  * Whether the lines between `since` and the strip at `centre` are running text:
- * at least `fillShare` of them, and at least `minColumnRows`, end in the last
- * third of the block they form.
+ * at least `fillShare` of them, and at least `minColumnRows` or half of them,
+ * end in the last third of the block they form.
  * Text set to a measure runs out to the gutter; the cells before a table's
  * whitespace column stop wherever their content does. A table whose left-hand
  * cells are all about as long as each other still passes, and is then read as
@@ -273,7 +273,12 @@ function runningText(body: Row[], since: number, centre: number) {
   }
   const reach = start + (end - start) * fillReach;
   const reaching = ends.filter((cell) => cell >= reach).length;
-  return reaching >= Math.max(minColumnRows, ends.length * fillShare);
+  // The floor never asks more than half the lines, so a short column of ragged
+  // lines (the end of a list) is judged as before.
+  return (
+    reaching >=
+    Math.max(ends.length * fillShare, Math.min(minColumnRows, ends.length / 2))
+  );
 }
 
 /**
