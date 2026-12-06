@@ -195,6 +195,37 @@ it("refuses an AI extraction setting even when empty", () => {
   );
 });
 
+it.each([
+  "SOURCE_TASTER_MEASURED_CONFIGURATIONS",
+  "SOURCE_TASTER_QUALITY_EXTRACTION",
+])("refuses %s next to the public preview profile", (name) => {
+  expect(() =>
+    loadConfig({
+      ...base,
+      ...preview,
+      SOURCE_TASTER_AUTH_CONFIG: auth,
+      [name]: "",
+    }),
+  ).toThrow(
+    `Public preview runs without a Measured configuration: unset ${name} (ADR-0030).`,
+  );
+});
+
+it.each(["", "public-prevew", "Public-Preview"])(
+  "keeps hosted startup refused for the launch profile %j",
+  (profile) => {
+    expect(() =>
+      loadConfig({
+        ...base,
+        SOURCE_TASTER_AUTH_CONFIG: auth,
+        SOURCE_TASTER_LAUNCH_PROFILE: profile,
+      }),
+    ).toThrow(
+      "Hosted activation requires an eligible exact Measured configuration (#94).",
+    );
+  },
+);
+
 it.each(["", "public-prevew", "production"])(
   "refuses an unknown runtime launch profile %j",
   (profile) => {

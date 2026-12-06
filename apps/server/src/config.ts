@@ -115,6 +115,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
           `Public preview cannot enable deferred route ${route} (ADR-0030).`,
         );
     }
+    // The profile never selects a Measured configuration; a registry or quality
+    // extraction module set next to it would be read as active but be ignored.
+    for (const name of [
+      "SOURCE_TASTER_MEASURED_CONFIGURATIONS",
+      "SOURCE_TASTER_QUALITY_EXTRACTION",
+    ])
+      if (env[name] !== undefined)
+        throw new ConfigError(
+          `Public preview runs without a Measured configuration: unset ${name} (ADR-0030).`,
+        );
   }
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new ConfigError("DATABASE_URL is not set.");
