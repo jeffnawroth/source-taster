@@ -42,7 +42,7 @@ export const deferredRoutes = [
   { route: "ai-extraction", kind: "ai", issue: 159 },
 ] as const;
 
-/** The development-preview notices of #222, which stay for the whole preview. */
+/** The preview notices of #222 (labelled "Public preview" by #404 and #416), which stay for the whole preview. */
 export const previewNotices = ["skeleton_notice", "doi_uncalibrated"] as const;
 const locales = ["en", "de"] as const;
 const clients = [
