@@ -23,6 +23,8 @@ const step = workflow.jobs.deploy.steps.find(
   (s) => s.name === "Load protected, signed exact-configuration evidence",
 );
 
+assert.ok(step, "input step renamed or removed");
+
 async function load(config, inputs = {}, sha) {
   const work = await mkdtemp(join(tmpdir(), "st-deploy-inputs-"));
   try {
