@@ -126,8 +126,8 @@ test("a visitor sees an honest product example and finds help by question", asyn
     await expect(page.getByRole("figure", { name: example })).toBeVisible();
     await expect(page.locator("main")).toContainText(
       language === "en"
-        ? "not a public checking service"
-        : "kein öffentlicher Prüfdienst",
+        ? "accuracy has not been measured"
+        : "die Genauigkeit wurde nicht gemessen",
     );
     await page
       .locator("main")
