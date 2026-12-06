@@ -13,7 +13,7 @@ import {
   unfinished,
   weakEvidence,
 } from "./entry-evidence.ts";
-export const bibliographyRulesVersion = "bibliography-rules/2";
+export const bibliographyRulesVersion = "bibliography-rules/3";
 export interface BibliographySelection {
   version: string;
   regions: Span[];
@@ -28,6 +28,8 @@ const sectionHeading =
   /^(?:(?:\d+(?:\.\d+)*[.)]?|[IVX]+[.)]?)\s+)?(?:chapter|kapitel|appendix|appendices|anhang|acknowledg(?:e)?ments|danksagung|conclusion|discussion|summary|abstract|introduction|contents|inhaltsverzeichnis|footnotes|endnotes|fußnoten|anmerkungen|notes)\b/iu;
 /** A line that opens an entry by its author, label or corporate-author form. */
 function entryStart(line: string) {
+  // "Annals of Invented Studies, vol. 6, ..." is a journal line, not an author.
+  if (/^[^,]+,\s*(?:vol|no|pp)\./iu.test(line)) return false;
   return (
     /^(?:\[\d+\]|\(\d+\)|\d+[.)])\s+\S/u.test(line) ||
     /^[\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.|[\p{L}\p{M}’' -]+[,.])/u.test(line) ||
@@ -62,8 +64,15 @@ function blockFrom(lines: Line[], index: number) {
     next++
   ) {
     // A line after an unfinished one is wrapped, however much it looks like an
-    // author form ("Signal Studies, vol. 22, ...").
-    if (entryStart(lines[next]!.text) && !unfinished(lines[next - 1]!.text))
+    // author form ("Signal Studies, vol. 22, ..."); so is an indented line or a
+    // tail that only ever continues an entry ("In P. A. Name (eds.), ...").
+    const line = lines[next]!;
+    if (
+      entryStart(line.text) &&
+      !line.indented &&
+      !knownTail(line.text) &&
+      !unfinished(lines[next - 1]!.text)
+    )
       break;
     block += ` ${lines[next]!.text}`;
   }
@@ -80,8 +89,11 @@ function continues(lines: Line[], index: number, entry: string) {
     return true;
   const wrapped = unfinished(lines[index - 1]!.text);
   if (wrapped && (!line.gap || /^[\p{Ll}\d]/u.test(line.text))) return true;
-  // An entry with no second marker yet (only a year) is still waiting for its title.
+  // An entry with no second marker yet (only a year) is still waiting for its title,
+  // and a bare author-year head ("Family G (2017)") waits for it even after a
+  // page or column break.
   if (!line.gap && !strongEvidence(entry)) return true;
+  if (/\((?:1[5-9]|20)\d{2}[a-z]?\)\.?$/u.test(entry)) return true;
   return weakEvidence(blockFrom(lines, index));
 }
 /**
