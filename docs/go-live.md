@@ -18,7 +18,7 @@ The usual cases of these, each as a question. The G-IDs are shorthand: cite one 
 | --- | --- | --- |
 | G1 | Legal and tax | Do we need it to sell lawfully? Examples: legal notice, terms and withdrawal, the cancellation button (§312k BGB), e-invoicing, the AGPL source offer, rights to use a Data source. |
 | G2 | Security and data protection | Is an ASVS 5.0.0 L1 row not Pass? Is a retention period or GDPR duty of ADR-0005 or ADR-0012 broken? Is there an open runtime dependency alert of severity medium or higher? For launch this is stricter than ADR-0015, by owner decision. |
-| G3 | Quality gate and activation | Is it needed so that #114 may activate a Measured configuration? |
+| G3 | Quality gate and activation | Is it needed so that #114 may activate a Measured configuration? During the public preview (ADR-0030) such items end the preview and are `post-launch`. |
 | G4 | Payment and ordering | Would purchase, invoice, cancellation or Quota accounting be wrong without it? |
 | G5 | Core flow | Does it reproducibly give users a wrong Verdict, a wrong Quota or lost data? Looks alone do not count. |
 | G6 | Accessibility | Does a must surface miss WCAG 2.2 AA? Whether the BFSG applies is a question for #257, not for this test. |
@@ -54,6 +54,13 @@ A new finding is `post-launch` by default. It becomes `go-live` only when its is
 
 The private service and the qualification datasets stay private. Public issues and this page carry only aggregates and references such as `source-taster-service#72`. They never describe private gaps.
 
-## Open owner decision
+## Launch path: public preview
 
-How to reach a releasable Quality gate is still open in #114: complete and re-measure, reduce the declared scope, or launch as a public preview. Each path changes #222, #223 and the release log.
+Decided on #114 on 2026-12-06, under the owner's delegation, and recorded in [ADR-0030](adr/0030-public-preview-launch.md). The product launches as a public preview without a quality claim. Completing and re-measuring (#114, path A) continues in parallel and ends the preview.
+
+This overrides criterion 1 and G3 by name, and only for this rule:
+
+- **Deferred to the end of the preview:** any item whose remaining step is a third-party contract, right or key, or the Quality gate itself. These issues are `post-launch`. The must requirements behind them are named in ADR-0030.
+- **Still go-live:** everything else, including all agent-doable work.
+
+The release guard enforces the boundary through its preview profile (#404).
