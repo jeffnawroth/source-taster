@@ -1,4 +1,4 @@
-import { CommerceInvoicesResponse } from "./commerce.js";
+import { CommerceCatalogResponse, CommerceInvoicesResponse, } from "./commerce.js";
 import { dpaClient } from "./dpa-client.js";
 export { dpaClient } from "./dpa-client.js";
 import { AccountPreferencesPatch, AccountPreferencesResponse, ExtensionCredential, ExtensionSignInChallengeResponse, ExtensionSignInConfirmRequest, ExtensionSignInConfirmResponse, SignInChallengeRequest, SignInChallengeResponse, SignInConfirmRequest, AccountSessionResponse, AccountTokenResponse, SignOutResponse, SignOutRequest, GuestTokenRequest, GuestTokenResponse, ProblemDetails, AccountDeletionRequest, AccountDeletionResponse, EmailChangeChallengeRequest, EmailChangeChallengeResponse, EmailChangeConfirmRequest, FreshProofChallengeRequest, FreshProofChallengeResponse, FreshProofConfirmRequest, FreshProofResponse, ExtensionFreshProofResponse, } from "./index.js";
@@ -167,4 +167,18 @@ export function invoiceClient(options) {
         },
         download: async (id, format) => (await get(`/${encodeURIComponent(id)}${format === "ubl" ? "/ubl" : ""}`)).blob(),
     };
+}
+/** The public commerce catalog: what the service sells right now. Anonymous,
+ * so the request carries no credential; a non-OK reply or an invalid body
+ * throws. */
+export async function readCommerceCatalog(options) {
+    const response = await (options.fetch ?? fetch)(`${options.baseUrl}/v1/commerce/catalog`, {
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+        signal: options.signal,
+    });
+    if (!response.ok)
+        throw new GuestTokenError(response.status);
+    return CommerceCatalogResponse.parse(await response.json()).data;
 }

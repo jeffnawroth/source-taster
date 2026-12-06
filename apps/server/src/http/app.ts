@@ -211,8 +211,18 @@ export function createApp(
   }
   const activeExtraction = () =>
     configuration ? configuration.extraction() : extraction;
-  async function aiEligibility(principal: Principal) {
+  // A Plan can only add AI extraction where this deployment runs it: the
+  // public preview defers it (ADR-0030), so no reason offers an upgrade there.
+  function extractionReady() {
     const extraction = activeExtraction();
+    return Boolean(
+      extraction?.extractSpans &&
+      extraction.configuration &&
+      extraction.configuration.chunkSize >= 64 &&
+      extraction.configuration.chunkSize <= 65_536,
+    );
+  }
+  async function aiEligibility(principal: Principal) {
     await guarded(principal, "structuring:create", async () => {});
     if (principal.guestContextId) return "guest" as const;
     if (entitlements.quota) {
@@ -223,13 +233,7 @@ export function createApp(
       if (!quota.features.includes("ai-extraction"))
         return "feature-unavailable" as const;
     } else return "configuration-unavailable" as const;
-    if (
-      !extraction?.extractSpans ||
-      !extraction.configuration ||
-      extraction.configuration.chunkSize < 64 ||
-      extraction.configuration.chunkSize > 65_536
-    )
-      return "configuration-unavailable" as const;
+    if (!extractionReady()) return "configuration-unavailable" as const;
     return null;
   }
   async function structureCurrent(
@@ -247,7 +251,7 @@ export function createApp(
         ...parsed,
         ai: {
           reason,
-          upgrade: reason !== "configuration-unavailable",
+          upgrade: reason !== "configuration-unavailable" && extractionReady(),
           fallbacks: [],
         },
       };
