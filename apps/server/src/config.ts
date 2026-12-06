@@ -18,6 +18,7 @@ import {
   type SearchSettings,
 } from "@source-taster/core";
 import { z } from "zod";
+import { deferredRoutes, previewProfile } from "./quality/public-preview.ts";
 import { resolve } from "node:path";
 import {
   assertPreviewAllowed,
@@ -25,6 +26,8 @@ import {
 } from "@source-taster/website/metadata";
 
 export interface Config {
+  /** ADR-0030 runtime opt-in; absence retains all Measured activation guards. */
+  launchProfile?: typeof previewProfile;
   documentImage?: string;
   documentLimits: ExtractionLimits;
   website?: { mode: WebsiteMode; directory: string };
@@ -71,28 +74,47 @@ export class ConfigError extends Error {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const publicPreview = env.SOURCE_TASTER_LAUNCH_PROFILE === previewProfile;
   const mode = env.SOURCE_TASTER_MODE;
   if (!mode) {
     throw new ConfigError(
       'SOURCE_TASTER_MODE is not set. Set it to "standalone" to run with one local Owner.',
     );
   }
+  let hosted: HostedSettings | undefined;
   if (mode === "hosted") {
     try {
-      loadHostedSettings(env.SOURCE_TASTER_AUTH_CONFIG);
+      hosted = loadHostedSettings(env.SOURCE_TASTER_AUTH_CONFIG);
     } catch {
       throw new ConfigError(
         "Hosted mode needs a valid SOURCE_TASTER_AUTH_CONFIG with distinct internal signing and service public keys.",
       );
     }
-    throw new ConfigError(
-      "Hosted activation requires an eligible exact Measured configuration (#94). Uncalibrated or absent measurements cannot serve users.",
-    );
+    if (!publicPreview)
+      throw new ConfigError(
+        "Hosted activation requires an eligible exact Measured configuration (#94). Uncalibrated or absent measurements cannot serve users.",
+      );
   }
-  if (mode !== "standalone") {
+  if (mode !== "standalone" && mode !== "hosted") {
     throw new ConfigError(
       `SOURCE_TASTER_MODE="${mode}" is unknown. Use "standalone".`,
     );
+  }
+  if (env.SOURCE_TASTER_LAUNCH_PROFILE !== undefined && !publicPreview)
+    throw new ConfigError(
+      "SOURCE_TASTER_LAUNCH_PROFILE must be public-preview or unset.",
+    );
+  if (publicPreview) {
+    for (const { route, kind } of deferredRoutes) {
+      const enabled =
+        kind === "source"
+          ? env[`SOURCE_TASTER_${route.toUpperCase()}_ENABLED`] === "true"
+          : env.SOURCE_TASTER_AI_EXTRACTION !== undefined;
+      if (enabled)
+        throw new ConfigError(
+          `Public preview cannot enable deferred route ${route} (ADR-0030).`,
+        );
+    }
   }
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new ConfigError("DATABASE_URL is not set.");
@@ -119,7 +141,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new ConfigError(
       "Only the uncalibrated DOI development preview exists.",
     );
-  if (doiPreview && env.NODE_ENV === "production")
+  if (doiPreview && env.NODE_ENV === "production" && !publicPreview)
     throw new ConfigError(
       "Uncalibrated DOI rules cannot be released or activated. #94 qualification is required.",
     );
@@ -129,7 +151,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new ConfigError(
       "Only the uncalibrated bibliographic development preview exists.",
     );
-  if (bibliographicPreview && (!doiPreview || env.NODE_ENV === "production"))
+  if (
+    bibliographicPreview &&
+    (!doiPreview || (env.NODE_ENV === "production" && !publicPreview))
+  )
     throw new ConfigError(
       "Bibliographic search requires the uncalibrated development profile.",
     );
@@ -153,8 +178,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       'SOURCE_TASTER_HSTS must be "enabled" or "disabled".',
     );
   const hsts = hstsSetting === "enabled";
-  // The previews are loopback-only development surfaces without TLS.
-  if (hsts && (doiPreview || website?.mode === "preview"))
+  // Only the hosted public preview has an HTTPS edge. Local DOI and website
+  // previews still run without TLS and must never install an HSTS policy.
+  if (
+    hsts &&
+    ((doiPreview && !(mode === "hosted" && publicPreview)) ||
+      website?.mode === "preview")
+  )
     throw new ConfigError(
       "HSTS belongs to the hosted HTTPS edge, not to a loopback preview.",
     );
@@ -269,6 +299,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       );
   }
   return {
+    launchProfile: publicPreview ? previewProfile : undefined,
+    hosted,
     documentImage: env.SOURCE_TASTER_DOCUMENT_IMAGE,
     documentLimits,
     mode,
