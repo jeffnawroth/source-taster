@@ -37,6 +37,8 @@ Path A continues in parallel. A Measured configuration that passes the Quality g
 
 ## Consequences
 
+- Release and runtime opt in separately: `release-check --profile public-preview` reviews the release; `SOURCE_TASTER_LAUNCH_PROFILE=public-preview` permits the hosted web and worker to serve the uncalibrated configuration without selecting a Measured configuration (#409). Both guards share the deferred-route list. The runtime mode is removed with the release profile when #114 ends the preview.
+
 - In [`go-live.md`](../go-live.md), items that are go-live only through G3 and fall under the boundary rule in decision 3 no longer block launch; they end the preview instead. Agent-doable work, and items another criterion marks go-live, still block launch.
 - The owner's launch-blocking contract list shrinks to legal, tax, accounts and the payment provider (if paid Plans are sold).
 - The product claims less until A completes, and the notices say so in every surface.
