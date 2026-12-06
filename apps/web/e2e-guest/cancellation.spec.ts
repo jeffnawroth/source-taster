@@ -58,7 +58,8 @@ for (const language of ["de", "en"] as const)
       const commerce = JSON.parse(await readFile(ready.config, "utf8")) as {
         allowedOrigins: string[];
       };
-      commerce.allowedOrigins.push(both.serviceUrl);
+      // #431: the web app reads the public catalog cross-origin.
+      commerce.allowedOrigins.push(both.serviceUrl, url);
       await writeFile(ready.config, JSON.stringify(commerce));
       await both.restartService();
       await both.service().command({ commerceSeed: true });
@@ -184,6 +185,14 @@ for (const language of ["de", "en"] as const)
           exact: true,
         }),
       ).toBeVisible();
+      // #431: the seeded catalog sells something, so the Account offers Plans.
+      await expect
+        .poll(() =>
+          page
+            .locator(`a[href="${both!.serviceUrl}/plan?language=${language}"]`)
+            .count(),
+        )
+        .toBeGreaterThan(0);
       await page.keyboard.press("Escape");
       await expect(
         page.getByRole("link", { name: label, exact: true }),

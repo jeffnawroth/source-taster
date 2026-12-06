@@ -27,6 +27,7 @@ export function ReferenceListActions({
   onSnapshot,
   autoStart = false,
   onDone,
+  upgradeUrl,
 }: {
   check: Check;
   transport: VerificationClientOptions;
@@ -35,6 +36,8 @@ export function ReferenceListActions({
   autoStart?: boolean;
   /** The applied or cancelled draft ends the task; its Dialog closes. */
   onDone?: () => void;
+  /** Where the host sells Plans: a Quota refusal may then offer one. */
+  upgradeUrl?: string;
 }) {
   const api = useMemo(() => verificationClient(transport), [transport]);
   const [draft, setDraft] = useState<EditReferenceListRequest | null>(() =>
@@ -82,7 +85,7 @@ export function ReferenceListActions({
           /* Keep the draft and original denial. */
         }
       }
-      setError(errorMessage(error));
+      setError(errorMessage(error, upgradeUrl));
     } finally {
       setPending(false);
     }

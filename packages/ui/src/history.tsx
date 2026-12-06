@@ -24,6 +24,7 @@ import {
   type Availability,
 } from "./primitives/index.ts";
 import { QuotaChoice } from "./quota-panel.tsx";
+import { HistoryLockedNote } from "./plan-offer.tsx";
 type Api = ReturnType<typeof verificationClient>;
 type HistoryData = Awaited<ReturnType<Api["getHistory"]>>;
 type Entry = HistoryData["entries"][number];
@@ -246,17 +247,7 @@ export function HistoryPanel({
                 </div>
                 {entry.locked ? (
                   <>
-                    <p className="history-note">
-                      <Lock aria-hidden="true" size={16} />
-                      <span>
-                        {m.problem_history_locked()}{" "}
-                        {upgradeUrl && (
-                          <a className="history-link" href={upgradeUrl}>
-                            {m.quota_upgrade()}
-                          </a>
-                        )}
-                      </span>
-                    </p>
+                    <HistoryLockedNote upgradeUrl={upgradeUrl} />
                     <div className="history-row">
                       <Button
                         size="sm"

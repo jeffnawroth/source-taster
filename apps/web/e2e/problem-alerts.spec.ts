@@ -102,6 +102,12 @@ const startProblems: Problem[] = [
   },
 ];
 
+// #431: this standalone host sells no Plans (no upgradeUrl), so a Quota
+// refusal states the fact and offers no Plan or check pack.
+const factOnly: Record<string, string> = {
+  problem_quota_insufficient: "problem_quota_insufficient_fact",
+};
+
 async function startCheck(page: Page, language: Language) {
   await page
     .getByRole("button", {
@@ -129,7 +135,9 @@ for (const language of ["en", "de"] as const) {
         current = problem;
         await startCheck(page, language);
         const alert = page.getByRole("alert");
-        await expect(alert).toContainText(message(language, problem.i18nKey));
+        await expect(alert).toContainText(
+          message(language, factOnly[problem.i18nKey] ?? problem.i18nKey),
+        );
         await expect(alert).not.toContainText(
           message(language, "problem_internal"),
         );
@@ -174,7 +182,10 @@ for (const language of ["en", "de"] as const) {
     // The counted strip states the shortfall; the choice names it as its
     // description.
     await expect(choice).toHaveAccessibleDescription(
-      message(language, "quota_choice_body", { required: 3, available: 1 }),
+      message(language, "quota_choice_body_fact", {
+        required: 3,
+        available: 1,
+      }),
     );
     await expect(page.getByRole("alert")).toHaveCount(0);
   });

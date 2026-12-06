@@ -1,3 +1,4 @@
+import { CommerceCatalogResponse } from "./commerce.ts";
 export { dpaClient, type DpaClient } from "./dpa-client.ts";
 import type { z } from "zod";
 import { AccountPreferencesPatch, ExtensionSignInConfirmRequest, SignInChallengeRequest, SignInConfirmRequest, GuestTokenRequest, ProblemDetails, AccountDeletionRequest, EmailChangeChallengeRequest, EmailChangeConfirmRequest, FreshProofChallengeRequest, FreshProofConfirmRequest } from "./index.ts";
@@ -506,3 +507,11 @@ export declare function invoiceClient(options: {
     download: (id: string, format: "pdf" | "ubl") => Promise<Blob>;
 };
 export type InvoiceClient = ReturnType<typeof invoiceClient>;
+/** The public commerce catalog: what the service sells right now. Anonymous,
+ * so the request carries no credential; a non-OK reply or an invalid body
+ * throws. */
+export declare function readCommerceCatalog(options: {
+    baseUrl: string;
+    fetch?: typeof fetch;
+    signal?: AbortSignal;
+}): Promise<z.infer<typeof CommerceCatalogResponse>["data"]>;

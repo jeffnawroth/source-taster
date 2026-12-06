@@ -9,6 +9,7 @@ import {
   loadGuestPreferences,
 } from "@source-taster/ui/preferences";
 import { guestCredentials } from "@source-taster/ui/guest-identity";
+import { usePlanUpgradeUrl } from "@source-taster/ui/plan-catalog";
 import { setLocale } from "@source-taster/i18n/runtime";
 import {
   extensionGuestIdentity,
@@ -63,46 +64,46 @@ const sourceOffer = {
   revision: __SOURCE_TASTER_SOURCE_REVISION__,
   notices: "/notices/THIRD-PARTY-NOTICES.txt",
 };
+// #431: Plans are offered only while the service's public catalog lists
+// something for sale; read once per panel, never polled.
+function Panel() {
+  const upgradeUrl = usePlanUpgradeUrl(
+    config.mode === "hosted" ? config.serviceUrl : undefined,
+  );
+  return accountClient ? (
+    <AccountWorkspace
+      initial={initial}
+      preferenceStorage={preferenceStorage}
+      client={accountClient}
+      guest={guest!}
+      transport={transport}
+      siteUrl={config.websiteUrl}
+      brandMark="/icons/extension-64.png"
+      sourceOffer={sourceOffer}
+      upgradeUrl={upgradeUrl}
+      accountUrl={
+        config.sensitiveAccountActions
+          ? `${config.serviceUrl!.replace(/\/$/, "")}/account`
+          : undefined
+      }
+      selectionIntake={selectionIntake}
+      preferenceSync={preferenceSync}
+    />
+  ) : (
+    <CheckWorkspace
+      initial={initial}
+      preferenceStorage={preferenceStorage}
+      transport={transport}
+      siteUrl={config.websiteUrl}
+      brandMark="/icons/extension-64.png"
+      sourceOffer={sourceOffer}
+      upgradeUrl={upgradeUrl}
+      selectionIntake={selectionIntake}
+    />
+  );
+}
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {accountClient ? (
-      <AccountWorkspace
-        initial={initial}
-        preferenceStorage={preferenceStorage}
-        client={accountClient}
-        guest={guest!}
-        transport={transport}
-        siteUrl={config.websiteUrl}
-        brandMark="/icons/extension-64.png"
-        sourceOffer={sourceOffer}
-        upgradeUrl={
-          config.mode === "hosted"
-            ? `${config.serviceUrl!.replace(/\/$/, "")}/plan`
-            : undefined
-        }
-        accountUrl={
-          config.sensitiveAccountActions
-            ? `${config.serviceUrl!.replace(/\/$/, "")}/account`
-            : undefined
-        }
-        selectionIntake={selectionIntake}
-        preferenceSync={preferenceSync}
-      />
-    ) : (
-      <CheckWorkspace
-        initial={initial}
-        preferenceStorage={preferenceStorage}
-        transport={transport}
-        siteUrl={config.websiteUrl}
-        brandMark="/icons/extension-64.png"
-        sourceOffer={sourceOffer}
-        upgradeUrl={
-          config.mode === "hosted"
-            ? `${config.serviceUrl!.replace(/\/$/, "")}/plan`
-            : undefined
-        }
-        selectionIntake={selectionIntake}
-      />
-    )}
+    <Panel />
   </React.StrictMode>,
 );
