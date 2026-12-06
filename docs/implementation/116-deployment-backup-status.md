@@ -10,6 +10,71 @@ The workflow accepts an exact source SHA and configuration SHA256, requires the 
 
 Public `deployment.mjs` recomputes the ordinary release command and resolves the exact #114 configuration/evidence pair with `measuredConfigurations()`. It also binds the immutable registry bytes and reviewed quality-file digest to the signed deployment configuration. `MEASURED_CONFIGURATIONS_JSON` and `QUALITY_EXTRACTION` are required protected workflow inputs; no empty-registry or alternate-config fallback exists. The #114 deployment-owned registry, exact configuration/adapter/code binding, frozen measurement, real scoped load, calibration, EU-only zero-retention provider, #138/#140/#136 rights and content-addressed recorded artifact replay must remain satisfied. `SOURCE_TASTER_MEASURED_CONFIGURATIONS` is an immutable deployment-owned registry, not editable Operator JSON. Approval files live in the exact configuration root documented by #114; missing/expired/withdrawn/mismatched evidence refuses. New Checks snapshot the active configuration; earlier results stay immutable. Neither a restored approval nor an old active pointer grants permission.
 
+### Publication shapes by profile
+
+The signed deployment configuration selects the profile with its `profile` field. Only the exact string `"public-preview"` selects the public preview ([ADR-0030](../adr/0030-public-preview-launch.md), #421). A missing, misspelled or other value follows the normal path unchanged.
+
+**Normal** (`deploy/scalingo.example.json`). Every check above applies. The publication is:
+
+```json
+{
+  "version": 1,
+  "program": "verification",
+  "profile": "normal",
+  "commit": "<40-hex>",
+  "configSha256": "<64-hex>",
+  "region": "osc-fr1",
+  "appId": "<uuid>",
+  "configuration": "sha256:<Measured configuration>",
+  "measuredConfiguration": "sha256:<Measured configuration>",
+  "registrySha256": "<64-hex>",
+  "releaseCheckExitCode": 0,
+  "issuedAt": "<ISO time>",
+  "expiresAt": "<ISO time>",
+  "gates": { "<every gate in the signed packet>": { "status": "passed", "evidenceSha256": "<64-hex>" } },
+  "activationEvidenceSha256": "<active-configuration evidence>",
+  "configurationDigest": "sha256:<64-hex>",
+  "evidenceDigest": "sha256:<64-hex>",
+  "complete": true
+}
+```
+
+**Public preview** (`deploy/scalingo-preview.example.json`). The guard never resolves, creates or activates a Measured configuration and imports no quality module. It keeps the commit, configuration SHA, program, region, app, runtime, mode, extraction and provider-register checks, and the packet signature, commit, configuration SHA and time checks. It additionally refuses when:
+
+- the configuration names `measuredConfiguration`, `configurationDigest`, `measuredConfigurationEvidence` or `registrySha256`, even as `null`;
+- `processes.web.environment` or `processes.worker.environment` lacks `SOURCE_TASTER_LAUNCH_PROFILE=public-preview`, or sets `SOURCE_TASTER_MEASURED_CONFIGURATIONS` or `SOURCE_TASTER_QUALITY_EXTRACTION`. This block is the reviewed runtime configuration of both verification processes; the Operator sets the same values on the Scalingo app, where #409 enforces them at startup;
+- the signed packet lacks real reviewed evidence for any remaining gate: ci, security, licenses, source-publication, load-replay, live-load, sources, providers, isolation, browser, legal-tax, selected-dependencies, hosting, recovery;
+- the signed packet carries a `quality`, `calibration` or `active-configuration` gate, which means it was signed for the wrong profile;
+- the preflight environment lacks `SOURCE_TASTER_LOAD_REPORT` or sets `SOURCE_TASTER_MEASURED_CONFIGURATIONS` or `SOURCE_TASTER_QUALITY_EXTRACTION`;
+- the recomputed `release-check --profile public-preview` exits non-zero.
+
+The publication is:
+
+```json
+{
+  "version": 1,
+  "program": "verification",
+  "profile": "public-preview",
+  "commit": "<40-hex>",
+  "configSha256": "<64-hex>",
+  "region": "osc-fr1",
+  "appId": "<uuid>",
+  "configuration": null,
+  "measuredConfiguration": null,
+  "registrySha256": null,
+  "releaseCheckExitCode": 0,
+  "issuedAt": "<ISO time>",
+  "expiresAt": "<ISO time>",
+  "gates": { "<exactly the fourteen remaining gates>": { "status": "passed", "evidenceSha256": "<64-hex>" } },
+  "activationEvidenceSha256": null,
+  "configurationDigest": null,
+  "evidenceDigest": null,
+  "complete": true
+}
+```
+
+Field names are identical in both shapes; the private service verifies them (service #88). `apps/server/test/operations/deploy.test.mjs` covers the preview publication and each refusal with keys and packets generated inside the test and a stub release check; none of it is release evidence. The manual workflow still loads only normal-profile inputs; #422 tracks its preview path.
+
 `deploy/*.example.json` are deliberately invalid provisioning templates, never fallback production settings. Exact reviewed config bytes are protected `DEPLOY_CONFIGURATION_JSON`; its SHA is supplied to the workflow. Protected `DEPLOY_APPROVAL_JSON`, `DEPLOY_APPROVAL_SIGNATURE`, and `DEPLOY_APPROVAL_PUBLIC_KEY` supply the signed review. Store the signing private key offline. `QUALIFICATION_REPOSITORY`, exact `QUALIFICATION_COMMIT`, and read-only `QUALIFICATION_READ_TOKEN` mount private test/qualification material at `.qualification`; `QUALITY_ROOT`, `LOAD_REPORT`, and `QUALITY_CONFIGURATION_FILE` must refer to the actual reviewed files. The configuration file stays inside the immutable `.qualification/` checkout so relative calibration/adapter paths and exact reviewed bytes remain intact; it is not rewritten into another directory. This is test material only, never customer content. Restricted files are removed and never uploaded as public CI artifacts.
 
 The provider CLI has no default download/version/hash: `SCALINGO_CLI_URL` must be a reviewed Scalingo release URL and `SCALINGO_CLI_SHA256` its independently checked archive hash. `SCALINGO_API_TOKEN` is a protected environment secret. Provision the existing app UUID in `osc-fr1`; the workflow has no app/database creation, DNS, secret-setting or process-scaling command. Pin/qualify the provider Node/pnpm buildpack and archive layout before first use. The supplied postbuild check requires the already built independent artifact and preserves Git identity instead of substituting an environment SHA. The public artifact additionally requires the real website publication build, native Pagefind source/trace/license gates and `website-artifact.json` publication mode; it never deploys the preview as publication. Runtime still refuses hosted unqualified execution. The provider postbuild also refuses missing hosted authority/abuse/registry/document-image/product/publication configuration; the service independently refuses incomplete production auth/commerce/Operator configuration or rehearsal/fixture mode before connecting. Set `SOURCE_TASTER_WEB_DIRECTORY=apps/web/dist` in the reviewed runtime configuration to serve the built product at `/` and its `/assets` alongside the separate documentation/legal website routes; it is never guessed from missing configuration. Set `SOURCE_TASTER_HSTS=enabled` as well: TLS ends at the provider edge, so the web process itself sends `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`, #264) on every response, and the postbuild check refuses a production configuration without it; local and preview runs leave it disabled. The built shell's Content Security Policy is written into `index.html` at build time and repeated as a header by the web process (#265, `docs/implementation/265-security-headers.md`). The local Vite proxy also forwards content-free health/maintenance.
