@@ -2,7 +2,7 @@
   "status": "final",
   "releaseQualified": false,
   "fixtureSha256": "ef7ba8f99a16418cdd5051b456bb7687728dbb8ee3007e6a1d3ded3d7c3e0eb3",
-  "commit": "fbbf47c",
+  "commit": "a5fc2986",
   "gate": {
     "ok": true,
     "reason": "0a1c6ac5cd13abb3f8c9fe818ea8fa708e17cf44 is an ancestor of HEAD"
@@ -10,7 +10,7 @@
   "captures": [
     {
       "file": "captures/en-workspace.png",
-      "sha256": "fcabf8c78e4a554533b855453831b35a3100730413429da40b768b8a32d1978e",
+      "sha256": "a474a7aed98ae8ba95160c79dba1f18ca6e5bd57ea0b10009cee4eba4016435f",
       "language": "en",
       "story": "workspace",
       "devPreviewNoticeInViewport": true,
@@ -18,7 +18,7 @@
     },
     {
       "file": "captures/en-overview.png",
-      "sha256": "56f0b16fa9991536b5a53c53a60ef57cd5005650f9299e5b26b87f3e5d180ed8",
+      "sha256": "889375b35ec76aef80165ada9521c29e649aa672b90a73c6c37d02eb85ada2e4",
       "language": "en",
       "story": "overview",
       "devPreviewNoticeInViewport": true,
@@ -30,7 +30,7 @@
     },
     {
       "file": "captures/en-evidence.png",
-      "sha256": "e6fca98c054898f8959d6c082b6ec90ad67dee8c8881f7c07e12ee66fcc3418b",
+      "sha256": "5734d73500a5e8bca6c798127a3a6fac8b439cf72cb1f7d7af30c3c8caae130a",
       "language": "en",
       "story": "evidence",
       "devPreviewNoticeInViewport": true,
@@ -42,7 +42,7 @@
     },
     {
       "file": "captures/de-workspace.png",
-      "sha256": "a7251c2dc192c137db7c18b3a7c3c73d2948480f24d505c16d70248cf3a47cab",
+      "sha256": "678c309652f47ba09caa1c9b092bff0d1cd6a94a2ce74584931fcc34450fe6ed",
       "language": "de",
       "story": "workspace",
       "devPreviewNoticeInViewport": true,
@@ -50,7 +50,7 @@
     },
     {
       "file": "captures/de-overview.png",
-      "sha256": "fad231f8938241b0c8d47dd3e2fe25362792c4a82e4dad95d4a6967eefb3ac00",
+      "sha256": "db8c966284670581c1e64f6f837be46f0f5c34daa10267c28a576839b0ccc250",
       "language": "de",
       "story": "overview",
       "devPreviewNoticeInViewport": true,
@@ -62,7 +62,7 @@
     },
     {
       "file": "captures/de-evidence.png",
-      "sha256": "4f1109782cdb4551244bafbc9ce0fb6a2cb2f21ea497ff78252fed6aa43bb663",
+      "sha256": "00165a26cd9351651adae473952a706b8df35b77e4a591e709be6129ef5f3380",
       "language": "de",
       "story": "evidence",
       "devPreviewNoticeInViewport": true,
@@ -80,7 +80,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "f0cd4ecc8ab6f4721268847c9c66617ea762211b4a6cd3efade7a37fc1118d0d",
+      "sha256": "3a1fe4731c179146104c23dcb48b827ad40469777ff25e18c0b28f7644a40ed6",
       "claims": [
         "side-panel",
         "verdict-per-reference",
@@ -93,7 +93,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Development preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. No public service is available."
+        "text": "Public preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. Accuracy has not been measured."
       },
       "sources": {
         "captures": [
@@ -108,7 +108,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "b11039574c59f734803b99939c2410824ca4aa97c6b3cac002ab544e3065faed",
+      "sha256": "d2d1d6a9fb8205c77326f24f0e217e71452435a7771a7b8a92fb628674e93cde",
       "claims": [
         "verdict-per-reference",
         "summary-counts",
@@ -121,7 +121,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Development preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. No public service is available."
+        "text": "Public preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. Accuracy has not been measured."
       },
       "sources": {
         "captures": [
@@ -136,7 +136,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "5971755ff63d8cc5009b80002216fbda85b9262b37191d560eac2d5ca764bd89",
+      "sha256": "8c13f3f34f6f6f87fb213d94888297fcdd538b50170412433c6fbc60d5070f63",
       "claims": [
         "source-evidence-disclosure"
       ],
@@ -147,7 +147,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Development preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. No public service is available."
+        "text": "Public preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. Accuracy has not been measured."
       },
       "sources": {
         "captures": [
@@ -162,7 +162,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "936c79474ac5a0b694c04246e4bb9f382fc959463a2aa06476f41e240284b723",
+      "sha256": "41d441c909b9ebc2d7c9b642db2cacb07c3635d3c3788269ac666e92908a4c59",
       "claims": [
         "side-panel",
         "verdict-per-reference",
@@ -175,7 +175,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Entwicklungsvorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Kein öffentlicher Dienst verfügbar."
+        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
       },
       "sources": {
         "captures": [
@@ -190,7 +190,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "3a4c859a3cf5a9f2466b61c70816e1a681ec86236c647313a428984d0effffc5",
+      "sha256": "e2c568af1f94a0ae7e0399b25c8a89fe99cb4a63db4d45e49fe72e687271a794",
       "claims": [
         "verdict-per-reference",
         "summary-counts",
@@ -203,7 +203,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Entwicklungsvorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Kein öffentlicher Dienst verfügbar."
+        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
       },
       "sources": {
         "captures": [
@@ -218,7 +218,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "f3e72bcf0b3762cd9f1f419358e4047a0e9fb12821e99ed377b844fa77b6758c",
+      "sha256": "141eea7a6d76de185074108786e03f73f4c46313ca5e5585e5b79548d886a079",
       "claims": [
         "source-evidence-disclosure"
       ],
@@ -229,7 +229,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Entwicklungsvorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Kein öffentlicher Dienst verfügbar."
+        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
       },
       "sources": {
         "captures": [
@@ -244,7 +244,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "bb06b66c777b148fd28412a8ecf33b42ce40b2f9daa06debbdd0d924abb17e67",
+      "sha256": "a72bf1bbfa2f452120df6dfd9b2397ff99482d352fcc9fd759eef24d4431a784",
       "amoUpload": true,
       "claims": [
         "side-panel",
@@ -258,7 +258,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Development preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. No public service is available."
+        "text": "Public preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. Accuracy has not been measured."
       },
       "sources": {
         "captures": [
@@ -273,7 +273,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "b2b67c58af3fcfd3723f974b4fd9c679a1a02f69ce05fddc9e980916b8ddd467",
+      "sha256": "05bdb51a27379c8be75781d4804f6d478fd1f66b035b29cbdcd7bed93ea19eee",
       "amoUpload": true,
       "claims": [
         "verdict-per-reference",
@@ -287,7 +287,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Development preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. No public service is available."
+        "text": "Public preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. Accuracy has not been measured."
       },
       "sources": {
         "captures": [
@@ -302,7 +302,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "86a6399925c5106304cdccf24697cc993d61d5e6602f6a08a9603032f8a9fb1f",
+      "sha256": "2e6cf32903eab7299b9e4faa649ea7609e81b50de3aea661edf3023a91e78ebe",
       "amoUpload": true,
       "claims": [
         "source-evidence-disclosure"
@@ -314,7 +314,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Development preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. No public service is available."
+        "text": "Public preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. Accuracy has not been measured."
       },
       "sources": {
         "captures": [
@@ -329,7 +329,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "e2da0881998966d155b0de79637341389e65953e40cc83820cb80e0fcfb6aa2e",
+      "sha256": "7ecb2e93f23bab77904825a187548048edb46f663c5a0f3d68201785b2ca31da",
       "amoUpload": false,
       "claims": [
         "side-panel",
@@ -343,7 +343,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Entwicklungsvorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Kein öffentlicher Dienst verfügbar."
+        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
       },
       "sources": {
         "captures": [
@@ -358,7 +358,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "6355ad7c5b89fb3d67af1b703c516ef6bfd042c64e323a56e70990de0708afca",
+      "sha256": "33e3f06f13e6face912a43ccc0296656c1645c8bb8ea53d5bdfd65364d39a1d6",
       "amoUpload": false,
       "claims": [
         "verdict-per-reference",
@@ -372,7 +372,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Entwicklungsvorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Kein öffentlicher Dienst verfügbar."
+        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
       },
       "sources": {
         "captures": [
@@ -387,7 +387,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "65955b9c0378c3e4fd24115a3354c6d6a8a2f6d7060b501be87c521e087d7d78",
+      "sha256": "cd87ca67c5e010cc0f62ae0231b110169fe27a29bbae8d73e7a999d39c05339c",
       "amoUpload": false,
       "claims": [
         "source-evidence-disclosure"
@@ -399,7 +399,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Entwicklungsvorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Kein öffentlicher Dienst verfügbar."
+        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
       },
       "sources": {
         "captures": [
@@ -456,7 +456,7 @@
       "width": 1200,
       "height": 630,
       "format": "png",
-      "sha256": "b2a11e184b7db5d5cafa3bb321307d56bb718eb432ae819deabc7546c73db7ad",
+      "sha256": "dd06cee3a37da75f63a9ebc08b7d26afa8598e3de2270735a05915306ea2d32e",
       "claims": [
         "verdict-per-reference",
         "detail-leads-with-verdict"
@@ -468,7 +468,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Development preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. No public service is available."
+        "text": "Public preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. Accuracy has not been measured."
       },
       "sources": {
         "captures": [],
@@ -481,7 +481,7 @@
       "width": 1200,
       "height": 630,
       "format": "png",
-      "sha256": "aafdefcb2dd917009b62280bf1bd40ca9f0475d67c66caf4a7935c5d46cecd03",
+      "sha256": "62fce9a2eae21d7764ce7e5824f19757c2618735ac4056b5866ed2ebf0857023",
       "claims": [
         "verdict-per-reference",
         "detail-leads-with-verdict"
@@ -493,7 +493,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Entwicklungsvorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Kein öffentlicher Dienst verfügbar."
+        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
       },
       "sources": {
         "captures": [],
@@ -506,7 +506,7 @@
       "width": 1200,
       "height": 600,
       "format": "png",
-      "sha256": "d48be2137d974992aa81b0ff9326521dc644570cda4711c62119b551b81784b1",
+      "sha256": "f73f0ae60a595bb7c121e62eed02f553d00863271a47fede78502f5cdc66e7cf",
       "claims": [
         "verdict-per-reference",
         "detail-leads-with-verdict"
@@ -518,7 +518,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Development preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. No public service is available."
+        "text": "Public preview with uncalibrated comparison rules. Article searches may use OpenAlex and Crossref when enabled. Some source types cannot yet be fully checked. Accuracy has not been measured."
       },
       "sources": {
         "captures": [],
@@ -531,7 +531,7 @@
       "width": 1200,
       "height": 600,
       "format": "png",
-      "sha256": "96618aa1c8370296e1f03c4da8178582d8782a4ba27b681db1e456695561ca2c",
+      "sha256": "a28a24d503cb262164a71ba0c05c994405711b3c7c6b2fe1c40f25603fa4878d",
       "claims": [
         "verdict-per-reference",
         "detail-leads-with-verdict"
@@ -543,7 +543,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Entwicklungsvorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Kein öffentlicher Dienst verfügbar."
+        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können bei Aktivierung OpenAlex und Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
       },
       "sources": {
         "captures": [],
