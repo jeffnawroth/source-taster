@@ -66,11 +66,10 @@ test("the hosted Guest intake states AI unavailability without a Plan offer", as
       {
         name: "workspace-sources",
         resolveId(id) {
-          const match =
-            /^@source-taster\/(core|contract-common|contract-service|contract-verification)(?:\/([a-z0-9-]+))?$/u.exec(
-              id,
-            );
-          return match
+          const match = /^@source-taster\/([a-z-]+)(?:\/([a-z0-9-]+))?$/u.exec(
+            id,
+          );
+          return match && match[1] !== "i18n"
             ? new URL(`../${match[1]}/src/${match[2] ?? "index"}.ts`, ui)
                 .pathname
             : null;
@@ -101,6 +100,7 @@ test("the hosted Guest intake states AI unavailability without a Plan offer", as
       const intake = render();
       assert.match(intake, /AI extraction is not available to guests\./u);
       assert.doesNotMatch(intake, /paid plan/iu);
+      assert.doesNotMatch(intake, /service\.example\/plan/u);
       assert.match(intake, /Article searches may also use Crossref\./u);
       assert.doesNotMatch(intake, /OpenAlex/u);
     } finally {

@@ -532,14 +532,23 @@ it("explains the parser path to Guests and does not invent a paid grant", async 
   expect(calls).toBe(0);
   expect(reservations).toBe(0);
 });
-it("offers Guests no Plan upgrade where AI extraction is not deployed (#428)", async () => {
-  guest = true;
+it("offers no Plan upgrade where AI extraction is not deployed (#428)", async () => {
   configured = false;
-  const { data } = TextStructuringResponse.parse(
+  guest = true;
+  const forGuest = TextStructuringResponse.parse(
     await (await structure("10.5555/EXACT")).json(),
-  );
-  expect(data.structuring.ai).toMatchObject({
+  ).data;
+  expect(forGuest.structuring.ai).toMatchObject({
     reason: "guest",
+    upgrade: false,
+  });
+  guest = false;
+  features = [];
+  const forOwner = TextStructuringResponse.parse(
+    await (await structure("10.5555/EXACT")).json(),
+  ).data;
+  expect(forOwner.structuring.ai).toMatchObject({
+    reason: "feature-unavailable",
     upgrade: false,
   });
   expect(calls).toBe(0);
