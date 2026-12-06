@@ -45,10 +45,12 @@ are unchanged. Fidelity in CI remains outside this change (#363).
   shorter. A separate post-launch issue tracks the investigation; the final
   PR counts retain these failures.
 
-## Proposed deviations — owner acceptance needed
+## Accepted deviations
 
-These are proposals, not recorded owner acceptances. The oracle still reports
-all differences and retains all palette states.
+Accepted on #361 on 2026-12-06, under the owner's delegation. Each follows a
+product requirement where sheet D differs, and none changes meaning,
+accessibility or legal text. The oracle still reports all differences and
+retains all palette states; thresholds and pinned sheets are unchanged.
 
 1. Palette Navigation says **Enter references**, while D says **Check**. The
    existing navigation action focuses intake (SU-SH-04); the separate Check
@@ -56,7 +58,7 @@ all differences and retains all palette states.
 2. The palette's **New check** uses the existing SU-SH-05 one-step command;
    D shows **Reset** with a confirmation dialog, which contradicts the
    specified one-step command (SU-SH-05, `feature-inventory.md`). The product
-   follows the requirement; the sheet difference still needs owner acceptance.
+   follows the requirement; the sheet difference is accepted.
 3. **Preferences** remains the last palette action, making the existing
    preferences dialog reachable there in both modes (SU-SH-06). D has no
    such row.
