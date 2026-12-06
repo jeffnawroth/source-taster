@@ -4,11 +4,76 @@ This is CODE / WORKFLOWS / LOCAL TESTS / HUMAN HANDOFF preparation. It is not an
 
 ## Program and workflow boundaries
 
-`Procfile` declares independent `web`, `worker`, and optional `backup` processes. The public and service repositories have separate manual `deploy-scalingo.yml` workflows, protected environments `scalingo-paris-verification` and `scalingo-paris-service`, independent artifacts, DB roles and credentials. No private implementation or data is included in the public artifact; the service imports only published dual-licensed transports. Existing CI, security, dependency, source, license, Selected, load and release gates remain. No approval packet can make uncalibrated code releasable. Current release exits 78; the known minimatch/Selected blocker remains a blocker, including Better Auth 1.7.14's reviewed graph.
+`Procfile` declares independent `web`, `worker`, and optional `backup` processes. The public and service repositories have separate manual `deploy-scalingo.yml` workflows, protected environments `scalingo-paris-verification` and `scalingo-paris-service`, independent artifacts, DB roles and credentials. No private implementation or data is included in the public artifact; the service imports only published dual-licensed transports. Existing CI, security, dependency, source, license, Selected, load and release gates remain. Under the normal profile, no approval packet can make uncalibrated code releasable; the ADR-0030 public preview releases the uncalibrated configuration only through its own profile (see [Publication shapes by profile](#publication-shapes-by-profile)). Current release exits 78; the known minimatch/Selected blocker remains a blocker, including Better Auth 1.7.14's reviewed graph.
 
-The workflow accepts an exact source SHA and configuration SHA256, requires the latest exact-commit CI run to have succeeded within 24 hours, and consumes a short-lived Ed25519-signed Operator/deputy packet from a protected environment. The packet binds `commit`, `configSha256`, `issuedAt`, `expiresAt`, and per-gate `status`/`evidenceSha256`. Every required gate must have real reviewed evidence. Do not construct a passing packet from local fixtures. Public gates: ci, security, licenses, source-publication, quality, calibration, load-replay, live-load, sources, providers, isolation, browser, legal-tax, selected-dependencies, hosting, recovery, active-configuration. After a real successful preflight, the public guard emits the content-free publication (exact commit/configuration/registry/evidence identities, recomputed release exit, reviewed gate hashes, activation evidence, issue/expiry times). The manual workflow retains that exact JSON for one day only after deployment succeeds. The Operator/deputy signs those exact bytes offline with Ed25519 and supplies `VERIFICATION_RELEASE_JSON`/`VERIFICATION_RELEASE_SIGNATURE` to the private protected environment; never manufacture an equivalent-looking passing JSON. Private additionally requires en16931 and this signed public release publication bound to the exact verification commit, Measured configuration, successful recomputed release, approval/artifact identities, and #114 activation evidence. The private pipeline never imports the public release implementation.
+The workflow accepts an exact source SHA and configuration SHA256, requires the latest exact-commit CI run to have succeeded within 24 hours, and consumes a short-lived Ed25519-signed Operator/deputy packet from a protected environment. The packet binds `commit`, `configSha256`, `issuedAt`, `expiresAt`, and per-gate `status`/`evidenceSha256`. Every required gate must have real reviewed evidence. Do not construct a passing packet from local fixtures. Normal-profile gates: ci, security, licenses, source-publication, quality, calibration, load-replay, live-load, sources, providers, isolation, browser, legal-tax, selected-dependencies, hosting, recovery, active-configuration. The public preview requires all of them except quality, calibration and active-configuration. After a real successful normal-profile preflight, the public guard emits the content-free publication (exact commit/configuration/registry/evidence identities, recomputed release exit, reviewed gate hashes, activation evidence, issue/expiry times); the preview publication has the same fields with every Measured identity `null`. The manual workflow retains that exact JSON for one day only after deployment succeeds. The Operator/deputy signs those exact bytes offline with Ed25519 and supplies `VERIFICATION_RELEASE_JSON`/`VERIFICATION_RELEASE_SIGNATURE` to the private protected environment; never manufacture an equivalent-looking passing JSON. Under the normal profile, private additionally requires en16931 and this signed public release publication bound to the exact verification commit, Measured configuration, successful recomputed release, approval/artifact identities, and #114 activation evidence. For the public preview, the private requirements are defined in [service #88](https://github.com/jeffnawroth/source-taster-service/issues/88). The private pipeline never imports the public release implementation.
 
-Public `deployment.mjs` recomputes the ordinary release command and resolves the exact #114 configuration/evidence pair with `measuredConfigurations()`. It also binds the immutable registry bytes and reviewed quality-file digest to the signed deployment configuration. `MEASURED_CONFIGURATIONS_JSON` and `QUALITY_EXTRACTION` are required protected workflow inputs; no empty-registry or alternate-config fallback exists. The #114 deployment-owned registry, exact configuration/adapter/code binding, frozen measurement, real scoped load, calibration, EU-only zero-retention provider, #138/#140/#136 rights and content-addressed recorded artifact replay must remain satisfied. `SOURCE_TASTER_MEASURED_CONFIGURATIONS` is an immutable deployment-owned registry, not editable Operator JSON. Approval files live in the exact configuration root documented by #114; missing/expired/withdrawn/mismatched evidence refuses. New Checks snapshot the active configuration; earlier results stay immutable. Neither a restored approval nor an old active pointer grants permission.
+Under the normal profile, public `deployment.mjs` recomputes the ordinary release command and resolves the exact #114 configuration/evidence pair with `measuredConfigurations()`. It also binds the immutable registry bytes and reviewed quality-file digest to the signed deployment configuration. `MEASURED_CONFIGURATIONS_JSON` and `QUALITY_EXTRACTION` are required protected workflow inputs; no empty-registry or alternate-config fallback exists. The only path without a registry is the explicit `public-preview` profile, which reads no registry and resolves no Measured configuration. The #114 deployment-owned registry, exact configuration/adapter/code binding, frozen measurement, real scoped load, calibration, EU-only zero-retention provider, #138/#140/#136 rights and content-addressed recorded artifact replay must remain satisfied. `SOURCE_TASTER_MEASURED_CONFIGURATIONS` is an immutable deployment-owned registry, not editable Operator JSON. Approval files live in the exact configuration root documented by #114; missing/expired/withdrawn/mismatched evidence refuses. New Checks snapshot the active configuration; earlier results stay immutable. Neither a restored approval nor an old active pointer grants permission.
+
+### Publication shapes by profile
+
+The signed deployment configuration selects the profile with its `profile` field. Only the exact string `"public-preview"` selects the public preview ([ADR-0030](../adr/0030-public-preview-launch.md), #421). A missing, misspelled or other value follows the normal path unchanged.
+
+**Normal** (`deploy/scalingo.example.json`). Every check above applies. The publication is:
+
+```json
+{
+  "version": 1,
+  "program": "verification",
+  "profile": "normal",
+  "commit": "<40-hex>",
+  "configSha256": "<64-hex>",
+  "region": "osc-fr1",
+  "appId": "<uuid>",
+  "configuration": "sha256:<Measured configuration>",
+  "measuredConfiguration": "sha256:<Measured configuration>",
+  "registrySha256": "<64-hex>",
+  "releaseCheckExitCode": 0,
+  "issuedAt": "<ISO time>",
+  "expiresAt": "<ISO time>",
+  "gates": { "<every gate in the signed packet>": { "status": "passed", "evidenceSha256": "<64-hex>" } },
+  "activationEvidenceSha256": "<active-configuration evidence>",
+  "configurationDigest": "sha256:<64-hex>",
+  "evidenceDigest": "sha256:<64-hex>",
+  "complete": true
+}
+```
+
+**Public preview** (`deploy/scalingo-preview.example.json`). The guard never resolves, creates or activates a Measured configuration and imports no quality module. It keeps the commit, configuration SHA, program, region, app, runtime, mode, extraction and provider-register checks, and the packet signature, commit, configuration SHA and time checks. It additionally refuses when:
+
+- the configuration names `measuredConfiguration`, `configurationDigest`, `measuredConfigurationEvidence` or `registrySha256`, even as `null`;
+- `processes.web.environment` or `processes.worker.environment` lacks `SOURCE_TASTER_LAUNCH_PROFILE=public-preview`, sets `SOURCE_TASTER_MEASURED_CONFIGURATIONS` or `SOURCE_TASTER_QUALITY_EXTRACTION`, or enables a route ADR-0030 defers (`SOURCE_TASTER_<ROUTE>_ENABLED=true` for Semantic Scholar, Open Library, Google Books, URL, Internet Archive or OpenAlex, or any `SOURCE_TASTER_AI_EXTRACTION`). This block is the reviewed runtime configuration of both verification processes; the Operator sets the same values on the Scalingo app, where the preview launch profile (#409, implemented in #414) refuses them at startup. Applying the block to the app through the deploy workflow is #422;
+- the signed packet lacks real reviewed evidence for any remaining gate: ci, security, licenses, source-publication, load-replay, live-load, sources, providers, isolation, browser, legal-tax, selected-dependencies, hosting, recovery;
+- the signed packet carries a `quality`, `calibration` or `active-configuration` gate, which means it was signed for the wrong profile;
+- the preflight environment lacks `SOURCE_TASTER_LOAD_REPORT` or sets `SOURCE_TASTER_MEASURED_CONFIGURATIONS` or `SOURCE_TASTER_QUALITY_EXTRACTION`;
+- the recomputed `release-check --profile public-preview` exits non-zero.
+
+The publication is:
+
+```json
+{
+  "version": 1,
+  "program": "verification",
+  "profile": "public-preview",
+  "commit": "<40-hex>",
+  "configSha256": "<64-hex>",
+  "region": "osc-fr1",
+  "appId": "<uuid>",
+  "configuration": null,
+  "measuredConfiguration": null,
+  "registrySha256": null,
+  "releaseCheckExitCode": 0,
+  "issuedAt": "<ISO time>",
+  "expiresAt": "<ISO time>",
+  "gates": { "<exactly the fourteen remaining gates>": { "status": "passed", "evidenceSha256": "<64-hex>" } },
+  "activationEvidenceSha256": null,
+  "configurationDigest": null,
+  "evidenceDigest": null,
+  "complete": true
+}
+```
+
+Field names are identical in both shapes; the private service verifies them (service #88). `apps/server/test/operations/deploy.test.mjs` covers the preview publication and each refusal with keys and packets generated inside the test and a stub release check; none of it is release evidence. The manual workflow still loads only normal-profile inputs; #422 tracks its preview path.
 
 `deploy/*.example.json` are deliberately invalid provisioning templates, never fallback production settings. Exact reviewed config bytes are protected `DEPLOY_CONFIGURATION_JSON`; its SHA is supplied to the workflow. Protected `DEPLOY_APPROVAL_JSON`, `DEPLOY_APPROVAL_SIGNATURE`, and `DEPLOY_APPROVAL_PUBLIC_KEY` supply the signed review. Store the signing private key offline. `QUALIFICATION_REPOSITORY`, exact `QUALIFICATION_COMMIT`, and read-only `QUALIFICATION_READ_TOKEN` mount private test/qualification material at `.qualification`; `QUALITY_ROOT`, `LOAD_REPORT`, and `QUALITY_CONFIGURATION_FILE` must refer to the actual reviewed files. The configuration file stays inside the immutable `.qualification/` checkout so relative calibration/adapter paths and exact reviewed bytes remain intact; it is not rewritten into another directory. This is test material only, never customer content. Restricted files are removed and never uploaded as public CI artifacts.
 
