@@ -53,12 +53,19 @@ const noteSymbol = /^[*†‡]+/u;
 /** Note type (8 on 10, 9 on 11 points) is clearly below this share of the body size. */
 const noteSizeRatio = 0.85;
 /**
- * Running text fills its measure: at least `fillShare` of a column's lines end in
- * the last third (`fillReach`) of the column's width. Table cells stop wherever
- * their content does.
+ * Running text fills its measure: at least `fillShare` of a column's lines, and
+ * never fewer than `minColumnRows`, end in the last third (`fillReach`) of the
+ * column's width. A bibliography entry may end in two short tails (a year, a
+ * DOI pushed onto its own line), so the share is low; the floor keeps a short
+ * table, whose longest left cell is often alone in reaching, from passing.
  */
-const fillShare = 0.5;
+const fillShare = 0.25;
 const fillReach = 2 / 3;
+/**
+ * A baseline that leans by no more than this slope (about 3 degrees) is read
+ * as horizontal: a deskewed or OCR-layered scan keeps a slight tilt.
+ */
+const maxBaselineSlope = 0.05;
 /** Letters of the right-to-left scripts. */
 const rightToLeftLetter =
   /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/gu;
@@ -240,7 +247,8 @@ function separates(body: Row[], centre: number, half: number, rows: number) {
 
 /**
  * Whether the lines between `since` and the strip at `centre` are running text:
- * at least `fillShare` of them end in the last third of the block they form.
+ * at least `fillShare` of them, and at least `minColumnRows`, end in the last
+ * third of the block they form.
  * Text set to a measure runs out to the gutter; the cells before a table's
  * whitespace column stop wherever their content does. A table whose left-hand
  * cells are all about as long as each other still passes, and is then read as
@@ -264,7 +272,17 @@ function runningText(body: Row[], since: number, centre: number) {
     }
   }
   const reach = start + (end - start) * fillReach;
-  return ends.filter((cell) => cell >= reach).length >= ends.length * fillShare;
+  const reaching = ends.filter((cell) => cell >= reach).length;
+  return reaching >= Math.max(minColumnRows, ends.length * fillShare);
+}
+
+/**
+ * Whether a text run's matrix `[a, b, …]` turns its baseline away from left to
+ * right: a turn of more than a few degrees, a quarter or half turn, or a mirror.
+ * A slanted (oblique) font keeps a horizontal baseline.
+ */
+export function rotated([a = 0, b = 0]: readonly number[]): boolean {
+  return !(a > 0 && Math.abs(b) <= a * maxBaselineSlope);
 }
 
 /**

@@ -6,6 +6,7 @@ import {
   documentText,
   joinPages,
   pageLines,
+  rotated,
   type PdfRun,
 } from "../src/documents/pdf-lines.ts";
 
@@ -878,4 +879,76 @@ test("a single symbol-marked note at the foot of a column is still furniture", (
   );
   assert.deepEqual(page.furniture, ["* Corresponding author, invented."]);
   assert.doesNotMatch(page.body, /Corresponding/u);
+});
+
+test("a two-column bibliography whose entries end in short tails keeps its gutter", () => {
+  // Each entry: one line set to the full measure, then two short tails (a
+  // year and a DOI pushed onto lines of their own). Only a third of the lines
+  // run out to the gutter. Drawn row by row, so stream order would interleave.
+  const entry = (name: string) => [
+    `${name}, A. (2001). An invented study on the`.slice(0, 40),
+    "tides.",
+    "doi:1.",
+  ];
+  const left = [
+    "Adams",
+    "Baker",
+    "Clark",
+    "Dixon",
+    "Evans",
+    "Fox",
+    "Grant",
+    "Hayes",
+  ].flatMap(entry);
+  const right = [
+    "Irwin",
+    "Jones",
+    "Klein",
+    "Lewis",
+    "Moore",
+    "Nash",
+    "Owens",
+    "Price",
+  ].flatMap(entry);
+  const runs = left.flatMap((text, index) => [
+    wide(text, 45, 780 - index * 14),
+    wide(right[index]!, 320, 780 - index * 14),
+  ]);
+  const page = pageLines(runs, 842);
+  assert.notEqual(page.gutter, undefined);
+  assert.equal(
+    page.body.split("\n").filter(Boolean).join("\n"),
+    [...left, ...right].join("\n"),
+  );
+});
+
+test("a table whose left cells reach the gutter in only two of six rows keeps its rows whole", () => {
+  const runs = [
+    ["Year ", "2001"],
+    ["Instrument ", "A tide gauge on the pier"],
+    ["Site ", "North harbour wall"],
+    ["Keeper ", "An invented keeper"],
+    ["Method ", "Daily reading at noon"],
+    ["Interval ", "Twelve hours"],
+  ].flatMap(([term, value], index) => [
+    wide(term!, 45, 700 - index * 14),
+    wide(value!, 300, 700 - index * 14),
+  ]);
+  const page = pageLines(runs, 842);
+  assert.equal(page.gutter, undefined);
+  assert.match(page.body, /\nInstrument A tide gauge on the pier\n/u);
+});
+
+test("a run is rotated only when its baseline leans more than a few degrees", () => {
+  const turn = (degrees: number, scale = 10) => {
+    const angle = (degrees * Math.PI) / 180;
+    return [scale * Math.cos(angle), scale * Math.sin(angle)];
+  };
+  assert.equal(rotated(turn(0)), false);
+  assert.equal(rotated(turn(0.2)), false);
+  assert.equal(rotated(turn(-1.5)), false);
+  assert.equal(rotated(turn(45)), true);
+  assert.equal(rotated(turn(90)), true);
+  assert.equal(rotated(turn(180)), true);
+  assert.equal(rotated([0, 0]), true);
 });
