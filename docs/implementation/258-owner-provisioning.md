@@ -19,13 +19,13 @@ Everything it captures goes to `$HOME/source-taster-owner-setup` (mode 0700, out
 | #   | Stage                    | The owner does                                                                                                   | Lands in                                                                 |
 | --- | ------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | 1   | Preflight                | Checks tools and `gh` sign-in.                                                                                   | Nothing.                                                                 |
-| 2   | Domain                   | Registers the domain in their own name, locks it.                                                                | `DOMAIN` in the values file.                                             |
+| 2 | Domain | Keeps `sourcetaster.com` (ADR-0020 amendment) in their own name, locks it. Renewed on 6 December 2026. | `DOMAIN` in the values file. |
 | 3   | Support mailbox          | Creates a real mailbox for the legal notice.                                                                     | `SUPPORT_ADDRESS`.                                                       |
 | 4   | Seller identity          | Types name, address, country, register and VAT details.                                                          | `SELLER_*`. They fill `apps/website/publication.json` later, by a human. |
 | 5   | Scalingo                 | Creates the account, a Paris (`osc-fr1`) app and a deploy token.                                                 | `SCALINGO_APP_ID`, `SCALINGO_API_TOKEN`.                                 |
 | 6   | Scalingo CLI pin         | Picks a release asset; the script downloads it, shows the SHA-256, and the owner compares it with the published checksum. | `SCALINGO_CLI_URL`, `SCALINGO_CLI_SHA256`.                               |
 | 7   | Scaleway storage         | Creates a Paris bucket with versioning and Object Lock, and a narrowly scoped access key.                        | `BACKUP_BUCKET`, `BACKUP_ACCESS_KEY`, `BACKUP_SECRET_KEY`.               |
-| 8   | Scaleway mail            | Adds the sending domain, SPF, DKIM and DMARC, creates SMTP credentials.                                          | `SMTP_USER`, `SMTP_PASSWORD`.                                            |
+| 8   | Scaleway DNS and mail    | Moves the nameservers to Scaleway DNS, adds the sending domain, SPF, DKIM and DMARC, creates SMTP credentials.                                          | `SMTP_USER`, `SMTP_PASSWORD`.                                            |
 | 9   | Offline keys             | Moves the generated private keys to offline storage.                                                             | `offline-keys/`, `sign-approval.mjs`.                                    |
 | 10  | GitHub environment       | Confirms; the script creates the environment and sets its secrets and variables.                                 | See the next table.                                                      |
 | 11  | Stripe                   | Registers and verifies the account for the seller, copies the test key.                                          | `STRIPE_TEST_SECRET_KEY` (values file only).                             |
@@ -71,7 +71,7 @@ The wizard sends only the approval public key to GitHub. Neither private key is 
 
 These cannot be done by an agent and the wizard only prepares them:
 
-- Register the domain, the provider accounts and the three developer accounts, with identity papers, payment method and two-factor devices.
+- Keep the domain registered and renewed, and register the provider accounts and the three developer accounts, with identity papers, payment method and two-factor devices.
 - Pass Stripe business verification and connect the bank account.
 - Sign each release's approval packet with the offline key.
 - Decide the open provider choices in [#159](https://github.com/jeffnawroth/source-taster/issues/159) (AI extraction) and [#160](https://github.com/jeffnawroth/source-taster/issues/160) (e-invoicing), then sign those contracts and the data processing agreements.
