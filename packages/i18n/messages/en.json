@@ -344,7 +344,7 @@
   "selection_heading": "Bibliography selection",
   "selection_text": "Document text with selected regions",
   "selection_none": "No bibliography detected or selected. Mark a region by hand; no text will be checked until you select it.",
-  "selection_help": "Public preview: the bibliography and its entries are found less reliably in PDFs and pasted text than in DOCX, so check each region before you start a check. Only highlighted text is structured and checked. Move each region using its start and end, or select text in the original input and add it as a region. Positions count characters from 0; the end is excluded.",
+  "selection_help": "Public preview: the bibliography and its references are found less reliably in PDFs and pasted text than in DOCX, so check each region before you start a check. Only highlighted text is structured and checked. Move each region using its start and end, or select text in the original input and add it as a region. Positions count characters from 0; the end is excluded.",
   "selection_start": "Region {region} start",
   "selection_end": "Region {region} end",
   "selection_deselect": "Deselect region {region}",

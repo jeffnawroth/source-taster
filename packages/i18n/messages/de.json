@@ -344,7 +344,7 @@
   "selection_heading": "Literaturauswahl",
   "selection_text": "Dokumenttext mit ausgewählten Bereichen",
   "selection_none": "Kein Literaturverzeichnis erkannt oder ausgewählt. Markieren Sie einen Bereich von Hand; erst ausgewählter Text wird geprüft.",
-  "selection_help": "Öffentliche Vorschau: In PDFs und eingefügtem Text werden das Literaturverzeichnis und seine Einträge weniger zuverlässig erkannt als in DOCX. Prüfen Sie daher jeden Bereich, bevor Sie eine Prüfung starten. Nur hervorgehobener Text wird strukturiert und geprüft. Verschieben Sie Bereiche über Anfang und Ende oder markieren Sie Text in der Originaleingabe und fügen Sie ihn als Bereich hinzu. Positionen zählen Zeichen ab 0; das Ende ist ausgeschlossen.",
+  "selection_help": "Öffentliche Vorschau: In PDFs und eingefügtem Text werden das Literaturverzeichnis und seine Referenzen weniger zuverlässig erkannt als in DOCX. Prüfen Sie daher jeden Bereich, bevor Sie eine Prüfung starten. Nur hervorgehobener Text wird strukturiert und geprüft. Verschieben Sie Bereiche über Anfang und Ende oder markieren Sie Text in der Originaleingabe und fügen Sie ihn als Bereich hinzu. Positionen zählen Zeichen ab 0; das Ende ist ausgeschlossen.",
   "selection_start": "Bereich {region} Anfang",
   "selection_end": "Bereich {region} Ende",
   "selection_deselect": "Bereich {region} abwählen",

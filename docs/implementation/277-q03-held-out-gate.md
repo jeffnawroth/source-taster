@@ -285,7 +285,7 @@ any per-document output. `fa-erf-05-v2` is now spent.
 
 **Decision under the owner's delegation (2026-12-06):** the plan recorded on
 #383 before the run applies (A1), with no v3. The product launches with a named
-limitation instead of a passed gate: the bibliography and its entries are found
+limitation instead of a passed gate: the bibliography and its references are found
 less reliably in PDFs and pasted text than in DOCX. The `selection_help` text
 says so wherever the user reviews the Bibliography selection, and ADR-0030
 records it. Accepted input is not narrowed, and no low-confidence Verdict is
