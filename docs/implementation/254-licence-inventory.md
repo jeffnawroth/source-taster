@@ -53,7 +53,7 @@ The remaining entries in each closure are workspace packages. The closure is wid
 
 What is actually bundled (#271) is much smaller than the closure. The notice plugin `packages/ui/third-party-notices.ts` reads the package set from the emitted chunks' module ids, not from the lockfile, and adds what the chunks do not show: the Tailwind stylesheet packages behind first-party `@import` and `@plugin` rules, and the bundler runtime behind virtual modules. On 2026-11-29 the web build contained 19 entries:
 
-- 14 module packages: `@internationalized/number` 3.6.9, `@internationalized/string` 3.2.10, `react-aria` 3.53.1, `react-aria-components` 1.22.1, `react-stately` 3.51.0 (Apache-2.0); `lucide-react` 1.66.0 (ISC); `clsx` 2.1.1, `react` and `react-dom` 19.3.1, `scheduler` 0.28.0, `tailwind-merge` 3.7.0, `tailwind-variants` 4.0.2, `use-sync-external-store` 1.7.0, `zod` 4.6.7 (MIT).
+- 14 module packages: `@internationalized/number` 3.6.9, `@internationalized/string` 3.2.10, `react-aria` 3.53.1, `react-aria-components` 1.22.1, `react-stately` 3.51.0 (Apache-2.0); `lucide-react` 1.87.0 (ISC); `clsx` 2.1.1, `react` and `react-dom` 19.3.1, `scheduler` 0.28.0, `tailwind-merge` 3.7.3, `tailwind-variants` 4.0.2, `use-sync-external-store` 1.7.0, `zod` 4.6.7 (MIT).
 - Stylesheet: `tailwindcss` 4.3.4 (the imported stylesheet) and 4.3.5 (the compiler that `@tailwindcss/vite` runs, which emits its own preflight) (MIT), and `tailwindcss-react-aria-components` 2.2.0 (Apache-2.0).
 - Runtime: `rolldown` 1.2.19 and `vite` 8.3.8 (MIT). The extension disables Vite's modulepreload polyfill, so its 18 entries omit `vite`.
 

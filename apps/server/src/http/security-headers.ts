@@ -21,12 +21,12 @@ export const apiContentSecurityPolicy =
  * and to any frame. The shell only writes to the clipboard (copying a
  * correction), which stays allowed for its own origin. Only features Chromium
  * recognizes are listed, so the header itself raises no console error
- * (`web-share` is left out for that reason; the app never calls it).
+ * (`web-share` and the retired `browsing-topics` are left out for that reason;
+ * the app calls neither).
  */
 export const permissionsPolicy = [
   "accelerometer=()",
   "autoplay=()",
-  "browsing-topics=()",
   "camera=()",
   "clipboard-read=()",
   "clipboard-write=(self)",
