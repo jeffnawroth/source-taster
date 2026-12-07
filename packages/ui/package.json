@@ -33,7 +33,7 @@
     "@source-taster/core": "workspace:*",
     "@source-taster/design-tokens": "workspace:*",
     "@source-taster/i18n": "workspace:*",
-    "lucide-react": "1.66.0",
+    "lucide-react": "1.87.0",
     "react-aria-components": "1.22.1",
     "react-stately": "3.51.0",
     "tailwind-merge": "3.7.0",
