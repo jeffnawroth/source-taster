@@ -99,3 +99,23 @@ fit the frozen versions; the license remains
 Raw upstream locks remain immutable evidence. The normal fetch/build/verify,
 actual target/feature closure, license/advisory and refusal controls apply to the
 new exact identity; this is no scanner waiver or publication approval.
+
+## serde_json security patch — 8 December 2026
+
+The four controlled native locks (Pagefind native, Astro compiler, Rolldown and
+Sätteri) pin `serde_json 1.0.157` to registry SHA-256
+`debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc`, replacing
+the affected `1.0.149`, `1.0.151` and `1.0.154` for
+[RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html) and
+[RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html).
+The release validates `RawValue` contents deserialized from a `Map` and bounds
+nested `RawValue` depth. Its normal dependency names and requirements are
+unchanged, except that `preserve_order` now also selects the optional
+`foldhash ^0.2`: the Sätteri lock therefore gains the registry-checksummed
+`foldhash 0.2.0` already selected by the native and Rolldown graphs (Zlib, in
+`../licenses/policy.json`). The license remains `MIT OR Apache-2.0`.
+Raw upstream locks remain immutable evidence. Any later requalification of these
+locks (for example #444) must keep `serde_json >= 1.0.157`. The normal
+fetch/build/verify, actual target/feature closure, license/advisory and refusal
+controls apply to the new exact identities; this is no scanner waiver or
+publication approval.
