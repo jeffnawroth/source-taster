@@ -6,7 +6,7 @@ export function documentClient(options = {}) {
     return async (file, name, signal) => {
         const form = new FormData();
         form.set("file", file, name);
-        const response = await (options.fetch ?? globalThis.fetch)(`${options.baseUrl ?? ""}/v2/document-structurings`, {
+        const response = await (options.fetch ?? globalThis.fetch)(`${options.baseUrl ?? ""}/v1/document-structurings`, {
             method: "POST",
             signal,
             cache: "no-store",
@@ -26,7 +26,7 @@ export function documentClient(options = {}) {
 }
 export function documentSettingsClient(options = {}) {
     return async (signal) => {
-        const response = await (options.fetch ?? globalThis.fetch)(`${options.baseUrl ?? ""}/v2/document-settings`, {
+        const response = await (options.fetch ?? globalThis.fetch)(`${options.baseUrl ?? ""}/v1/document-settings`, {
             signal,
             cache: "no-store",
             headers: {
@@ -44,7 +44,7 @@ export function documentSettingsClient(options = {}) {
 }
 export function textStructuringClient(options = {}) {
     return async (input, signal) => {
-        const response = await (options.fetch ?? globalThis.fetch)(`${options.baseUrl ?? ""}/v2/structurings`, {
+        const response = await (options.fetch ?? globalThis.fetch)(`${options.baseUrl ?? ""}/v1/structurings`, {
             method: "POST",
             signal,
             cache: "no-store",

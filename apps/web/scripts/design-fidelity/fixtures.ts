@@ -11,7 +11,7 @@ import {
   type StructuredCsl,
   type SourceEvidence,
   type Verdict,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import type { Bibliography } from "@source-taster/contract-verification/bibliography";
 import { AiStructuringResult } from "@source-taster/contract-verification/ai";
 import en from "../../../../packages/i18n/messages/en.json" with { type: "json" };

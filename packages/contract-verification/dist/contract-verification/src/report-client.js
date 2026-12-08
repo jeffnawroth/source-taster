@@ -23,7 +23,7 @@ export function reportClient(options = {}) {
         }
         return response;
     };
-    const base = (checkId) => `/v2/checks/${encodeURIComponent(checkId)}/reports`;
+    const base = (checkId) => `/v1/checks/${encodeURIComponent(checkId)}/reports`;
     const status = async (response) => ReportResponse.parse(await response.json()).data;
     return {
         create: async (checkId, request, signal) => status(await send(base(checkId), { method: "POST", body: request, signal })),

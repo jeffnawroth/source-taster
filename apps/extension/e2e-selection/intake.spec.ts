@@ -455,7 +455,7 @@ test("selection keeps the running Check reachable and its finished evidence inta
         await panel.waitForText("grid", "References", "Running");
         const create = () =>
           panel.requests.filter(
-            (r) => r.method === "POST" && r.url.endsWith("/v2/checks"),
+            (r) => r.method === "POST" && r.url.endsWith("/v1/checks"),
           );
         expect(create()).toHaveLength(1);
         // Results replace the intake (#194 D): a selection that arrives
@@ -728,7 +728,7 @@ test("selection replaces a prepared bibliography draft and Undo restores its mov
         ).toBe(String(original.indexOf(second)));
         expect(
           panel.requests.filter(
-            (r) => r.method === "POST" && r.url.endsWith("/v2/checks"),
+            (r) => r.method === "POST" && r.url.endsWith("/v1/checks"),
           ),
         ).toEqual([]);
         expect(await panel.axe()).toEqual([]);

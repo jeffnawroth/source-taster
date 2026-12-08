@@ -11,7 +11,7 @@ test("recognized input becomes a counted feed before search and is replaced by t
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/v2/checks", async (route) => {
+  await page.route("**/v1/checks", async (route) => {
     if (route.request().method() === "POST") await held;
     await route.continue();
   });
@@ -436,11 +436,11 @@ for (const language of ["en", "de"] as const)
     page.on("request", (request) => {
       if (
         request.method() === "POST" &&
-        new URL(request.url()).pathname === "/v2/checks"
+        new URL(request.url()).pathname === "/v1/checks"
       )
         creations++;
     });
-    await page.route("**/v2/checks/*/events", (route) =>
+    await page.route("**/v1/checks/*/events", (route) =>
       route.fulfill({
         status: 503,
         contentType: "application/problem+json",
@@ -472,10 +472,10 @@ for (const language of ["en", "de"] as const)
       exact: true,
     });
     await expect(reconnect).toBeVisible();
-    await page.unroute("**/v2/checks/*/events");
+    await page.unroute("**/v1/checks/*/events");
     const snapshot = page.waitForResponse(
       (response) =>
-        /\/v2\/checks\/[^/]+$/.test(new URL(response.url()).pathname) &&
+        /\/v1\/checks\/[^/]+$/.test(new URL(response.url()).pathname) &&
         response.request().method() === "GET",
     );
     await reconnect.focus();

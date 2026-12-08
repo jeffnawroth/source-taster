@@ -2,7 +2,7 @@
 import type {
   SourceEvidence,
   Verdict,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { m } from "@source-taster/i18n";
 
 /** How one evidence step reads in D's track, source list and trail. */

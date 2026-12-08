@@ -38,7 +38,7 @@ export function createWebSources(options: {
       if (options.clock.now() >= deadline) break;
       await options.beforeRequest?.(source);
       const wait = await options.budget.acquire(source, operation, deadline);
-      // Web sources run only in Version 2: a wait cut by the Reference
+      // A wait cut by the Reference
       // deadline is `deadline`, one that spent maxWaitMs `rate-budget` (#356).
       if (!wait.permit) {
         reason = wait.ended === "deadline" ? "deadline" : "rate-budget";

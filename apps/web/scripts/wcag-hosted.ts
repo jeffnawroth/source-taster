@@ -442,7 +442,7 @@ export async function runHosted(argv: string[]) {
       };
       page.on("request", (request) => {
         const path = new URL(request.url()).pathname;
-        if (/^\/v[12]\/.*(token|session|activity)/u.test(path))
+        if (/^\/v1\/.*(token|session|activity)/u.test(path))
           entry.requests.push(`${request.method()} ${path}`);
       });
       page.on("response", (response) => {
@@ -777,7 +777,7 @@ export async function runHosted(argv: string[]) {
     }
 
     // The same choice for a History restart: the balance is shown as one
-    // check (a faked /v2/quota read; the API stays the billing authority), so
+    // check (a faked /v1/quota read; the API stays the billing authority), so
     // restarting a two-Reference entry asks first. Cancel returns focus to the
     // Restart button that led there.
     if (selected("history-quota-choice")) {
@@ -785,7 +785,7 @@ export async function runHosted(argv: string[]) {
         language: "en",
         storageState,
       });
-      await context.route("**/v2/quota", async (route) => {
+      await context.route("**/v1/quota", async (route) => {
         const response = await route.fetch();
         const lower = (value: unknown): unknown =>
           Array.isArray(value)

@@ -329,16 +329,16 @@ test("expired accounting rows are physically purged from both tables while live 
 
 test("SSE admission counts once per connection and its shared client stops on typed 429", async () => {
   const { CheckResponse } =
-    await import("@source-taster/contract-verification/v2");
+    await import("@source-taster/contract-verification");
   const { readSseFrames, watchCheckEvents } =
-    await import("@source-taster/contract-verification/client-v2");
+    await import("@source-taster/contract-verification/client");
   service = await abuseService();
-  const created = await service.request("stream", { path: "/v2/checks" });
+  const created = await service.request("stream", { path: "/v1/checks" });
   expect(created.status).toBe(201);
   const check = CheckResponse.parse(await created.json()).data;
   const controller = new AbortController();
   const stream = await fetch(
-    `http://127.0.0.1:${process.env.SOURCE_TASTER_TEST_API_PORT ?? 4701}/v2/checks/${check.id}/events`,
+    `http://127.0.0.1:${process.env.SOURCE_TASTER_TEST_API_PORT ?? 4701}/v1/checks/${check.id}/events`,
     {
       headers: {
         authorization: `Bearer ${service.token("stream")}`,
@@ -385,7 +385,7 @@ test("Operator input limits propagate through the bounded policy cache to the ve
   });
   service.policy.public.principal.free.limit = 1000;
   const response = await service.request("input-limit", {
-    path: "/v2/checks",
+    path: "/v1/checks",
     body: JSON.stringify({
       references: [
         { originalText: "One", fields: {} },

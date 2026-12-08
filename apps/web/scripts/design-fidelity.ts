@@ -55,7 +55,7 @@ import {
   CheckResponse,
   QuotaResponse,
   type Check,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { TextStructuringResponse } from "@source-taster/contract-verification/document";
 import type { AiStructuringResult } from "@source-taster/contract-verification/ai";
 import {
@@ -243,7 +243,7 @@ function app(stage: AppStage) {
         release = resolve;
       });
       page.once("close", release);
-      await page.route("**/v2/checks", async (route) => {
+      await page.route("**/v1/checks", async (route) => {
         if (route.request().method() !== "POST") {
           await route.continue();
           return;
@@ -380,7 +380,7 @@ function hostedApp(stage: HostedStage, beyondCount: number) {
         release = resolve;
       });
       page.once("close", release);
-      await page.route("**/v2/checks", async (route) => {
+      await page.route("**/v1/checks", async (route) => {
         if (route.request().method() !== "POST") {
           await route.continue();
           return;
@@ -895,7 +895,7 @@ try {
         const captureResponse = (response: Response) => {
           if (
             !prototype &&
-            new URL(response.url()).pathname === "/v2/quota" &&
+            new URL(response.url()).pathname === "/v1/quota" &&
             response.ok()
           ) {
             capture = (async () => {
@@ -913,7 +913,7 @@ try {
           }
           if (
             !prototype &&
-            new URL(response.url()).pathname === "/v2/structurings" &&
+            new URL(response.url()).pathname === "/v1/structurings" &&
             response.ok()
           ) {
             capture = (async () => {
@@ -926,7 +926,7 @@ try {
           }
           if (
             prototype ||
-            !/^\/v2\/checks(?:\/[a-f0-9-]+)?$/.test(
+            !/^\/v1\/checks(?:\/[a-f0-9-]+)?$/.test(
               new URL(response.url()).pathname,
             ) ||
             !response.ok()
@@ -978,7 +978,7 @@ try {
                 ),
               );
               const response = await page.request.get(
-                `${url}/v2/checks/${snapshot.id}`,
+                `${url}/v1/checks/${snapshot.id}`,
                 { headers: auth },
               );
               if (!response.ok())

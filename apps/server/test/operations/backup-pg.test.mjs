@@ -130,7 +130,7 @@ test(
       const retainedAccount = newAccount(),
         transientAccount = newAccount();
       const request = (account, path, method = "GET", body) =>
-        fetch(`${api.apiUrl}/v2/${path}`, {
+        fetch(`${api.apiUrl}/v1/${path}`, {
           method,
           headers: {
             authorization: `Bearer ${api.token(account)}`,

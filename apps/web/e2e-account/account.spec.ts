@@ -281,7 +281,7 @@ for (const failure of ["unreachable", "unavailable", "denied"] as const)
         releaseEvents = resolve;
       });
       await page.route(
-        (address) => /^\/v2\/checks\/[^/]+\/events$/.test(address.pathname),
+        (address) => /^\/v1\/checks\/[^/]+\/events$/.test(address.pathname),
         async (route) => {
           eventsRequest ??= route.request();
           await eventsHeld;
@@ -464,7 +464,7 @@ for (const language of ["en", "de"] as const)
         const quotaRequest = new Promise<void>((resolve) => {
           quotaStarted = resolve;
         });
-        await page.route("**/v2/quota", async (route) => {
+        await page.route("**/v1/quota", async (route) => {
           quotaStarted();
           await quotaReady;
           await route.continue();

@@ -8,7 +8,7 @@ import {
   CheckEvent,
   type CreateCheckRequest,
   type VerdictResult,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { readSseFrames } from "@source-taster/contract-verification/client";
 import { startTestService } from "./support/service.ts";
 import { guardWorkIsolation } from "./support/work-isolation.ts";
@@ -82,7 +82,7 @@ function html(
   );
 }
 async function run(fields: Csl): Promise<VerdictResult> {
-  const response = await fetch(`${service.apiUrl}/v2/checks`, {
+  const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -91,7 +91,7 @@ async function run(fields: Csl): Promise<VerdictResult> {
   });
   expect(response.status).toBe(201);
   const check = CheckResponse.parse(await response.json()).data;
-  const stream = await fetch(`${service.apiUrl}/v2/checks/${check.id}/events`, {
+  const stream = await fetch(`${service.apiUrl}/v1/checks/${check.id}/events`, {
     signal: AbortSignal.timeout(40000),
   });
   let streamed: unknown;
@@ -104,7 +104,7 @@ async function run(fields: Csl): Promise<VerdictResult> {
       streamed = event.reference.outcome;
   }
   const snapshot = CheckResponse.parse(
-    await (await fetch(`${service.apiUrl}/v2/checks/${check.id}`)).json(),
+    await (await fetch(`${service.apiUrl}/v1/checks/${check.id}`)).json(),
   ).data;
   const outcome = snapshot.references[0]!.outcome;
   if (outcome.kind !== "verdict")

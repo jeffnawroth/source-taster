@@ -71,7 +71,7 @@ async function apiResponses(base: string) {
   responses.push(["POST /v1/checks (invalid)", invalid]);
   expect((await get(`/v1/checks/${missingCheck}`)).status).toBe(404);
   expect((await get("/v1/unknown")).status).toBe(404);
-  expect((await get("/v2/unknown")).status).toBe(404);
+  expect((await get("/v1/unknown")).status).toBe(404);
   // The stream answers before its first frame; headers are already final.
   const controller = new AbortController();
   const stream = await get(`/v1/checks/${check.id}/events`, {

@@ -8,12 +8,12 @@ import { PencilLine, Undo } from "./workspace-icons.tsx";
 import type {
   Check,
   ReferenceSlot,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import {
   ApiError,
   verificationClient,
   type VerificationClientOptions,
-} from "@source-taster/contract-verification/client-v2";
+} from "@source-taster/contract-verification/client";
 import { m } from "@source-taster/i18n";
 import { Button } from "./primitives/actions.tsx";
 import { Form } from "./primitives/fields.tsx";

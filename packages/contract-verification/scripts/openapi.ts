@@ -1,41 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR MIT
+import { writeFile } from "node:fs/promises";
+import { OpenAPIHono } from "@hono/zod-openapi";
 import {
   downloadDataSubject,
   acknowledgeDataSubject,
 } from "../src/data-subject-routes.ts";
-import { writeFile } from "node:fs/promises";
-import { OpenAPIHono } from "@hono/zod-openapi";
-import {
-  cancelCheck,
-  renewCheckLease,
-  createCheck,
-  getCheck,
-  streamCheckEvents,
-  structureReferences,
-} from "../src/routes.ts";
+const routes = await import("../src/routes.ts");
 const app = new OpenAPIHono();
-for (const route of [
-  downloadDataSubject,
-  acknowledgeDataSubject,
-  cancelCheck,
-  renewCheckLease,
-  createCheck,
-  getCheck,
-  streamCheckEvents,
-  structureReferences,
-])
-  app.openAPIRegistry.registerPath(route);
-const document = app.getOpenAPI31Document({
-  openapi: "3.1.0",
-  info: { title: "Source Taster verification API", version: "1" },
-});
-await writeFile(
-  new URL("../openapi.json", import.meta.url),
-  JSON.stringify(document, null, 2) + "\n",
-);
-
-const v2 = await import("../src/routes-v2.ts");
-const next = new OpenAPIHono();
 const { exportReferences } = await import("../src/export-routes.ts");
 const { createReport, getReport, downloadReport, cancelReport } =
   await import("../src/report-routes.ts");
@@ -54,33 +25,33 @@ for (const route of [
   getReport,
   downloadReport,
   cancelReport,
-  v2.setManualOverride,
-  v2.importReferences,
-  v2.saveFields,
-  v2.recheckReference,
-  v2.editReferenceList,
-  v2.editSelection,
-  v2.previewSelection,
-  v2.cancelCheck,
-  v2.renewCheckLease,
-  v2.createCheck,
-  v2.getCheck,
-  v2.getQuota,
-  v2.getHistoryConsent,
-  v2.setHistoryConsent,
-  v2.getHistory,
-  v2.setHistory,
-  v2.deleteHistory,
-  v2.restartHistory,
-  v2.streamCheckEvents,
+  routes.setManualOverride,
+  routes.importReferences,
+  routes.saveFields,
+  routes.recheckReference,
+  routes.editReferenceList,
+  routes.editSelection,
+  routes.previewSelection,
+  routes.cancelCheck,
+  routes.renewCheckLease,
+  routes.createCheck,
+  routes.getCheck,
+  routes.getQuota,
+  routes.getHistoryConsent,
+  routes.setHistoryConsent,
+  routes.getHistory,
+  routes.setHistory,
+  routes.deleteHistory,
+  routes.restartHistory,
+  routes.streamCheckEvents,
 ])
-  next.openAPIRegistry.registerPath(route);
+  app.openAPIRegistry.registerPath(route);
 await writeFile(
-  new URL("../openapi-v2.json", import.meta.url),
+  new URL("../openapi.json", import.meta.url),
   JSON.stringify(
-    next.getOpenAPI31Document({
+    app.getOpenAPI31Document({
       openapi: "3.1.0",
-      info: { title: "Source Taster verification API", version: "2" },
+      info: { title: "Source Taster verification API", version: "1" },
     }),
     null,
     2,

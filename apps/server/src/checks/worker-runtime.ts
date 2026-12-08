@@ -181,7 +181,6 @@ export async function startWorkerRuntime(
           throw new Error("configuration-snapshot-missing");
         const verify = referenceExecution(execution?.config ?? config, db, {
           clock,
-          apiVersion: attempt.apiVersion,
           signal: abort.signal,
           beforeSource: async (source) => {
             try {
@@ -259,7 +258,7 @@ export async function startWorkerRuntime(
                     scheduling: "owner-then-check-round-robin-3",
                     // ADR-0029: first-come first-served permit grants; a
                     // wait cut by the Reference deadline reports deadline
-                    // in Version 2 (#356).
+                    // (#356).
                     sourceReservation: "fifo-deadline-then-request-3",
                     sourceDispatchMarginMs: 100,
                     workerClaimMs: settings.claimMs,

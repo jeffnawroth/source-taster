@@ -5,7 +5,7 @@
 import type {
   Check,
   VerdictResult,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import type { ReportLanguage } from "@source-taster/contract-verification/report";
 import type { CitationStyle } from "@source-taster/contract-common";
 import { m } from "@source-taster/i18n";

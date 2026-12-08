@@ -7,7 +7,7 @@ import {
   AccountSessionResponse,
 } from "@source-taster/contract-service";
 import { CheckResponse } from "@source-taster/contract-verification";
-import { CheckResponse as CheckResponseV2 } from "@source-taster/contract-verification/v2";
+import { CheckResponse as CheckResponseV2 } from "@source-taster/contract-verification";
 import { readSseFrames } from "@source-taster/contract-verification/client";
 import { bothPrograms } from "./support/both-programs.ts";
 import { physicsReference } from "./support/doi-fixtures.ts";
@@ -110,7 +110,7 @@ test("real private proof changes email, then tombstones and purges stored Checks
       ),
     ]);
     expect(closed).toBe(true);
-    for (const path of [`/v1/checks/${check.id}/events`, "/v2/history"]) {
+    for (const path of [`/v1/checks/${check.id}/events`, "/v1/history"]) {
       expect(
         (
           await fetch(b.apiUrl + path, {
@@ -121,7 +121,7 @@ test("real private proof changes email, then tombstones and purges stored Checks
     }
     expect(
       (
-        await fetch(b.apiUrl + `/v2/checks/${check.id}/export`, {
+        await fetch(b.apiUrl + `/v1/checks/${check.id}/export`, {
           method: "POST",
           headers: {
             authorization: `Bearer ${a.token}`,
@@ -155,27 +155,27 @@ test("deleting consented History never transfers content, Preferences or grants 
       authorization: `Bearer ${a.token}`,
       "content-type": "application/json",
     };
-    const history = await fetch(b.apiUrl + "/v2/history", {
+    const history = await fetch(b.apiUrl + "/v1/history", {
       method: "PUT",
       headers,
       body: JSON.stringify({ enabled: true }),
     });
     expect(history.status).toBe(200);
-    const created = await fetch(b.apiUrl + "/v2/checks", {
+    const created = await fetch(b.apiUrl + "/v1/checks", {
       method: "POST",
       headers,
       body: JSON.stringify({ text: physicsReference }),
     });
     expect(created.status).toBe(201);
     const check = CheckResponseV2.parse(await created.json()).data;
-    const stream = await fetch(b.apiUrl + `/v2/checks/${check.id}/events`, {
+    const stream = await fetch(b.apiUrl + `/v1/checks/${check.id}/events`, {
       headers,
       signal: AbortSignal.timeout(20000),
     });
     for await (const _ of readSseFrames(stream.body!)) {
       /* real completed work */
     }
-    const saved = await fetch(b.apiUrl + "/v2/history", { headers });
+    const saved = await fetch(b.apiUrl + "/v1/history", { headers });
     expect(saved.status).toBe(200);
     expect(await saved.json()).toMatchObject({
       data: {
@@ -220,7 +220,7 @@ test("deleting consented History never transfers content, Preferences or grants 
     expect(
       AccountDeletionResponse.parse(await deleted.json()).data.status,
     ).toBe("deleted");
-    expect((await fetch(b.apiUrl + "/v2/history", { headers })).status).toBe(
+    expect((await fetch(b.apiUrl + "/v1/history", { headers })).status).toBe(
       403,
     );
     const replacement = await b.signIn("history-delete@example.invalid");
@@ -229,14 +229,14 @@ test("deleting consented History never transfers content, Preferences or grants 
     const newHeaders = { authorization: `Bearer ${replacement.token}` };
     expect(
       (
-        await fetch(b.apiUrl + `/v2/checks/${check.id}`, {
+        await fetch(b.apiUrl + `/v1/checks/${check.id}`, {
           headers: newHeaders,
         })
       ).status,
     ).toBe(404);
     expect(
       await (
-        await fetch(b.apiUrl + "/v2/history", { headers: newHeaders })
+        await fetch(b.apiUrl + "/v1/history", { headers: newHeaders })
       ).json(),
     ).toMatchObject({ data: { enabled: false, entries: [] } });
     expect(
@@ -251,7 +251,7 @@ test("deleting consented History never transfers content, Preferences or grants 
     ).toMatchObject({ data: { language: "en", citationStyle: "apa" } });
     expect(
       await (
-        await fetch(b.apiUrl + "/v2/quota", { headers: newHeaders })
+        await fetch(b.apiUrl + "/v1/quota", { headers: newHeaders })
       ).json(),
     ).toMatchObject({ data: { remaining: 100 } });
   } finally {

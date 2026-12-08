@@ -2,7 +2,7 @@
 // ADR-0005/0012 content lifetimes. HTTP/SSE only, real PostgreSQL and processes;
 // the owned test composition controls the domain clock.
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { lifecycleService } from "./support/lifecycle-service.ts";
 import { startDoiFixtures } from "./support/doi-fixtures.ts";
 import { backup } from "./support/backup.ts";
@@ -22,14 +22,14 @@ afterEach(async () => {
   await service?.stop();
   await fixtures?.stop();
 });
-function request(version: 1 | 2, path: string, init: RequestInit = {}) {
-  return fetch(`${service.apiUrl}/v${version}/checks${path}`, {
+function request(path: string, init: RequestInit = {}) {
+  return fetch(`${service.apiUrl}/v1/checks${path}`, {
     ...init,
     headers: { "content-type": "application/json", ...init.headers },
   });
 }
-async function create(version: 1 | 2 = 2, dois = ["10.1038/nphys1170"]) {
-  const res = await request(version, "", {
+async function create(dois = ["10.1038/nphys1170"]) {
+  const res = await request("", {
     method: "POST",
     body: JSON.stringify({
       references: dois.map((DOI) => ({ originalText: DOI, fields: { DOI } })),
@@ -40,36 +40,33 @@ async function create(version: 1 | 2 = 2, dois = ["10.1038/nphys1170"]) {
 }
 
 it("expires a Check that never started 24 hours after creation, however late its lease expiry is noticed", async () => {
-  const v2 = await create(2);
-  const v1 = await create(1);
+  const check = await create();
   await service.advance(23 * HOUR);
   // Noticing the lease expiry this late must not move the deadline.
-  expect((await request(2, `/${v2.id}`)).status).toBe(200);
-  expect((await request(1, `/${v1.id}`)).status).toBe(200);
+  expect((await request(`/${check.id}`)).status).toBe(200);
   await service.advance(1 * HOUR);
-  const expired = await request(2, `/${v2.id}`);
+  const expired = await request(`/${check.id}`);
   expect(expired.status).toBe(410);
   expect(await expired.json()).toMatchObject({ code: "check-expired" });
-  expect((await request(1, `/${v1.id}`)).status).toBe(404);
 });
 
 it("counts a started Check's deadline from its lease expiry, not from when the expiry is noticed", async () => {
   const gate = fixtures.hold("/api/handles/10.5555/retention-lease");
   const worker = service.worker();
   await worker.ready;
-  const check = await create(2, ["10.5555/retention-lease"]);
+  const check = await create(["10.5555/retention-lease"]);
   await gate.arrived;
   await worker.kill();
   gate.release();
   await service.advance(23 * HOUR);
-  const noticed = await request(2, `/${check.id}`);
+  const noticed = await request(`/${check.id}`);
   expect(noticed.status).toBe(200);
   expect(CheckResponse.parse(await noticed.json()).data).toMatchObject({
     state: "ended",
     endReason: "lease-expired",
   });
   await service.advance(2 * HOUR);
-  expect((await request(2, `/${check.id}`)).status).toBe(410);
+  expect((await request(`/${check.id}`)).status).toBe(410);
 });
 
 async function restoredService(
@@ -87,7 +84,7 @@ it("deletes the content and event log at the deadline, so even a later full back
   const sentinel = `Retention sentinel ${crypto.randomUUID()}`;
   const worker = service.worker();
   await worker.ready;
-  const res = await request(2, "", {
+  const res = await request("", {
     method: "POST",
     body: JSON.stringify({
       references: [
@@ -98,7 +95,7 @@ it("deletes the content and event log at the deadline, so even a later full back
   const check = CheckResponse.parse(await res.json()).data;
   await expect
     .poll(async () => {
-      const current = await request(2, `/${check.id}`);
+      const current = await request(`/${check.id}`);
       return CheckResponse.parse(await current.json()).data.state;
     })
     .toBe("ended");
@@ -112,7 +109,7 @@ it("deletes the content and event log at the deadline, so even a later full back
   try {
     const restored = await restoredService(before, liveAt);
     try {
-      const served = await fetch(`${restored.apiUrl}/v2/checks/${check.id}`);
+      const served = await fetch(`${restored.apiUrl}/v1/checks/${check.id}`);
       expect(served.status, served.ok ? undefined : await served.text()).toBe(
         200,
       );
@@ -137,11 +134,11 @@ it("deletes the content and event log at the deadline, so even a later full back
     // Even with the clock turned back, the restored copy has nothing to serve.
     const restored = await restoredService(after, liveAt);
     try {
-      const read = await fetch(`${restored.apiUrl}/v2/checks/${check.id}`);
+      const read = await fetch(`${restored.apiUrl}/v1/checks/${check.id}`);
       expect(read.status).toBe(410);
       expect(await read.text()).not.toContain(sentinel);
       const replay = await fetch(
-        `${restored.apiUrl}/v2/checks/${check.id}/events`,
+        `${restored.apiUrl}/v1/checks/${check.id}/events`,
         { headers: { "last-event-id": `${check.id}:0` } },
       );
       expect(replay.status).toBe(410);
@@ -155,7 +152,7 @@ it("deletes the content and event log at the deadline, so even a later full back
 
 it("operator exports contain no plaintext and cannot restore transient content without daily keys", async () => {
   const sentinel = `Private reference ${crypto.randomUUID()}`;
-  const res = await request(2, "", {
+  const res = await request("", {
     method: "POST",
     body: JSON.stringify({
       references: [{ originalText: sentinel, fields: { title: sentinel } }],
@@ -171,7 +168,7 @@ it("operator exports contain no plaintext and cannot restore transient content w
     try {
       for (const path of ["", "/events"]) {
         const response = await fetch(
-          `${restored.apiUrl}/v2/checks/${check.id}${path}`,
+          `${restored.apiUrl}/v1/checks/${check.id}${path}`,
         );
         expect(response.status).toBe(410);
       }
@@ -191,12 +188,12 @@ it("Re-checks, revisions, membership edits, reconnect and downloads keep the ori
   await expect
     .poll(
       async () =>
-        CheckResponse.parse(await (await request(2, `/${check.id}`)).json())
-          .data.state,
+        CheckResponse.parse(await (await request(`/${check.id}`)).json()).data
+          .state,
     )
     .toBe("ended");
   await service.advance(23 * HOUR);
-  const edit = await request(2, `/${check.id}/references/1/revisions`, {
+  const edit = await request(`/${check.id}/references/1/revisions`, {
     method: "POST",
     body: JSON.stringify({
       expectedRevision: 1,
@@ -208,15 +205,15 @@ it("Re-checks, revisions, membership edits, reconnect and downloads keep the ori
   await expect
     .poll(async () => {
       const current = CheckResponse.parse(
-        await (await request(2, `/${check.id}`)).json(),
+        await (await request(`/${check.id}`)).json(),
       ).data;
       return current.references[0]?.results.length;
     })
     .toBe(2);
   const current = CheckResponse.parse(
-    await (await request(2, `/${check.id}`)).json(),
+    await (await request(`/${check.id}`)).json(),
   ).data;
-  const list = await request(2, `/${check.id}/references`, {
+  const list = await request(`/${check.id}/references`, {
     method: "POST",
     body: JSON.stringify({
       expectedEventSeq: current.lastEventSeq,
@@ -231,11 +228,11 @@ it("Re-checks, revisions, membership edits, reconnect and downloads keep the ori
     }),
   });
   expect(list.status).toBe(200);
-  expect(
-    (await request(2, `/${check.id}/lease`, { method: "POST" })).status,
-  ).toBe(200);
+  expect((await request(`/${check.id}/lease`, { method: "POST" })).status).toBe(
+    200,
+  );
   const download = () =>
-    request(2, `/${check.id}/export`, {
+    request(`/${check.id}/export`, {
       method: "POST",
       body: JSON.stringify({ format: "csl-json", mode: "original" }),
     });
@@ -244,9 +241,9 @@ it("Re-checks, revisions, membership edits, reconnect and downloads keep the ori
   expect((await download()).status).toBe(200);
   await service.advance(5_000);
   for (const path of ["", "/events"])
-    expect((await request(2, `/${check.id}${path}`)).status).toBe(410);
+    expect((await request(`/${check.id}${path}`)).status).toBe(410);
   expect((await download()).status).toBe(410);
-  const recheck = await request(2, `/${check.id}/references/1/recheck`, {
+  const recheck = await request(`/${check.id}/references/1/recheck`, {
     method: "POST",
     body: JSON.stringify({ expectedRevision: 2 }),
   });
@@ -260,11 +257,11 @@ it("a full restore with an expired daily key fails closed before traffic, while 
   });
   try {
     await service.advance(13 * HOUR); // crosses UTC midnight, before Check expiry
-    expect((await request(2, `/${check.id}`)).status).toBe(200);
+    expect((await request(`/${check.id}`)).status).toBe(200);
     const restored = await restoredService(dump, service.now());
     try {
       expect(
-        (await fetch(`${restored.apiUrl}/v2/checks/${check.id}`)).status,
+        (await fetch(`${restored.apiUrl}/v1/checks/${check.id}`)).status,
       ).toBe(410);
     } finally {
       await restored.stop();
@@ -281,14 +278,14 @@ it("expires suggestions and a running replay, rejecting late Re-check work and w
   await expect
     .poll(
       async () =>
-        CheckResponse.parse(await (await request(2, `/${check.id}`)).json())
-          .data.state,
+        CheckResponse.parse(await (await request(`/${check.id}`)).json()).data
+          .state,
     )
     .toBe("ended");
   await service.advance(23 * HOUR);
   const gate = fixtures.hold("/api/handles/10.5555/retention-late");
   try {
-    const revision = await request(2, `/${check.id}/references/1/revisions`, {
+    const revision = await request(`/${check.id}/references/1/revisions`, {
       method: "POST",
       body: JSON.stringify({
         expectedRevision: 1,
@@ -299,7 +296,7 @@ it("expires suggestions and a running replay, rejecting late Re-check work and w
     expect(revision.status).toBe(200);
     await gate.arrived;
     const running = CheckResponse.parse(await revision.json()).data;
-    const replay = await request(2, `/${check.id}/events`, {
+    const replay = await request(`/${check.id}/events`, {
       headers: { "last-event-id": running.lastEventCursor },
       signal: AbortSignal.timeout(15_000),
     });
@@ -311,13 +308,13 @@ it("expires suggestions and a running replay, rejecting late Re-check work and w
     const recoveredWorker = service.worker();
     await recoveredWorker.ready;
     for (const path of ["", "/events"])
-      expect((await request(2, `/${check.id}${path}`)).status).toBe(410);
-    const suggestion = await request(2, `/${check.id}/bibliography`, {
+      expect((await request(`/${check.id}${path}`)).status).toBe(410);
+    const suggestion = await request(`/${check.id}/bibliography`, {
       method: "POST",
       body: JSON.stringify({ style: "apa" }),
     });
     expect(suggestion.status).toBe(410);
-    const otherOwner = await request(2, `/${check.id}`, {
+    const otherOwner = await request(`/${check.id}`, {
       headers: { "Test-Owner": "other-owner" },
     });
     expect(otherOwner.status).toBe(404);
@@ -340,18 +337,18 @@ it("starts the 24-hour deadline at the first end, even when a renewed Check runs
   try {
     const worker = service.worker();
     await worker.ready;
-    const check = await create(2, ["10.5555/retention-long-run"]);
+    const check = await create(["10.5555/retention-long-run"]);
     await gate.arrived;
     await service.advance(24 * HOUR);
-    expect((await request(2, `/${check.id}`)).status).toBe(200);
+    expect((await request(`/${check.id}`)).status).toBe(200);
     expect(
-      (await request(2, `/${check.id}/cancel`, { method: "POST" })).status,
+      (await request(`/${check.id}/cancel`, { method: "POST" })).status,
     ).toBe(200);
     gate.release();
     await service.advance(23 * HOUR);
-    expect((await request(2, `/${check.id}`)).status).toBe(200);
+    expect((await request(`/${check.id}`)).status).toBe(200);
     await service.advance(HOUR);
-    expect((await request(2, `/${check.id}`)).status).toBe(410);
+    expect((await request(`/${check.id}`)).status).toBe(410);
   } finally {
     gate.release();
   }
@@ -361,7 +358,7 @@ it("encrypts the complete bibliography document in operator exports and preserve
   const sentinel = `Unselected document ${crypto.randomUUID()}`;
   const reference = "Doe, J. (2020). Signal maps. Example Press.";
   const text = `${sentinel}\nReferences\n${reference}`;
-  const res = await request(2, "", {
+  const res = await request("", {
     method: "POST",
     body: JSON.stringify({
       document: {
@@ -381,7 +378,7 @@ it("encrypts the complete bibliography document in operator exports and preserve
     const restored = await restoredService(dump, service.now());
     try {
       expect(
-        (await fetch(`${restored.apiUrl}/v2/checks/${check.id}`)).status,
+        (await fetch(`${restored.apiUrl}/v1/checks/${check.id}`)).status,
       ).toBe(410);
     } finally {
       await restored.stop();
@@ -390,13 +387,13 @@ it("encrypts the complete bibliography document in operator exports and preserve
     await dump.discard();
   }
   await service.advance(13 * HOUR);
-  const current = await request(2, `/${check.id}`);
+  const current = await request(`/${check.id}`);
   expect(current.status).toBe(200);
   expect(CheckResponse.parse(await current.json()).data.document).toEqual(
     check.document,
   );
   await service.advance(12 * HOUR);
-  expect((await request(2, `/${check.id}`)).status).toBe(410);
+  expect((await request(`/${check.id}`)).status).toBe(410);
   const expired = await backup(service.adminUrl, service.appUrl, {
     unloggedData: true,
   });

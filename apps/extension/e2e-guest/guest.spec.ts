@@ -106,11 +106,11 @@ async function structureIn(panel: Panel) {
 // Check was created.
 function refused(responses: Panel["responses"]) {
   const hosted = responses.filter((r) =>
-    /\/v2\/(structurings|quota|checks)$/.test(new URL(r.url).pathname),
+    /\/v1\/(structurings|quota|checks)$/.test(new URL(r.url).pathname),
   );
   return (
     hosted.some((r) => r.status === 403) &&
-    !hosted.some((r) => r.url.endsWith("/v2/checks") && r.status === 201)
+    !hosted.some((r) => r.url.endsWith("/v1/checks") && r.status === 201)
   );
 }
 async function results(panel: Panel) {
@@ -290,7 +290,7 @@ async function renewal(browser: NativeChromium) {
       `[...document.querySelectorAll("p, span, dd, li")].find((e) => e.textContent === "Measured measurement")`,
       20_000,
     );
-    const [structure] = bearer(panel, "/v2/structurings");
+    const [structure] = bearer(panel, "/v1/structurings");
     expect(structure).toMatch(/^Bearer /);
     await panel.closeStructuringPreview();
     await new Promise((r) => setTimeout(r, 11_000));
@@ -300,7 +300,7 @@ async function renewal(browser: NativeChromium) {
     const ids = issued(panel);
     expect(ids).toHaveLength(2);
     expect(ids.every((r) => r.guestId === ids[0]!.guestId)).toBe(true);
-    const [created] = bearer(panel, "/v2/checks");
+    const [created] = bearer(panel, "/v1/checks");
     expect(created).toMatch(/^Bearer /);
     expect(created).not.toBe(structure);
     const events = await until(

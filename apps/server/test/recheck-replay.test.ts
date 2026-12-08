@@ -3,8 +3,8 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import {
   verificationClient,
   watchCheckEvents,
-} from "@source-taster/contract-verification/client-v2";
-import type { CheckEvent } from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification/client";
+import type { CheckEvent } from "@source-taster/contract-verification";
 import { startTestService } from "./support/service.ts";
 import { startDoiFixtures, physicsReference } from "./support/doi-fixtures.ts";
 let fixtures: Awaited<ReturnType<typeof startDoiFixtures>>;

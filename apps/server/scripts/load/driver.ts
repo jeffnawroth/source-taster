@@ -108,7 +108,7 @@ async function driveCheck(
   let renewal: NodeJS.Timeout | undefined;
   try {
     observation.sentAtMs = now();
-    const created = await fetch(`${options.apiUrl}/v2/checks`, {
+    const created = await fetch(`${options.apiUrl}/v1/checks`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -130,7 +130,7 @@ async function driveCheck(
       Math.floor(data.leaseRenewAfterMs * (options.leaseRenewFraction ?? 0.5)),
     );
     renewal = setInterval(() => {
-      void fetch(`${options.apiUrl}/v2/checks/${data.id}/lease`, {
+      void fetch(`${options.apiUrl}/v1/checks/${data.id}/lease`, {
         method: "POST",
         signal,
       })
@@ -147,7 +147,7 @@ async function driveCheck(
       if (attempt > maxReconnects) return fail("stream-lost");
       if (attempt > 0) observation.reconnects += 1;
       const stream = await fetch(
-        `${options.apiUrl}/v2/checks/${data.id}/events`,
+        `${options.apiUrl}/v1/checks/${data.id}/events`,
         {
           headers: { accept: "text/event-stream", "last-event-id": cursor },
           signal,

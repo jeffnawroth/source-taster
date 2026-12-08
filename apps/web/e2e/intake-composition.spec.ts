@@ -6,7 +6,7 @@ import {
   closeStructuringPreview,
   newCheck,
 } from "./support/workspace.ts";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { docx } from "../../server/test/support/documents.ts";
 
 test("switches between library and document input without checking stale References", async ({
@@ -46,7 +46,7 @@ test("switches between library and document input without checking stale Referen
   const documentResponse = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
-      response.url().endsWith("/v2/checks"),
+      response.url().endsWith("/v1/checks"),
   );
   await checkFromPreview(page);
   const documentCheck = CheckResponse.parse(
@@ -79,7 +79,7 @@ test("switches between library and document input without checking stale Referen
   const libraryResponse = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
-      response.url().endsWith("/v2/checks"),
+      response.url().endsWith("/v1/checks"),
   );
   await checkFromPreview(page);
   const libraryCheck = CheckResponse.parse(

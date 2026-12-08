@@ -756,7 +756,7 @@ async function zap() {
     const { report, coverage } = zapBaseline(
       "zap",
       target,
-      resolve(root, "packages/contract-verification/openapi-v2.json"),
+      resolve(root, "packages/contract-verification/openapi.json"),
     );
     const verdict = evaluateZap(report, coverage, active, {
       version: pins.zap.version,
@@ -773,7 +773,7 @@ async function zap() {
           image: pins.zap.image,
           topology:
             "built web app and API served by one process (zap-serve.ts)",
-          apiSpec: "packages/contract-verification/openapi-v2.json",
+          apiSpec: "packages/contract-verification/openapi.json",
           urlsReached: coverage.urls.length,
           openapiOperations: coverage.openapi.length,
           alerts: verdict.rows,

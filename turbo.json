@@ -30,8 +30,7 @@
         "dist/**",
         "dist-preview/**",
         "openapi.json",
-        "src/paraglide/**",
-        "openapi-v2.json"
+        "src/paraglide/**"
       ]
     },
     "typecheck": {

@@ -87,9 +87,9 @@ async function withPanel(
       authorization: req.headers.authorization,
     });
     res.setHeader("content-type", "application/json");
-    if (req.method === "GET" && req.url === "/v2/quota")
+    if (req.method === "GET" && req.url === "/v1/quota")
       return void res.end(JSON.stringify(quotaReply()));
-    if (req.method === "POST" && req.url === "/v2/structurings")
+    if (req.method === "POST" && req.url === "/v1/structurings")
       return void res.end(JSON.stringify(structuringReply("Planck 1901")));
     res.statusCode = 503;
     res.end(JSON.stringify({ title: "Unavailable", status: 503 }));

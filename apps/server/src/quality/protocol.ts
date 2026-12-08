@@ -141,7 +141,7 @@ export function configurationSelection(
     ) {
       if (
         request.method !== "POST" ||
-        !/^\/v[12]\/(?:checks$|structurings$|document-structurings$|checks\/[^/]+\/selection$)/.test(
+        !/^\/v1\/(?:checks$|structurings$|document-structurings$|checks\/[^/]+\/selection$)/.test(
           new URL(request.url).pathname,
         )
       )

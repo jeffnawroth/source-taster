@@ -2,7 +2,7 @@
 // #78 fairness operating settings. Real workers, PG and public HTTP only; the
 // OpenAlex PMID route is a loopback fixture and Owners come from Test-Owner.
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { lifecycleService } from "./support/lifecycle-service.ts";
 import { startDoiFixtures } from "./support/doi-fixtures.ts";
 let openalex: Awaited<ReturnType<typeof startDoiFixtures>>;
@@ -52,7 +52,7 @@ const start = async (settings: object) =>
     TEST_WORKER_CLAIM_MS: "45000",
   }));
 async function create(owner: string, numbers: number[]) {
-  const response = await fetch(`${service!.apiUrl}/v2/checks`, {
+  const response = await fetch(`${service!.apiUrl}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json", "Test-Owner": owner },
     body: JSON.stringify({
@@ -72,7 +72,7 @@ async function create(owner: string, numbers: number[]) {
 const state = async (owner: string, id: string) =>
   CheckResponse.parse(
     await (
-      await fetch(`${service!.apiUrl}/v2/checks/${id}`, {
+      await fetch(`${service!.apiUrl}/v1/checks/${id}`, {
         headers: { "Test-Owner": owner },
       })
     ).json(),

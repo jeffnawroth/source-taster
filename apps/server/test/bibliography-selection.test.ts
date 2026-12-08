@@ -4,7 +4,7 @@ import { expect, inject, it } from "vitest";
 import {
   CheckResponse,
   SelectionPreviewResponse,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import {
   DocumentStructuringResponse,
   TextStructuringResponse,
@@ -45,7 +45,7 @@ it("detects all chapter bibliographies, excludes running text and keeps document
   expect(quota).toBeNull();
 });
 async function structure(input: unknown) {
-  return fetch(`${api}/v2/structurings`, {
+  return fetch(`${api}/v1/structurings`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(input),
@@ -89,7 +89,7 @@ it("leaves an undetected upload unselected, supports manual regions and detects 
   expect(listed.structuring.references).toHaveLength(1);
 });
 async function post(path: string, body: unknown) {
-  return fetch(`${api}/v2/checks${path}`, {
+  return fetch(`${api}/v1/checks${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -97,7 +97,7 @@ async function post(path: string, body: unknown) {
 }
 async function snapshot(id: string) {
   return CheckResponse.parse(
-    await (await fetch(`${api}/v2/checks/${id}`)).json(),
+    await (await fetch(`${api}/v1/checks/${id}`)).json(),
   ).data;
 }
 it("moves selections by difference: retained corrections/results, dropped tombstones and new cut slots", async () => {

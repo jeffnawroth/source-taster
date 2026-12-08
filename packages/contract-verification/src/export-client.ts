@@ -9,7 +9,7 @@ export function exportClient(options: VerificationClientOptions = {}) {
     signal?: AbortSignal,
   ) => {
     const response = await (options.fetch ?? globalThis.fetch)(
-      `${options.baseUrl ?? ""}/v2/checks/${encodeURIComponent(checkId)}/export`,
+      `${options.baseUrl ?? ""}/v1/checks/${encodeURIComponent(checkId)}/export`,
       {
         method: "POST",
         signal,

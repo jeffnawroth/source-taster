@@ -23,7 +23,7 @@ export default defineConfig({
     port: Number(process.env.SOURCE_TASTER_ACCOUNT_TEST_WEB_PORT ?? 5361),
     strictPort: true,
     proxy: {
-      "/v2": `http://127.0.0.1:${process.env.SOURCE_TASTER_ACCOUNT_TEST_API_PORT ?? "4601"}`,
+      "/v1": `http://127.0.0.1:${process.env.SOURCE_TASTER_ACCOUNT_TEST_API_PORT ?? "4601"}`,
     },
   },
 });

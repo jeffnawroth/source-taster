@@ -3,7 +3,7 @@ import {
   CheckResponse,
   HistoryResponse,
   HistoryConsentResponse,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { ReportResponse } from "@source-taster/contract-verification/report";
 import { backup } from "./support/backup.ts";
 import { afterEach, expect, test } from "vitest";
@@ -25,7 +25,7 @@ test("History is off until the Account opts in, then keeps and deletes an ended 
   cleanup.push(api.stop);
   const account = newAccount();
   const request = (path: string, method = "GET", body?: unknown) =>
-    fetch(`${api.apiUrl}/v2/${path}`, {
+    fetch(`${api.apiUrl}/v1/${path}`, {
       method,
       headers: {
         authorization: `Bearer ${api.token(account)}`,
@@ -71,7 +71,7 @@ async function historyApi(options: Parameters<typeof startAccountApi>[0] = {}) {
     body?: unknown,
     identity = account,
   ) =>
-    fetch(`${api.apiUrl}/v2/${path}`, {
+    fetch(`${api.apiUrl}/v1/${path}`, {
       method,
       headers: {
         authorization: `Bearer ${api.token(identity)}`,
@@ -160,7 +160,7 @@ test("content-free consent isolates Accounts and completes withdrawal without Qu
 
 test("content-free consent permits only the configured Account origin and Account Bearer authority", async () => {
   const { api, account, request } = await historyApi();
-  const endpoint = `${api.apiUrl}/v2/history/consent`;
+  const endpoint = `${api.apiUrl}/v1/history/consent`;
   const preflight = await fetch(endpoint, {
     method: "OPTIONS",
     headers: { origin: api.serviceUrl },
@@ -441,7 +441,7 @@ test("an operator backup restores consented History without transient keys, with
   let api = await startAccountApi({ worker: true, maintainOnStart: true });
   const account = newAccount();
   const request = (path: string, method = "GET", body?: unknown) =>
-    fetch(`${api.apiUrl}/v2/${path}`, {
+    fetch(`${api.apiUrl}/v1/${path}`, {
       method,
       headers: {
         authorization: `Bearer ${api.token(account)}`,

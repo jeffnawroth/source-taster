@@ -12,7 +12,7 @@ for (const language of ["en", "de"] as const) {
   test(`shows grounded AI provenance and quarantined proposals in ${language}`, async ({
     page,
   }) => {
-    await page.route("**/v2/structurings", (route) =>
+    await page.route("**/v1/structurings", (route) =>
       route.fulfill({
         json: {
           quota: null,
@@ -83,7 +83,7 @@ for (const language of ["en", "de"] as const)
     page,
   }) => {
     const witness = aiClientWitness();
-    await page.route("**/v2/**", (route) => {
+    await page.route("**/v1/**", (route) => {
       const req = route.request();
       return route.fulfill({
         json: witness.respond(
@@ -147,7 +147,7 @@ for (const language of ["en", "de"] as const)
     witness.structuring.references[0]!.structuring.path = "parser";
     delete witness.structuring.references[0]!.ai;
     delete witness.structuring.receipt;
-    await page.route("**/v2/**", (route) => {
+    await page.route("**/v1/**", (route) => {
       const req = route.request();
       return route.fulfill({
         json: witness.respond(

@@ -154,7 +154,7 @@ export function upload(
 ) {
   const form = new FormData();
   form.set("file", new Blob([new Uint8Array(bytes)], { type }), name);
-  return fetch(`${api}/v2/document-structurings`, {
+  return fetch(`${api}/v1/document-structurings`, {
     method: "POST",
     body: form,
   });

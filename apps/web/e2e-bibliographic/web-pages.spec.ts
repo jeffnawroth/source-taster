@@ -13,7 +13,7 @@ for (const language of ["en", "de"] as const)
   }) => {
     // The current capture form accepts free text. Supply structured CSL at
     // its published API boundary to exercise this route without guessing type.
-    await page.route("**/v2/checks", async (route) => {
+    await page.route("**/v1/checks", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
       await route.continue({
         postData: JSON.stringify({
@@ -106,7 +106,7 @@ for (const language of ["en", "de"] as const)
   test(`names the redirect target of a moved original URL in ${language}`, async ({
     page,
   }) => {
-    await page.route("**/v2/checks", async (route) => {
+    await page.route("**/v1/checks", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
       await route.continue({
         postData: JSON.stringify({

@@ -16,7 +16,7 @@ import {
   Square,
   X,
 } from "./workspace-icons.tsx";
-import type { Check, Verdict } from "@source-taster/contract-verification/v2";
+import type { Check, Verdict } from "@source-taster/contract-verification";
 import { effectiveVerdict } from "./effective-verdict.ts";
 import { availability } from "./reference-fields.tsx";
 import { m } from "@source-taster/i18n";

@@ -2,7 +2,7 @@
 // Synthetic HTTP contract witness for client-only DE/EN parity, never an AI recording.
 import { randomUUID } from "node:crypto";
 import { AiStructuringResult } from "@source-taster/contract-verification/ai";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 export function aiClientWitness() {
   const reference = {
     originalText: "Doe (2020). Exact maps.",

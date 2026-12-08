@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import pg from "pg";
 import { bothRights } from "./support/rights-fixture.ts";
-import { CheckResponse as V2CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse as V2CheckResponse } from "@source-taster/contract-verification";
 import { createHash, randomUUID } from "node:crypto";
 import { writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -281,7 +281,7 @@ test("DSR includes locked History, revisions, immutable results and Manual overr
     const a = await b.signIn("history-dsr@example.invalid");
 
     const request = (path: string, method = "GET", body?: unknown) =>
-      fetch(b.apiUrl + "/v2/" + path, {
+      fetch(b.apiUrl + "/v1/" + path, {
         method,
         headers: {
           authorization: `Bearer ${a.token}`,
@@ -476,7 +476,7 @@ test("large retained exports stream bounded resumable parts from BOTH programs w
     for (let i = 0; i < 3; i++) {
       const originalText = `Retained ${i}: ` + "📖 large record ".repeat(120);
       expected.push(originalText);
-      const response = await fetch(b.apiUrl + "/v2/checks", {
+      const response = await fetch(b.apiUrl + "/v1/checks", {
         method: "POST",
         headers: {
           authorization: `Bearer ${a.token}`,
@@ -493,7 +493,7 @@ test("large retained exports stream bounded resumable parts from BOTH programs w
           async () =>
             V2CheckResponse.parse(
               await (
-                await fetch(b.apiUrl + `/v2/checks/${check.id}`, {
+                await fetch(b.apiUrl + `/v1/checks/${check.id}`, {
                   headers: { authorization: `Bearer ${a.token}` },
                 })
               ).json(),

@@ -249,7 +249,7 @@ test("while the session is still pending nothing reads Quota or mints a Guest", 
   const minted = guestTokens(page);
   const quotaReads: string[] = [];
   page.on("request", (r) => {
-    if (r.url().endsWith("/v2/quota")) quotaReads.push(r.url());
+    if (r.url().endsWith("/v1/quota")) quotaReads.push(r.url());
   });
   await page.goto(url);
   await expect(page.getByRole("status")).toHaveText("Please wait…");

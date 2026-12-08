@@ -6,7 +6,7 @@
 // They are parsed with the published Check schema, so a drift in the contract
 // fails here instead of producing an unrepresentative sample. The PDF is made
 // by the production path (`generateReport`, the resource-limited worker).
-import { Check } from "@source-taster/contract-verification/v2";
+import { Check } from "@source-taster/contract-verification";
 import type { ReportLanguage } from "@source-taster/contract-verification/report";
 import { generateReport } from "../../src/reports/generate.ts";
 

@@ -97,7 +97,7 @@ async function runCheck(options: {
   const verify = referenceExecution(
     { ...config, searchSettings: options.settings },
     undefined as never,
-    { apiVersion: 2, clock, budget: () => budget },
+    { clock, budget: () => budget },
   );
   const [check] = syntheticWorkload({
     checks: 1,

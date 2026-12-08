@@ -3,7 +3,7 @@
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { ImportResponse } from "@source-taster/contract-verification/import";
 import { BibliographyResponse } from "@source-taster/contract-verification/bibliography";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { readSseFrames } from "@source-taster/contract-verification/client";
 import { startDoiFixtures } from "./support/doi-fixtures.ts";
 import { startTestService } from "./support/service.ts";
@@ -23,7 +23,7 @@ afterAll(async () => {
   await fixtures?.stop();
 });
 function post(path: string, body: unknown) {
-  return fetch(`${service.apiUrl}/v2/${path}`, {
+  return fetch(`${service.apiUrl}/v1/${path}`, {
     method: "POST",
     headers,
     body: JSON.stringify(body),
@@ -109,10 +109,10 @@ it("rejects malformed BibTeX records independently and routes accepted CSL types
       })
     ).json(),
   ).data;
-  const stream = await fetch(`${service.apiUrl}/v2/checks/${check.id}/events`);
+  const stream = await fetch(`${service.apiUrl}/v1/checks/${check.id}/events`);
   for await (const frame of readSseFrames(stream.body!)) void frame;
   const final = CheckResponse.parse(
-    await (await fetch(`${service.apiUrl}/v2/checks/${check.id}`)).json(),
+    await (await fetch(`${service.apiUrl}/v1/checks/${check.id}`)).json(),
   ).data;
   expect(final.references[0]!.outcome).toMatchObject({
     kind: "verdict",
@@ -178,7 +178,7 @@ it("imports RIS dialect continuations and full dates, preserves name particles a
   await post(`checks/${check.id}/cancel`, {});
 });
 async function finished(id: string) {
-  const stream = await fetch(`${service.apiUrl}/v2/checks/${id}/events`);
+  const stream = await fetch(`${service.apiUrl}/v1/checks/${id}/events`);
   for await (const frame of readSseFrames(stream.body!)) void frame;
 }
 async function exportCorrected(id: string, slot: number) {

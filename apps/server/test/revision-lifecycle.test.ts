@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // HTTP only. The owned test composition controls time; PostgreSQL and workers are real.
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { lifecycleService } from "./support/lifecycle-service.ts";
 import { startDoiFixtures } from "./support/doi-fixtures.ts";
 let fixtures: Awaited<ReturnType<typeof startDoiFixtures>>;
@@ -19,7 +19,7 @@ async function post(
   body: unknown = {},
   headers: Record<string, string> = {},
 ) {
-  return fetch(`${service.apiUrl}/v2/checks${path}`, {
+  return fetch(`${service.apiUrl}/v1/checks${path}`, {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
@@ -27,7 +27,7 @@ async function post(
 }
 async function snapshot(id: string) {
   return CheckResponse.parse(
-    await (await fetch(`${service.apiUrl}/v2/checks/${id}`)).json(),
+    await (await fetch(`${service.apiUrl}/v1/checks/${id}`)).json(),
   ).data;
 }
 async function create(dois = ["10.1038/nphys1170"]) {

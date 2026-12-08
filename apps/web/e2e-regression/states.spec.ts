@@ -181,7 +181,7 @@ async function enter(page: Page, kind: Kind, worker = true) {
   const requests: { method: string; path: string }[] = [];
   page.on("request", (request) => {
     const target = new URL(request.url());
-    if (target.origin === url && /^\/v[12]\//.test(target.pathname))
+    if (target.origin === url && /^\/v1\//.test(target.pathname))
       requests.push({ method: request.method(), path: target.pathname });
   });
   await page.goto(url);
@@ -198,7 +198,7 @@ function holdBibliography(page: Page) {
   );
   let drop!: () => void;
   const dropped = new Promise<"abort">((r) => (drop = () => r("abort")));
-  void page.route("**/v2/checks/*/bibliography", async (route) => {
+  void page.route("**/v1/checks/*/bibliography", async (route) => {
     arrived();
     const outcome = await Promise.race([gate, dropped]);
     if (outcome === "abort") await route.abort().catch(() => undefined);
@@ -366,7 +366,7 @@ for (const kind of ["guest", "account"] as const) {
     await expect(cancelled(page)).toBeVisible();
     hold.drop();
     expect(checkIds(requests)).toEqual([id]);
-    expect(posts(requests, /\/v2\/checks$/)).toBe(1);
+    expect(posts(requests, /\/v1\/checks$/)).toBe(1);
     expect(posts(requests, /\/cancel$/)).toBe(1);
     expect(requests.find((r) => r.path.endsWith("/cancel"))!.path).toContain(
       id!,
@@ -400,7 +400,7 @@ for (const kind of ["guest", "account"] as const) {
     await start(page).click();
     await expect(correct(page)).toBeVisible({ timeout: 20000 });
     const owner = await ownerOf(page, kind);
-    expect(posts(requests, /\/v2\/checks$/)).toBe(1);
+    expect(posts(requests, /\/v1\/checks$/)).toBe(1);
     expect(checkIds(requests)).toHaveLength(1);
     expect(await ownerRows(owner)).toEqual({
       checks: 1,
@@ -440,7 +440,7 @@ for (const kind of ["guest", "account"] as const) {
     expect(quotaCount("/reserve")).toBe(0);
     await start(page).click();
     await expect(correct(page)).toBeVisible({ timeout: 20000 });
-    expect(posts(requests, /\/v2\/checks$/)).toBe(2);
+    expect(posts(requests, /\/v1\/checks$/)).toBe(2);
     expect(checkIds(requests)).toHaveLength(1);
     expect(await ownerRows(owner)).toEqual({
       checks: 1,
@@ -476,7 +476,7 @@ for (const kind of ["guest", "account"] as const) {
     expect(await page.getByRole("alert").count()).toBe(0);
     hold.drop();
     expect(checkIds(requests)).toEqual([id]);
-    expect(posts(requests, /\/v2\/checks$/)).toBe(1);
+    expect(posts(requests, /\/v1\/checks$/)).toBe(1);
     expect(await slotIds(owner)).toEqual(slots);
     expect((await ownerRows(owner)).checks).toBe(1);
     expect((await ownerRows(owner)).ended).toBe(1);
@@ -511,7 +511,7 @@ for (const kind of ["guest", "account"] as const) {
     await expect(correct(page)).toBeVisible({ timeout: 20000 });
     expect(await page.getByRole("alert").count()).toBe(0);
     expect(behaviour.tokensIssued).toBe(2);
-    expect(posts(requests, /\/v2\/checks$/)).toBe(2);
+    expect(posts(requests, /\/v1\/checks$/)).toBe(2);
     expect(checkIds(requests)).toHaveLength(2);
     const owner = await ownerOf(page, kind);
     expect(await ownerRows(owner)).toEqual({

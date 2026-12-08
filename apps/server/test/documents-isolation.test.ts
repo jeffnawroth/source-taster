@@ -56,7 +56,7 @@ afterAll(async () => {
 function probe(command: string, signal?: AbortSignal) {
   const form = new FormData();
   form.set("file", new Blob([`%PDF-1.4\n${command}`]), "probe.pdf");
-  return fetch(`${service.apiUrl}/v2/document-structurings`, {
+  return fetch(`${service.apiUrl}/v1/document-structurings`, {
     method: "POST",
     body: form,
     signal,
@@ -114,7 +114,7 @@ it("refuses excess concurrent extraction and frees the slot promptly on client c
 
 it("bounds concurrent upload buffering before extraction starts", async () => {
   const controller = new AbortController();
-  const pending = fetch(`${service.apiUrl}/v2/document-structurings`, {
+  const pending = fetch(`${service.apiUrl}/v1/document-structurings`, {
     method: "POST",
     headers: { "content-type": "multipart/form-data; boundary=slow" },
     body: new ReadableStream({

@@ -5,12 +5,12 @@ import type {
   ReferenceSlot,
   SetManualOverrideRequest,
   Verdict,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import {
   ApiError,
   verificationClient,
   type VerificationClientOptions,
-} from "@source-taster/contract-verification/client-v2";
+} from "@source-taster/contract-verification/client";
 import { m } from "@source-taster/i18n";
 import { verdictLabels, VerdictGlyph } from "./outcome-badges.tsx";
 import { Button } from "./primitives/actions.tsx";

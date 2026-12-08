@@ -11,7 +11,6 @@ import type {
   RetrievedCandidate,
   SearchSettings,
   SourceName,
-  TransportFailure,
 } from "@source-taster/core";
 import { z } from "zod";
 import { identifierBatches, type IdentifierBatches } from "./batch.ts";
@@ -32,7 +31,7 @@ export interface SourcePermit {
 /**
  * Which bound ended a permit wait without a grant (#356): the source's own
  * wait budget (`maxWaitMs`, reported as `rate-budget`) or the Reference
- * deadline (reported as `deadline` in Version 2).
+ * deadline (reported as `deadline`).
  */
 export type PermitWaitEnd = "wait-budget" | "deadline";
 export type PermitWait =
@@ -109,15 +108,8 @@ export function createDoiAdapters(options: {
   crossrefBase: string;
   openalexBase?: string;
   budget: SourceBudget;
-  /** Version 1 keeps the defaults; article searches pass Operator settings. */
+  /** Operator settings for search pacing and deadlines. */
   settings?: SearchSettings;
-  /** Version 1 reports a timeout as request-unavailable; v2 names it. */
-  timeoutReason?: TransportFailure;
-  /**
-   * How a permit wait cut by the Reference deadline is reported. Version 1 is
-   * frozen at `rate-budget`; Version 2 names it `deadline` (#356).
-   */
-  permitDeadlineReason?: "rate-budget" | "deadline";
   clock?: SourceClock;
   signal?: AbortSignal;
   dispatch?: (
@@ -164,10 +156,7 @@ export function createDoiAdapters(options: {
         target === undefined ? handover : undefined,
       );
       if (!wait.permit) {
-        reason =
-          wait.ended === "deadline"
-            ? (options.permitDeadlineReason ?? "rate-budget")
-            : "rate-budget";
+        reason = wait.ended === "deadline" ? "deadline" : "rate-budget";
         break;
       }
       const permit = wait.permit;
@@ -323,7 +312,7 @@ export function createDoiAdapters(options: {
           error instanceof Error && error.message === "response-size"
             ? "response-size"
             : retry
-              ? (options.timeoutReason ?? "request-unavailable")
+              ? "timeout"
               : "request-unavailable";
       } finally {
         clearTimeout(requestTimer);

@@ -20,7 +20,7 @@ const errors = {
 };
 export const createReport = createRoute({
   method: "post",
-  path: "/v2/checks/{checkId}/reports",
+  path: "/v1/checks/{checkId}/reports",
   summary: "Create an accessible PDF Verification report",
   description:
     "A separate job: it consumes no Quota and does not affect the Check. The Check's content is frozen when generation begins. The finished file is temporary (at most 15 minutes, never beyond the Check's deletion deadline) and is not shared.",
@@ -44,7 +44,7 @@ export const createReport = createRoute({
 });
 export const getReport = createRoute({
   method: "get",
-  path: "/v2/checks/{checkId}/reports/{reportId}",
+  path: "/v1/checks/{checkId}/reports/{reportId}",
   summary: "Read the status of a report job",
   request: { params },
   responses: {
@@ -58,7 +58,7 @@ export const getReport = createRoute({
 });
 export const downloadReport = createRoute({
   method: "get",
-  path: "/v2/checks/{checkId}/reports/{reportId}/file",
+  path: "/v1/checks/{checkId}/reports/{reportId}/file",
   summary: "Download the finished PDF report",
   description:
     "Owner-authorized no-store attachment. Authority, the Quota scope and the Check's liveness are rechecked on every download.",
@@ -77,7 +77,7 @@ export const downloadReport = createRoute({
 });
 export const cancelReport = createRoute({
   method: "delete",
-  path: "/v2/checks/{checkId}/reports/{reportId}",
+  path: "/v1/checks/{checkId}/reports/{reportId}",
   summary: "Cancel a report job or discard its finished file",
   description: "Never affects the Check or its Quota.",
   request: { params },

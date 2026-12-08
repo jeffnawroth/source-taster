@@ -6,7 +6,7 @@ import {
   type StructuredReference,
 } from "@source-taster/core";
 import type { ImportResult } from "@source-taster/contract-verification/import";
-import { StructuredCsl } from "@source-taster/contract-verification/v2";
+import { StructuredCsl } from "@source-taster/contract-verification";
 import { bibtexFields } from "../exports/bibtex.ts";
 import { applyEdits, type LibraryImporter, type TextEdit } from "./library.ts";
 // Owned BibTeX/BibLaTeX entry-type table (ADR-0011). Unlisted types such as

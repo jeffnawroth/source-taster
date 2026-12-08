@@ -33,7 +33,7 @@ for (const language of ["en", "de"] as const) {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route("**/v2/checks/*/events", async (route) => {
+    await page.route("**/v1/checks/*/events", async (route) => {
       await gate;
       await route.continue();
     });
@@ -51,7 +51,7 @@ for (const language of ["en", "de"] as const) {
     page,
   }) => {
     let restored = false;
-    await page.route("**/v2/checks/*/events", (route) =>
+    await page.route("**/v1/checks/*/events", (route) =>
       restored ? route.continue() : route.abort("connectionfailed"),
     );
     await startHeldCheck(page, language);
@@ -72,7 +72,7 @@ for (const language of ["en", "de"] as const) {
     page,
   }) => {
     let cancels = 0;
-    await page.route("**/v2/checks/*/cancel", (route) => {
+    await page.route("**/v1/checks/*/cancel", (route) => {
       cancels++;
       return fulfillProblem(route, {
         code: "authority-unavailable",
@@ -99,8 +99,8 @@ for (const language of ["en", "de"] as const) {
     let progress = "queued";
     // The live stream would replace the step with the real one (doi.org), so
     // it stays pending: the page shows the step the Check was started with.
-    await page.route("**/v2/checks/*/events", () => new Promise(() => {}));
-    await page.route("**/v2/checks", async (route) => {
+    await page.route("**/v1/checks/*/events", () => new Promise(() => {}));
+    await page.route("**/v1/checks", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
       const response = await route.fetch();
       const body = (await response.json()) as {

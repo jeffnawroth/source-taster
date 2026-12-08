@@ -2,14 +2,14 @@
 import { expect, it } from "vitest";
 import { api, createCheck, readEvents } from "./support/api.ts";
 import {
-  watchCheckEvents as legacyWatch,
+  watchCheckEvents,
   readSseFrames,
-} from "./fixtures/verification-client-74/dist/contract-verification/src/client.js";
+} from "@source-taster/contract-verification/client";
 
-it("preserves numeric nonzero /v1 replay and numeric output IDs for the actual previous client", async () => {
+it("preserves numeric nonzero replay and numeric output IDs alongside Check-bound client replay", async () => {
   const check = await createCheck();
   const events: { seq: number }[] = [];
-  await legacyWatch(check.id, {
+  await watchCheckEvents(check.id, {
     baseUrl: api,
     lastEventSeq: check.lastEventSeq,
     signal: AbortSignal.timeout(10000),

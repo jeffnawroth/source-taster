@@ -12,10 +12,10 @@ import {
 import type {
   Check,
   ReferenceSlot,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import type { Bibliography } from "@source-taster/contract-verification/bibliography";
 import { bibliographyClient } from "@source-taster/contract-verification/bibliography-client";
-import type { VerificationClientOptions } from "@source-taster/contract-verification/client-v2";
+import type { VerificationClientOptions } from "@source-taster/contract-verification/client";
 import { m } from "@source-taster/i18n";
 import { afterPress } from "./after-press.ts";
 import { Button } from "./primitives/actions.tsx";

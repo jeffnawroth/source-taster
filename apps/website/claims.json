@@ -34,7 +34,7 @@
       "evidence": [
         "../server/test/checks.test.ts",
         "../web/e2e/paste-and-watch.spec.ts",
-        "../server/test/doi.test.ts",
+        "../server/test/bibliographic.test.ts",
         "../web/e2e/doi.spec.ts",
         "../../docs/implementation/74-doi-tracer.md",
         "../../docs/adr/0030-public-preview-launch.md"
@@ -44,7 +44,7 @@
     "structuring": {
       "requirements": ["FA-ERF-01", "FA-ERF-12", "FA-STR-01"],
       "evidence": [
-        "../server/test/structuring.test.ts",
+        "../server/test/bibliography-selection.test.ts",
         "../web/e2e/structuring.spec.ts",
         "../../docs/implementation/72-parser.md"
       ],

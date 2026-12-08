@@ -7,7 +7,7 @@ import { serve } from "@hono/node-server";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { createParser } from "@source-taster/core";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { ReportResponse } from "@source-taster/contract-verification/report";
 import { readSseFrames } from "@source-taster/contract-verification/client";
 import { createApp } from "../src/http/app.ts";
@@ -130,16 +130,16 @@ afterAll(async () => {
 });
 
 async function checked() {
-  const response = await fetch(`${api}/v2/checks`, {
+  const response = await fetch(`${api}/v1/checks`, {
     method: "POST",
     headers,
     body: JSON.stringify({ references: [{ originalText, fields }] }),
   });
   const check = CheckResponse.parse(await response.json()).data;
-  const stream = await fetch(`${api}/v2/checks/${check.id}/events`);
+  const stream = await fetch(`${api}/v1/checks/${check.id}/events`);
   for await (const frame of readSseFrames(stream.body!)) void frame;
   return CheckResponse.parse(
-    await (await fetch(`${api}/v2/checks/${check.id}`)).json(),
+    await (await fetch(`${api}/v1/checks/${check.id}`)).json(),
   ).data;
 }
 const create = (
@@ -150,7 +150,7 @@ const create = (
     documentName: "Thesis chapter 3.docx",
   },
 ) =>
-  fetch(`${api}/v2/checks/${checkId}/reports`, {
+  fetch(`${api}/v1/checks/${checkId}/reports`, {
     method: "POST",
     headers,
     body: JSON.stringify(body),
@@ -159,7 +159,7 @@ async function ready(checkId: string, reportId: string) {
   for (let attempt = 0; attempt < 100; attempt++) {
     const status = ReportResponse.parse(
       await (
-        await fetch(`${api}/v2/checks/${checkId}/reports/${reportId}`)
+        await fetch(`${api}/v1/checks/${checkId}/reports/${reportId}`)
       ).json(),
     ).data;
     if (status.state !== "queued" && status.state !== "generating")
@@ -169,7 +169,7 @@ async function ready(checkId: string, reportId: string) {
   throw new Error("report never finished");
 }
 const file = (checkId: string, reportId: string) =>
-  fetch(`${api}/v2/checks/${checkId}/reports/${reportId}/file`);
+  fetch(`${api}/v1/checks/${checkId}/reports/${reportId}/file`);
 
 it("lets an Owner whose scope includes reports download a tagged PDF with the Check's content", async () => {
   const check = await checked();
@@ -225,7 +225,7 @@ it("refuses Owners without the reports feature, Guests and foreign Owners withou
   owner = ownerB;
   expect((await create(check.id)).status).toBe(404);
   expect(
-    (await fetch(`${api}/v2/checks/${check.id}/reports/${created.id}`)).status,
+    (await fetch(`${api}/v1/checks/${check.id}/reports/${created.id}`)).status,
   ).toBe(404);
   expect((await file(check.id, created.id)).status).toBe(404);
   owner = ownerA;
@@ -247,7 +247,7 @@ it("allows one active report per Owner, cancels it, and keeps only the newest re
     "report-busy",
   );
   const cancelled = await fetch(
-    `${api}/v2/checks/${check.id}/reports/${first.id}`,
+    `${api}/v1/checks/${check.id}/reports/${first.id}`,
     { method: "DELETE" },
   );
   expect(cancelled.status).toBe(200);
@@ -256,7 +256,7 @@ it("allows one active report per Owner, cancels it, and keeps only the newest re
 });
 
 it("fails a report whose text no embedded font can show, with a clear failure and no file", async () => {
-  const response = await fetch(`${api}/v2/checks`, {
+  const response = await fetch(`${api}/v1/checks`, {
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -265,7 +265,7 @@ it("fails a report whose text no embedded font can show, with a clear failure an
   });
   const check = CheckResponse.parse(await response.json()).data;
   for await (const frame of readSseFrames(
-    (await fetch(`${api}/v2/checks/${check.id}/events`)).body!,
+    (await fetch(`${api}/v1/checks/${check.id}/events`)).body!,
   ))
     void frame;
   const job = ReportResponse.parse(await (await create(check.id)).json()).data;
@@ -278,18 +278,18 @@ it("fails a report whose text no embedded font can show, with a clear failure an
 async function checkedWith(
   references: { originalText: string; fields: object }[],
 ) {
-  const response = await fetch(`${api}/v2/checks`, {
+  const response = await fetch(`${api}/v1/checks`, {
     method: "POST",
     headers,
     body: JSON.stringify({ references }),
   });
   const check = CheckResponse.parse(await response.json()).data;
   for await (const frame of readSseFrames(
-    (await fetch(`${api}/v2/checks/${check.id}/events`)).body!,
+    (await fetch(`${api}/v1/checks/${check.id}/events`)).body!,
   ))
     void frame;
   return CheckResponse.parse(
-    await (await fetch(`${api}/v2/checks/${check.id}`)).json(),
+    await (await fetch(`${api}/v1/checks/${check.id}`)).json(),
   ).data;
 }
 async function download(checkId: string, body: unknown) {
@@ -313,7 +313,7 @@ it("writes a German report in reading order with overview first, one numbered se
   ]);
   const second = check.references[1]!;
   const override = await fetch(
-    `${api}/v2/checks/${check.id}/references/2/manual-override`,
+    `${api}/v1/checks/${check.id}/references/2/manual-override`,
     {
       method: "POST",
       headers,
@@ -382,7 +382,7 @@ it("exposes each link to assistive technology as a Link element that owns its an
 
 async function running() {
   const held = fixtures.hold("/api/handles/10.5555/report-held");
-  const response = await fetch(`${api}/v2/checks`, {
+  const response = await fetch(`${api}/v1/checks`, {
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -400,7 +400,7 @@ async function running() {
   await expect
     .poll(async () => {
       const current = CheckResponse.parse(
-        await (await fetch(`${api}/v2/checks/${check.id}`)).json(),
+        await (await fetch(`${api}/v1/checks/${check.id}`)).json(),
       ).data;
       return current.references[0]!.outcome.kind;
     })
@@ -429,7 +429,7 @@ it("labels a running Check's report as an intermediate snapshot, keeps unfinishe
       .poll(
         async () =>
           CheckResponse.parse(
-            await (await fetch(`${api}/v2/checks/${check.id}`)).json(),
+            await (await fetch(`${api}/v1/checks/${check.id}`)).json(),
           ).data.state,
       )
       .toBe("ended");
@@ -445,7 +445,7 @@ it("labels a running Check's report as an intermediate snapshot, keeps unfinishe
 it("keeps the Status of cancelled References in a final report", async () => {
   const { check, held } = await running();
   try {
-    const cancel = await fetch(`${api}/v2/checks/${check.id}/cancel`, {
+    const cancel = await fetch(`${api}/v1/checks/${check.id}/cancel`, {
       method: "POST",
     });
     expect(cancel.status).toBe(200);

@@ -3,7 +3,7 @@
 // beyond the Check's own deletion deadline. HTTP only, real PostgreSQL and
 // processes; the owned test composition controls the domain clock.
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { ReportResponse } from "@source-taster/contract-verification/report";
 import { lifecycleService } from "./support/lifecycle-service.ts";
 import { startDoiFixtures } from "./support/doi-fixtures.ts";
@@ -30,7 +30,7 @@ afterEach(async () => {
   await fixtures?.stop();
 });
 const request = (path: string, init: RequestInit = {}) =>
-  fetch(`${service.apiUrl}/v2/checks${path}`, {
+  fetch(`${service.apiUrl}/v1/checks${path}`, {
     ...init,
     headers: { "content-type": "application/json", ...init.headers },
   });

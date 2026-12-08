@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LibraryInput } from "./v2.ts";
+import { LibraryInput } from "./index.ts";
 export { LibraryInput };
 export declare const ImportResult: z.ZodObject<{
     references: z.ZodArray<z.ZodObject<{

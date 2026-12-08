@@ -54,7 +54,7 @@ describe("website mounted in the web process", () => {
       "/v1/unknown",
       "/v1/checks/unknown/also-unknown",
       "/internal/unknown",
-      "/v2/unknown",
+      "/v1/unknown",
     ]) {
       const response = await fetch(`${service.apiUrl}${path}`);
       expect(response.status, path).toBe(404);

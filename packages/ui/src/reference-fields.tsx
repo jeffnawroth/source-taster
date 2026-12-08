@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { StructuredCsl } from "@source-taster/contract-verification/v2";
+import type { StructuredCsl } from "@source-taster/contract-verification";
 import { m } from "@source-taster/i18n";
 import { Button } from "./primitives/actions.tsx";
 import {

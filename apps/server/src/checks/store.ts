@@ -17,7 +17,7 @@ import {
   type EditReferenceListRequest,
   type EditSelectionRequest,
   type BibliographyDocument,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import {
   defaultSearchSettings,
   ReferenceLimitExceeded,
@@ -46,7 +46,6 @@ import type { CitationStyle } from "@source-taster/contract-common";
 import type { Principal } from "../entitlements.ts";
 import type { ReportInput } from "../reports/model.ts";
 import { QuotaStale, type SlotRef } from "../quota/port.ts";
-
 const withSlots = {
   references: {
     orderBy: { position: "asc" },
@@ -195,14 +194,30 @@ function eligibleAttempt<
 }
 type Tx = Prisma.TransactionClient;
 type EventPayload =
-  | Omit<Extract<CheckEvent, { type: "check.updated" }>, "seq" | "checkId">
-  | Omit<Extract<CheckEvent, { type: "reference.updated" }>, "seq" | "checkId">;
+  | Omit<
+      Extract<
+        CheckEvent,
+        {
+          type: "check.updated";
+        }
+      >,
+      "seq" | "checkId"
+    >
+  | Omit<
+      Extract<
+        CheckEvent,
+        {
+          type: "reference.updated";
+        }
+      >,
+      "seq" | "checkId"
+    >;
 async function appendEvent(tx: Tx, checkId: string, event: EventPayload) {
   const row = await tx.check.update({
     where: { id: checkId },
     data: { lastSeq: { increment: 1 } },
   });
-  if (event.type === "reference.updated" && row.apiVersion === 2) {
+  if (event.type === "reference.updated") {
     const snapshot = toCheck(
       await tx.check.findUniqueOrThrow({
         where: { id: checkId },
@@ -260,7 +275,7 @@ export interface ReferenceAttempt {
   ownerId: string;
   actorId: string;
   startedAt: number;
-  apiVersion?: number;
+
   input: StructuredReference | null;
 }
 export type WorkSubject = Pick<
@@ -277,7 +292,6 @@ async function hasVerdict(db: Reader, checkId: string, position: number) {
     })) > 0
   );
 }
-
 function addedSlots(last: number, count: number): SlotRef[] {
   return Array.from({ length: count }, (_, i) => ({
     position: last + i + 1,
@@ -294,14 +308,15 @@ function assertReserved(expected: SlotRef[] | undefined, actual: SlotRef[]) {
       .join(",");
   if (key(expected) !== key(actual)) throw new QuotaStale();
 }
-
 export function createCheckStore(
   db: Db,
   boss: PgBoss,
   options: {
     clock?: LifecycleClock;
     settings?: Partial<LifecycleSettings>;
-    configuration?: { current(): Promise<ActiveConfiguration> };
+    configuration?: {
+      current(): Promise<ActiveConfiguration>;
+    };
   } = {},
 ) {
   const clock = options.clock ?? { now: Date.now };
@@ -357,7 +372,10 @@ export function createCheckStore(
         select: { measuredConfiguration: true },
       })
     ).measuredConfiguration as
-      (ActiveConfiguration & { rulesVersion?: string }) | null;
+      | (ActiveConfiguration & {
+          rulesVersion?: string;
+        })
+      | null;
     if (
       outcome.kind === "verdict" &&
       selected &&
@@ -422,11 +440,7 @@ export function createCheckStore(
       state: "ended",
       endReason: reason,
     });
-    if (
-      current.state !== "ended" &&
-      current.apiVersion === 2 &&
-      !current.guestContextId
-    ) {
+    if (current.state !== "ended" && !current.guestContextId) {
       // Decide on storage under a share lock on the consent, so History
       // disable never misses A (#353, see the lock order in historyRules).
       const raw = rawTransactions.get(tx) ?? tx;
@@ -438,7 +452,9 @@ export function createCheckStore(
           ? policy.paidHistoryDays
           : policy.freeHistoryDays;
         const sequence = await tx.$queryRaw<
-          { value: bigint }[]
+          {
+            value: bigint;
+          }[]
         >`SELECT nextval('verification.history_storage_order') AS value`;
         await tx.check.update({
           where: { id: checkId },
@@ -482,7 +498,10 @@ export function createCheckStore(
         data: { lastSeq: { increment: unfinished.length } },
       });
       const selected = check.measuredConfiguration as
-        (ActiveConfiguration & { rulesVersion?: string }) | null;
+        | (ActiveConfiguration & {
+            rulesVersion?: string;
+          })
+        | null;
       await tx.referenceSlot.updateMany({
         where: { checkId, status: "running" },
         data: { status: "cancelled", progress: "ended", claimUntil: null },
@@ -507,18 +526,15 @@ export function createCheckStore(
           outcome: "release",
         })),
       });
-      const references =
-        check.apiVersion === 2
-          ? new Map(
-              toCheck(
-                await tx.check.findUniqueOrThrow({
-                  where: { id: checkId },
-                  include: withSlots,
-                }),
-                1,
-              ).references.map((reference) => [reference.slot, reference]),
-            )
-          : undefined;
+      const references = new Map(
+        toCheck(
+          await tx.check.findUniqueOrThrow({
+            where: { id: checkId },
+            include: withSlots,
+          }),
+          1,
+        ).references.map((reference) => [reference.slot, reference]),
+      );
       await tx.checkEvent.createMany({
         data: unfinished.map((slot, index) => ({
           checkId,
@@ -547,7 +563,11 @@ export function createCheckStore(
   }
   async function expireLocked(
     tx: Tx,
-    row: { id: string; state: string; leaseExpiresAt: Date },
+    row: {
+      id: string;
+      state: string;
+      leaseExpiresAt: Date;
+    },
     now: number,
   ) {
     if (
@@ -614,7 +634,12 @@ export function createCheckStore(
   // ADR-0005 deletion. Preserve unfinished release intents without decrypting
   // lost content for #99; then all content, events and queued work go. The
   // content-free Check row remains as the tombstone.
-  async function purgeLocked(tx: Tx, check: { id: string } & ContentRow) {
+  async function purgeLocked(
+    tx: Tx,
+    check: {
+      id: string;
+    } & ContentRow,
+  ) {
     if (check.deletedAt) return;
     const now = clock.now();
     const unfinished = await tx.referenceSlot.findMany({
@@ -765,7 +790,10 @@ export function createCheckStore(
     {
       holding,
       storingFree = false,
-    }: { holding: boolean; storingFree?: boolean },
+    }: {
+      holding: boolean;
+      storingFree?: boolean;
+    },
   ) {
     // Publication uses the durable invalidation fence even without a fresh
     // Quota reply, including an already-open stream or a held response.
@@ -871,12 +899,20 @@ export function createCheckStore(
     if (changed.length) {
       const raw = rawTransactions.get(tx) ?? tx;
       const rows = holding
-        ? await raw.$queryRaw<{ id: string }[]>`
+        ? await raw.$queryRaw<
+            {
+              id: string;
+            }[]
+          >`
             SELECT id FROM verification.checks
             WHERE id = ANY(${changed}::uuid[]) AND deleted_at IS NULL
               AND history_stored_at IS NOT NULL
             ORDER BY id FOR NO KEY UPDATE SKIP LOCKED`
-        : await raw.$queryRaw<{ id: string }[]>`
+        : await raw.$queryRaw<
+            {
+              id: string;
+            }[]
+          >`
             SELECT id FROM verification.checks
             WHERE id = ANY(${changed}::uuid[]) AND deleted_at IS NULL
               AND history_stored_at IS NOT NULL
@@ -999,7 +1035,11 @@ export function createCheckStore(
         const tx = contentTransaction(raw, () => clock.now());
         // ADR-0017: a report file lives at most 15 minutes, whatever its state.
         await raw.$executeRaw`DELETE FROM verification.reports WHERE expires_at<=${new Date(now)}`;
-        const due = await raw.$queryRaw<{ id: string }[]>`
+        const due = await raw.$queryRaw<
+          {
+            id: string;
+          }[]
+        >`
         SELECT c.id FROM verification.checks c WHERE c.deleted_at IS NULL AND
         (EXISTS (SELECT 1 FROM verification.owner_tombstones t WHERE t.owner_id::text=lower(c.owner_id))
         OR ((c.started_at IS NULL OR c.ended_at IS NOT NULL) AND c.content_expires_at<=${new Date(now)})
@@ -1023,7 +1063,9 @@ export function createCheckStore(
           await dailyKey(raw, day + 1);
           const writer = contentTransaction(raw, () => clock.now(), day + 1);
           const checks = await raw.$queryRaw<
-            { id: string }[]
+            {
+              id: string;
+            }[]
           >`SELECT c.id FROM verification.checks c
           WHERE c.deleted_at IS NULL AND c.history_stored_at IS NULL AND ((c.document->>'day')::integer<=${day}
           OR EXISTS (SELECT 1 FROM verification.reference_slots r
@@ -1041,19 +1083,11 @@ export function createCheckStore(
     principal: Principal,
     checkId: string,
     action: "read" | "cancel" | "renew",
-    apiVersion = 1,
   ) {
     return transaction(async (tx) => {
       const row = await lock(tx, checkId);
-      if (
-        !row ||
-        row.ownerId !== principal.ownerId ||
-        (apiVersion === 1 && row.apiVersion !== 1)
-      )
-        return null;
-      // Frozen v1 has no 410: expired content is simply no longer there.
-      if (apiVersion === 2) await assertAccessible(tx, row);
-      else if (!contentAlive(row)) return null;
+      if (!row || row.ownerId !== principal.ownerId) return null;
+      await assertAccessible(tx, row);
       const now = clock.now();
       const expired = await expireLocked(tx, row, now);
       if (
@@ -1151,9 +1185,8 @@ export function createCheckStore(
     principal: Principal,
     id: string,
     action: "read" | "cancel" | "renew",
-    version: number,
   ) {
-    return (await ownerSnapshot(principal, id, action, version))?.check ?? null;
+    return (await ownerSnapshot(principal, id, action))?.check ?? null;
   }
   return {
     dataSubjectStream(
@@ -1289,23 +1322,17 @@ export function createCheckStore(
     async publish<T>(
       principal: Principal,
       id: string,
-      version: number,
       send: () => Promise<T>,
     ): Promise<T> {
       return transaction(async (tx) => {
         const row = await lock(tx, id);
-        if (
-          !row ||
-          row.ownerId !== principal.ownerId ||
-          (version === 1 && row.apiVersion !== 1)
-        )
-          throw new CheckExpired();
+        if (!row || row.ownerId !== principal.ownerId) throw new CheckExpired();
         await assertAccessible(tx, row);
         return send();
       });
     },
     exportSnapshot: (principal: Principal, id: string) =>
-      ownerSnapshot(principal, id, "read", 2),
+      ownerSnapshot(principal, id, "read"),
     reports: {
       /** Null when the Check is not this Owner's. */
       async create(
@@ -1387,7 +1414,14 @@ export function createCheckStore(
               where: { id: reportId },
               select: { file: true },
             });
-            return Buffer.from((sealed.file as { pdf: string }).pdf, "base64");
+            return Buffer.from(
+              (
+                sealed.file as {
+                  pdf: string;
+                }
+              ).pdf,
+              "base64",
+            );
           } catch (error) {
             if (error instanceof ContentUnavailable) throw new ReportExpired();
             throw error;
@@ -1435,7 +1469,10 @@ export function createCheckStore(
             await tx.report.delete({ where: { id: reportId } });
             return null;
           }
-          let options: { style: CitationStyle; documentName?: string };
+          let options: {
+            style: CitationStyle;
+            documentName?: string;
+          };
           try {
             // A report purged since the read above is gone, not a failure to
             // retry (#337).
@@ -1493,7 +1530,13 @@ export function createCheckStore(
        */
       async finish(
         reportId: string,
-        result: { pdf: Uint8Array } | { failure: ReportFailure },
+        result:
+          | {
+              pdf: Uint8Array;
+            }
+          | {
+              failure: ReportFailure;
+            },
       ): Promise<boolean> {
         const found = await db.report.findUnique({
           where: { id: reportId },
@@ -1540,9 +1583,11 @@ export function createCheckStore(
     async create(
       principal: Principal,
       references: StructuredReference[],
-      apiVersion = 1,
       document?: BibliographyDocument,
-      start: { id?: string; maxReferences?: number } = {},
+      start: {
+        id?: string;
+        maxReferences?: number;
+      } = {},
     ): Promise<Check> {
       // Quota's first-N rule: slots beyond the cap are kept but never started.
       const started = (position: number) =>
@@ -1554,7 +1599,7 @@ export function createCheckStore(
             measuredConfiguration: options.configuration
               ? await options.configuration.current()
               : undefined,
-            apiVersion,
+
             document: document
               ? (JSON.parse(JSON.stringify(document)) as Prisma.InputJsonValue)
               : undefined,
@@ -1608,18 +1653,20 @@ export function createCheckStore(
       principal: Principal,
       checkId: string,
       change:
-        { kind: "recheck"; position: number } | { kind: "add"; count: number },
+        | {
+            kind: "recheck";
+            position: number;
+          }
+        | {
+            kind: "add";
+            count: number;
+          },
     ): Promise<SlotRef[] | null> {
       const check = await db.check.findUnique({
         where: { id: checkId },
-        select: { ownerId: true, apiVersion: true },
+        select: { ownerId: true },
       });
-      if (
-        !check ||
-        check.ownerId !== principal.ownerId ||
-        check.apiVersion !== 2
-      )
-        return null;
+      if (!check || check.ownerId !== principal.ownerId) return null;
       if (change.kind === "recheck") {
         const slot = await db.referenceSlot.findUnique({
           where: { checkId_position: { checkId, position: change.position } },
@@ -1679,12 +1726,12 @@ export function createCheckStore(
         data: { deliveredAt: new Date(clock.now()) },
       });
     },
-    get: (principal: Principal, id: string, version = 1) =>
-      ownerOperation(principal, id, "read", version),
-    cancel: (principal: Principal, id: string, version = 1) =>
-      ownerOperation(principal, id, "cancel", version),
-    renew: (principal: Principal, id: string, version = 1) =>
-      ownerOperation(principal, id, "renew", version),
+    get: (principal: Principal, id: string) =>
+      ownerOperation(principal, id, "read"),
+    cancel: (principal: Principal, id: string) =>
+      ownerOperation(principal, id, "cancel"),
+    renew: (principal: Principal, id: string) =>
+      ownerOperation(principal, id, "renew"),
     async setManualOverride(
       principal: Principal,
       checkId: string,
@@ -1693,12 +1740,7 @@ export function createCheckStore(
     ) {
       return transaction(async (tx) => {
         const check = await lock(tx, checkId);
-        if (
-          !check ||
-          check.ownerId !== principal.ownerId ||
-          check.apiVersion !== 2
-        )
-          return null;
+        if (!check || check.ownerId !== principal.ownerId) return null;
         await assertAccessible(tx, check);
         await expireLocked(tx, check, clock.now());
         const slot = await tx.referenceSlot.findUnique({
@@ -1760,12 +1802,7 @@ export function createCheckStore(
     ) {
       return transaction(async (tx) => {
         const check = await lock(tx, checkId);
-        if (
-          !check ||
-          check.ownerId !== principal.ownerId ||
-          check.apiVersion !== 2
-        )
-          return null;
+        if (!check || check.ownerId !== principal.ownerId) return null;
         await assertAccessible(tx, check);
         await expireLocked(tx, check, clock.now());
         const slot = await tx.referenceSlot.findUnique({
@@ -1876,12 +1913,7 @@ export function createCheckStore(
     ) {
       return transaction(async (tx) => {
         const check = await lock(tx, checkId);
-        if (
-          !check ||
-          check.ownerId !== principal.ownerId ||
-          check.apiVersion !== 2
-        )
-          return null;
+        if (!check || check.ownerId !== principal.ownerId) return null;
         await assertAccessible(tx, check);
         await expireLocked(tx, check, clock.now());
         const slot = await tx.referenceSlot.findUnique({
@@ -1941,7 +1973,7 @@ export function createCheckStore(
       parser: Structuring,
       referenceLimit: number,
     ) {
-      const snapshot = await ownerSnapshot(principal, checkId, "read", 2);
+      const snapshot = await ownerSnapshot(principal, checkId, "read");
       if (!snapshot) return null;
       const check = snapshot.check;
       if (
@@ -1967,17 +1999,15 @@ export function createCheckStore(
       checkId: string,
       request: EditReferenceListRequest,
       referenceLimit: number,
-      selection?: { regions: Span[]; parser: Structuring },
+      selection?: {
+        regions: Span[];
+        parser: Structuring;
+      },
       reserved?: SlotRef[],
     ) {
       return transaction(async (tx) => {
         const check = await lock(tx, checkId);
-        if (
-          !check ||
-          check.ownerId !== principal.ownerId ||
-          check.apiVersion !== 2
-        )
-          return null;
+        if (!check || check.ownerId !== principal.ownerId) return null;
         await assertAccessible(tx, check);
         await expireLocked(tx, check, clock.now());
         const slots = await tx.referenceSlot.findMany({
@@ -2178,7 +2208,9 @@ export function createCheckStore(
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(810070)::text`;
         const now = clock.now();
         const rows = await tx.$queryRaw<
-          { id: string }[]
+          {
+            id: string;
+          }[]
         >`SELECT c.id FROM verification.checks c
           WHERE c.lease_expires_at>${new Date(now)}
           AND c.deleted_at IS NULL AND (c.content_expires_at>${new Date(now)} OR (c.started_at IS NOT NULL AND c.ended_at IS NULL))
@@ -2226,7 +2258,6 @@ export function createCheckStore(
         return {
           measuredConfiguration: check.measuredConfiguration as
             ActiveConfiguration | undefined,
-          apiVersion: check.apiVersion,
           checkId: check.id,
           slot: slot.position,
           ownerId: check.ownerId,
@@ -2357,7 +2388,11 @@ export function createCheckStore(
           await raw.$executeRaw`INSERT INTO verification.owner_tombstones(owner_id) VALUES (${ownerId}::uuid) ON CONFLICT (owner_id) DO NOTHING`;
           const tx = contentTransaction(raw, () => clock.now());
           await tx.historyConsent.deleteMany({ where: { ownerId } });
-          const owned = await raw.$queryRaw<{ id: string }[]>`
+          const owned = await raw.$queryRaw<
+            {
+              id: string;
+            }[]
+          >`
             SELECT id FROM verification.checks
             WHERE lower(owner_id)=lower(${ownerId}) AND deleted_at IS NULL ORDER BY id`;
           for (const { id } of owned) {
@@ -2475,9 +2510,7 @@ export function createCheckStore(
   };
 }
 export type CheckStore = ReturnType<typeof createCheckStore>;
-
 export class ReferenceConflict extends Error {}
-
 export class HistoryLocked extends Error {}
 export class CheckExpired extends ContentUnavailable {}
 /** ADR-0017: one report job per Owner at a time. */

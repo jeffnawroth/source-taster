@@ -111,7 +111,7 @@ test("Operator limits and Initial values reach two real verification instances w
       Number(process.env.SOURCE_TASTER_TEST_SECOND_API_PORT ?? 5802),
     );
     const request = (origin = both.apiUrl) =>
-      fetch(origin + "/v2/checks", {
+      fetch(origin + "/v1/checks", {
         method: "POST",
         headers: {
           authorization: `Bearer ${account.token}`,
@@ -227,7 +227,7 @@ test("Operator limits and Initial values reach two real verification instances w
       code: "reference-limit",
       limit: 1,
     });
-    const quota = await fetch(both.apiUrl + "/v2/quota", {
+    const quota = await fetch(both.apiUrl + "/v1/quota", {
       headers: { authorization: `Bearer ${account.token}` },
     });
     expect(quota.status).toBe(200);
@@ -288,7 +288,7 @@ test("Operator limits and Initial values reach two real verification instances w
     expect((await anonymous()).status).toBe(503);
     await both.advance(86400000);
     const guest = await both.issue();
-    const guestQuota = await fetch(both.apiUrl + "/v2/quota", {
+    const guestQuota = await fetch(both.apiUrl + "/v1/quota", {
       headers: { authorization: `Bearer ${guest.token}` },
     });
     expect(guestQuota.status).toBe(200);
@@ -300,7 +300,7 @@ test("Operator limits and Initial values reach two real verification instances w
       Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1, 2) - both.now(),
     );
     const renewed = await both.signIn("consumer@example.invalid");
-    const freeQuota = await fetch(both.apiUrl + "/v2/quota", {
+    const freeQuota = await fetch(both.apiUrl + "/v1/quota", {
       headers: { authorization: `Bearer ${renewed.token}` },
     });
     expect(freeQuota.status).toBe(200);

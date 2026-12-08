@@ -6,7 +6,7 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { loadConfig } from "../src/config.ts";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { newAccount, startAccountApi } from "./support/account-api.ts";
 import { physicsReference } from "./support/doi-fixtures.ts";
 import { testDatabase } from "./support/processes.ts";
@@ -270,7 +270,7 @@ it("serves uncalibrated Check results through the hosted web and worker without 
       authorization: `Bearer ${api.token(account)}`,
       "content-type": "application/json",
     };
-    const response = await fetch(`${api.apiUrl}/v2/checks`, {
+    const response = await fetch(`${api.apiUrl}/v1/checks`, {
       method: "POST",
       headers,
       body: JSON.stringify({ text: physicsReference }),
@@ -283,7 +283,7 @@ it("serves uncalibrated Check results through the hosted web and worker without 
     const read = async () =>
       CheckResponse.parse(
         await (
-          await fetch(`${api.apiUrl}/v2/checks/${created.id}`, { headers })
+          await fetch(`${api.apiUrl}/v1/checks/${created.id}`, { headers })
         ).json(),
       ).data;
     await expect.poll(async () => (await read()).state).toBe("ended");
@@ -308,7 +308,7 @@ it("serves uncalibrated Check results through the hosted web and worker without 
     ).toBe(true);
     api.state.allowed = false;
     expect(
-      (await fetch(`${api.apiUrl}/v2/checks/${created.id}`, { headers }))
+      (await fetch(`${api.apiUrl}/v1/checks/${created.id}`, { headers }))
         .status,
     ).toBe(403);
   } finally {

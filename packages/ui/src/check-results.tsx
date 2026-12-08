@@ -29,8 +29,8 @@ import { useNarrow, useStickySize } from "./sticky-layout.ts";
 import type {
   Check,
   ReferenceSlot,
-} from "@source-taster/contract-verification/v2";
-import type { VerificationClientOptions } from "@source-taster/contract-verification/client-v2";
+} from "@source-taster/contract-verification";
+import type { VerificationClientOptions } from "@source-taster/contract-verification/client";
 import type { CitationStyle } from "./preferences.ts";
 import {
   useBibliography,

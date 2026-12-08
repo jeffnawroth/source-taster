@@ -72,7 +72,7 @@ it("counts recognized References after extraction and rejects rather than trunca
   ).toHaveLength(1);
 });
 it("advertises and enforces an Operator-changed upload limit", async () => {
-  const settings = await fetch(`${service.apiUrl}/v2/document-settings`);
+  const settings = await fetch(`${service.apiUrl}/v1/document-settings`);
   expect(settings.status).toBe(200);
   expect(await settings.json()).toEqual({
     data: { inputBytes: 1_048_576 },

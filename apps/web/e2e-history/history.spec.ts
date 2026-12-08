@@ -2,7 +2,7 @@
 import {
   CheckResponse,
   HistoryResponse,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { test, expect } from "@playwright/test";
@@ -139,7 +139,7 @@ for (const language of ["en", "de"] as const) {
     await expect(
       page.getByRole("button", { name: t.revoke, exact: true }),
     ).toBeVisible();
-    const created = await fetch(`${api.apiUrl}/v2/checks`, {
+    const created = await fetch(`${api.apiUrl}/v1/checks`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${api.token(identity)}`,
@@ -161,7 +161,7 @@ for (const language of ["en", "de"] as const) {
         async () =>
           HistoryResponse.parse(
             await (
-              await fetch(`${api.apiUrl}/v2/history`, {
+              await fetch(`${api.apiUrl}/v1/history`, {
                 headers: { authorization: `Bearer ${api.token(identity)}` },
               })
             ).json(),
@@ -231,12 +231,12 @@ test("locked entries explain the Plan rule and remain deletable", async ({
     authorization: `Bearer ${api.token(identity)}`,
     "content-type": "application/json",
   };
-  await fetch(`${api.apiUrl}/v2/history`, {
+  await fetch(`${api.apiUrl}/v1/history`, {
     method: "PUT",
     headers: auth,
     body: JSON.stringify({ enabled: true }),
   });
-  const created = await fetch(`${api.apiUrl}/v2/checks`, {
+  const created = await fetch(`${api.apiUrl}/v1/checks`, {
     method: "POST",
     headers: auth,
     body: JSON.stringify({
@@ -254,7 +254,7 @@ test("locked entries explain the Plan rule and remain deletable", async ({
       async () =>
         HistoryResponse.parse(
           await (
-            await fetch(`${api.apiUrl}/v2/history`, { headers: auth })
+            await fetch(`${api.apiUrl}/v1/history`, { headers: auth })
           ).json(),
         ).data.entries.length,
     )
@@ -292,7 +292,7 @@ test("locked entries explain the Plan rule and remain deletable", async ({
   ).toBeVisible();
   expect(
     (
-      await fetch(`${api.apiUrl}/v2/checks/${id}`, {
+      await fetch(`${api.apiUrl}/v1/checks/${id}`, {
         headers: { authorization: `Bearer ${api.token(identity)}` },
       })
     ).status,

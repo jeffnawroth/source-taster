@@ -8,7 +8,7 @@ import {
   CheckResponse,
   CheckEvent,
   type CreateCheckRequest,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { readSseFrames } from "@source-taster/contract-verification/client";
 import { startTestService } from "./support/service.ts";
 import { guardWorkIsolation } from "./support/work-isolation.ts";
@@ -76,7 +76,7 @@ type Fields = Extract<
   { references: unknown }
 >["references"][number]["fields"];
 async function run(fields: Fields) {
-  const response = await fetch(`${service.apiUrl}/v2/checks`, {
+  const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -86,14 +86,14 @@ async function run(fields: Fields) {
   expect(response.status).toBe(201);
   const created = CheckResponse.parse(await response.json()).data;
   const stream = await fetch(
-    `${service.apiUrl}/v2/checks/${created.id}/events`,
+    `${service.apiUrl}/v1/checks/${created.id}/events`,
     { signal: AbortSignal.timeout(40000) },
   );
   const events = [];
   for await (const frame of readSseFrames(stream.body!))
     events.push(CheckEvent.parse(JSON.parse(frame.data)));
   const snapshotResponse = await fetch(
-    `${service.apiUrl}/v2/checks/${created.id}`,
+    `${service.apiUrl}/v1/checks/${created.id}`,
   );
   expect(snapshotResponse.status, await snapshotResponse.clone().text()).toBe(
     200,

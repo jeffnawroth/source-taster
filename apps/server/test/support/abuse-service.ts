@@ -319,7 +319,7 @@ export async function abuseService() {
     },
     /** Admits one request from an explicit socket peer, bypassing the loopback HTTP peer. */
     async enterFrom(peer: string, identity = "one") {
-      const request = new Request("http://127.0.0.1/v2/checks", {
+      const request = new Request("http://127.0.0.1/v1/checks", {
         method: "POST",
         headers: { authorization: `Bearer ${token(identity)}` },
       });

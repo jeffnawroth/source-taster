@@ -2,7 +2,7 @@
 // Transport only; library adapters and round-trip decisions stay in the server.
 import { z } from "zod";
 import { envelope } from "../../contract-common/src/index.js";
-import { LibraryInput, StructuredReference } from "./v2.js";
+import { LibraryInput, StructuredReference } from "./index.js";
 export { LibraryInput };
 export const ImportResult = z
     .object({

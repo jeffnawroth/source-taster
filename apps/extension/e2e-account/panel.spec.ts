@@ -311,7 +311,7 @@ async function withPanel(
           Date.now() + (state.expiredToken ? -1000 : 300000),
         ).toISOString(),
       };
-    } else if (req.url?.startsWith("/v2/")) status = 403;
+    } else if (req.url?.startsWith("/v1/")) status = 403;
     else if (!req.url?.startsWith("/v1/extension/")) status = 404;
     res.statusCode = status;
     res.setHeader(
@@ -468,7 +468,7 @@ test("Account verification uses an in-memory access token; sign-out everywhere d
     await panel.click("button", "Check reference");
     await panel.waitForText("alert", undefined, /./);
     const verification = panel.requests.find((r) =>
-      r.url.endsWith("/v2/structurings"),
+      r.url.endsWith("/v1/structurings"),
     );
     expect(
       verification?.headers.Authorization ??
@@ -478,7 +478,7 @@ test("Account verification uses an in-memory access token; sign-out everywhere d
       true,
     );
     expect(
-      panel.responses.find((r) => r.url.endsWith("/v2/structurings"))?.status,
+      panel.responses.find((r) => r.url.endsWith("/v1/structurings"))?.status,
     ).toBe(403);
     expect(await browser.storage()).toEqual({
       [guestKey]: guestId,
@@ -609,7 +609,7 @@ test("an expired Account access token never reaches verification, including afte
       requests
         .slice(mark)
         .filter(
-          (r) => r.path.startsWith("/v2/") || r.path === "/v1/guest-tokens",
+          (r) => r.path.startsWith("/v1/") || r.path === "/v1/guest-tokens",
         ),
     ).toEqual([]);
   });
@@ -646,7 +646,7 @@ test("revoked Account renewal stays denied after Reset and never changes into Gu
       requests
         .slice(mark)
         .filter(
-          (r) => r.path.startsWith("/v2/") || r.path === "/v1/guest-tokens",
+          (r) => r.path.startsWith("/v1/") || r.path === "/v1/guest-tokens",
         ),
     ).toEqual([]);
     expect(await browser.storage()).toEqual({
@@ -796,7 +796,7 @@ test("Account streams reconnect with memory tokens and generic permission cannot
       () =>
         panel.responses.find(
           (response) =>
-            response.url === `http://127.0.0.1:${apiPort}/v2/checks`,
+            response.url === `http://127.0.0.1:${apiPort}/v1/checks`,
         ),
       "Check creation did not answer",
     );
@@ -804,7 +804,7 @@ test("Account streams reconnect with memory tokens and generic permission cannot
     await panel.waitForText("grid", "References", /Queued|Running/);
     const created = panel.requests.find(
       (r) =>
-        r.url === `http://127.0.0.1:${apiPort}/v2/checks` &&
+        r.url === `http://127.0.0.1:${apiPort}/v1/checks` &&
         r.method === "POST",
     );
     expect(created).toBeDefined();
@@ -818,7 +818,7 @@ test("Account streams reconnect with memory tokens and generic permission cannot
       ownerId: "77777777-7777-4777-8777-777777777777",
     });
     const foreign = await fetch(
-      `http://127.0.0.1:${apiPort}/v2/checks/${checkId}`,
+      `http://127.0.0.1:${apiPort}/v1/checks/${checkId}`,
       {
         headers: {
           authorization: `Bearer ${other}`,

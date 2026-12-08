@@ -14,14 +14,14 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Check } from "@source-taster/contract-verification/v2";
+import type { Check } from "@source-taster/contract-verification";
 import {
   ApiError,
   CheckStreamError,
   verificationClient,
   watchCheckEvents,
   type VerificationClientOptions,
-} from "@source-taster/contract-verification/client-v2";
+} from "@source-taster/contract-verification/client";
 import {
   documentClient,
   textStructuringClient,

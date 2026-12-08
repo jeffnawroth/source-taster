@@ -1,7 +1,7 @@
 import { z } from "zod";
 export declare const renderBibliography: {
     method: "post";
-    path: "/v2/checks/{checkId}/bibliography";
+    path: "/v1/checks/{checkId}/bibliography";
     summary: string;
     description: string;
     request: {
@@ -277,5 +277,5 @@ export declare const renderBibliography: {
         };
     };
 } & {
-    getRoutingPath(): "/v2/checks/:checkId/bibliography";
+    getRoutingPath(): "/v1/checks/:checkId/bibliography";
 };
