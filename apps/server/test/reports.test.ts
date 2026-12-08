@@ -355,7 +355,7 @@ it("writes a German report in reading order with overview first, one numbered se
   if (outcome.kind !== "verdict") throw new Error("expected a Verdict");
   expect(text.replace(/\s+/gu, "")).toContain(outcome.scoringRules.version);
   // Prototype C presents the field label and value in adjacent columns.
-  expect(text).toMatch(/Bester Treffer\s+10\.1038\/nphys1170/u);
+  expect(text).toMatch(/Bester Treffer\s+crossref:10\.1038\/nphys1170/u);
   expect(text).toContain("https://doi.org/10.1038/nphys1170");
   expect(text).toContain("Seite 1 von");
   // The document name, the Correction suggestion section and the footer.

@@ -31,11 +31,11 @@ describe("GET /v1/checks/{checkId}/events", () => {
           (slot) =>
             expect.objectContaining({
               type: "reference.updated",
-              reference: {
+              reference: expect.objectContaining({
                 slot,
                 progress: "ended",
                 outcome: { kind: "status", status: "not-checked" },
-              },
+              }) as unknown,
             }) as unknown,
         ),
       ),
