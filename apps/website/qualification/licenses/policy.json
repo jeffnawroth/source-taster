@@ -456,7 +456,8 @@
       "archiveUrl": "https://static.crates.io/crates/foldhash/foldhash-0.2.0.crate",
       "graphs": [
         "native",
-        "rolldown"
+        "rolldown",
+        "satteri"
       ],
       "files": {
         "Cargo.toml": "0a76cc29da1c33f4bdb505f5828ecdc20859c4cb9faa402e000f5f10511a27cc",
