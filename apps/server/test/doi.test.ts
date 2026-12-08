@@ -43,6 +43,39 @@ async function check(input: string | object) {
   ).data;
   return { created, snapshot, events };
 }
+it("streams and persists a Correct DOI result with independent resolution, raw Candidate and versioned scores", async () => {
+  const { snapshot, events } = await check(physicsReference);
+  expect(snapshot.references[0]).toMatchObject({
+    originalText: physicsReference,
+    outcome: {
+      kind: "verdict",
+      verdict: "correct",
+      scoringRules: { calibration: "uncalibrated" },
+      candidates: [
+        {
+          source: "crossref",
+          score: { value: 100000000, fullAgreement: true },
+        },
+      ],
+      identity: { kind: "supplied-doi" },
+      evidence: containing([
+        matching({ source: "doi.org", outcome: "exists" }),
+      ]),
+    },
+  });
+  expect(events).toContainEqual(
+    matching({
+      type: "reference.updated",
+      // Events carry the full Reference next to its slot and progress.
+      reference: matching({
+        slot: 1,
+        outcome: snapshot.references[0]!.outcome,
+        progress: "ended",
+      }),
+    }),
+  );
+});
+
 it("does not accept a nonexistent response for a different Handle as DOI nonexistence", async () => {
   fixtures.respond("/api/handles/10.5555/wrong-handle", 404, {
     responseCode: 100,
@@ -80,6 +113,114 @@ it("does not confirm DOI nonexistence from an earlier failed response when its s
   });
 });
 
+it("does not promote failed Crossref metadata when the retry body times out", async () => {
+  const doi = "10.5555/retry-metadata-isolation";
+  fixtures.respond(`/api/handles/${doi}`, 200, {
+    responseCode: 1,
+    handle: doi,
+  });
+  fixtures.respondSequence(`/works/${doi}`, [
+    {
+      status: 503,
+      body: { message: { DOI: doi, title: ["Retry isolation"] } },
+    },
+    { status: 200, body: {}, incompleteBody: true },
+  ]);
+  const { snapshot } = await check({
+    references: [
+      {
+        originalText: "Synthetic retry metadata isolation",
+        fields: { DOI: doi, title: "Retry isolation" },
+      },
+    ],
+  });
+  expect(snapshot.references[0]!.outcome).toMatchObject({
+    kind: "verdict",
+    verdict: "not-verifiable",
+    candidates: [],
+    evidence: containing([
+      matching({
+        source: "crossref",
+        outcome: "unavailable",
+        reason: "request-unavailable",
+        status: 200,
+        attempts: 2,
+      }),
+    ]),
+  });
+});
+
+it("confirms a foreign DOI only with independent bibliographic evidence for the intended different Source", async () => {
+  const record = JSON.parse(
+    await readFile(
+      new URL("./fixtures/doi/crossref-171737a0.json", import.meta.url),
+      "utf8",
+    ),
+  ) as { message: unknown };
+  fixtures.respond("/works", 200, { message: { items: [record.message] } });
+  const { snapshot } = await check({
+    references: [
+      {
+        originalText: "Synthetic wrong DOI on public Watson and Crick metadata",
+        fields: {
+          DOI: "10.1038/nphys1170",
+          title:
+            "Molecular Structure of Nucleic Acids: A Structure for Deoxyribose Nucleic Acid",
+          author: [
+            { family: "Watson", given: "J. D." },
+            { family: "Crick", given: "F. H. C." },
+          ],
+          issued: { literal: "1953" },
+        },
+      },
+    ],
+  });
+  expect(snapshot.references[0]!.outcome).toMatchObject({
+    kind: "verdict",
+    verdict: "doi-conflict",
+    reasons: ["foreign-doi"],
+    identity: {
+      kind: "independent-bibliography",
+      candidateId: "10.1038/171737a0",
+    },
+    bestMatchId: "10.1038/171737a0",
+  });
+});
+it("treats Crossref 404 as metadata absence while the neutral resolver confirms a valid DOI", async () => {
+  fixtures.respond("/api/handles/10.5555/non-crossref", 200, {
+    responseCode: 1,
+    handle: "10.5555/non-crossref",
+  });
+  fixtures.respond("/works/10.5555/non-crossref", 404, {});
+  const { snapshot } = await check("doi:10.5555/non-crossref");
+  expect(snapshot.references[0]!.outcome).toMatchObject({
+    kind: "verdict",
+    verdict: "not-verifiable",
+    reasons: ["metadata-unavailable"],
+    evidence: containing([
+      matching({ source: "crossref", outcome: "no-record" }),
+    ]),
+  });
+});
+it("retains a perfect Candidate Score but refuses identity when mandatory resolution is unavailable", async () => {
+  fixtures.respond("/api/handles/10.1038/nphys1170", 503, {
+    error: "synthetic-outage",
+  });
+  const { snapshot } = await check(physicsReference);
+  expect(snapshot.references[0]!.outcome).toMatchObject({
+    kind: "verdict",
+    verdict: "not-verifiable",
+    identity: { kind: "unresolved" },
+    reasons: ["mandatory-resolution-incomplete"],
+    failedSources: ["doi.org"],
+    candidates: [{ score: { value: 100000000, fullAgreement: true } }],
+    evidence: containing([matching({ source: "doi.org", attempts: 2 })]),
+  });
+  fixtures.respond("/api/handles/10.1038/nphys1170", 200, {
+    responseCode: 1,
+    handle: "10.1038/nphys1170",
+  });
+});
 it("uses confirmed neutral nonexistence for a covered DOI conflict", async () => {
   const response = JSON.parse(
     await readFile(
@@ -132,6 +273,58 @@ it.each([
     });
   },
 );
+it("names differing and missing fields with both raw values while comparing only shared fields", async () => {
+  const { snapshot } = await check({
+    references: [
+      {
+        originalText: "Synthetic year deviation",
+        fields: {
+          DOI: "10.1038/nphys1170",
+          title: "Measured measurement",
+          issued: { literal: "2008" },
+          issue: "2",
+        },
+      },
+    ],
+  });
+  expect(snapshot.references[0]!.outcome).toMatchObject({
+    kind: "verdict",
+    verdict: "exists-with-deviations",
+    reference: {
+      originalText: "Synthetic year deviation",
+      csl: { issued: { literal: "2008" } },
+      structuring: { path: "user" },
+    },
+    candidates: [
+      {
+        fields: containing([
+          {
+            field: "issued",
+            reference: { literal: "2008" },
+            candidate: { literal: "2009-01" },
+            score: { value: 50000000, fullAgreement: false },
+            reason: "compared",
+          },
+          {
+            field: "author",
+            reference: null,
+            candidate: [{ family: "Aspelmeyer", given: "Markus" }],
+            score: null,
+            reason: "missing-reference",
+          },
+          {
+            field: "issue",
+            reference: "2",
+            candidate: "1",
+            score: null,
+            reason: "unweighted",
+          },
+        ]),
+        score: { value: 86363636, fullAgreement: false },
+      },
+    ],
+  });
+});
 const arithmeticCases = [
   // Independently worked ADR-0025 examples, not a calibration corpus.
   {
@@ -298,6 +491,27 @@ it("does not retry or invent a conflict when provider Retry-After exceeds the pe
     ]),
   });
 });
+it("keeps identity unresolved when contradictory metadata has no independent intended Source", async () => {
+  fixtures.respond("/works", 200, { message: { items: [] } });
+  const { snapshot } = await check({
+    references: [
+      {
+        originalText: "Synthetic contradictory fields",
+        fields: {
+          DOI: "10.1038/nphys1170",
+          title: "A wholly different book of botany",
+          author: [{ family: "Darwin", given: "Charles" }],
+        },
+      },
+    ],
+  });
+  expect(snapshot.references[0]!.outcome).toMatchObject({
+    kind: "verdict",
+    verdict: "not-verifiable",
+    identity: { kind: "unresolved" },
+    reasons: ["identity-unresolved", "development-route-incomplete"],
+  });
+});
 it("refuses an oversized comparison honestly instead of running unbounded work or inferring identity from the remaining DOI Score", async () => {
   fixtures.respond("/api/handles/10.5555/resource-bound", 200, {
     responseCode: 1,
@@ -329,235 +543,6 @@ it("refuses an oversized comparison honestly instead of running unbounded work o
         ]),
       },
     ],
-  });
-});
-
-it("streams and persists a Correct DOI result with independent resolution, raw Candidate and versioned scores", async () => {
-  const { snapshot, events } = await check(physicsReference);
-  expect(snapshot.references[0]).toMatchObject({
-    originalText: physicsReference,
-    outcome: {
-      kind: "verdict",
-      verdict: "correct",
-      scoringRules: { calibration: "uncalibrated" },
-      candidates: [
-        {
-          source: "crossref",
-          score: { value: 100000000, fullAgreement: true },
-        },
-      ],
-      identity: { kind: "supplied-doi" },
-      evidence: containing([
-        matching({ source: "doi.org", outcome: "exists" }),
-      ]),
-    },
-  });
-  expect(events).toContainEqual(
-    matching({
-      type: "reference.updated",
-      // Events carry the full Reference next to its slot and progress.
-      reference: matching({
-        slot: 1,
-        outcome: snapshot.references[0]!.outcome,
-        progress: "ended",
-      }),
-    }),
-  );
-});
-
-it("does not promote failed Crossref metadata when the retry body times out", async () => {
-  const doi = "10.5555/retry-metadata-isolation";
-  fixtures.respond(`/api/handles/${doi}`, 200, {
-    responseCode: 1,
-    handle: doi,
-  });
-  fixtures.respondSequence(`/works/${doi}`, [
-    {
-      status: 503,
-      body: { message: { DOI: doi, title: ["Retry isolation"] } },
-    },
-    { status: 200, body: {}, incompleteBody: true },
-  ]);
-  const { snapshot } = await check({
-    references: [
-      {
-        originalText: "Synthetic retry metadata isolation",
-        fields: { DOI: doi, title: "Retry isolation" },
-      },
-    ],
-  });
-  expect(snapshot.references[0]!.outcome).toMatchObject({
-    kind: "verdict",
-    verdict: "not-verifiable",
-    candidates: [],
-    evidence: containing([
-      matching({
-        source: "crossref",
-        outcome: "unavailable",
-        reason: "timeout",
-        status: 200,
-        attempts: 2,
-      }),
-    ]),
-  });
-});
-
-it("confirms a foreign DOI only with independent bibliographic evidence for the intended different Source", async () => {
-  const record = JSON.parse(
-    await readFile(
-      new URL("./fixtures/doi/crossref-171737a0.json", import.meta.url),
-      "utf8",
-    ),
-  ) as { message: unknown };
-  fixtures.respond("/works", 200, { message: { items: [record.message] } });
-  const { snapshot } = await check({
-    references: [
-      {
-        originalText: "Synthetic wrong DOI on public Watson and Crick metadata",
-        fields: {
-          DOI: "10.1038/nphys1170",
-          title:
-            "Molecular Structure of Nucleic Acids: A Structure for Deoxyribose Nucleic Acid",
-          author: [
-            { family: "Watson", given: "J. D." },
-            { family: "Crick", given: "F. H. C." },
-          ],
-          issued: { literal: "1953" },
-        },
-      },
-    ],
-  });
-  expect(snapshot.references[0]!.outcome).toMatchObject({
-    kind: "verdict",
-    verdict: "doi-conflict",
-    reasons: ["foreign-doi"],
-    identity: {
-      kind: "independent-bibliography",
-      candidateId: "crossref:10.1038/171737a0",
-    },
-    bestMatchId: "crossref:10.1038/171737a0",
-  });
-});
-it("treats Crossref 404 as metadata absence while the neutral resolver confirms a valid DOI", async () => {
-  fixtures.respond("/api/handles/10.5555/non-crossref", 200, {
-    responseCode: 1,
-    handle: "10.5555/non-crossref",
-  });
-  fixtures.respond("/works/10.5555/non-crossref", 404, {});
-  const { snapshot } = await check("doi:10.5555/non-crossref");
-  expect(snapshot.references[0]!.outcome).toMatchObject({
-    kind: "verdict",
-    verdict: "not-verifiable",
-    // Without metadata and without title or author, search cannot settle
-    // identity; the neutral resolver still confirmed the DOI exists.
-    reasons: ["identity-unresolved"],
-    candidates: [],
-    evidence: containing([
-      matching({ source: "doi.org", outcome: "exists" }),
-      matching({ source: "crossref", outcome: "no-record" }),
-    ]),
-  });
-});
-it("retains a perfect Candidate Score but refuses identity when mandatory resolution is unavailable", async () => {
-  fixtures.respond("/api/handles/10.1038/nphys1170", 503, {
-    error: "synthetic-outage",
-  });
-  try {
-    const { snapshot } = await check(physicsReference);
-    expect(snapshot.references[0]!.outcome).toMatchObject({
-      kind: "verdict",
-      verdict: "not-verifiable",
-      identity: { kind: "unresolved" },
-      reasons: ["mandatory-resolution-incomplete"],
-      failedSources: ["doi.org"],
-      // Search may add further Candidates; the DOI record keeps its score.
-      candidates: containing([
-        matching({
-          id: "crossref:10.1038/nphys1170",
-          score: { value: 100000000, fullAgreement: true },
-        }),
-      ]),
-      evidence: containing([matching({ source: "doi.org", attempts: 2 })]),
-    });
-  } finally {
-    fixtures.respond("/api/handles/10.1038/nphys1170", 200, {
-      responseCode: 1,
-      handle: "10.1038/nphys1170",
-    });
-  }
-});
-it("names differing and missing fields with both raw values while comparing only shared fields", async () => {
-  const { snapshot } = await check({
-    references: [
-      {
-        originalText: "Synthetic year deviation",
-        fields: {
-          DOI: "10.1038/nphys1170",
-          title: "Measured measurement",
-          issued: { literal: "2008" },
-          issue: "2",
-        },
-      },
-    ],
-  });
-  expect(snapshot.references[0]!.outcome).toMatchObject({
-    kind: "verdict",
-    verdict: "exists-with-deviations",
-    reference: {
-      originalText: "Synthetic year deviation",
-      csl: { issued: { literal: "2008" } },
-      structuring: { path: "user" },
-    },
-    candidates: [
-      {
-        fields: containing([
-          {
-            field: "issued",
-            reference: { literal: "2008" },
-            candidate: { literal: "2009-01" },
-            score: { value: 50000000, fullAgreement: false },
-            reason: "compared",
-          },
-          {
-            field: "author",
-            reference: null,
-            candidate: [{ family: "Aspelmeyer", given: "Markus" }],
-            score: null,
-            reason: "missing-reference",
-          },
-          {
-            field: "issue",
-            reference: "2",
-            candidate: "1",
-            score: null,
-            reason: "unweighted",
-          },
-        ]),
-        score: { value: 86363636, fullAgreement: false },
-      },
-    ],
-  });
-});
-it("keeps identity unresolved when contradictory metadata has no independent intended Source", async () => {
-  fixtures.respond("/works", 200, { message: { items: [] } });
-  const { snapshot } = await check({
-    references: [
-      {
-        originalText: "Synthetic contradictory fields",
-        fields: {
-          DOI: "10.1038/nphys1170",
-          title: "A wholly different book of botany",
-          author: [{ family: "Darwin", given: "Charles" }],
-        },
-      },
-    ],
-  });
-  expect(snapshot.references[0]!.outcome).toMatchObject({
-    kind: "verdict",
-    verdict: "not-verifiable",
-    identity: { kind: "unresolved" },
-    // "development-route-incomplete" belonged to the removed DOI-only route.
-    reasons: ["identity-unresolved"],
   });
 });
 it("keeps a differing supplied URL unverified instead of claiming a confirmed URL deviation", async () => {

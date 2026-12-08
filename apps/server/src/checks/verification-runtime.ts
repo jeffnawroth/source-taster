@@ -2,9 +2,12 @@
 // Composition seam for #81 clock/abort and #96 dispatch/commit authority. This
 // module supplies no cancellation, lease or hosted authorization policy itself.
 import {
+  createDoiVerification,
   createWebVerification,
   isWebReference,
   createBibliographicVerification,
+  defaultSearchSettings,
+  referenceDeadlineMs,
   type SearchSettings,
   type SourceName,
   type StructuredReference,
@@ -48,7 +51,21 @@ export function referenceExecution(
   } = {},
 ) {
   const clock = context.clock ?? systemSourceClock;
-  const settings = config.searchSettings;
+  const bibliographic = !!config.bibliographicPreview;
+  // Without the bibliographic preview, the DOI tracer keeps its default
+  // pacing, and a permit wait bounded only by the Reference deadline
+  // (ADR-0029).
+  const settings: SearchSettings = bibliographic
+    ? config.searchSettings
+    : {
+        ...defaultSearchSettings,
+        sources: Object.fromEntries(
+          Object.entries(defaultSearchSettings.sources).map(([name, s]) => [
+            name,
+            { ...s, maxWaitMs: referenceDeadlineMs },
+          ]),
+        ) as SearchSettings["sources"],
+      };
   // Exact settings enter the Search strategy version (spec #70).
   const settingsVersion = createHash("sha256")
     .update(JSON.stringify(canonical(settings)))
@@ -62,14 +79,21 @@ export function referenceExecution(
     reference: StructuredReference,
     execution?: { startedAt: number },
   ) => {
-    // Extended Crossref/OpenAlex book metadata for book References.
-    const bookMetadata = isBookReference(reference.csl.type);
+    // Extended Crossref/OpenAlex book metadata only with the bibliographic
+    // preview.
+    const bookMetadata = bibliographic && isBookReference(reference.csl.type);
     const adapters = createDoiAdapters({
       bookMetadata,
       resolverBase: config.resolverBase,
       crossrefBase: config.crossrefBase,
       budget: budget(),
-      settings,
+      ...(bibliographic
+        ? {
+            settings,
+            timeoutReason: "timeout",
+            permitDeadlineReason: "deadline",
+          }
+        : {}),
       beforeRequest: context.beforeSource,
       dispatch: context.dispatchSource,
       clock,
@@ -82,60 +106,63 @@ export function referenceExecution(
       parameters: config.comparisonProfile,
       rules,
     } as const;
-    const verify = createBibliographicVerification({
-      ...options,
-      settings,
-      settingsVersion,
-      sources: [
-        ...(config.openalexEnabled
-          ? [
-              openalexAdapter(
-                adapters.request,
-                config.openalexBase!,
-                bookMetadata,
-              ),
-            ]
-          : []),
-        crossrefAdapter(
-          adapters.request,
-          config.crossrefBase,
-          adapters.source,
-          adapters.project,
-        ),
-        ...(config.europepmcEnabled
-          ? [europepmcAdapter(adapters.request, config.europepmcBase!)]
-          : []),
-        ...(config.semanticscholarEnabled
-          ? [
-              semanticscholarAdapter(
-                adapters.request,
-                adapters.batched,
-                config.semanticscholarBase!,
-              ),
-            ]
-          : []),
-        ...(config.arxivEnabled
-          ? [
-              arxivAdapter(
-                adapters.request,
-                adapters.batched,
-                config.arxivBase!,
-              ),
-            ]
-          : []),
-        ...(config.openlibraryEnabled
-          ? [openlibraryAdapter(adapters.request, config.openlibraryBase!)]
-          : []),
-        ...(config.googlebooksEnabled
-          ? [googlebooksAdapter(adapters.request, config.googlebooksBase!)]
-          : []),
-      ],
-    });
+    const verify = bibliographic
+      ? createBibliographicVerification({
+          ...options,
+          settings,
+          settingsVersion,
+          sources: [
+            ...(config.openalexEnabled
+              ? [
+                  openalexAdapter(
+                    adapters.request,
+                    config.openalexBase!,
+                    bookMetadata,
+                  ),
+                ]
+              : []),
+            crossrefAdapter(
+              adapters.request,
+              config.crossrefBase,
+              adapters.source,
+              adapters.project,
+            ),
+            ...(config.europepmcEnabled
+              ? [europepmcAdapter(adapters.request, config.europepmcBase!)]
+              : []),
+            ...(config.semanticscholarEnabled
+              ? [
+                  semanticscholarAdapter(
+                    adapters.request,
+                    adapters.batched,
+                    config.semanticscholarBase!,
+                  ),
+                ]
+              : []),
+            ...(config.arxivEnabled
+              ? [
+                  arxivAdapter(
+                    adapters.request,
+                    adapters.batched,
+                    config.arxivBase!,
+                  ),
+                ]
+              : []),
+            ...(config.openlibraryEnabled
+              ? [openlibraryAdapter(adapters.request, config.openlibraryBase!)]
+              : []),
+            ...(config.googlebooksEnabled
+              ? [googlebooksAdapter(adapters.request, config.googlebooksBase!)]
+              : []),
+          ],
+        })
+      : createDoiVerification(options);
     const outcome =
-      isWebReference(reference.csl.type) && !reference.csl.DOI
+      bibliographic && isWebReference(reference.csl.type) && !reference.csl.DOI
         ? undefined
         : await verify(reference, execution);
     if (
+      bibliographic &&
       isWebReference(reference.csl.type) &&
       (!reference.csl.DOI ||
         (outcome?.kind === "verdict" &&

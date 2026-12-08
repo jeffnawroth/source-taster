@@ -377,11 +377,7 @@ it("applies an explicitly selected Source type and full-date correction while re
       "article-number": "e1234",
     },
   });
-  // Bibliographic search also runs the title and author searches.
-  fixtures.respond("/works", 200, { message: { items: [] } });
-  // A generic record: bibliographic search keeps identity unresolved when a
-  // Reference typed as a book meets a journal-article Candidate.
-  const text = `@misc{Kept,title={Synthetic corrected title},author={Author, Anna},year=2023,doi={${doi}},note={Keep note}}\n`;
+  const text = `@book{Kept,title={Synthetic corrected title},author={Author, Anna},year=2023,doi={${doi}},note={Keep note}}\n`;
   const check = CheckResponse.parse(
     await (
       await post("checks", { library: { format: "bibtex", text } })

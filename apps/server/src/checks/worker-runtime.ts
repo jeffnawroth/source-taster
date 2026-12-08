@@ -258,7 +258,7 @@ export async function startWorkerRuntime(
                     scheduling: "owner-then-check-round-robin-3",
                     // ADR-0029: first-come first-served permit grants; a
                     // wait cut by the Reference deadline reports deadline
-                    // (#356).
+                    // with the bibliographic preview (#356).
                     sourceReservation: "fifo-deadline-then-request-3",
                     sourceDispatchMarginMs: 100,
                     workerClaimMs: settings.claimMs,

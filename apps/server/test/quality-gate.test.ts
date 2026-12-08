@@ -71,20 +71,6 @@ const invented = {
   },
 };
 const json = (value: unknown) => JSON.stringify(value);
-// Every Check also runs bibliographic search when no DOI resolves; replay
-// records an empty Crossref answer for each title and author query.
-const emptySearches = (title: string, author: string, year: number) =>
-  [
-    `query.bibliographic=${title.replaceAll(" ", "+")}+${author.replaceAll(" ", "+")}+${year}&rows=5`,
-    `query.title=${title.replaceAll(" ", "+")}&rows=5`,
-    `query.author=${author.replaceAll(" ", "+")}&filter=from-pub-date%3A${year}-01-01%2Cuntil-pub-date%3A${year}-12-31&rows=5`,
-  ].map((query) => ({
-    source: "crossref",
-    path: `/works?${query}`,
-    status: 200,
-    body: json({ message: { items: [] } }),
-    license: "synthetic",
-  }));
 const fixtures = [
   {
     source: "doi.org",
@@ -125,7 +111,6 @@ const fixtures = [
     body: "Resource not found.",
     license: "synthetic",
   },
-  ...emptySearches("An entirely invented work", "O. Omega", 2022),
 ];
 
 const provenance = { reviewedBy: "synthetic", reviewedAt: "2026-10-31" };
@@ -341,11 +326,6 @@ it("reruns a record whose Data source failed and marks the run invalid when the 
         body: "",
         license: "synthetic",
       },
-      ...emptySearches(
-        "Synthetic reference synthetic-unavailable",
-        "B. Beta",
-        2020,
-      ),
     ],
   );
   const result = await measureConfiguration({
