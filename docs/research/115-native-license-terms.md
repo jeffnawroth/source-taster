@@ -87,7 +87,9 @@ a license-name allowlist or a package database summary.
 - **`foldhash@0.2.0`** — declared `Zlib`; elected `Zlib`.
   [Immutable archive](https://static.crates.io/crates/foldhash/foldhash-0.2.0.crate); SHA-256
   `77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb`.
-  Texts: `LICENSE`. Graphs: `native`, `rolldown`.
+  Texts: `LICENSE`. Graphs: `native`, `rolldown`, `satteri` (Sätteri added
+  2026-12-08 for #452: `serde_json` 1.0.157's `preserve_order` selects it; same
+  archive bytes).
   Archived VCS revision: `8f878c636fda9c9e93384824ea45e06d03f009f5`.
 - **`parcel_selectors@0.28.3`** — declared `MPL-2.0`; elected `MPL-2.0`.
   [Immutable archive](https://static.crates.io/crates/parcel_selectors/parcel_selectors-0.28.3.crate); SHA-256
