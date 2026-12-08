@@ -82,7 +82,7 @@ packages/i18n
   - The web app and the extension carry the same version number from the open repository.
   - Clients send their version as `Source-Taster-Client: extension/1.4.0`.
   - The API serves every version from a configured minimum. Below it, it answers `400` with code `client-update-required`; `426` is not used because RFC 9110 ties it to an `Upgrade` header naming a protocol.
-  - A breaking change means `/v1`. `/v1` keeps running until the store builds of all browsers are released and spread, at least six months.
+  - A breaking change after launch means `/v2`. `/v1` keeps running until the store builds of all browsers are released and spread, at least six months.
   - New features ship disabled behind server-side feature flags and are enabled in both environments at once when all store builds are live (FA-GLE-05).
 
 ## Observability

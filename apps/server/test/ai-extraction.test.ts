@@ -701,7 +701,7 @@ it("retries only the timed-out chunk and keeps the successful chunk's grounded A
   expect(reservations).toBe(0);
 });
 
-it("uses the same authorized grounded path for direct v2 Check intake", async () => {
+it("uses the same authorized grounded path for direct Check intake", async () => {
   const response = await fetch(`${api}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -831,7 +831,24 @@ it("keeps an ungrounded DOI proposal out of search and scoring until a user revi
     const ended = await snapshot(check.id);
     expect(ended.references[1]?.outcome.kind).toBe("verdict");
     expect(ended.references[0]?.fields.DOI).toBeUndefined();
-    expect(JSON.stringify(ended.references[0]?.results)).not.toContain(probe);
+    // Bibliographic search now runs for the probe Reference too (title
+    // search), so it gets a Verdict. That Verdict's Reference snapshot echoes
+    // the AI provenance of the owner's reviewed preview, which lists the
+    // ungrounded proposal. Nothing else in a result (fields, Candidates,
+    // evidence) may carry the probe.
+    const probeResults = ended.references[0]!.results;
+    expect(probeResults.length).toBeGreaterThan(0);
+    for (const result of probeResults) {
+      if (result.outcome.kind !== "verdict") continue;
+      const { ai, ...reference } = result.outcome.reference;
+      expect(ai).toEqual(preview.references[0]?.ai);
+      expect(
+        JSON.stringify({
+          ...result,
+          outcome: { ...result.outcome, reference },
+        }),
+      ).not.toContain(probe);
+    }
     // Explicit adoption is a legitimate field revision; only then is it used.
     const adopted = await fetch(
       `${api}/v1/checks/${check.id}/references/1/revisions`,

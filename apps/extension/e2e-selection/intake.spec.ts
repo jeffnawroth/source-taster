@@ -268,9 +268,9 @@ async function withIntake(
       },
     });
     if (!allowRequests)
-      expect(requests.filter((url) => /\/(?:v2|v1)\//.test(url))).toEqual([]);
+      expect(requests.filter((url) => /\/v1\//.test(url))).toEqual([]);
     if (!allowRequests)
-      expect(panel.requests.filter((r) => /\/(?:v2|v1)\//.test(r.url))).toEqual(
+      expect(panel.requests.filter((r) => /\/v1\//.test(r.url))).toEqual(
         [],
       );
     expect(await browser.storage()).toEqual(

@@ -62,7 +62,7 @@ export function referenceExecution(
     reference: StructuredReference,
     execution?: { startedAt: number },
   ) => {
-    // Extended Crossref/OpenAlex book metadata only on the /v1 book route.
+    // Extended Crossref/OpenAlex book metadata for book References.
     const bookMetadata = isBookReference(reference.csl.type);
     const adapters = createDoiAdapters({
       bookMetadata,
