@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Page } from "@playwright/test";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { buildExtension } from "../e2e/support/build.ts";
 import { launchChromium, until, type Panel } from "../e2e/support/chromium.ts";
 import { pins } from "../../web/design-sources.ts";
@@ -504,7 +504,7 @@ if (args.includes("--list")) {
             : references;
         const hold =
           base === "counted"
-            ? await panel.holdRequests(/\/v2\/checks$/)
+            ? await panel.holdRequests(/\/v1\/checks$/)
             : undefined;
         if (state.stage === "filled" || base !== "intake") {
           await panel.fill("textbox", inputName, inputText);
@@ -592,7 +592,7 @@ if (args.includes("--list")) {
         let check = capture.check();
         if (check) {
           const body: unknown = await panel.evaluate(
-            `fetch(${JSON.stringify(`${api}/v2/checks/${check.id}`)}).then(async (r) => { if (!r.ok) throw new Error('Fixture read HTTP '+r.status); return r.json(); })`,
+            `fetch(${JSON.stringify(`${api}/v1/checks/${check.id}`)}).then(async (r) => { if (!r.ok) throw new Error('Fixture read HTTP '+r.status); return r.json(); })`,
           );
           check = CheckResponse.parse(body).data;
         }
@@ -863,7 +863,7 @@ if (args.includes("--list")) {
         if (cleanupCheck && panel) {
           try {
             await panel.evaluate(
-              `fetch(${JSON.stringify(`${api}/v2/checks/${cleanupCheck}/cancel`)}, {method:'POST'}).then((r) => { if (!r.ok) throw new Error('Cleanup HTTP '+r.status); return 0; })`,
+              `fetch(${JSON.stringify(`${api}/v1/checks/${cleanupCheck}/cancel`)}, {method:'POST'}).then((r) => { if (!r.ok) throw new Error('Cleanup HTTP '+r.status); return 0; })`,
             );
           } catch (error) {
             failures.push(`Owned Check cleanup: ${String(error)}`);

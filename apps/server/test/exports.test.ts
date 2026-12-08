@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Published HTTP/download seam; real PostgreSQL and recorded external adapters.
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { BibliographyResponse } from "@source-taster/contract-verification/bibliography";
 import { ImportResponse } from "@source-taster/contract-verification/import";
 import { readSseFrames } from "@source-taster/contract-verification/client";
@@ -35,17 +35,17 @@ afterAll(async () => {
 });
 async function snapshot(id: string) {
   return CheckResponse.parse(
-    await (await fetch(`${service.apiUrl}/v2/checks/${id}`)).json(),
+    await (await fetch(`${service.apiUrl}/v1/checks/${id}`)).json(),
   ).data;
 }
 async function checked() {
-  const response = await fetch(`${service.apiUrl}/v2/checks`, {
+  const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers,
     body: JSON.stringify({ references: [{ originalText, fields }] }),
   });
   const check = CheckResponse.parse(await response.json()).data;
-  const stream = await fetch(`${service.apiUrl}/v2/checks/${check.id}/events`);
+  const stream = await fetch(`${service.apiUrl}/v1/checks/${check.id}/events`);
   for await (const frame of readSseFrames(stream.body!)) void frame;
   return snapshot(check.id);
 }
@@ -53,7 +53,7 @@ function download(
   id: string,
   request: unknown = { format: "csl-json", mode: "original" },
 ) {
-  return fetch(`${service.apiUrl}/v2/checks/${id}/export`, {
+  return fetch(`${service.apiUrl}/v1/checks/${id}/export`, {
     method: "POST",
     headers,
     body: JSON.stringify(request),
@@ -83,7 +83,7 @@ it("downloads current canonical fields and immutable provenance as CSL-JSON with
 it("applies only result-bound proven corrections to the chosen download, retaining valid cited pages", async () => {
   const check = await checked();
   const preview = await fetch(
-    `${service.apiUrl}/v2/checks/${check.id}/bibliography`,
+    `${service.apiUrl}/v1/checks/${check.id}/bibliography`,
     {
       method: "POST",
       headers,
@@ -133,7 +133,7 @@ it("applies only result-bound proven corrections to the chosen download, retaini
 it("downloads traditional UTF-8 BibTeX, keeping imported keys and escaping only special characters", async () => {
   const raw =
     "@book{Müller2020, title={Old title}, stale={never write this back}}";
-  const response = await fetch(`${service.apiUrl}/v2/checks`, {
+  const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -187,7 +187,7 @@ it("downloads traditional UTF-8 BibTeX, keeping imported keys and escaping only 
   expect(text).toContain("address = {Berlin}");
   expect(text).not.toContain("stale");
   expect(text).not.toContain("Old title");
-  await fetch(`${service.apiUrl}/v2/checks/${check.id}/cancel`, {
+  await fetch(`${service.apiUrl}/v1/checks/${check.id}/cancel`, {
     method: "POST",
   });
 });
@@ -201,7 +201,7 @@ it("round-trips TeX special characters in a DOI through BibTeX export and import
     "10.1000/x\\%",
     "10.1000/a\\_b",
   ];
-  const response = await fetch(`${service.apiUrl}/v2/checks`, {
+  const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -227,7 +227,7 @@ it("round-trips TeX special characters in a DOI through BibTeX export and import
   expect(text).toContain("doi = {10.1000/\\{x\\}y\\%z}");
   const reimported = ImportResponse.parse(
     await (
-      await fetch(`${service.apiUrl}/v2/imports`, {
+      await fetch(`${service.apiUrl}/v1/imports`, {
         method: "POST",
         headers,
         body: JSON.stringify({ format: "bibtex", text }),
@@ -253,7 +253,7 @@ it("round-trips TeX special characters in a DOI through BibTeX export and import
   // Libraries escaped for LaTeX by other tools import the bare identifier.
   const escaped = ImportResponse.parse(
     await (
-      await fetch(`${service.apiUrl}/v2/imports`, {
+      await fetch(`${service.apiUrl}/v1/imports`, {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -264,14 +264,14 @@ it("round-trips TeX special characters in a DOI through BibTeX export and import
     ).json(),
   ).data;
   expect(escaped.references[0]!.csl.DOI).toBe("10.1000/abc_d%e{f}");
-  await fetch(`${service.apiUrl}/v2/checks/${check.id}/cancel`, {
+  await fetch(`${service.apiUrl}/v1/checks/${check.id}/cancel`, {
     method: "POST",
   });
 });
 it("rejects unsupported formats and ineligible corrections and exports pending or cancelled fields without fabricating evidence", async () => {
   const created = CheckResponse.parse(
     await (
-      await fetch(`${service.apiUrl}/v2/checks`, {
+      await fetch(`${service.apiUrl}/v1/checks`, {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -289,7 +289,7 @@ it("rejects unsupported formats and ineligible corrections and exports pending o
       })
     ).json(),
   ).data;
-  await fetch(`${service.apiUrl}/v2/checks/${created.id}/cancel`, {
+  await fetch(`${service.apiUrl}/v1/checks/${created.id}/cancel`, {
     method: "POST",
   });
   const check = await snapshot(created.id);
@@ -324,14 +324,14 @@ it("rejects unsupported formats and ineligible corrections and exports pending o
 it("exports the committed field revision, unbinds earlier corrections and omits removed slots", async () => {
   const check = await checked();
   const bibliography = (id: string) =>
-    fetch(`${service.apiUrl}/v2/checks/${id}/bibliography`, {
+    fetch(`${service.apiUrl}/v1/checks/${id}/bibliography`, {
       method: "POST",
       headers,
       body: JSON.stringify({ style: "apa", includeBibliography: true }),
     }).then(async (r) => BibliographyResponse.parse(await r.json()).data);
   const token = (await bibliography(check.id)).entries[0]!.resultToken!;
   const saved = await fetch(
-    `${service.apiUrl}/v2/checks/${check.id}/references/1/revisions`,
+    `${service.apiUrl}/v1/checks/${check.id}/references/1/revisions`,
     {
       method: "POST",
       headers,
@@ -366,7 +366,7 @@ it("exports the committed field revision, unbinds earlier corrections and omits 
     "Edited by the user",
   );
   const edited = await fetch(
-    `${service.apiUrl}/v2/checks/${check.id}/references`,
+    `${service.apiUrl}/v1/checks/${check.id}/references`,
     {
       method: "POST",
       headers,
@@ -388,7 +388,7 @@ it("exports the committed field revision, unbinds earlier corrections and omits 
   expect((await bibliography(check.id)).entries).toHaveLength(1);
 });
 it("keeps publisher metadata in traditional BibTeX thesis and report fields", async () => {
-  const response = await fetch(`${service.apiUrl}/v2/checks`, {
+  const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -425,14 +425,14 @@ it("keeps publisher metadata in traditional BibTeX thesis and report fields", as
   expect(text).toContain("school = {Test University}");
   expect(text).toContain("@techreport{");
   expect(text).toContain("institution = {Test Institute}");
-  await fetch(`${service.apiUrl}/v2/checks/${check.id}/cancel`, {
+  await fetch(`${service.apiUrl}/v1/checks/${check.id}/cancel`, {
     method: "POST",
   });
 });
 it("uses a safe traditional fallback for unknown CSL types", async () => {
   const created = CheckResponse.parse(
     await (
-      await fetch(`${service.apiUrl}/v2/checks`, {
+      await fetch(`${service.apiUrl}/v1/checks`, {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -452,7 +452,7 @@ it("uses a safe traditional fallback for unknown CSL types", async () => {
   });
   expect(response.status).toBe(200);
   expect(await response.text()).toMatch(/^@misc\{/u);
-  await fetch(`${service.apiUrl}/v2/checks/${created.id}/cancel`, {
+  await fetch(`${service.apiUrl}/v1/checks/${created.id}/cancel`, {
     method: "POST",
   });
 });

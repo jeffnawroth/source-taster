@@ -14,7 +14,7 @@ import {
 import {
   QuotaResponse,
   CheckResponse,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { bothPrograms, eventually } from "./support/both-programs.ts";
 import { ReportResponse } from "@source-taster/contract-verification/report";
 import { physicsReference } from "./support/doi-fixtures.ts";
@@ -56,7 +56,7 @@ test.each(["check-pack", "pro"])(
       await both.service().command({ commerceSeed: true });
       const a = await both.signIn("commerce@example.invalid");
       const quota = async () => {
-        const r = await fetch(both!.apiUrl + "/v2/quota", {
+        const r = await fetch(both!.apiUrl + "/v1/quota", {
           headers: { authorization: `Bearer ${a.token}` },
         });
         expect(r.status).toBe(200);
@@ -132,7 +132,7 @@ test.each(["check-pack", "pro"])(
       const xml = await read(`/v1/commerce/invoices/${listed.data[0]!.id}/ubl`);
       expect(xml.status).toBe(200);
       expect(await xml.text()).toContain("urn:cen.eu:en16931:2017");
-      const created = await fetch(both.apiUrl + "/v2/checks", {
+      const created = await fetch(both.apiUrl + "/v1/checks", {
         method: "POST",
         headers: {
           authorization: `Bearer ${a.token}`,
@@ -143,7 +143,7 @@ test.each(["check-pack", "pro"])(
       expect(created.status).toBe(201);
       const check = CheckResponse.parse(await created.json()).data;
       await eventually(async () => {
-        const r = await fetch(both!.apiUrl + `/v2/checks/${check.id}`, {
+        const r = await fetch(both!.apiUrl + `/v1/checks/${check.id}`, {
           headers: { authorization: `Bearer ${a.token}` },
         });
         return CheckResponse.parse(await r.json()).data.state === "ended";
@@ -161,7 +161,7 @@ test.each(["check-pack", "pro"])(
         consumed: 1,
         remaining: available - 1,
       });
-      const reportPath = `/v2/checks/${check.id}/reports`;
+      const reportPath = `/v1/checks/${check.id}/reports`;
       const reportCall = (path: string, init: RequestInit = {}) =>
         fetch(both!.apiUrl + path, {
           ...init,

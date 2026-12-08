@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Confirmed seam: published HTTP/SSE with disposable PostgreSQL and HTTP fixtures.
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { startTestService } from "./support/service.ts";
 import { startDoiFixtures, physicsReference } from "./support/doi-fixtures.ts";
 let fixtures: Awaited<ReturnType<typeof startDoiFixtures>>;
@@ -19,7 +19,7 @@ afterAll(async () => {
   await fixtures?.stop();
 });
 async function post(path: string, body: unknown) {
-  return fetch(`${service.apiUrl}/v2/checks${path}`, {
+  return fetch(`${service.apiUrl}/v1/checks${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -27,7 +27,7 @@ async function post(path: string, body: unknown) {
 }
 async function snapshot(id: string) {
   return CheckResponse.parse(
-    await (await fetch(`${service.apiUrl}/v2/checks/${id}`)).json(),
+    await (await fetch(`${service.apiUrl}/v1/checks/${id}`)).json(),
   ).data;
 }
 async function create() {
@@ -124,7 +124,7 @@ it("re-checks only the corrected slot for free, streaming its current status and
     expect(finished.references[0]!.results[1]).toEqual(earlier[0]);
     expect(finished.endReason).toBe(check.endReason);
     const replay = await fetch(
-      `${service.apiUrl}/v2/checks/${check.id}/events`,
+      `${service.apiUrl}/v1/checks/${check.id}/events`,
       {
         headers: { "last-event-id": running.lastEventCursor },
         signal: AbortSignal.timeout(5000),

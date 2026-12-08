@@ -2,7 +2,7 @@
 import {
   CheckResponse,
   HistoryResponse,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 // Real native panel, verification API and PostgreSQL. Only private Account and
 // Quota authority and external DOI providers are replaced at their HTTP edges.
 import { test, expect } from "@playwright/test";
@@ -71,7 +71,7 @@ for (const language of ["en", "de"] as const) {
         await panel.find("button", t.enable);
         await panel.click("button", t.enable);
         await panel.find("button", t.revoke);
-        const response = await fetch(`${api.apiUrl}/v2/checks`, {
+        const response = await fetch(`${api.apiUrl}/v1/checks`, {
           method: "POST",
           headers: {
             authorization: `Bearer ${api.token(account)}`,
@@ -93,7 +93,7 @@ for (const language of ["en", "de"] as const) {
             async () =>
               HistoryResponse.parse(
                 await (
-                  await fetch(`${api.apiUrl}/v2/history`, {
+                  await fetch(`${api.apiUrl}/v1/history`, {
                     headers: { authorization: `Bearer ${api.token(account)}` },
                   })
                 ).json(),

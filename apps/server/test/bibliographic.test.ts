@@ -5,7 +5,7 @@ import {
   CheckResponse,
   CheckEvent,
   type CreateCheckRequest,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { readSseFrames } from "@source-taster/contract-verification/client";
 import { startTestService } from "./support/service.ts";
 import { guardWorkIsolation } from "./support/work-isolation.ts";
@@ -58,7 +58,7 @@ it("identifies an article without a DOI in OpenAlex before querying Crossref", a
     ],
   });
   crossref.respond("/works", 500, { sentinel: "must remain uncontacted" });
-  const response = await fetch(`${service.apiUrl}/v2/checks`, {
+  const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -78,13 +78,13 @@ it("identifies an article without a DOI in OpenAlex before querying Crossref", a
   expect(response.status).toBe(201);
   const created = (await response.json()) as { data: { id: string } };
   const stream = await fetch(
-    `${service.apiUrl}/v2/checks/${created.data.id}/events`,
+    `${service.apiUrl}/v1/checks/${created.data.id}/events`,
   );
   const frames = [];
   for await (const frame of readSseFrames(stream.body!))
     frames.push(JSON.parse(frame.data) as unknown);
   const snapshot = (await (
-    await fetch(`${service.apiUrl}/v2/checks/${created.data.id}`)
+    await fetch(`${service.apiUrl}/v1/checks/${created.data.id}`)
   ).json()) as {
     data: {
       references: {
@@ -119,7 +119,7 @@ type Fields = Extract<
   { references: unknown }
 >["references"][number]["fields"];
 async function run(fields: Fields) {
-  const response = await fetch(`${service.apiUrl}/v2/checks`, {
+  const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -129,14 +129,14 @@ async function run(fields: Fields) {
   expect(response.status).toBe(201);
   const created = CheckResponse.parse(await response.json()).data;
   const stream = await fetch(
-    `${service.apiUrl}/v2/checks/${created.id}/events`,
+    `${service.apiUrl}/v1/checks/${created.id}/events`,
     { signal: AbortSignal.timeout(35000) },
   );
   const events = [];
   for await (const frame of readSseFrames(stream.body!))
     events.push(CheckEvent.parse(JSON.parse(frame.data)));
   const snapshot = CheckResponse.parse(
-    await (await fetch(`${service.apiUrl}/v2/checks/${created.id}`)).json(),
+    await (await fetch(`${service.apiUrl}/v1/checks/${created.id}`)).json(),
   ).data;
   const outcome = snapshot.references[0]!.outcome;
   if (outcome.kind !== "verdict") throw new Error("Expected Verdict");
@@ -1255,55 +1255,6 @@ it("does not contact another source when exact identifier identity is settled, a
     outcome.candidates[0]!.fields.find((f) => f.field === "PMID"),
   ).toMatchObject({ reference: "999", candidate: "123", reason: "unweighted" });
 });
-it("preserves frozen /v1 creates, snapshots and numeric SSE while /v2 reads stored legacy results", async () => {
-  const { CheckResponse: frozen } =
-    await import("./fixtures/verification-client-74/dist/contract-verification/src/index.js");
-  const response = await fetch(`${service.apiUrl}/v1/checks`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      text: "Aspelmeyer, M. (2009). Measured measurement. Nature Physics, 5, 11–12. https://doi.org/10.1038/nphys1170",
-    }),
-  });
-  const created = frozen.parse(await response.json()).data;
-  const stream = await fetch(
-    `${service.apiUrl}/v1/checks/${created.id}/events`,
-    { headers: { "last-event-id": "0001" } },
-  );
-  const { CheckEvent: oldEvent } =
-    await import("./fixtures/verification-client-74/dist/contract-verification/src/index.js");
-  for await (const frame of readSseFrames(stream.body!)) {
-    expect(frame.id).toMatch(/^\d+$/u);
-    oldEvent.parse(JSON.parse(frame.data));
-  }
-  const legacy = frozen.parse(
-    await (await fetch(`${service.apiUrl}/v1/checks/${created.id}`)).json(),
-  ).data;
-  const modern = CheckResponse.parse(
-    await (await fetch(`${service.apiUrl}/v2/checks/${created.id}`)).json(),
-  ).data;
-  expect(frozen.parse({ data: modern, quota: null }).data).toEqual(legacy);
-  expect(openalex.requests).toHaveLength(0);
-});
-it("keeps /v2-only results out of frozen /v1 routes", async () => {
-  openalex.respond("/works", 200, {
-    results: [oa(304, "Synthetic article", "Alpha")],
-  });
-  const { snapshot } = await run(article);
-  for (const [suffix, method] of [
-    ["", "GET"],
-    ["/events", "GET"],
-    ["/cancel", "POST"],
-    ["/lease", "POST"],
-  ])
-    expect(
-      (
-        await fetch(`${service.apiUrl}/v1/checks/${snapshot.id}${suffix}`, {
-          method,
-        })
-      ).status,
-    ).toBe(404);
-});
 it("does not collapse conflicting known identifiers just because another identifier agrees", async () => {
   openalex.respondSequence("/works", [
     {
@@ -1338,23 +1289,26 @@ it("does not collapse conflicting known identifiers just because another identif
   expect(outcome.verdict).toBe("not-verifiable");
   expect(outcome.reasons).toEqual(["ambiguous-identity"]);
 });
-it("publishes separate OpenAPI majors with the frozen v1 source and cap", async () => {
+it("publishes the sole launch OpenAPI document", async () => {
   const { readFile } = await import("node:fs/promises");
-  for (const version of [1, 2]) {
-    const actual: unknown = await (
-      await fetch(`${service.apiUrl}/v${version}/openapi.json`)
-    ).json();
-    const expected: unknown = JSON.parse(
-      await readFile(
-        new URL(
-          `../../../packages/contract-verification/openapi${version === 2 ? "-v2" : ""}.json`,
-          import.meta.url,
-        ),
-        "utf8",
+  const actual: unknown = await (
+    await fetch(`${service.apiUrl}/v1/openapi.json`)
+  ).json();
+  const expected: unknown = JSON.parse(
+    await readFile(
+      new URL(
+        "../../../packages/contract-verification/openapi.json",
+        import.meta.url,
       ),
-    );
-    expect(actual).toEqual(expected);
-  }
+      "utf8",
+    ),
+  );
+  expect(actual).toEqual(expected);
+  expect(
+    Object.keys((actual as { paths: Record<string, unknown> }).paths).every(
+      (path) => path.startsWith("/v1/"),
+    ),
+  ).toBe(true);
 });
 it("records supplied PMID identity separately from independent bibliographic proof", async () => {
   openalex.respond("/works/pmid:77002", 200, {

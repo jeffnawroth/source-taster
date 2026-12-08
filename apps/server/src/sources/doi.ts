@@ -32,7 +32,7 @@ export interface SourcePermit {
 /**
  * Which bound ended a permit wait without a grant (#356): the source's own
  * wait budget (`maxWaitMs`, reported as `rate-budget`) or the Reference
- * deadline (reported as `deadline` in Version 2).
+ * deadline (reported as `deadline` with the bibliographic preview).
  */
 export type PermitWaitEnd = "wait-budget" | "deadline";
 export type PermitWait =
@@ -109,13 +109,13 @@ export function createDoiAdapters(options: {
   crossrefBase: string;
   openalexBase?: string;
   budget: SourceBudget;
-  /** Version 1 keeps the defaults; article searches pass Operator settings. */
+  /** The DOI tracer keeps the defaults; bibliographic search passes Operator settings. */
   settings?: SearchSettings;
-  /** Version 1 reports a timeout as request-unavailable; v2 names it. */
+  /** The DOI tracer reports a timeout as request-unavailable; search names it. */
   timeoutReason?: TransportFailure;
   /**
-   * How a permit wait cut by the Reference deadline is reported. Version 1 is
-   * frozen at `rate-budget`; Version 2 names it `deadline` (#356).
+   * How a permit wait cut by the Reference deadline is reported. The DOI
+   * tracer keeps `rate-budget`; bibliographic search names it `deadline` (#356).
    */
   permitDeadlineReason?: "rate-budget" | "deadline";
   clock?: SourceClock;

@@ -69,3 +69,7 @@ The faster rows are faster only because they skip source calls. Three active Ref
 
 - `apps/server/test/permit-self-contention.test.ts`: one Check of 100 References through the real search composition on a fake clock, with fetch answered from the synthetic load fixtures. Green at the launch settings. The earlier settings are shown red in the in-memory permit model, which applies the earlier first-poll grant rule; the test does not run the earlier PostgreSQL code. The model is also red with three active References without first-come grants, and at ten with them.
 - `apps/server/test/permit-queue.test.ts`: the PostgreSQL budget grants a freed permit to the earliest waiter and removes waiters that time out, are aborted or were left by a lost process. Under the earlier polling grants its ordering case would have failed only some of the time, so it guards the queue rather than reproducing #299.
+
+## Note — 2026-12-08
+
+[#450](https://github.com/jeffnawroth/source-taster/issues/450) removed the frozen Version 1 before launch. The former Version 2 contract is now the only public major and is served as `/v1` (ADR-0003, launch API amendment). The execution choice now depends on the bibliographic preview flag alone: with it, a permit wait the Reference deadline ends reports `deadline`; without it, the DOI tracer keeps its default pacing and reports `rate-budget`, as Version 1 did. The text above is kept as the record of the decision at the time.

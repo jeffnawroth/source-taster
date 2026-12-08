@@ -15,7 +15,7 @@ const entries = [
 ];
 
 async function pasted(text: string) {
-  const response = await fetch(`${api}/v2/structurings`, {
+  const response = await fetch(`${api}/v1/structurings`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ text }),
@@ -158,7 +158,7 @@ it("accepts a DOCX at the full 20 MB input limit", async () => {
 });
 
 it("bounds chunked upload reads without trusting Content-Length", async () => {
-  const response = await fetch(`${api}/v2/document-structurings`, {
+  const response = await fetch(`${api}/v1/document-structurings`, {
     method: "POST",
     headers: { "content-type": "multipart/form-data; boundary=chunked" },
     body: new ReadableStream({
@@ -185,7 +185,7 @@ it("rejects ambiguous multipart fields without logging a filename", async () => 
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(pdf([[]]))]), "first.pdf");
   form.append("file", new Blob([new Uint8Array(pdf([[]]))]), "second.pdf");
-  const response = await fetch(`${api}/v2/document-structurings`, {
+  const response = await fetch(`${api}/v1/document-structurings`, {
     method: "POST",
     body: form,
   });
@@ -196,7 +196,7 @@ it("rejects ambiguous multipart fields without logging a filename", async () => 
 });
 
 it("publishes the current document upload limit for both clients", async () => {
-  const response = await fetch(`${api}/v2/document-settings`);
+  const response = await fetch(`${api}/v1/document-settings`);
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
     data: { inputBytes: 20_971_520 },

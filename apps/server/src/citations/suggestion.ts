@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createHash } from "node:crypto";
-import type { ReferenceSlot } from "@source-taster/contract-verification/v2";
+import type { ReferenceSlot } from "@source-taster/contract-verification";
 import type { Csl } from "@source-taster/core";
 export function suggestionToken(
   reference: ReferenceSlot,

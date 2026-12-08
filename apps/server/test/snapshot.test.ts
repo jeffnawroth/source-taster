@@ -24,6 +24,13 @@ describe("Check snapshots and replay validation", () => {
       references: created.references.map((reference) => ({
         ...reference,
         progress: "ended",
+        results: [
+          expect.objectContaining({
+            revision: 1,
+            generation: 1,
+            outcome: { kind: "status", status: "not-checked" },
+          }),
+        ],
         outcome: { kind: "status", status: "not-checked" },
       })),
     });

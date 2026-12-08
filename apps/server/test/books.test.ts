@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Public /v2 seam: real processes/PostgreSQL, external HTTP fixtures only.
+// Public /v1 seam: real processes/PostgreSQL, external HTTP fixtures only.
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import {
   CheckResponse,
   type CreateCheckRequest,
   type VerdictResult,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { readSseFrames } from "@source-taster/contract-verification/client";
 import { startTestService } from "./support/service.ts";
 import { guardWorkIsolation } from "./support/work-isolation.ts";
@@ -80,8 +80,8 @@ const book: Csl = {
   ISBN: "978-0-00-000001-9",
   publisher: "Fixture Press",
 };
-async function run(fields: Csl, apiMajor = 2): Promise<VerdictResult> {
-  const response = await fetch(`${service.apiUrl}/v${apiMajor}/checks`, {
+async function run(fields: Csl): Promise<VerdictResult> {
+  const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -90,17 +90,12 @@ async function run(fields: Csl, apiMajor = 2): Promise<VerdictResult> {
   });
   expect(response.status).toBe(201);
   const check = CheckResponse.parse(await response.json()).data;
-  const stream = await fetch(
-    `${service.apiUrl}/v${apiMajor}/checks/${check.id}/events`,
-    {
-      signal: AbortSignal.timeout(40000),
-    },
-  );
+  const stream = await fetch(`${service.apiUrl}/v1/checks/${check.id}/events`, {
+    signal: AbortSignal.timeout(40000),
+  });
   for await (const frame of readSseFrames(stream.body!)) JSON.parse(frame.data);
   const snapshot = CheckResponse.parse(
-    await (
-      await fetch(`${service.apiUrl}/v${apiMajor}/checks/${check.id}`)
-    ).json(),
+    await (await fetch(`${service.apiUrl}/v1/checks/${check.id}`)).json(),
   ).data;
   const outcome = snapshot.references[0]!.outcome;
   if (outcome.kind !== "verdict") throw new Error("Expected Verdict");
@@ -662,12 +657,9 @@ it("reuses an ISBN carried by an evaluated DOI Candidate without another catalog
     ),
   ).toBe(false);
 });
-it.each([
-  [1, "book"],
-  [2, "article-journal"],
-] as const)(
-  "keeps existing metadata projection for API %s and CSL %s",
-  async (apiMajor, type) => {
+it.each([["article-journal"]] as const)(
+  "keeps existing metadata projection for CSL %s",
+  async (type) => {
     const doi = "10.5555/legacy-projection79";
     cr.respond(`/api/handles/${doi}`, 200, { responseCode: 1, handle: doi });
     oa.respond(`/works/doi:${doi}`, 404, {});
@@ -683,10 +675,13 @@ it.each([
         published: { "date-parts": [[1988]] },
       },
     });
-    const result = await run(
-      { ...book, type, DOI: doi, ISBN: "0000000019", edition: "1" },
-      apiMajor,
-    );
+    const result = await run({
+      ...book,
+      type,
+      DOI: doi,
+      ISBN: "0000000019",
+      edition: "1",
+    });
     expect(result.verdict).toBe("correct");
     expect(result.candidates[0]!.csl).not.toHaveProperty("ISBN");
     expect(result.candidates[0]!.csl).not.toHaveProperty("edition");

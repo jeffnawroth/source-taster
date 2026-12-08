@@ -47,7 +47,7 @@ for (const language of ["en", "de"] as const)
   }) => {
     // The free-text form has no type selector. Supply CSL at the published
     // request boundary in both hosts; all HTTP, SSE and rendering remain real.
-    await page.route("**/v2/checks", (route) =>
+    await page.route("**/v1/checks", (route) =>
       route.request().method() === "POST"
         ? route.continue({ postData: JSON.stringify(request) })
         : route.continue(),
@@ -67,7 +67,7 @@ for (const language of ["en", "de"] as const)
       await panel.evaluate(`(() => {
         const send = globalThis.fetch.bind(globalThis);
         globalThis.fetch = (input, init) => {
-          if (String(input).endsWith('/v2/checks') && init?.method === 'POST')
+          if (String(input).endsWith('/v1/checks') && init?.method === 'POST')
             init = { ...init, body: ${JSON.stringify(JSON.stringify(request))} };
           return send(input, init);
         };

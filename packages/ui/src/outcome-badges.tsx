@@ -2,7 +2,7 @@
 import type {
   Verdict,
   ReferenceOutcome,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { createContext, useContext } from "react";
 import { CircleDashed, CircleOff, TriangleAlert } from "lucide-react";
 import { m } from "@source-taster/i18n";

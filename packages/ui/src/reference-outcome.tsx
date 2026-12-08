@@ -13,8 +13,8 @@ import type {
   Candidate,
   Score,
   SourceEvidence,
-} from "@source-taster/contract-verification/v2";
-import type { Verdict } from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
+import type { Verdict } from "@source-taster/contract-verification";
 import { ChevronRight, Info, Plus, X } from "lucide-react";
 import { Check, PencilLine } from "./workspace-icons.tsx";
 import {
@@ -586,7 +586,7 @@ export function EvidenceDetails({
           </ul>
         </DetailSection>
       )}
-      {/* /v2 supplies descending internal Scores and stable ties. Display rounding never orders Candidates. */}
+      {/* /v1 supplies descending internal Scores and stable ties. Display rounding never orders Candidates. */}
       {!!outcome.candidates.length && (
         <DetailSection title={m.shell_candidates_heading()}>
           <details className="detail-candidates">

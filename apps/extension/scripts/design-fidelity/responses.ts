@@ -2,7 +2,7 @@
 import {
   CheckResponse,
   type Check,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { TextStructuringResponse } from "@source-taster/contract-verification/document";
 import type { AiStructuringResult } from "@source-taster/contract-verification/ai";
 import type { NativeChromium, Panel } from "../../e2e/support/chromium.ts";
@@ -28,7 +28,7 @@ export function captureResponses(native: NativeChromium, panel: Panel) {
     const response = message.params?.response;
     if (message.method === "Network.responseReceived" && response) {
       const path = new URL(response.url).pathname;
-      if (/^\/v2\/(?:checks(?:\/[a-f0-9-]+)?|structurings)$/.test(path)) {
+      if (/^\/v1\/(?:checks(?:\/[a-f0-9-]+)?|structurings)$/.test(path)) {
         observed.push(response);
         if (response.status >= 200 && response.status < 300)
           bodies.set(message.params!.requestId, path);
@@ -49,7 +49,7 @@ export function captureResponses(native: NativeChromium, panel: Panel) {
           ? Buffer.from(body.body, "base64").toString("utf8")
           : body.body,
       );
-      if (path === "/v2/structurings")
+      if (path === "/v1/structurings")
         structuring = TextStructuringResponse.parse(json).data.structuring;
       else check = CheckResponse.parse(json).data;
     })().catch((error: unknown) => {

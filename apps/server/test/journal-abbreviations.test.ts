@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import {
   CheckEvent,
   CheckResponse,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { readSseFrames } from "@source-taster/contract-verification/client";
 import { startTestService } from "./support/service.ts";
 import { guardWorkIsolation } from "./support/work-isolation.ts";
@@ -43,7 +43,7 @@ async function compare(
     message: { DOI: doi, ...candidate },
   });
   fixtures.respond("/works", 200, { message: { items: [] } });
-  const createdResponse = await fetch(`${service.apiUrl}/v2/checks`, {
+  const createdResponse = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -59,14 +59,14 @@ async function compare(
   expect(createdResponse.status).toBe(201);
   const created = CheckResponse.parse(await createdResponse.json()).data;
   const response = await fetch(
-    `${service.apiUrl}/v2/checks/${created.id}/events`,
+    `${service.apiUrl}/v1/checks/${created.id}/events`,
     { signal: AbortSignal.timeout(15000) },
   );
   const events = [];
   for await (const frame of readSseFrames(response.body!))
     events.push(CheckEvent.parse(JSON.parse(frame.data)));
   const snapshot = CheckResponse.parse(
-    await (await fetch(`${service.apiUrl}/v2/checks/${created.id}`)).json(),
+    await (await fetch(`${service.apiUrl}/v1/checks/${created.id}`)).json(),
   ).data;
   const outcome = snapshot.references[0]!.outcome;
   if (outcome?.kind !== "verdict")

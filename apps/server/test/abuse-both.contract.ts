@@ -197,7 +197,7 @@ for (const dimension of ["principal", "guest"] as const) {
       const token = account?.token ?? guest!.token;
       await b.advance(windowMs);
       const verification = () =>
-        fetch(b.apiUrl + "/v2/quota", {
+        fetch(b.apiUrl + "/v1/quota", {
           headers: { authorization: `Bearer ${token}` },
         });
       const service = () =>

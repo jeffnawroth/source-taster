@@ -4,12 +4,12 @@ import { abuseMessage } from "./abuse-message.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { m } from "@source-taster/i18n";
 import type { BibliographyDocument } from "@source-taster/contract-verification/document";
-import type { Check } from "@source-taster/contract-verification/v2";
+import type { Check } from "@source-taster/contract-verification";
 import {
   ApiError,
   verificationClient,
   type VerificationClientOptions,
-} from "@source-taster/contract-verification/client-v2";
+} from "@source-taster/contract-verification/client";
 const action =
   "rounded border border-border-emphasis px-3 py-2 disabled:opacity-50";
 type Span = { start: number; end: number };

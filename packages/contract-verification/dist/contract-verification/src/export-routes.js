@@ -10,7 +10,7 @@ const problem = (description) => ({
 });
 export const exportReferences = createRoute({
     method: "post",
-    path: "/v2/checks/{checkId}/export",
+    path: "/v1/checks/{checkId}/export",
     summary: "Download current References as CSL-JSON or traditional BibTeX",
     description: "Owner-authorized, no-store download. Original mode uses current committed fields; selected corrections replace fields for this export only. No evidence or Quota is changed. RIS is not available at launch.",
     request: {

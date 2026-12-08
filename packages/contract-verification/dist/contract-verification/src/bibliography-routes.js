@@ -10,7 +10,7 @@ const problem = (description) => ({
 });
 export const renderBibliography = createRoute({
     method: "post",
-    path: "/v2/checks/{checkId}/bibliography",
+    path: "/v1/checks/{checkId}/bibliography",
     summary: "Render Correction suggestions and a formatted bibliography from an authorized snapshot",
     description: "Read-only rendering. applySlots selects eligible suggestions for this export only. No fields, evidence, results or Quota are changed. Style locales are pinned independently of interface language. suggestionSlots limits the suggestion preview; includeBibliography=false omits the full document.",
     request: {

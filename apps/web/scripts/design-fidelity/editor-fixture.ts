@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from "@playwright/test";
-import type { ReferenceSlot } from "@source-taster/contract-verification/v2";
+import type { ReferenceSlot } from "@source-taster/contract-verification";
 import en from "../../../../packages/i18n/messages/en.json" with { type: "json" };
 import de from "../../../../packages/i18n/messages/de.json" with { type: "json" };
 import { apiFieldLabels, type ComparisonRow } from "./comparison-fixture.ts";

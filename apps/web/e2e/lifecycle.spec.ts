@@ -23,7 +23,7 @@ for (const language of ["en", "de"] as const) {
       );
     const creation = page.waitForResponse(
       (response) =>
-        response.url().endsWith("/v2/checks") &&
+        response.url().endsWith("/v1/checks") &&
         response.request().method() === "POST",
     );
     await page
@@ -82,7 +82,7 @@ for (const language of ["en", "de"] as const) {
     await expect(page.getByRole("textbox")).toBeFocused();
     await expect(page.locator("#results-title")).toHaveCount(0);
     const retained = CheckResponse.parse(
-      await (await page.request.get(`/v2/checks/${created.id}`)).json(),
+      await (await page.request.get(`/v1/checks/${created.id}`)).json(),
     ).data;
     expect(retained.references[0]!.outcome).toMatchObject({
       kind: "verdict",
@@ -111,7 +111,7 @@ for (const operation of ["checks", "structurings"] as const) {
       entered = resolve;
     });
     let checkId: string | undefined;
-    await page.route(`**/v2/${operation}`, async (route) => {
+    await page.route(`**/v1/${operation}`, async (route) => {
       const response = await route.fetch();
       if (operation === "checks")
         checkId = CheckResponse.parse(await response.json()).data.id;
@@ -139,7 +139,7 @@ for (const operation of ["checks", "structurings"] as const) {
         .poll(
           async () =>
             CheckResponse.parse(
-              await (await request.get(`/v2/checks/${checkId}`)).json(),
+              await (await request.get(`/v1/checks/${checkId}`)).json(),
             ).data.endReason,
         )
         .toBe("cancelled");
@@ -164,7 +164,7 @@ test("late stream frames after Reset cannot replace a newer Check", async ({
     delivered = resolve;
   });
   let first = true;
-  await page.route("**/v2/checks/*/events", async (route) => {
+  await page.route("**/v1/checks/*/events", async (route) => {
     if (!first) {
       await route.continue();
       return;
@@ -215,7 +215,7 @@ test("a Check keeps running while every lease renewal is answered slowly", async
   const enough = new Promise<void>((resolve) => {
     third = resolve;
   });
-  await page.route("**/v2/checks/*/lease", async (route) => {
+  await page.route("**/v1/checks/*/lease", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, slowMs));
     await route.continue();
     if (++answered === 3) third();
@@ -254,7 +254,7 @@ test("a single failed lease renewal is retried and the Check keeps running", asy
   const enough = new Promise<void>((resolve) => {
     recovered = resolve;
   });
-  await page.route("**/v2/checks/*/lease", async (route) => {
+  await page.route("**/v1/checks/*/lease", async (route) => {
     if (++calls === 1) {
       await route.fulfill({
         status: 503,
@@ -292,7 +292,7 @@ for (const language of ["en", "de"] as const) {
     page,
   }) => {
     const en = language === "en";
-    await page.route("**/v2/checks/*/lease", (route) =>
+    await page.route("**/v1/checks/*/lease", (route) =>
       route.fulfill({
         status: 503,
         contentType: "application/json",
@@ -337,7 +337,7 @@ for (const language of ["en", "de"] as const) {
 test("an unconfirmed Cancel reports uncertainty and stops this workspace renewing the lease", async ({
   page,
 }) => {
-  await page.route("**/v2/checks/*/cancel", (route) =>
+  await page.route("**/v1/checks/*/cancel", (route) =>
     route.fulfill({ status: 503, contentType: "application/json", body: "{}" }),
   );
   await page.goto("/");

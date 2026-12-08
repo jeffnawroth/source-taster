@@ -12,7 +12,7 @@ export function documentClient(options: VerificationClientOptions = {}) {
     const form = new FormData();
     form.set("file", file, name);
     const response = await (options.fetch ?? globalThis.fetch)(
-      `${options.baseUrl ?? ""}/v2/document-structurings`,
+      `${options.baseUrl ?? ""}/v1/document-structurings`,
       {
         method: "POST",
         signal,
@@ -38,7 +38,7 @@ export function documentSettingsClient(
 ) {
   return async (signal?: AbortSignal) => {
     const response = await (options.fetch ?? globalThis.fetch)(
-      `${options.baseUrl ?? ""}/v2/document-settings`,
+      `${options.baseUrl ?? ""}/v1/document-settings`,
       {
         signal,
         cache: "no-store",
@@ -60,7 +60,7 @@ export function documentSettingsClient(
 export function textStructuringClient(options: VerificationClientOptions = {}) {
   return async (input: TextStructuringRequest, signal?: AbortSignal) => {
     const response = await (options.fetch ?? globalThis.fetch)(
-      `${options.baseUrl ?? ""}/v2/structurings`,
+      `${options.baseUrl ?? ""}/v1/structurings`,
       {
         method: "POST",
         signal,

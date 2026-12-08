@@ -12,8 +12,8 @@ import { getLocale } from "@source-taster/i18n/runtime";
 import {
   ApiError,
   type verificationClient,
-} from "@source-taster/contract-verification/client-v2";
-import type { Check } from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification/client";
+import type { Check } from "@source-taster/contract-verification";
 import { ownerQuota, planStart } from "./quota.ts";
 import {
   Button,

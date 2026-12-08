@@ -90,7 +90,7 @@ for (const language of ["en", "de"] as const) {
     page,
   }) => {
     let sent = 0;
-    await page.route("**/v2/document-structurings", async (route) => {
+    await page.route("**/v1/document-structurings", async (route) => {
       sent++;
       await route.fulfill({ status: 503, body: "unavailable" });
     });
@@ -125,10 +125,10 @@ for (const language of ["en", "de"] as const) {
     page,
   }) => {
     let uploads = 0;
-    await page.route("**/v2/document-settings", (route) =>
+    await page.route("**/v1/document-settings", (route) =>
       route.fulfill({ json: { data: { inputBytes: 1_048_576 }, quota: null } }),
     );
-    await page.route("**/v2/document-structurings", async (route) => {
+    await page.route("**/v1/document-structurings", async (route) => {
       uploads++;
       await route.fulfill({ status: 503, body: "unavailable" });
     });

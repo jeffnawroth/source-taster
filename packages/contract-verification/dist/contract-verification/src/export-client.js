@@ -4,7 +4,7 @@ import { ApiError } from "./client.js";
 import { ProblemDetails } from "./index.js";
 export function exportClient(options = {}) {
     return async (checkId, request, signal) => {
-        const response = await (options.fetch ?? globalThis.fetch)(`${options.baseUrl ?? ""}/v2/checks/${encodeURIComponent(checkId)}/export`, {
+        const response = await (options.fetch ?? globalThis.fetch)(`${options.baseUrl ?? ""}/v1/checks/${encodeURIComponent(checkId)}/export`, {
             method: "POST",
             signal,
             cache: "no-store",

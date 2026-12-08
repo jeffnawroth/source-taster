@@ -120,8 +120,8 @@ export interface ScoringRules {
   profile: Record<string, number>;
 }
 const { "doi.org": doiOrg, crossref } = defaultSearchSettings.sources;
-// Version 1 records these limits; they are derived from the search operating
-// defaults that Version 1 actually runs, so both cannot drift apart.
+// The DOI tracer records these limits; they are derived from the search
+// operating defaults that the tracer actually runs, so both cannot drift apart.
 export const doiTracerLimits = Object.freeze({
   requestTimeoutMs: doiOrg.requestTimeoutMs,
   referenceDeadlineMs,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One reusable worker per web process. Bounded queue and deadline; no Check cache.
 import { Worker } from "node:worker_threads";
-import type { Check } from "@source-taster/contract-verification/v2";
+import type { Check } from "@source-taster/contract-verification";
 import type {
   Bibliography,
   BibliographyRequest,

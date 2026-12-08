@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFile } from "node:fs/promises";
-import {
-  StructuringResponse,
-  ProblemDetails,
-} from "@source-taster/contract-verification";
+import { ProblemDetails } from "@source-taster/contract-verification";
+import { TextStructuringResponse } from "@source-taster/contract-verification/document";
 import { expect, inject, it } from "vitest";
 
 const api = inject("apiUrl");
+// The parser path of `POST /v1/structurings`: these tests read only the
+// Structuring result and Quota, not the document envelope around them.
+const StructuringResponse = {
+  parse(body: unknown) {
+    const parsed = TextStructuringResponse.parse(body);
+    return { ...parsed, data: parsed.data.structuring };
+  },
+};
 function structure(text: string) {
   return fetch(`${api}/v1/structurings`, {
     method: "POST",
@@ -194,14 +200,27 @@ it("accepts 1000 structured References and rejects 1001 without truncation, stat
   expect(ProblemDetails.parse(await rejected.json())).toMatchObject({
     code: "reference-limit",
     i18nKey: "problem_reference_limit",
-    detail: "At most 1000 References can be structured at once.",
+    limit: 1000,
   });
 });
 
-it.each(["", " \n\t"])("rejects empty Structuring input %j", async (text) => {
-  const response = await structure(text);
+it("rejects empty Structuring input", async () => {
+  const response = await structure("");
   expect(response.status).toBe(400);
   expect(ProblemDetails.parse(await response.json()).code).toBe("input-empty");
+});
+
+it("answers whitespace-only input with no References and actionable guidance", async () => {
+  const response = await structure(" \n\t");
+  expect(response.status).toBe(200);
+  const { data, quota } = StructuringResponse.parse(await response.json());
+  expect(data).toMatchObject({
+    references: [],
+    rejected: [],
+    guidance: "no-references",
+    quotaConsumed: 0,
+  });
+  expect(quota).toBeNull();
 });
 
 it("joins unindented continuations before rejecting, keeps author-title References without dates and preserves Unicode spans", async () => {

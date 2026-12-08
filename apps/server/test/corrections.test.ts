@@ -5,7 +5,7 @@ import { readSseFrames } from "@source-taster/contract-verification/client";
 import {
   CheckResponse,
   type CreateCheckRequest,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import {
   BibliographyResponse,
   CitationStyle,
@@ -35,22 +35,22 @@ afterAll(async () => {
 const headers = { "content-type": "application/json" };
 async function snapshot(id: string) {
   return CheckResponse.parse(
-    await (await fetch(`${service.apiUrl}/v2/checks/${id}`)).json(),
+    await (await fetch(`${service.apiUrl}/v1/checks/${id}`)).json(),
   ).data;
 }
 async function checked(text: string | CreateCheckRequest = physicsReference) {
-  const response = await fetch(`${service.apiUrl}/v2/checks`, {
+  const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers,
     body: JSON.stringify(typeof text === "string" ? { text } : text),
   });
   const check = CheckResponse.parse(await response.json()).data;
-  const stream = await fetch(`${service.apiUrl}/v2/checks/${check.id}/events`);
+  const stream = await fetch(`${service.apiUrl}/v1/checks/${check.id}/events`);
   for await (const frame of readSseFrames(stream.body!)) void frame;
   return snapshot(check.id);
 }
 function postBibliography(id: string, request: unknown) {
-  return fetch(`${service.apiUrl}/v2/checks/${id}/bibliography`, {
+  return fetch(`${service.apiUrl}/v1/checks/${id}/bibliography`, {
     method: "POST",
     headers,
     body: JSON.stringify(request),

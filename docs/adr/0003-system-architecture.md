@@ -82,7 +82,7 @@ packages/i18n
   - The web app and the extension carry the same version number from the open repository.
   - Clients send their version as `Source-Taster-Client: extension/1.4.0`.
   - The API serves every version from a configured minimum. Below it, it answers `400` with code `client-update-required`; `426` is not used because RFC 9110 ties it to an `Upgrade` header naming a protocol.
-  - A breaking change means `/v2`. `/v1` keeps running until the store builds of all browsers are released and spread, at least six months.
+  - A breaking change after launch means `/v2`. `/v1` keeps running until the store builds of all browsers are released and spread, at least six months.
   - New features ship disabled behind server-side feature flags and are enabled in both environments at once when all store builds are live (FA-GLE-05).
 
 ## Observability
@@ -129,3 +129,9 @@ Accepted by the owner on 10 November 2026 in [#206](https://github.com/jeffnawro
 **Addition to “Contract packages”:** The design-token package is distributed the same way, pinned to the same reviewed commit SHA as the contracts. The service selects the MIT licence branch.
 
 This exception is limited to the value-only package described in [ADR-0027](0027-design-system.md). Private components remain independent; no `@source-taster/ui` or `@source-taster/i18n` implementation crosses repositories. The existing program/API/content and legal-review boundaries remain.
+
+## Launch API amendment — 2026-12-08
+
+Accepted by the owner in [#450](https://github.com/jeffnawroth/source-taster/issues/450). Launch with exactly one public verification API major, `/v1`, using the current bibliographic-search contract. Remove the earlier frozen DOI/Crossref contract before launch; no released client depends on it. Contract schemas, routes and clients use the unsuffixed exports, and Checks no longer store an API major. The `/v1/data-subject/*` paths remain unchanged.
+
+The six-month `/v1` parallel-run rule applies from launch onward: the first breaking change after launch introduces the next major and keeps `/v1` available for at least six months. This pre-launch cleanup does not start that period.

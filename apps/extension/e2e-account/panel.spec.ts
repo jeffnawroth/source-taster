@@ -60,6 +60,16 @@ const lineage = expect.stringMatching(
 const guestKey = "source-taster-guest-id-v1";
 const guestId = "44444444-4444-4444-8444-444444444444";
 
+// The mock serves the private service's own `/v1` routes. Verification
+// requests (the former `/v2` major) carry one of the verification API's own
+// path segments; the mock forbids them and reports them separately.
+const isVerificationRequest = (path: string) =>
+  /^\/v1\/(?:structurings|document-structurings|document-settings|checks|imports|quota|history)(?:[/?]|$)/u.test(
+    path,
+  );
+const isVerificationOrGuestRequest = (path: string) =>
+  isVerificationRequest(path) || path === "/v1/guest-tokens";
+
 async function withPanel(
   run: (tools: {
     panel: Panel;
@@ -311,7 +321,7 @@ async function withPanel(
           Date.now() + (state.expiredToken ? -1000 : 300000),
         ).toISOString(),
       };
-    } else if (req.url?.startsWith("/v2/")) status = 403;
+    } else if (isVerificationRequest(req.url ?? "")) status = 403;
     else if (!req.url?.startsWith("/v1/extension/")) status = 404;
     res.statusCode = status;
     res.setHeader(
@@ -468,7 +478,7 @@ test("Account verification uses an in-memory access token; sign-out everywhere d
     await panel.click("button", "Check reference");
     await panel.waitForText("alert", undefined, /./);
     const verification = panel.requests.find((r) =>
-      r.url.endsWith("/v2/structurings"),
+      r.url.endsWith("/v1/structurings"),
     );
     expect(
       verification?.headers.Authorization ??
@@ -478,7 +488,7 @@ test("Account verification uses an in-memory access token; sign-out everywhere d
       true,
     );
     expect(
-      panel.responses.find((r) => r.url.endsWith("/v2/structurings"))?.status,
+      panel.responses.find((r) => r.url.endsWith("/v1/structurings"))?.status,
     ).toBe(403);
     expect(await browser.storage()).toEqual({
       [guestKey]: guestId,
@@ -606,11 +616,7 @@ test("an expired Account access token never reaches verification, including afte
     await panel.click("button", "Check reference");
     await panel.waitForText("alert", undefined, /./);
     expect(
-      requests
-        .slice(mark)
-        .filter(
-          (r) => r.path.startsWith("/v2/") || r.path === "/v1/guest-tokens",
-        ),
+      requests.slice(mark).filter((r) => isVerificationOrGuestRequest(r.path)),
     ).toEqual([]);
   });
 });
@@ -643,11 +649,7 @@ test("revoked Account renewal stays denied after Reset and never changes into Gu
       requests.filter((r) => r.path === "/v1/extension/account-tokens"),
     ).toHaveLength(1);
     expect(
-      requests
-        .slice(mark)
-        .filter(
-          (r) => r.path.startsWith("/v2/") || r.path === "/v1/guest-tokens",
-        ),
+      requests.slice(mark).filter((r) => isVerificationOrGuestRequest(r.path)),
     ).toEqual([]);
     expect(await browser.storage()).toEqual({
       [guestKey]: guestId,
@@ -796,7 +798,7 @@ test("Account streams reconnect with memory tokens and generic permission cannot
       () =>
         panel.responses.find(
           (response) =>
-            response.url === `http://127.0.0.1:${apiPort}/v2/checks`,
+            response.url === `http://127.0.0.1:${apiPort}/v1/checks`,
         ),
       "Check creation did not answer",
     );
@@ -804,7 +806,7 @@ test("Account streams reconnect with memory tokens and generic permission cannot
     await panel.waitForText("grid", "References", /Queued|Running/);
     const created = panel.requests.find(
       (r) =>
-        r.url === `http://127.0.0.1:${apiPort}/v2/checks` &&
+        r.url === `http://127.0.0.1:${apiPort}/v1/checks` &&
         r.method === "POST",
     );
     expect(created).toBeDefined();
@@ -818,7 +820,7 @@ test("Account streams reconnect with memory tokens and generic permission cannot
       ownerId: "77777777-7777-4777-8777-777777777777",
     });
     const foreign = await fetch(
-      `http://127.0.0.1:${apiPort}/v2/checks/${checkId}`,
+      `http://127.0.0.1:${apiPort}/v1/checks/${checkId}`,
       {
         headers: {
           authorization: `Bearer ${other}`,

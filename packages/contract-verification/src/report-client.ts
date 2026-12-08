@@ -31,7 +31,7 @@ export function reportClient(options: VerificationClientOptions = {}) {
     return response;
   };
   const base = (checkId: string) =>
-    `/v2/checks/${encodeURIComponent(checkId)}/reports`;
+    `/v1/checks/${encodeURIComponent(checkId)}/reports`;
   const status = async (response: Response) =>
     ReportResponse.parse(await response.json()).data;
   return {

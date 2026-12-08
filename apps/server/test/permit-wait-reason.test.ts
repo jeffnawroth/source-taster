@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // #356: a permit wait cut by the Reference deadline is reported as `deadline`;
 // only a wait that spends the source's own wait budget (maxWaitMs) is
-// `rate-budget`. Version 1 is frozen and keeps `rate-budget` for both. Fake
+// `rate-budget`. Without the bibliographic preview, the DOI tracer keeps
+// `rate-budget` for both (ADR-0029). Fake
 // budget and clock; no request leaves the process.
 import { describe, expect, it } from "vitest";
 import {
@@ -31,7 +32,7 @@ describe("the reason a permit wait without a grant reports (#356)", () => {
     ["wait-budget", "rate-budget"],
     ["deadline", "deadline"],
   ] as const)(
-    "Version 2 article search: a wait ended by %s reports %s",
+    "Bibliographic article search: a wait ended by %s reports %s",
     async (ended, reason) => {
       const adapters = createDoiAdapters({
         resolverBase: base,
@@ -58,7 +59,7 @@ describe("the reason a permit wait without a grant reports (#356)", () => {
   );
 
   it.each(["wait-budget", "deadline"] as const)(
-    "Version 1 stays frozen: a wait ended by %s reports rate-budget",
+    "The DOI tracer keeps its pacing: a wait ended by %s reports rate-budget",
     async (ended) => {
       const adapters = createDoiAdapters({
         resolverBase: base,
@@ -101,21 +102,22 @@ describe("the reason a permit wait without a grant reports (#356)", () => {
   );
 
   it.each([
-    [2, "deadline"],
-    [1, "rate-budget"],
+    [true, "deadline"],
+    [false, "rate-budget"],
   ] as const)(
-    "the runtime wires API version %i to report a deadline-cut wait as %s",
-    async (apiVersion, reason) => {
+    "the runtime with bibliographic preview %s reports a deadline-cut wait as %s",
+    async (preview, reason) => {
       const config = loadConfig({
         SOURCE_TASTER_MODE: "standalone",
         DATABASE_URL: "postgres://unused@127.0.0.1:9/unused",
         SOURCE_TASTER_DOI_PREVIEW: "uncalibrated",
-        SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+        ...(preview
+          ? { SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated" }
+          : {}),
         SOURCE_TASTER_DOI_RESOLVER_BASE_URL: base,
         SOURCE_TASTER_CROSSREF_BASE_URL: base,
       });
       const verify = referenceExecution(config, undefined as never, {
-        apiVersion,
         clock: { now: Date.now, sleep: () => Promise.resolve() },
         budget: () => ending("deadline"),
       });

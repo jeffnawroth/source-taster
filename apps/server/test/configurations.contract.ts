@@ -194,7 +194,7 @@ test("two programs expose truthful missing gates and refuse forged, stale, repla
       (await call("/v1/operator/operations", command, cookie)).status,
     ).toBe(403);
     const request = () =>
-      fetch(both.apiUrl + "/v2/checks", {
+      fetch(both.apiUrl + "/v1/checks", {
         method: "POST",
         headers: {
           authorization: `Bearer ${signed.token}`,
@@ -270,7 +270,7 @@ test("two programs expose truthful missing gates and refuse forged, stale, repla
 test("controlled source-only Check state machine snapshots the pointer once across activation, concurrent starts and restart", async () => {
   const { lifecycleService } = await import("./support/lifecycle-service.ts");
   const { CheckResponse } =
-    await import("@source-taster/contract-verification/v2");
+    await import("@source-taster/contract-verification");
   const directory = await mkdtemp(join(tmpdir(), "st114-snapshot-")),
     pointer = join(directory, "pointer.json");
   const a = {
@@ -291,7 +291,7 @@ test("controlled source-only Check state machine snapshots the pointer once acro
     { port: process.env.SOURCE_TASTER_TEST_AUX_PORT ?? "5802" },
   );
   const create = async () => {
-    const response = await fetch(service.apiUrl + "/v2/checks", {
+    const response = await fetch(service.apiUrl + "/v1/checks", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -305,7 +305,7 @@ test("controlled source-only Check state machine snapshots the pointer once acro
   };
   const get = async (id: string) =>
     CheckResponse.parse(
-      await (await fetch(service.apiUrl + `/v2/checks/${id}`)).json(),
+      await (await fetch(service.apiUrl + `/v1/checks/${id}`)).json(),
     ).data;
   try {
     const old = await create();
@@ -329,7 +329,7 @@ test("controlled source-only Check state machine snapshots the pointer once acro
     await service.restartWeb();
     expect((await get(old.id)).measuredConfigurationId).toBe(a.id);
     expect((await create()).measuredConfigurationId).toBe(b.id);
-    await fetch(service.apiUrl + `/v2/checks/${old.id}/cancel`, {
+    await fetch(service.apiUrl + `/v1/checks/${old.id}/cancel`, {
       method: "POST",
     });
     expect((await get(old.id)).measuredConfigurationId).toBe(a.id);

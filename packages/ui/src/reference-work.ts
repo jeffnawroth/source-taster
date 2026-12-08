@@ -4,8 +4,8 @@ import type {
   Check,
   ReferenceSlot,
   StructuredCsl,
-} from "@source-taster/contract-verification/v2";
-import { ApiError } from "@source-taster/contract-verification/client-v2";
+} from "@source-taster/contract-verification";
+import { ApiError } from "@source-taster/contract-verification/client";
 import { m } from "@source-taster/i18n";
 import { abuseMessage } from "./abuse-message.tsx";
 import { offerProblemKey } from "./plan-offer.tsx";

@@ -1,38 +1,242 @@
-import { CheckEvent, ProblemDetails, type CreateCheckRequest } from "./index.ts";
-export interface SseFrame {
-    id?: string;
-    event?: string;
-    data: string;
-}
-/** Splits a text/event-stream body into frames (WHATWG HTML §9.2). */
-export declare function readSseFrames(body: ReadableStream<Uint8Array>): AsyncGenerator<SseFrame>;
-/** A response the server will not change its mind about; do not retry. */
-export declare class CheckStreamError extends Error {
-    readonly status: number;
-    readonly problem: ProblemDetails | undefined;
-    constructor(status: number, problem: ProblemDetails | undefined);
-}
-/** Failed HTTP response, including a parsed Problem when the server supplied one. */
-export declare class ApiError extends Error {
-    readonly status: number;
-    readonly problem: ProblemDetails | undefined;
-    constructor(status: number, problem: ProblemDetails | undefined);
-}
-/** Called for every fetch/reconnect. Tokens must stay in memory. */
-export type CredentialSupplier = () => Promise<string>;
-export interface VerificationClientOptions {
-    credentials?: CredentialSupplier;
-    baseUrl?: string;
-    client?: string;
-    fetch?: typeof globalThis.fetch;
-}
-/** Transport-only API client: schemas and Problems are shared by both clients. */
+import { CheckEvent, type SetManualOverrideRequest, type CreateCheckRequest, type SaveFieldsRequest, type RecheckRequest, type EditReferenceListRequest, type EditSelectionRequest } from "./index.ts";
+import { type VerificationClientOptions, type WatchOptions } from "./transport.ts";
+import { type LibraryInput } from "./import.ts";
+export { ApiError, CheckStreamError, readSseFrames, type CredentialSupplier, type VerificationClientOptions, } from "./transport.ts";
+export type WatchCheckOptions = WatchOptions<CheckEvent>;
 export declare function verificationClient(options?: VerificationClientOptions): {
-    createCheck: (input: string | {
-        text: string;
-    } | {
+    cancelCheck: (checkId: string) => Promise<{
+        measuredConfigurationId?: string | undefined;
+        id: string;
+        state: "ended" | "running";
+        lastEventSeq: number;
+        lastEventCursor: string;
+        leaseRenewAfterMs: number;
+        endReason: "cancelled" | "completed" | "lease-expired" | null;
         references: {
+            slot: number;
             originalText: string;
+            outcome: {
+                kind: "status";
+                status: "cancelled" | "failed" | "not-checked" | "running";
+            } | {
+                kind: "verdict";
+                measuredConfigurationId?: string | undefined;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                scoringRules: {
+                    version: string;
+                    calibration: "uncalibrated";
+                    unicode: string;
+                    icu: string;
+                    profile: Record<string, number>;
+                };
+                searchStrategyVersion: string;
+                searchConfiguration: Record<string, string | number>;
+                identity: {
+                    candidateId?: string | undefined;
+                    kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                };
+                bestMatchId: string | null;
+                candidates: {
+                    id: string;
+                    source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    slot: number;
+                    retrievedAt: string;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    raw: unknown;
+                    fields: {
+                        field: string;
+                        reference: unknown;
+                        candidate: unknown;
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                        agreement?: boolean | undefined;
+                        journalAbbreviation?: {
+                            outcome: "different" | "match" | "not-determinable";
+                            reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                            attestations: {
+                                source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                role: "candidate" | "reference";
+                                journalTitle: string;
+                                abbreviation: string;
+                                nlmId?: string | undefined;
+                                snapshotDate?: string | undefined;
+                            }[];
+                        } | undefined;
+                    }[];
+                    score: {
+                        value: number;
+                        fullAgreement: boolean;
+                    } | null;
+                    identifiers?: string[] | undefined;
+                    identityAmbiguous?: boolean | undefined;
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    } | undefined;
+                }[];
+                evidence: {
+                    source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                    reason?: string | undefined;
+                    status?: number | undefined;
+                    durationMs: number;
+                    attempts: number;
+                    observedAt: string;
+                    raw?: unknown;
+                    web?: {
+                        originalUrl: string;
+                        finalUrl: string;
+                        status: number;
+                        title?: string | undefined;
+                        redirectTarget?: string | undefined;
+                        archiveUrl?: string | undefined;
+                        timestamp?: string | undefined;
+                    } | undefined;
+                    skippedDuplicates?: string[] | undefined;
+                    unusedSlots?: number | undefined;
+                    identifierAmbiguity?: string[] | undefined;
+                }[];
+                reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                retraction: "retracted" | "unknown";
+                retractionEvidence?: {
+                    source: "crossref" | "europepmc" | "openalex";
+                    candidateId: string;
+                    observedAt: string;
+                }[] | undefined;
+            };
+            progress: "arxiv" | "checking" | "crossref" | "doi.org" | "ended" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "queued" | "semanticscholar" | "url";
+            revision: number;
             fields: {
                 type?: string | undefined;
                 author?: {
@@ -60,61 +264,18 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 ISSN?: string | undefined;
                 PMID?: string | undefined;
                 PMCID?: string | undefined;
+                arXiv?: string | undefined;
             };
             authorsTruncated?: boolean | undefined;
-        }[];
-    }) => Promise<{
-        measuredConfigurationId?: string | undefined;
-        id: string;
-        state: "ended" | "running";
-        lastEventSeq: number;
-        lastEventCursor: string;
-        leaseRenewAfterMs: number;
-        endReason: "cancelled" | "completed" | "lease-expired" | null;
-        references: {
-            slot: number;
-            originalText: string;
-            outcome: {
-                kind: "status";
-                status: "cancelled" | "failed" | "not-checked" | "running";
-            } | {
-                kind: "verdict";
-                measuredConfigurationId?: string | undefined;
-                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+            revisions: {
+                revision: number;
                 reference: {
                     originalText: string;
                     span: {
                         start: number;
                         end: number;
                     };
-                    csl: {
-                        type?: string | undefined;
-                        author?: {
-                            family?: string | undefined;
-                            "non-dropping-particle"?: string | undefined;
-                            given?: string | undefined;
-                            literal?: string | undefined;
-                        }[] | undefined;
-                        issued?: {
-                            literal: string;
-                        } | undefined;
-                        title?: string | undefined;
-                        "container-title"?: string | undefined;
-                        "container-title-short"?: string | undefined;
-                        publisher?: string | undefined;
-                        "publisher-place"?: string | undefined;
-                        volume?: string | undefined;
-                        issue?: string | undefined;
-                        page?: string | undefined;
-                        "article-number"?: string | undefined;
-                        edition?: string | undefined;
-                        DOI?: string | undefined;
-                        URL?: string | undefined;
-                        ISBN?: string | undefined;
-                        ISSN?: string | undefined;
-                        PMID?: string | undefined;
-                        PMCID?: string | undefined;
-                    };
+                    authorsTruncated?: boolean | undefined;
                     fieldSources: Record<string, {
                         raw: string;
                         span?: {
@@ -122,33 +283,22 @@ export declare function verificationClient(options?: VerificationClientOptions):
                             end: number;
                         } | undefined;
                         normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
                     }>;
-                    authorsTruncated?: boolean | undefined;
                     structuring: {
-                        path: "parser" | "user";
+                        path: "ai" | "parser" | "user";
                         version: string;
                     };
-                };
-                scoringRules: {
-                    version: string;
-                    calibration: "uncalibrated";
-                    unicode: string;
-                    icu: string;
-                    profile: Record<string, number>;
-                };
-                searchStrategyVersion: string;
-                searchConfiguration: Record<string, string | number>;
-                identity: {
-                    kind: "independent-bibliography" | "supplied-doi" | "unresolved";
-                    candidateId?: string | undefined;
-                };
-                bestMatchId: string | null;
-                candidates: {
-                    id: string;
-                    source: "crossref";
-                    origin: "authors-year" | "combined" | "doi" | "title";
-                    slot: number;
-                    retrievedAt: string;
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
                     csl: {
                         type?: string | undefined;
                         author?: {
@@ -176,188 +326,301 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         ISSN?: string | undefined;
                         PMID?: string | undefined;
                         PMCID?: string | undefined;
+                        arXiv?: string | undefined;
                     };
-                    raw: unknown;
-                    fields: {
-                        field: string;
-                        reference: unknown;
-                        candidate: unknown;
-                        score: {
-                            value: number;
-                            fullAgreement: boolean;
-                        } | null;
-                        reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
-                    }[];
-                    score: {
-                        value: number;
-                        fullAgreement: boolean;
-                    } | null;
-                }[];
-                evidence: {
-                    source: "crossref" | "doi.org";
-                    operation: "authors-year" | "combined" | "doi" | "title";
-                    outcome: "candidate" | "exists" | "no-record" | "nonexistent" | "unavailable";
-                    reason?: string | undefined;
-                    status?: number | undefined;
-                    durationMs: number;
-                    attempts: number;
-                    observedAt: string;
-                    raw?: unknown;
-                }[];
-                reasons: ("development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "outside-coverage" | "url-verification-incomplete")[];
-                failedSources: ("crossref" | "doi.org")[];
-                retraction: "unknown";
-            };
-            progress: "checking" | "crossref" | "doi.org" | "ended" | "queued";
-        }[];
-    }>;
-    cancelCheck: (checkId: string) => Promise<{
-        measuredConfigurationId?: string | undefined;
-        id: string;
-        state: "ended" | "running";
-        lastEventSeq: number;
-        lastEventCursor: string;
-        leaseRenewAfterMs: number;
-        endReason: "cancelled" | "completed" | "lease-expired" | null;
-        references: {
-            slot: number;
-            originalText: string;
-            outcome: {
-                kind: "status";
-                status: "cancelled" | "failed" | "not-checked" | "running";
-            } | {
-                kind: "verdict";
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                provenance: "ai" | "parser" | "user";
+                createdAt: string;
+            }[];
+            results: {
                 measuredConfigurationId?: string | undefined;
-                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
-                reference: {
-                    originalText: string;
-                    span: {
-                        start: number;
-                        end: number;
-                    };
-                    csl: {
-                        type?: string | undefined;
-                        author?: {
-                            family?: string | undefined;
-                            "non-dropping-particle"?: string | undefined;
-                            given?: string | undefined;
-                            literal?: string | undefined;
-                        }[] | undefined;
-                        issued?: {
-                            literal: string;
-                        } | undefined;
-                        title?: string | undefined;
-                        "container-title"?: string | undefined;
-                        "container-title-short"?: string | undefined;
-                        publisher?: string | undefined;
-                        "publisher-place"?: string | undefined;
-                        volume?: string | undefined;
-                        issue?: string | undefined;
-                        page?: string | undefined;
-                        "article-number"?: string | undefined;
-                        edition?: string | undefined;
-                        DOI?: string | undefined;
-                        URL?: string | undefined;
-                        ISBN?: string | undefined;
-                        ISSN?: string | undefined;
-                        PMID?: string | undefined;
-                        PMCID?: string | undefined;
-                    };
-                    fieldSources: Record<string, {
-                        raw: string;
-                        span?: {
+                scoringRulesVersion?: string | undefined;
+                id: string;
+                revision: number;
+                generation: number;
+                createdAt: string;
+                outcome: {
+                    kind: "status";
+                    status: "cancelled" | "failed" | "not-checked" | "running";
+                } | {
+                    kind: "verdict";
+                    measuredConfigurationId?: string | undefined;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    reference: {
+                        originalText: string;
+                        span: {
                             start: number;
                             end: number;
+                        };
+                        authorsTruncated?: boolean | undefined;
+                        fieldSources: Record<string, {
+                            raw: string;
+                            span?: {
+                                start: number;
+                                end: number;
+                            } | undefined;
+                            normalized?: string | undefined;
+                            provenance?: "ai" | "parser" | "user" | undefined;
+                        }>;
+                        structuring: {
+                            path: "ai" | "parser" | "user";
+                            version: string;
+                        };
+                        ai?: {
+                            configuration: string;
+                            notice: "ai-can-be-wrong";
+                            proposals: {
+                                field: string;
+                                value: unknown;
+                                reason: "ungrounded";
+                            }[];
+                            changedFields: string[];
                         } | undefined;
-                        normalized?: string | undefined;
-                    }>;
-                    authorsTruncated?: boolean | undefined;
-                    structuring: {
-                        path: "parser" | "user";
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        imported?: {
+                            format: "bibtex" | "ris";
+                            unsupported: {
+                                name: string;
+                                value: string;
+                            }[];
+                            fields: {
+                                type?: string | undefined;
+                                author?: {
+                                    family?: string | undefined;
+                                    "non-dropping-particle"?: string | undefined;
+                                    given?: string | undefined;
+                                    literal?: string | undefined;
+                                }[] | undefined;
+                                issued?: {
+                                    literal: string;
+                                } | undefined;
+                                title?: string | undefined;
+                                "container-title"?: string | undefined;
+                                "container-title-short"?: string | undefined;
+                                publisher?: string | undefined;
+                                "publisher-place"?: string | undefined;
+                                volume?: string | undefined;
+                                issue?: string | undefined;
+                                page?: string | undefined;
+                                "article-number"?: string | undefined;
+                                edition?: string | undefined;
+                                DOI?: string | undefined;
+                                URL?: string | undefined;
+                                ISBN?: string | undefined;
+                                ISSN?: string | undefined;
+                                PMID?: string | undefined;
+                                PMCID?: string | undefined;
+                                arXiv?: string | undefined;
+                            };
+                        } | undefined;
+                    };
+                    scoringRules: {
                         version: string;
+                        calibration: "uncalibrated";
+                        unicode: string;
+                        icu: string;
+                        profile: Record<string, number>;
                     };
-                };
-                scoringRules: {
-                    version: string;
-                    calibration: "uncalibrated";
-                    unicode: string;
-                    icu: string;
-                    profile: Record<string, number>;
-                };
-                searchStrategyVersion: string;
-                searchConfiguration: Record<string, string | number>;
-                identity: {
-                    kind: "independent-bibliography" | "supplied-doi" | "unresolved";
-                    candidateId?: string | undefined;
-                };
-                bestMatchId: string | null;
-                candidates: {
-                    id: string;
-                    source: "crossref";
-                    origin: "authors-year" | "combined" | "doi" | "title";
-                    slot: number;
-                    retrievedAt: string;
-                    csl: {
-                        type?: string | undefined;
-                        author?: {
-                            family?: string | undefined;
-                            "non-dropping-particle"?: string | undefined;
-                            given?: string | undefined;
-                            literal?: string | undefined;
-                        }[] | undefined;
-                        issued?: {
-                            literal: string;
-                        } | undefined;
-                        title?: string | undefined;
-                        "container-title"?: string | undefined;
-                        "container-title-short"?: string | undefined;
-                        publisher?: string | undefined;
-                        "publisher-place"?: string | undefined;
-                        volume?: string | undefined;
-                        issue?: string | undefined;
-                        page?: string | undefined;
-                        "article-number"?: string | undefined;
-                        edition?: string | undefined;
-                        DOI?: string | undefined;
-                        URL?: string | undefined;
-                        ISBN?: string | undefined;
-                        ISSN?: string | undefined;
-                        PMID?: string | undefined;
-                        PMCID?: string | undefined;
+                    searchStrategyVersion: string;
+                    searchConfiguration: Record<string, string | number>;
+                    identity: {
+                        candidateId?: string | undefined;
+                        kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
                     };
-                    raw: unknown;
-                    fields: {
-                        field: string;
-                        reference: unknown;
-                        candidate: unknown;
+                    bestMatchId: string | null;
+                    candidates: {
+                        id: string;
+                        source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        slot: number;
+                        retrievedAt: string;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        raw: unknown;
+                        fields: {
+                            field: string;
+                            reference: unknown;
+                            candidate: unknown;
+                            score: {
+                                value: number;
+                                fullAgreement: boolean;
+                            } | null;
+                            reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                            agreement?: boolean | undefined;
+                            journalAbbreviation?: {
+                                outcome: "different" | "match" | "not-determinable";
+                                reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                                attestations: {
+                                    source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                    role: "candidate" | "reference";
+                                    journalTitle: string;
+                                    abbreviation: string;
+                                    nlmId?: string | undefined;
+                                    snapshotDate?: string | undefined;
+                                }[];
+                            } | undefined;
+                        }[];
                         score: {
                             value: number;
                             fullAgreement: boolean;
                         } | null;
-                        reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                        identifiers?: string[] | undefined;
+                        identityAmbiguous?: boolean | undefined;
+                        retractionEvidence?: {
+                            source: "crossref" | "europepmc" | "openalex";
+                            candidateId: string;
+                            observedAt: string;
+                        } | undefined;
                     }[];
-                    score: {
-                        value: number;
-                        fullAgreement: boolean;
-                    } | null;
-                }[];
-                evidence: {
-                    source: "crossref" | "doi.org";
-                    operation: "authors-year" | "combined" | "doi" | "title";
-                    outcome: "candidate" | "exists" | "no-record" | "nonexistent" | "unavailable";
-                    reason?: string | undefined;
-                    status?: number | undefined;
-                    durationMs: number;
-                    attempts: number;
-                    observedAt: string;
-                    raw?: unknown;
-                }[];
-                reasons: ("development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "outside-coverage" | "url-verification-incomplete")[];
-                failedSources: ("crossref" | "doi.org")[];
-                retraction: "unknown";
-            };
-            progress: "checking" | "crossref" | "doi.org" | "ended" | "queued";
+                    evidence: {
+                        source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                        reason?: string | undefined;
+                        status?: number | undefined;
+                        durationMs: number;
+                        attempts: number;
+                        observedAt: string;
+                        raw?: unknown;
+                        web?: {
+                            originalUrl: string;
+                            finalUrl: string;
+                            status: number;
+                            title?: string | undefined;
+                            redirectTarget?: string | undefined;
+                            archiveUrl?: string | undefined;
+                            timestamp?: string | undefined;
+                        } | undefined;
+                        skippedDuplicates?: string[] | undefined;
+                        unusedSlots?: number | undefined;
+                        identifierAmbiguity?: string[] | undefined;
+                    }[];
+                    reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                    failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                    retraction: "retracted" | "unknown";
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    }[] | undefined;
+                };
+                manualOverride: {
+                    id: string;
+                    resultId: string;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    createdAt: string;
+                } | null;
+            }[];
+            manualOverride: {
+                id: string;
+                resultId: string;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                createdAt: string;
+            } | null;
+            manualOverrideReset: boolean;
+            quotaEffect: "free-recheck" | "new-work";
         }[];
+        document?: {
+            text: string;
+            selection: {
+                version: string;
+                regions: {
+                    start: number;
+                    end: number;
+                }[];
+            };
+        } | null | undefined;
     }>;
     renewCheckLease: (checkId: string) => Promise<{
         measuredConfigurationId?: string | undefined;
@@ -383,6 +646,30 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         start: number;
                         end: number;
                     };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
                     csl: {
                         type?: string | undefined;
                         author?: {
@@ -410,20 +697,44 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         ISSN?: string | undefined;
                         PMID?: string | undefined;
                         PMCID?: string | undefined;
+                        arXiv?: string | undefined;
                     };
-                    fieldSources: Record<string, {
-                        raw: string;
-                        span?: {
-                            start: number;
-                            end: number;
-                        } | undefined;
-                        normalized?: string | undefined;
-                    }>;
-                    authorsTruncated?: boolean | undefined;
-                    structuring: {
-                        path: "parser" | "user";
-                        version: string;
-                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
                 };
                 scoringRules: {
                     version: string;
@@ -435,14 +746,14 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 searchStrategyVersion: string;
                 searchConfiguration: Record<string, string | number>;
                 identity: {
-                    kind: "independent-bibliography" | "supplied-doi" | "unresolved";
                     candidateId?: string | undefined;
+                    kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
                 };
                 bestMatchId: string | null;
                 candidates: {
                     id: string;
-                    source: "crossref";
-                    origin: "authors-year" | "combined" | "doi" | "title";
+                    source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     slot: number;
                     retrievedAt: string;
                     csl: {
@@ -472,6 +783,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         ISSN?: string | undefined;
                         PMID?: string | undefined;
                         PMCID?: string | undefined;
+                        arXiv?: string | undefined;
                     };
                     raw: unknown;
                     fields: {
@@ -483,29 +795,450 @@ export declare function verificationClient(options?: VerificationClientOptions):
                             fullAgreement: boolean;
                         } | null;
                         reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                        agreement?: boolean | undefined;
+                        journalAbbreviation?: {
+                            outcome: "different" | "match" | "not-determinable";
+                            reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                            attestations: {
+                                source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                role: "candidate" | "reference";
+                                journalTitle: string;
+                                abbreviation: string;
+                                nlmId?: string | undefined;
+                                snapshotDate?: string | undefined;
+                            }[];
+                        } | undefined;
                     }[];
                     score: {
                         value: number;
                         fullAgreement: boolean;
                     } | null;
+                    identifiers?: string[] | undefined;
+                    identityAmbiguous?: boolean | undefined;
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    } | undefined;
                 }[];
                 evidence: {
-                    source: "crossref" | "doi.org";
-                    operation: "authors-year" | "combined" | "doi" | "title";
-                    outcome: "candidate" | "exists" | "no-record" | "nonexistent" | "unavailable";
+                    source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
                     observedAt: string;
                     raw?: unknown;
+                    web?: {
+                        originalUrl: string;
+                        finalUrl: string;
+                        status: number;
+                        title?: string | undefined;
+                        redirectTarget?: string | undefined;
+                        archiveUrl?: string | undefined;
+                        timestamp?: string | undefined;
+                    } | undefined;
+                    skippedDuplicates?: string[] | undefined;
+                    unusedSlots?: number | undefined;
+                    identifierAmbiguity?: string[] | undefined;
                 }[];
-                reasons: ("development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "outside-coverage" | "url-verification-incomplete")[];
-                failedSources: ("crossref" | "doi.org")[];
-                retraction: "unknown";
+                reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                retraction: "retracted" | "unknown";
+                retractionEvidence?: {
+                    source: "crossref" | "europepmc" | "openalex";
+                    candidateId: string;
+                    observedAt: string;
+                }[] | undefined;
             };
-            progress: "checking" | "crossref" | "doi.org" | "ended" | "queued";
+            progress: "arxiv" | "checking" | "crossref" | "doi.org" | "ended" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "queued" | "semanticscholar" | "url";
+            revision: number;
+            fields: {
+                type?: string | undefined;
+                author?: {
+                    family?: string | undefined;
+                    "non-dropping-particle"?: string | undefined;
+                    given?: string | undefined;
+                    literal?: string | undefined;
+                }[] | undefined;
+                issued?: {
+                    literal: string;
+                } | undefined;
+                title?: string | undefined;
+                "container-title"?: string | undefined;
+                "container-title-short"?: string | undefined;
+                publisher?: string | undefined;
+                "publisher-place"?: string | undefined;
+                volume?: string | undefined;
+                issue?: string | undefined;
+                page?: string | undefined;
+                "article-number"?: string | undefined;
+                edition?: string | undefined;
+                DOI?: string | undefined;
+                URL?: string | undefined;
+                ISBN?: string | undefined;
+                ISSN?: string | undefined;
+                PMID?: string | undefined;
+                PMCID?: string | undefined;
+                arXiv?: string | undefined;
+            };
+            authorsTruncated?: boolean | undefined;
+            revisions: {
+                revision: number;
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                provenance: "ai" | "parser" | "user";
+                createdAt: string;
+            }[];
+            results: {
+                measuredConfigurationId?: string | undefined;
+                scoringRulesVersion?: string | undefined;
+                id: string;
+                revision: number;
+                generation: number;
+                createdAt: string;
+                outcome: {
+                    kind: "status";
+                    status: "cancelled" | "failed" | "not-checked" | "running";
+                } | {
+                    kind: "verdict";
+                    measuredConfigurationId?: string | undefined;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    reference: {
+                        originalText: string;
+                        span: {
+                            start: number;
+                            end: number;
+                        };
+                        authorsTruncated?: boolean | undefined;
+                        fieldSources: Record<string, {
+                            raw: string;
+                            span?: {
+                                start: number;
+                                end: number;
+                            } | undefined;
+                            normalized?: string | undefined;
+                            provenance?: "ai" | "parser" | "user" | undefined;
+                        }>;
+                        structuring: {
+                            path: "ai" | "parser" | "user";
+                            version: string;
+                        };
+                        ai?: {
+                            configuration: string;
+                            notice: "ai-can-be-wrong";
+                            proposals: {
+                                field: string;
+                                value: unknown;
+                                reason: "ungrounded";
+                            }[];
+                            changedFields: string[];
+                        } | undefined;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        imported?: {
+                            format: "bibtex" | "ris";
+                            unsupported: {
+                                name: string;
+                                value: string;
+                            }[];
+                            fields: {
+                                type?: string | undefined;
+                                author?: {
+                                    family?: string | undefined;
+                                    "non-dropping-particle"?: string | undefined;
+                                    given?: string | undefined;
+                                    literal?: string | undefined;
+                                }[] | undefined;
+                                issued?: {
+                                    literal: string;
+                                } | undefined;
+                                title?: string | undefined;
+                                "container-title"?: string | undefined;
+                                "container-title-short"?: string | undefined;
+                                publisher?: string | undefined;
+                                "publisher-place"?: string | undefined;
+                                volume?: string | undefined;
+                                issue?: string | undefined;
+                                page?: string | undefined;
+                                "article-number"?: string | undefined;
+                                edition?: string | undefined;
+                                DOI?: string | undefined;
+                                URL?: string | undefined;
+                                ISBN?: string | undefined;
+                                ISSN?: string | undefined;
+                                PMID?: string | undefined;
+                                PMCID?: string | undefined;
+                                arXiv?: string | undefined;
+                            };
+                        } | undefined;
+                    };
+                    scoringRules: {
+                        version: string;
+                        calibration: "uncalibrated";
+                        unicode: string;
+                        icu: string;
+                        profile: Record<string, number>;
+                    };
+                    searchStrategyVersion: string;
+                    searchConfiguration: Record<string, string | number>;
+                    identity: {
+                        candidateId?: string | undefined;
+                        kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                    };
+                    bestMatchId: string | null;
+                    candidates: {
+                        id: string;
+                        source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        slot: number;
+                        retrievedAt: string;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        raw: unknown;
+                        fields: {
+                            field: string;
+                            reference: unknown;
+                            candidate: unknown;
+                            score: {
+                                value: number;
+                                fullAgreement: boolean;
+                            } | null;
+                            reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                            agreement?: boolean | undefined;
+                            journalAbbreviation?: {
+                                outcome: "different" | "match" | "not-determinable";
+                                reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                                attestations: {
+                                    source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                    role: "candidate" | "reference";
+                                    journalTitle: string;
+                                    abbreviation: string;
+                                    nlmId?: string | undefined;
+                                    snapshotDate?: string | undefined;
+                                }[];
+                            } | undefined;
+                        }[];
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        identifiers?: string[] | undefined;
+                        identityAmbiguous?: boolean | undefined;
+                        retractionEvidence?: {
+                            source: "crossref" | "europepmc" | "openalex";
+                            candidateId: string;
+                            observedAt: string;
+                        } | undefined;
+                    }[];
+                    evidence: {
+                        source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                        reason?: string | undefined;
+                        status?: number | undefined;
+                        durationMs: number;
+                        attempts: number;
+                        observedAt: string;
+                        raw?: unknown;
+                        web?: {
+                            originalUrl: string;
+                            finalUrl: string;
+                            status: number;
+                            title?: string | undefined;
+                            redirectTarget?: string | undefined;
+                            archiveUrl?: string | undefined;
+                            timestamp?: string | undefined;
+                        } | undefined;
+                        skippedDuplicates?: string[] | undefined;
+                        unusedSlots?: number | undefined;
+                        identifierAmbiguity?: string[] | undefined;
+                    }[];
+                    reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                    failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                    retraction: "retracted" | "unknown";
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    }[] | undefined;
+                };
+                manualOverride: {
+                    id: string;
+                    resultId: string;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    createdAt: string;
+                } | null;
+            }[];
+            manualOverride: {
+                id: string;
+                resultId: string;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                createdAt: string;
+            } | null;
+            manualOverrideReset: boolean;
+            quotaEffect: "free-recheck" | "new-work";
         }[];
+        document?: {
+            text: string;
+            selection: {
+                version: string;
+                regions: {
+                    start: number;
+                    end: number;
+                }[];
+            };
+        } | null | undefined;
     }>;
     getCheck: (checkId: string) => Promise<{
         measuredConfigurationId?: string | undefined;
@@ -531,6 +1264,30 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         start: number;
                         end: number;
                     };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
                     csl: {
                         type?: string | undefined;
                         author?: {
@@ -558,20 +1315,44 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         ISSN?: string | undefined;
                         PMID?: string | undefined;
                         PMCID?: string | undefined;
+                        arXiv?: string | undefined;
                     };
-                    fieldSources: Record<string, {
-                        raw: string;
-                        span?: {
-                            start: number;
-                            end: number;
-                        } | undefined;
-                        normalized?: string | undefined;
-                    }>;
-                    authorsTruncated?: boolean | undefined;
-                    structuring: {
-                        path: "parser" | "user";
-                        version: string;
-                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
                 };
                 scoringRules: {
                     version: string;
@@ -583,14 +1364,14 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 searchStrategyVersion: string;
                 searchConfiguration: Record<string, string | number>;
                 identity: {
-                    kind: "independent-bibliography" | "supplied-doi" | "unresolved";
                     candidateId?: string | undefined;
+                    kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
                 };
                 bestMatchId: string | null;
                 candidates: {
                     id: string;
-                    source: "crossref";
-                    origin: "authors-year" | "combined" | "doi" | "title";
+                    source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     slot: number;
                     retrievedAt: string;
                     csl: {
@@ -620,6 +1401,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         ISSN?: string | undefined;
                         PMID?: string | undefined;
                         PMCID?: string | undefined;
+                        arXiv?: string | undefined;
                     };
                     raw: unknown;
                     fields: {
@@ -631,37 +1413,2405 @@ export declare function verificationClient(options?: VerificationClientOptions):
                             fullAgreement: boolean;
                         } | null;
                         reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                        agreement?: boolean | undefined;
+                        journalAbbreviation?: {
+                            outcome: "different" | "match" | "not-determinable";
+                            reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                            attestations: {
+                                source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                role: "candidate" | "reference";
+                                journalTitle: string;
+                                abbreviation: string;
+                                nlmId?: string | undefined;
+                                snapshotDate?: string | undefined;
+                            }[];
+                        } | undefined;
                     }[];
                     score: {
                         value: number;
                         fullAgreement: boolean;
                     } | null;
+                    identifiers?: string[] | undefined;
+                    identityAmbiguous?: boolean | undefined;
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    } | undefined;
                 }[];
                 evidence: {
-                    source: "crossref" | "doi.org";
-                    operation: "authors-year" | "combined" | "doi" | "title";
-                    outcome: "candidate" | "exists" | "no-record" | "nonexistent" | "unavailable";
+                    source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
                     observedAt: string;
                     raw?: unknown;
+                    web?: {
+                        originalUrl: string;
+                        finalUrl: string;
+                        status: number;
+                        title?: string | undefined;
+                        redirectTarget?: string | undefined;
+                        archiveUrl?: string | undefined;
+                        timestamp?: string | undefined;
+                    } | undefined;
+                    skippedDuplicates?: string[] | undefined;
+                    unusedSlots?: number | undefined;
+                    identifierAmbiguity?: string[] | undefined;
                 }[];
-                reasons: ("development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "outside-coverage" | "url-verification-incomplete")[];
-                failedSources: ("crossref" | "doi.org")[];
-                retraction: "unknown";
+                reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                retraction: "retracted" | "unknown";
+                retractionEvidence?: {
+                    source: "crossref" | "europepmc" | "openalex";
+                    candidateId: string;
+                    observedAt: string;
+                }[] | undefined;
             };
-            progress: "checking" | "crossref" | "doi.org" | "ended" | "queued";
+            progress: "arxiv" | "checking" | "crossref" | "doi.org" | "ended" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "queued" | "semanticscholar" | "url";
+            revision: number;
+            fields: {
+                type?: string | undefined;
+                author?: {
+                    family?: string | undefined;
+                    "non-dropping-particle"?: string | undefined;
+                    given?: string | undefined;
+                    literal?: string | undefined;
+                }[] | undefined;
+                issued?: {
+                    literal: string;
+                } | undefined;
+                title?: string | undefined;
+                "container-title"?: string | undefined;
+                "container-title-short"?: string | undefined;
+                publisher?: string | undefined;
+                "publisher-place"?: string | undefined;
+                volume?: string | undefined;
+                issue?: string | undefined;
+                page?: string | undefined;
+                "article-number"?: string | undefined;
+                edition?: string | undefined;
+                DOI?: string | undefined;
+                URL?: string | undefined;
+                ISBN?: string | undefined;
+                ISSN?: string | undefined;
+                PMID?: string | undefined;
+                PMCID?: string | undefined;
+                arXiv?: string | undefined;
+            };
+            authorsTruncated?: boolean | undefined;
+            revisions: {
+                revision: number;
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                provenance: "ai" | "parser" | "user";
+                createdAt: string;
+            }[];
+            results: {
+                measuredConfigurationId?: string | undefined;
+                scoringRulesVersion?: string | undefined;
+                id: string;
+                revision: number;
+                generation: number;
+                createdAt: string;
+                outcome: {
+                    kind: "status";
+                    status: "cancelled" | "failed" | "not-checked" | "running";
+                } | {
+                    kind: "verdict";
+                    measuredConfigurationId?: string | undefined;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    reference: {
+                        originalText: string;
+                        span: {
+                            start: number;
+                            end: number;
+                        };
+                        authorsTruncated?: boolean | undefined;
+                        fieldSources: Record<string, {
+                            raw: string;
+                            span?: {
+                                start: number;
+                                end: number;
+                            } | undefined;
+                            normalized?: string | undefined;
+                            provenance?: "ai" | "parser" | "user" | undefined;
+                        }>;
+                        structuring: {
+                            path: "ai" | "parser" | "user";
+                            version: string;
+                        };
+                        ai?: {
+                            configuration: string;
+                            notice: "ai-can-be-wrong";
+                            proposals: {
+                                field: string;
+                                value: unknown;
+                                reason: "ungrounded";
+                            }[];
+                            changedFields: string[];
+                        } | undefined;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        imported?: {
+                            format: "bibtex" | "ris";
+                            unsupported: {
+                                name: string;
+                                value: string;
+                            }[];
+                            fields: {
+                                type?: string | undefined;
+                                author?: {
+                                    family?: string | undefined;
+                                    "non-dropping-particle"?: string | undefined;
+                                    given?: string | undefined;
+                                    literal?: string | undefined;
+                                }[] | undefined;
+                                issued?: {
+                                    literal: string;
+                                } | undefined;
+                                title?: string | undefined;
+                                "container-title"?: string | undefined;
+                                "container-title-short"?: string | undefined;
+                                publisher?: string | undefined;
+                                "publisher-place"?: string | undefined;
+                                volume?: string | undefined;
+                                issue?: string | undefined;
+                                page?: string | undefined;
+                                "article-number"?: string | undefined;
+                                edition?: string | undefined;
+                                DOI?: string | undefined;
+                                URL?: string | undefined;
+                                ISBN?: string | undefined;
+                                ISSN?: string | undefined;
+                                PMID?: string | undefined;
+                                PMCID?: string | undefined;
+                                arXiv?: string | undefined;
+                            };
+                        } | undefined;
+                    };
+                    scoringRules: {
+                        version: string;
+                        calibration: "uncalibrated";
+                        unicode: string;
+                        icu: string;
+                        profile: Record<string, number>;
+                    };
+                    searchStrategyVersion: string;
+                    searchConfiguration: Record<string, string | number>;
+                    identity: {
+                        candidateId?: string | undefined;
+                        kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                    };
+                    bestMatchId: string | null;
+                    candidates: {
+                        id: string;
+                        source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        slot: number;
+                        retrievedAt: string;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        raw: unknown;
+                        fields: {
+                            field: string;
+                            reference: unknown;
+                            candidate: unknown;
+                            score: {
+                                value: number;
+                                fullAgreement: boolean;
+                            } | null;
+                            reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                            agreement?: boolean | undefined;
+                            journalAbbreviation?: {
+                                outcome: "different" | "match" | "not-determinable";
+                                reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                                attestations: {
+                                    source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                    role: "candidate" | "reference";
+                                    journalTitle: string;
+                                    abbreviation: string;
+                                    nlmId?: string | undefined;
+                                    snapshotDate?: string | undefined;
+                                }[];
+                            } | undefined;
+                        }[];
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        identifiers?: string[] | undefined;
+                        identityAmbiguous?: boolean | undefined;
+                        retractionEvidence?: {
+                            source: "crossref" | "europepmc" | "openalex";
+                            candidateId: string;
+                            observedAt: string;
+                        } | undefined;
+                    }[];
+                    evidence: {
+                        source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                        reason?: string | undefined;
+                        status?: number | undefined;
+                        durationMs: number;
+                        attempts: number;
+                        observedAt: string;
+                        raw?: unknown;
+                        web?: {
+                            originalUrl: string;
+                            finalUrl: string;
+                            status: number;
+                            title?: string | undefined;
+                            redirectTarget?: string | undefined;
+                            archiveUrl?: string | undefined;
+                            timestamp?: string | undefined;
+                        } | undefined;
+                        skippedDuplicates?: string[] | undefined;
+                        unusedSlots?: number | undefined;
+                        identifierAmbiguity?: string[] | undefined;
+                    }[];
+                    reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                    failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                    retraction: "retracted" | "unknown";
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    }[] | undefined;
+                };
+                manualOverride: {
+                    id: string;
+                    resultId: string;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    createdAt: string;
+                } | null;
+            }[];
+            manualOverride: {
+                id: string;
+                resultId: string;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                createdAt: string;
+            } | null;
+            manualOverrideReset: boolean;
+            quotaEffect: "free-recheck" | "new-work";
+        }[];
+        document?: {
+            text: string;
+            selection: {
+                version: string;
+                regions: {
+                    start: number;
+                    end: number;
+                }[];
+            };
+        } | null | undefined;
+    }>;
+    getHistoryConsent: () => Promise<{
+        enabled: boolean;
+    }>;
+    setHistoryConsent: (enabled: boolean) => Promise<{
+        enabled: boolean;
+    }>;
+    getHistory: () => Promise<{
+        enabled: boolean;
+        entries: {
+            id: string;
+            storedAt: string;
+            expiresAt: string;
+            label?: string | undefined;
+            locked: boolean;
+            referenceCount: number;
         }[];
     }>;
-    structureReferences: (text: string) => Promise<{
+    setHistory: (enabled: boolean) => Promise<{
+        enabled: boolean;
+        entries: {
+            id: string;
+            storedAt: string;
+            expiresAt: string;
+            label?: string | undefined;
+            locked: boolean;
+            referenceCount: number;
+        }[];
+    }>;
+    deleteHistory: (id: string) => Promise<{
+        enabled: boolean;
+        entries: {
+            id: string;
+            storedAt: string;
+            expiresAt: string;
+            label?: string | undefined;
+            locked: boolean;
+            referenceCount: number;
+        }[];
+    }>;
+    restartHistory: (id: string, maxReferences?: number) => Promise<{
+        measuredConfigurationId?: string | undefined;
+        id: string;
+        state: "ended" | "running";
+        lastEventSeq: number;
+        lastEventCursor: string;
+        leaseRenewAfterMs: number;
+        endReason: "cancelled" | "completed" | "lease-expired" | null;
+        references: {
+            slot: number;
+            originalText: string;
+            outcome: {
+                kind: "status";
+                status: "cancelled" | "failed" | "not-checked" | "running";
+            } | {
+                kind: "verdict";
+                measuredConfigurationId?: string | undefined;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                scoringRules: {
+                    version: string;
+                    calibration: "uncalibrated";
+                    unicode: string;
+                    icu: string;
+                    profile: Record<string, number>;
+                };
+                searchStrategyVersion: string;
+                searchConfiguration: Record<string, string | number>;
+                identity: {
+                    candidateId?: string | undefined;
+                    kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                };
+                bestMatchId: string | null;
+                candidates: {
+                    id: string;
+                    source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    slot: number;
+                    retrievedAt: string;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    raw: unknown;
+                    fields: {
+                        field: string;
+                        reference: unknown;
+                        candidate: unknown;
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                        agreement?: boolean | undefined;
+                        journalAbbreviation?: {
+                            outcome: "different" | "match" | "not-determinable";
+                            reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                            attestations: {
+                                source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                role: "candidate" | "reference";
+                                journalTitle: string;
+                                abbreviation: string;
+                                nlmId?: string | undefined;
+                                snapshotDate?: string | undefined;
+                            }[];
+                        } | undefined;
+                    }[];
+                    score: {
+                        value: number;
+                        fullAgreement: boolean;
+                    } | null;
+                    identifiers?: string[] | undefined;
+                    identityAmbiguous?: boolean | undefined;
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    } | undefined;
+                }[];
+                evidence: {
+                    source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                    reason?: string | undefined;
+                    status?: number | undefined;
+                    durationMs: number;
+                    attempts: number;
+                    observedAt: string;
+                    raw?: unknown;
+                    web?: {
+                        originalUrl: string;
+                        finalUrl: string;
+                        status: number;
+                        title?: string | undefined;
+                        redirectTarget?: string | undefined;
+                        archiveUrl?: string | undefined;
+                        timestamp?: string | undefined;
+                    } | undefined;
+                    skippedDuplicates?: string[] | undefined;
+                    unusedSlots?: number | undefined;
+                    identifierAmbiguity?: string[] | undefined;
+                }[];
+                reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                retraction: "retracted" | "unknown";
+                retractionEvidence?: {
+                    source: "crossref" | "europepmc" | "openalex";
+                    candidateId: string;
+                    observedAt: string;
+                }[] | undefined;
+            };
+            progress: "arxiv" | "checking" | "crossref" | "doi.org" | "ended" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "queued" | "semanticscholar" | "url";
+            revision: number;
+            fields: {
+                type?: string | undefined;
+                author?: {
+                    family?: string | undefined;
+                    "non-dropping-particle"?: string | undefined;
+                    given?: string | undefined;
+                    literal?: string | undefined;
+                }[] | undefined;
+                issued?: {
+                    literal: string;
+                } | undefined;
+                title?: string | undefined;
+                "container-title"?: string | undefined;
+                "container-title-short"?: string | undefined;
+                publisher?: string | undefined;
+                "publisher-place"?: string | undefined;
+                volume?: string | undefined;
+                issue?: string | undefined;
+                page?: string | undefined;
+                "article-number"?: string | undefined;
+                edition?: string | undefined;
+                DOI?: string | undefined;
+                URL?: string | undefined;
+                ISBN?: string | undefined;
+                ISSN?: string | undefined;
+                PMID?: string | undefined;
+                PMCID?: string | undefined;
+                arXiv?: string | undefined;
+            };
+            authorsTruncated?: boolean | undefined;
+            revisions: {
+                revision: number;
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                provenance: "ai" | "parser" | "user";
+                createdAt: string;
+            }[];
+            results: {
+                measuredConfigurationId?: string | undefined;
+                scoringRulesVersion?: string | undefined;
+                id: string;
+                revision: number;
+                generation: number;
+                createdAt: string;
+                outcome: {
+                    kind: "status";
+                    status: "cancelled" | "failed" | "not-checked" | "running";
+                } | {
+                    kind: "verdict";
+                    measuredConfigurationId?: string | undefined;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    reference: {
+                        originalText: string;
+                        span: {
+                            start: number;
+                            end: number;
+                        };
+                        authorsTruncated?: boolean | undefined;
+                        fieldSources: Record<string, {
+                            raw: string;
+                            span?: {
+                                start: number;
+                                end: number;
+                            } | undefined;
+                            normalized?: string | undefined;
+                            provenance?: "ai" | "parser" | "user" | undefined;
+                        }>;
+                        structuring: {
+                            path: "ai" | "parser" | "user";
+                            version: string;
+                        };
+                        ai?: {
+                            configuration: string;
+                            notice: "ai-can-be-wrong";
+                            proposals: {
+                                field: string;
+                                value: unknown;
+                                reason: "ungrounded";
+                            }[];
+                            changedFields: string[];
+                        } | undefined;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        imported?: {
+                            format: "bibtex" | "ris";
+                            unsupported: {
+                                name: string;
+                                value: string;
+                            }[];
+                            fields: {
+                                type?: string | undefined;
+                                author?: {
+                                    family?: string | undefined;
+                                    "non-dropping-particle"?: string | undefined;
+                                    given?: string | undefined;
+                                    literal?: string | undefined;
+                                }[] | undefined;
+                                issued?: {
+                                    literal: string;
+                                } | undefined;
+                                title?: string | undefined;
+                                "container-title"?: string | undefined;
+                                "container-title-short"?: string | undefined;
+                                publisher?: string | undefined;
+                                "publisher-place"?: string | undefined;
+                                volume?: string | undefined;
+                                issue?: string | undefined;
+                                page?: string | undefined;
+                                "article-number"?: string | undefined;
+                                edition?: string | undefined;
+                                DOI?: string | undefined;
+                                URL?: string | undefined;
+                                ISBN?: string | undefined;
+                                ISSN?: string | undefined;
+                                PMID?: string | undefined;
+                                PMCID?: string | undefined;
+                                arXiv?: string | undefined;
+                            };
+                        } | undefined;
+                    };
+                    scoringRules: {
+                        version: string;
+                        calibration: "uncalibrated";
+                        unicode: string;
+                        icu: string;
+                        profile: Record<string, number>;
+                    };
+                    searchStrategyVersion: string;
+                    searchConfiguration: Record<string, string | number>;
+                    identity: {
+                        candidateId?: string | undefined;
+                        kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                    };
+                    bestMatchId: string | null;
+                    candidates: {
+                        id: string;
+                        source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        slot: number;
+                        retrievedAt: string;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        raw: unknown;
+                        fields: {
+                            field: string;
+                            reference: unknown;
+                            candidate: unknown;
+                            score: {
+                                value: number;
+                                fullAgreement: boolean;
+                            } | null;
+                            reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                            agreement?: boolean | undefined;
+                            journalAbbreviation?: {
+                                outcome: "different" | "match" | "not-determinable";
+                                reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                                attestations: {
+                                    source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                    role: "candidate" | "reference";
+                                    journalTitle: string;
+                                    abbreviation: string;
+                                    nlmId?: string | undefined;
+                                    snapshotDate?: string | undefined;
+                                }[];
+                            } | undefined;
+                        }[];
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        identifiers?: string[] | undefined;
+                        identityAmbiguous?: boolean | undefined;
+                        retractionEvidence?: {
+                            source: "crossref" | "europepmc" | "openalex";
+                            candidateId: string;
+                            observedAt: string;
+                        } | undefined;
+                    }[];
+                    evidence: {
+                        source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                        reason?: string | undefined;
+                        status?: number | undefined;
+                        durationMs: number;
+                        attempts: number;
+                        observedAt: string;
+                        raw?: unknown;
+                        web?: {
+                            originalUrl: string;
+                            finalUrl: string;
+                            status: number;
+                            title?: string | undefined;
+                            redirectTarget?: string | undefined;
+                            archiveUrl?: string | undefined;
+                            timestamp?: string | undefined;
+                        } | undefined;
+                        skippedDuplicates?: string[] | undefined;
+                        unusedSlots?: number | undefined;
+                        identifierAmbiguity?: string[] | undefined;
+                    }[];
+                    reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                    failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                    retraction: "retracted" | "unknown";
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    }[] | undefined;
+                };
+                manualOverride: {
+                    id: string;
+                    resultId: string;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    createdAt: string;
+                } | null;
+            }[];
+            manualOverride: {
+                id: string;
+                resultId: string;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                createdAt: string;
+            } | null;
+            manualOverrideReset: boolean;
+            quotaEffect: "free-recheck" | "new-work";
+        }[];
+        document?: {
+            text: string;
+            selection: {
+                version: string;
+                regions: {
+                    start: number;
+                    end: number;
+                }[];
+            };
+        } | null | undefined;
+    }>;
+    /** `maxReferences` starts only the first N References in input order (Quota choice). */
+    createCheck: (input: string | CreateCheckRequest, choice?: {
+        maxReferences?: number;
+    }) => Promise<{
+        measuredConfigurationId?: string | undefined;
+        id: string;
+        state: "ended" | "running";
+        lastEventSeq: number;
+        lastEventCursor: string;
+        leaseRenewAfterMs: number;
+        endReason: "cancelled" | "completed" | "lease-expired" | null;
+        references: {
+            slot: number;
+            originalText: string;
+            outcome: {
+                kind: "status";
+                status: "cancelled" | "failed" | "not-checked" | "running";
+            } | {
+                kind: "verdict";
+                measuredConfigurationId?: string | undefined;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                scoringRules: {
+                    version: string;
+                    calibration: "uncalibrated";
+                    unicode: string;
+                    icu: string;
+                    profile: Record<string, number>;
+                };
+                searchStrategyVersion: string;
+                searchConfiguration: Record<string, string | number>;
+                identity: {
+                    candidateId?: string | undefined;
+                    kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                };
+                bestMatchId: string | null;
+                candidates: {
+                    id: string;
+                    source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    slot: number;
+                    retrievedAt: string;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    raw: unknown;
+                    fields: {
+                        field: string;
+                        reference: unknown;
+                        candidate: unknown;
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                        agreement?: boolean | undefined;
+                        journalAbbreviation?: {
+                            outcome: "different" | "match" | "not-determinable";
+                            reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                            attestations: {
+                                source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                role: "candidate" | "reference";
+                                journalTitle: string;
+                                abbreviation: string;
+                                nlmId?: string | undefined;
+                                snapshotDate?: string | undefined;
+                            }[];
+                        } | undefined;
+                    }[];
+                    score: {
+                        value: number;
+                        fullAgreement: boolean;
+                    } | null;
+                    identifiers?: string[] | undefined;
+                    identityAmbiguous?: boolean | undefined;
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    } | undefined;
+                }[];
+                evidence: {
+                    source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                    reason?: string | undefined;
+                    status?: number | undefined;
+                    durationMs: number;
+                    attempts: number;
+                    observedAt: string;
+                    raw?: unknown;
+                    web?: {
+                        originalUrl: string;
+                        finalUrl: string;
+                        status: number;
+                        title?: string | undefined;
+                        redirectTarget?: string | undefined;
+                        archiveUrl?: string | undefined;
+                        timestamp?: string | undefined;
+                    } | undefined;
+                    skippedDuplicates?: string[] | undefined;
+                    unusedSlots?: number | undefined;
+                    identifierAmbiguity?: string[] | undefined;
+                }[];
+                reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                retraction: "retracted" | "unknown";
+                retractionEvidence?: {
+                    source: "crossref" | "europepmc" | "openalex";
+                    candidateId: string;
+                    observedAt: string;
+                }[] | undefined;
+            };
+            progress: "arxiv" | "checking" | "crossref" | "doi.org" | "ended" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "queued" | "semanticscholar" | "url";
+            revision: number;
+            fields: {
+                type?: string | undefined;
+                author?: {
+                    family?: string | undefined;
+                    "non-dropping-particle"?: string | undefined;
+                    given?: string | undefined;
+                    literal?: string | undefined;
+                }[] | undefined;
+                issued?: {
+                    literal: string;
+                } | undefined;
+                title?: string | undefined;
+                "container-title"?: string | undefined;
+                "container-title-short"?: string | undefined;
+                publisher?: string | undefined;
+                "publisher-place"?: string | undefined;
+                volume?: string | undefined;
+                issue?: string | undefined;
+                page?: string | undefined;
+                "article-number"?: string | undefined;
+                edition?: string | undefined;
+                DOI?: string | undefined;
+                URL?: string | undefined;
+                ISBN?: string | undefined;
+                ISSN?: string | undefined;
+                PMID?: string | undefined;
+                PMCID?: string | undefined;
+                arXiv?: string | undefined;
+            };
+            authorsTruncated?: boolean | undefined;
+            revisions: {
+                revision: number;
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                provenance: "ai" | "parser" | "user";
+                createdAt: string;
+            }[];
+            results: {
+                measuredConfigurationId?: string | undefined;
+                scoringRulesVersion?: string | undefined;
+                id: string;
+                revision: number;
+                generation: number;
+                createdAt: string;
+                outcome: {
+                    kind: "status";
+                    status: "cancelled" | "failed" | "not-checked" | "running";
+                } | {
+                    kind: "verdict";
+                    measuredConfigurationId?: string | undefined;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    reference: {
+                        originalText: string;
+                        span: {
+                            start: number;
+                            end: number;
+                        };
+                        authorsTruncated?: boolean | undefined;
+                        fieldSources: Record<string, {
+                            raw: string;
+                            span?: {
+                                start: number;
+                                end: number;
+                            } | undefined;
+                            normalized?: string | undefined;
+                            provenance?: "ai" | "parser" | "user" | undefined;
+                        }>;
+                        structuring: {
+                            path: "ai" | "parser" | "user";
+                            version: string;
+                        };
+                        ai?: {
+                            configuration: string;
+                            notice: "ai-can-be-wrong";
+                            proposals: {
+                                field: string;
+                                value: unknown;
+                                reason: "ungrounded";
+                            }[];
+                            changedFields: string[];
+                        } | undefined;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        imported?: {
+                            format: "bibtex" | "ris";
+                            unsupported: {
+                                name: string;
+                                value: string;
+                            }[];
+                            fields: {
+                                type?: string | undefined;
+                                author?: {
+                                    family?: string | undefined;
+                                    "non-dropping-particle"?: string | undefined;
+                                    given?: string | undefined;
+                                    literal?: string | undefined;
+                                }[] | undefined;
+                                issued?: {
+                                    literal: string;
+                                } | undefined;
+                                title?: string | undefined;
+                                "container-title"?: string | undefined;
+                                "container-title-short"?: string | undefined;
+                                publisher?: string | undefined;
+                                "publisher-place"?: string | undefined;
+                                volume?: string | undefined;
+                                issue?: string | undefined;
+                                page?: string | undefined;
+                                "article-number"?: string | undefined;
+                                edition?: string | undefined;
+                                DOI?: string | undefined;
+                                URL?: string | undefined;
+                                ISBN?: string | undefined;
+                                ISSN?: string | undefined;
+                                PMID?: string | undefined;
+                                PMCID?: string | undefined;
+                                arXiv?: string | undefined;
+                            };
+                        } | undefined;
+                    };
+                    scoringRules: {
+                        version: string;
+                        calibration: "uncalibrated";
+                        unicode: string;
+                        icu: string;
+                        profile: Record<string, number>;
+                    };
+                    searchStrategyVersion: string;
+                    searchConfiguration: Record<string, string | number>;
+                    identity: {
+                        candidateId?: string | undefined;
+                        kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                    };
+                    bestMatchId: string | null;
+                    candidates: {
+                        id: string;
+                        source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        slot: number;
+                        retrievedAt: string;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        raw: unknown;
+                        fields: {
+                            field: string;
+                            reference: unknown;
+                            candidate: unknown;
+                            score: {
+                                value: number;
+                                fullAgreement: boolean;
+                            } | null;
+                            reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                            agreement?: boolean | undefined;
+                            journalAbbreviation?: {
+                                outcome: "different" | "match" | "not-determinable";
+                                reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                                attestations: {
+                                    source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                    role: "candidate" | "reference";
+                                    journalTitle: string;
+                                    abbreviation: string;
+                                    nlmId?: string | undefined;
+                                    snapshotDate?: string | undefined;
+                                }[];
+                            } | undefined;
+                        }[];
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        identifiers?: string[] | undefined;
+                        identityAmbiguous?: boolean | undefined;
+                        retractionEvidence?: {
+                            source: "crossref" | "europepmc" | "openalex";
+                            candidateId: string;
+                            observedAt: string;
+                        } | undefined;
+                    }[];
+                    evidence: {
+                        source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                        reason?: string | undefined;
+                        status?: number | undefined;
+                        durationMs: number;
+                        attempts: number;
+                        observedAt: string;
+                        raw?: unknown;
+                        web?: {
+                            originalUrl: string;
+                            finalUrl: string;
+                            status: number;
+                            title?: string | undefined;
+                            redirectTarget?: string | undefined;
+                            archiveUrl?: string | undefined;
+                            timestamp?: string | undefined;
+                        } | undefined;
+                        skippedDuplicates?: string[] | undefined;
+                        unusedSlots?: number | undefined;
+                        identifierAmbiguity?: string[] | undefined;
+                    }[];
+                    reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                    failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                    retraction: "retracted" | "unknown";
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    }[] | undefined;
+                };
+                manualOverride: {
+                    id: string;
+                    resultId: string;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    createdAt: string;
+                } | null;
+            }[];
+            manualOverride: {
+                id: string;
+                resultId: string;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                createdAt: string;
+            } | null;
+            manualOverrideReset: boolean;
+            quotaEffect: "free-recheck" | "new-work";
+        }[];
+        document?: {
+            text: string;
+            selection: {
+                version: string;
+                regions: {
+                    start: number;
+                    end: number;
+                }[];
+            };
+        } | null | undefined;
+    }>;
+    /** The acting Owner's Quota; `null` when no Quota applies. */
+    getQuota: () => Promise<{
+        consumed: number;
+        remaining: number;
+        granted: number;
+        reserved: number;
+        warning: "eighty" | "exhausted" | "none";
+        grants: {
+            kind: "check-pack" | "credit" | "free" | "guest" | "pro";
+            granted: number;
+            remaining: number;
+            expiresAt: string;
+        }[];
+        features: string[];
+        history?: {
+            extendedUntil: string | null;
+            authorityVersion: number;
+            settingsVersion?: number | undefined;
+            freeHistoryChecks?: number | undefined;
+            freeHistoryDays?: number | undefined;
+            paidHistoryDays?: number | undefined;
+        } | undefined;
+    } | {
+        status: "not-implemented";
+    } | {
+        status: "unavailable";
+    } | null>;
+    setManualOverride: (id: string, slot: number, input: SetManualOverrideRequest) => Promise<{
+        measuredConfigurationId?: string | undefined;
+        id: string;
+        state: "ended" | "running";
+        lastEventSeq: number;
+        lastEventCursor: string;
+        leaseRenewAfterMs: number;
+        endReason: "cancelled" | "completed" | "lease-expired" | null;
+        references: {
+            slot: number;
+            originalText: string;
+            outcome: {
+                kind: "status";
+                status: "cancelled" | "failed" | "not-checked" | "running";
+            } | {
+                kind: "verdict";
+                measuredConfigurationId?: string | undefined;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                scoringRules: {
+                    version: string;
+                    calibration: "uncalibrated";
+                    unicode: string;
+                    icu: string;
+                    profile: Record<string, number>;
+                };
+                searchStrategyVersion: string;
+                searchConfiguration: Record<string, string | number>;
+                identity: {
+                    candidateId?: string | undefined;
+                    kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                };
+                bestMatchId: string | null;
+                candidates: {
+                    id: string;
+                    source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    slot: number;
+                    retrievedAt: string;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    raw: unknown;
+                    fields: {
+                        field: string;
+                        reference: unknown;
+                        candidate: unknown;
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                        agreement?: boolean | undefined;
+                        journalAbbreviation?: {
+                            outcome: "different" | "match" | "not-determinable";
+                            reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                            attestations: {
+                                source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                role: "candidate" | "reference";
+                                journalTitle: string;
+                                abbreviation: string;
+                                nlmId?: string | undefined;
+                                snapshotDate?: string | undefined;
+                            }[];
+                        } | undefined;
+                    }[];
+                    score: {
+                        value: number;
+                        fullAgreement: boolean;
+                    } | null;
+                    identifiers?: string[] | undefined;
+                    identityAmbiguous?: boolean | undefined;
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    } | undefined;
+                }[];
+                evidence: {
+                    source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                    reason?: string | undefined;
+                    status?: number | undefined;
+                    durationMs: number;
+                    attempts: number;
+                    observedAt: string;
+                    raw?: unknown;
+                    web?: {
+                        originalUrl: string;
+                        finalUrl: string;
+                        status: number;
+                        title?: string | undefined;
+                        redirectTarget?: string | undefined;
+                        archiveUrl?: string | undefined;
+                        timestamp?: string | undefined;
+                    } | undefined;
+                    skippedDuplicates?: string[] | undefined;
+                    unusedSlots?: number | undefined;
+                    identifierAmbiguity?: string[] | undefined;
+                }[];
+                reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                retraction: "retracted" | "unknown";
+                retractionEvidence?: {
+                    source: "crossref" | "europepmc" | "openalex";
+                    candidateId: string;
+                    observedAt: string;
+                }[] | undefined;
+            };
+            progress: "arxiv" | "checking" | "crossref" | "doi.org" | "ended" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "queued" | "semanticscholar" | "url";
+            revision: number;
+            fields: {
+                type?: string | undefined;
+                author?: {
+                    family?: string | undefined;
+                    "non-dropping-particle"?: string | undefined;
+                    given?: string | undefined;
+                    literal?: string | undefined;
+                }[] | undefined;
+                issued?: {
+                    literal: string;
+                } | undefined;
+                title?: string | undefined;
+                "container-title"?: string | undefined;
+                "container-title-short"?: string | undefined;
+                publisher?: string | undefined;
+                "publisher-place"?: string | undefined;
+                volume?: string | undefined;
+                issue?: string | undefined;
+                page?: string | undefined;
+                "article-number"?: string | undefined;
+                edition?: string | undefined;
+                DOI?: string | undefined;
+                URL?: string | undefined;
+                ISBN?: string | undefined;
+                ISSN?: string | undefined;
+                PMID?: string | undefined;
+                PMCID?: string | undefined;
+                arXiv?: string | undefined;
+            };
+            authorsTruncated?: boolean | undefined;
+            revisions: {
+                revision: number;
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                provenance: "ai" | "parser" | "user";
+                createdAt: string;
+            }[];
+            results: {
+                measuredConfigurationId?: string | undefined;
+                scoringRulesVersion?: string | undefined;
+                id: string;
+                revision: number;
+                generation: number;
+                createdAt: string;
+                outcome: {
+                    kind: "status";
+                    status: "cancelled" | "failed" | "not-checked" | "running";
+                } | {
+                    kind: "verdict";
+                    measuredConfigurationId?: string | undefined;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    reference: {
+                        originalText: string;
+                        span: {
+                            start: number;
+                            end: number;
+                        };
+                        authorsTruncated?: boolean | undefined;
+                        fieldSources: Record<string, {
+                            raw: string;
+                            span?: {
+                                start: number;
+                                end: number;
+                            } | undefined;
+                            normalized?: string | undefined;
+                            provenance?: "ai" | "parser" | "user" | undefined;
+                        }>;
+                        structuring: {
+                            path: "ai" | "parser" | "user";
+                            version: string;
+                        };
+                        ai?: {
+                            configuration: string;
+                            notice: "ai-can-be-wrong";
+                            proposals: {
+                                field: string;
+                                value: unknown;
+                                reason: "ungrounded";
+                            }[];
+                            changedFields: string[];
+                        } | undefined;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        imported?: {
+                            format: "bibtex" | "ris";
+                            unsupported: {
+                                name: string;
+                                value: string;
+                            }[];
+                            fields: {
+                                type?: string | undefined;
+                                author?: {
+                                    family?: string | undefined;
+                                    "non-dropping-particle"?: string | undefined;
+                                    given?: string | undefined;
+                                    literal?: string | undefined;
+                                }[] | undefined;
+                                issued?: {
+                                    literal: string;
+                                } | undefined;
+                                title?: string | undefined;
+                                "container-title"?: string | undefined;
+                                "container-title-short"?: string | undefined;
+                                publisher?: string | undefined;
+                                "publisher-place"?: string | undefined;
+                                volume?: string | undefined;
+                                issue?: string | undefined;
+                                page?: string | undefined;
+                                "article-number"?: string | undefined;
+                                edition?: string | undefined;
+                                DOI?: string | undefined;
+                                URL?: string | undefined;
+                                ISBN?: string | undefined;
+                                ISSN?: string | undefined;
+                                PMID?: string | undefined;
+                                PMCID?: string | undefined;
+                                arXiv?: string | undefined;
+                            };
+                        } | undefined;
+                    };
+                    scoringRules: {
+                        version: string;
+                        calibration: "uncalibrated";
+                        unicode: string;
+                        icu: string;
+                        profile: Record<string, number>;
+                    };
+                    searchStrategyVersion: string;
+                    searchConfiguration: Record<string, string | number>;
+                    identity: {
+                        candidateId?: string | undefined;
+                        kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                    };
+                    bestMatchId: string | null;
+                    candidates: {
+                        id: string;
+                        source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        slot: number;
+                        retrievedAt: string;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        raw: unknown;
+                        fields: {
+                            field: string;
+                            reference: unknown;
+                            candidate: unknown;
+                            score: {
+                                value: number;
+                                fullAgreement: boolean;
+                            } | null;
+                            reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                            agreement?: boolean | undefined;
+                            journalAbbreviation?: {
+                                outcome: "different" | "match" | "not-determinable";
+                                reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                                attestations: {
+                                    source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                    role: "candidate" | "reference";
+                                    journalTitle: string;
+                                    abbreviation: string;
+                                    nlmId?: string | undefined;
+                                    snapshotDate?: string | undefined;
+                                }[];
+                            } | undefined;
+                        }[];
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        identifiers?: string[] | undefined;
+                        identityAmbiguous?: boolean | undefined;
+                        retractionEvidence?: {
+                            source: "crossref" | "europepmc" | "openalex";
+                            candidateId: string;
+                            observedAt: string;
+                        } | undefined;
+                    }[];
+                    evidence: {
+                        source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                        reason?: string | undefined;
+                        status?: number | undefined;
+                        durationMs: number;
+                        attempts: number;
+                        observedAt: string;
+                        raw?: unknown;
+                        web?: {
+                            originalUrl: string;
+                            finalUrl: string;
+                            status: number;
+                            title?: string | undefined;
+                            redirectTarget?: string | undefined;
+                            archiveUrl?: string | undefined;
+                            timestamp?: string | undefined;
+                        } | undefined;
+                        skippedDuplicates?: string[] | undefined;
+                        unusedSlots?: number | undefined;
+                        identifierAmbiguity?: string[] | undefined;
+                    }[];
+                    reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                    failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                    retraction: "retracted" | "unknown";
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    }[] | undefined;
+                };
+                manualOverride: {
+                    id: string;
+                    resultId: string;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    createdAt: string;
+                } | null;
+            }[];
+            manualOverride: {
+                id: string;
+                resultId: string;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                createdAt: string;
+            } | null;
+            manualOverrideReset: boolean;
+            quotaEffect: "free-recheck" | "new-work";
+        }[];
+        document?: {
+            text: string;
+            selection: {
+                version: string;
+                regions: {
+                    start: number;
+                    end: number;
+                }[];
+            };
+        } | null | undefined;
+    }>;
+    importLibrary: (input: LibraryInput) => Promise<{
         references: {
             originalText: string;
             span: {
                 start: number;
                 end: number;
             };
+            authorsTruncated?: boolean | undefined;
+            fieldSources: Record<string, {
+                raw: string;
+                span?: {
+                    start: number;
+                    end: number;
+                } | undefined;
+                normalized?: string | undefined;
+                provenance?: "ai" | "parser" | "user" | undefined;
+            }>;
+            structuring: {
+                path: "ai" | "parser" | "user";
+                version: string;
+            };
+            ai?: {
+                configuration: string;
+                notice: "ai-can-be-wrong";
+                proposals: {
+                    field: string;
+                    value: unknown;
+                    reason: "ungrounded";
+                }[];
+                changedFields: string[];
+            } | undefined;
             csl: {
                 type?: string | undefined;
                 author?: {
@@ -689,20 +3839,44 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 ISSN?: string | undefined;
                 PMID?: string | undefined;
                 PMCID?: string | undefined;
+                arXiv?: string | undefined;
             };
-            fieldSources: Record<string, {
-                raw: string;
-                span?: {
-                    start: number;
-                    end: number;
-                } | undefined;
-                normalized?: string | undefined;
-            }>;
-            authorsTruncated?: boolean | undefined;
-            structuring: {
-                path: "parser" | "user";
-                version: string;
-            };
+            imported?: {
+                format: "bibtex" | "ris";
+                unsupported: {
+                    name: string;
+                    value: string;
+                }[];
+                fields: {
+                    type?: string | undefined;
+                    author?: {
+                        family?: string | undefined;
+                        "non-dropping-particle"?: string | undefined;
+                        given?: string | undefined;
+                        literal?: string | undefined;
+                    }[] | undefined;
+                    issued?: {
+                        literal: string;
+                    } | undefined;
+                    title?: string | undefined;
+                    "container-title"?: string | undefined;
+                    "container-title-short"?: string | undefined;
+                    publisher?: string | undefined;
+                    "publisher-place"?: string | undefined;
+                    volume?: string | undefined;
+                    issue?: string | undefined;
+                    page?: string | undefined;
+                    "article-number"?: string | undefined;
+                    edition?: string | undefined;
+                    DOI?: string | undefined;
+                    URL?: string | undefined;
+                    ISBN?: string | undefined;
+                    ISSN?: string | undefined;
+                    PMID?: string | undefined;
+                    PMCID?: string | undefined;
+                    arXiv?: string | undefined;
+                };
+            } | undefined;
         }[];
         rejected: {
             originalText: string;
@@ -710,30 +3884,759 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 start: number;
                 end: number;
             };
-            reason: "no-reference-features";
+            reason: "malformed-record";
         }[];
-        guidance: "no-references" | null;
         quotaConsumed: 0;
         referenceLimit: number;
     }>;
-};
-/** Shared transport across majors; policies and verification remain server-owned. */
-export declare function createVerificationClient<T, Input = CreateCheckRequest>(options: VerificationClientOptions, prefix: string, responseSchema: {
-    parse(input: unknown): {
-        data: T;
-    };
-}): {
-    createCheck: (input: string | Input) => Promise<T>;
-    cancelCheck: (checkId: string) => Promise<T>;
-    renewCheckLease: (checkId: string) => Promise<T>;
-    getCheck: (checkId: string) => Promise<T>;
-    structureReferences: (text: string) => Promise<{
+    editSelection: (checkId: string, input: EditSelectionRequest) => Promise<{
+        measuredConfigurationId?: string | undefined;
+        id: string;
+        state: "ended" | "running";
+        lastEventSeq: number;
+        lastEventCursor: string;
+        leaseRenewAfterMs: number;
+        endReason: "cancelled" | "completed" | "lease-expired" | null;
         references: {
+            slot: number;
+            originalText: string;
+            outcome: {
+                kind: "status";
+                status: "cancelled" | "failed" | "not-checked" | "running";
+            } | {
+                kind: "verdict";
+                measuredConfigurationId?: string | undefined;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                scoringRules: {
+                    version: string;
+                    calibration: "uncalibrated";
+                    unicode: string;
+                    icu: string;
+                    profile: Record<string, number>;
+                };
+                searchStrategyVersion: string;
+                searchConfiguration: Record<string, string | number>;
+                identity: {
+                    candidateId?: string | undefined;
+                    kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                };
+                bestMatchId: string | null;
+                candidates: {
+                    id: string;
+                    source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    slot: number;
+                    retrievedAt: string;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    raw: unknown;
+                    fields: {
+                        field: string;
+                        reference: unknown;
+                        candidate: unknown;
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                        agreement?: boolean | undefined;
+                        journalAbbreviation?: {
+                            outcome: "different" | "match" | "not-determinable";
+                            reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                            attestations: {
+                                source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                role: "candidate" | "reference";
+                                journalTitle: string;
+                                abbreviation: string;
+                                nlmId?: string | undefined;
+                                snapshotDate?: string | undefined;
+                            }[];
+                        } | undefined;
+                    }[];
+                    score: {
+                        value: number;
+                        fullAgreement: boolean;
+                    } | null;
+                    identifiers?: string[] | undefined;
+                    identityAmbiguous?: boolean | undefined;
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    } | undefined;
+                }[];
+                evidence: {
+                    source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                    reason?: string | undefined;
+                    status?: number | undefined;
+                    durationMs: number;
+                    attempts: number;
+                    observedAt: string;
+                    raw?: unknown;
+                    web?: {
+                        originalUrl: string;
+                        finalUrl: string;
+                        status: number;
+                        title?: string | undefined;
+                        redirectTarget?: string | undefined;
+                        archiveUrl?: string | undefined;
+                        timestamp?: string | undefined;
+                    } | undefined;
+                    skippedDuplicates?: string[] | undefined;
+                    unusedSlots?: number | undefined;
+                    identifierAmbiguity?: string[] | undefined;
+                }[];
+                reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                retraction: "retracted" | "unknown";
+                retractionEvidence?: {
+                    source: "crossref" | "europepmc" | "openalex";
+                    candidateId: string;
+                    observedAt: string;
+                }[] | undefined;
+            };
+            progress: "arxiv" | "checking" | "crossref" | "doi.org" | "ended" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "queued" | "semanticscholar" | "url";
+            revision: number;
+            fields: {
+                type?: string | undefined;
+                author?: {
+                    family?: string | undefined;
+                    "non-dropping-particle"?: string | undefined;
+                    given?: string | undefined;
+                    literal?: string | undefined;
+                }[] | undefined;
+                issued?: {
+                    literal: string;
+                } | undefined;
+                title?: string | undefined;
+                "container-title"?: string | undefined;
+                "container-title-short"?: string | undefined;
+                publisher?: string | undefined;
+                "publisher-place"?: string | undefined;
+                volume?: string | undefined;
+                issue?: string | undefined;
+                page?: string | undefined;
+                "article-number"?: string | undefined;
+                edition?: string | undefined;
+                DOI?: string | undefined;
+                URL?: string | undefined;
+                ISBN?: string | undefined;
+                ISSN?: string | undefined;
+                PMID?: string | undefined;
+                PMCID?: string | undefined;
+                arXiv?: string | undefined;
+            };
+            authorsTruncated?: boolean | undefined;
+            revisions: {
+                revision: number;
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                provenance: "ai" | "parser" | "user";
+                createdAt: string;
+            }[];
+            results: {
+                measuredConfigurationId?: string | undefined;
+                scoringRulesVersion?: string | undefined;
+                id: string;
+                revision: number;
+                generation: number;
+                createdAt: string;
+                outcome: {
+                    kind: "status";
+                    status: "cancelled" | "failed" | "not-checked" | "running";
+                } | {
+                    kind: "verdict";
+                    measuredConfigurationId?: string | undefined;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    reference: {
+                        originalText: string;
+                        span: {
+                            start: number;
+                            end: number;
+                        };
+                        authorsTruncated?: boolean | undefined;
+                        fieldSources: Record<string, {
+                            raw: string;
+                            span?: {
+                                start: number;
+                                end: number;
+                            } | undefined;
+                            normalized?: string | undefined;
+                            provenance?: "ai" | "parser" | "user" | undefined;
+                        }>;
+                        structuring: {
+                            path: "ai" | "parser" | "user";
+                            version: string;
+                        };
+                        ai?: {
+                            configuration: string;
+                            notice: "ai-can-be-wrong";
+                            proposals: {
+                                field: string;
+                                value: unknown;
+                                reason: "ungrounded";
+                            }[];
+                            changedFields: string[];
+                        } | undefined;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        imported?: {
+                            format: "bibtex" | "ris";
+                            unsupported: {
+                                name: string;
+                                value: string;
+                            }[];
+                            fields: {
+                                type?: string | undefined;
+                                author?: {
+                                    family?: string | undefined;
+                                    "non-dropping-particle"?: string | undefined;
+                                    given?: string | undefined;
+                                    literal?: string | undefined;
+                                }[] | undefined;
+                                issued?: {
+                                    literal: string;
+                                } | undefined;
+                                title?: string | undefined;
+                                "container-title"?: string | undefined;
+                                "container-title-short"?: string | undefined;
+                                publisher?: string | undefined;
+                                "publisher-place"?: string | undefined;
+                                volume?: string | undefined;
+                                issue?: string | undefined;
+                                page?: string | undefined;
+                                "article-number"?: string | undefined;
+                                edition?: string | undefined;
+                                DOI?: string | undefined;
+                                URL?: string | undefined;
+                                ISBN?: string | undefined;
+                                ISSN?: string | undefined;
+                                PMID?: string | undefined;
+                                PMCID?: string | undefined;
+                                arXiv?: string | undefined;
+                            };
+                        } | undefined;
+                    };
+                    scoringRules: {
+                        version: string;
+                        calibration: "uncalibrated";
+                        unicode: string;
+                        icu: string;
+                        profile: Record<string, number>;
+                    };
+                    searchStrategyVersion: string;
+                    searchConfiguration: Record<string, string | number>;
+                    identity: {
+                        candidateId?: string | undefined;
+                        kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                    };
+                    bestMatchId: string | null;
+                    candidates: {
+                        id: string;
+                        source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        slot: number;
+                        retrievedAt: string;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        raw: unknown;
+                        fields: {
+                            field: string;
+                            reference: unknown;
+                            candidate: unknown;
+                            score: {
+                                value: number;
+                                fullAgreement: boolean;
+                            } | null;
+                            reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                            agreement?: boolean | undefined;
+                            journalAbbreviation?: {
+                                outcome: "different" | "match" | "not-determinable";
+                                reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                                attestations: {
+                                    source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                    role: "candidate" | "reference";
+                                    journalTitle: string;
+                                    abbreviation: string;
+                                    nlmId?: string | undefined;
+                                    snapshotDate?: string | undefined;
+                                }[];
+                            } | undefined;
+                        }[];
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        identifiers?: string[] | undefined;
+                        identityAmbiguous?: boolean | undefined;
+                        retractionEvidence?: {
+                            source: "crossref" | "europepmc" | "openalex";
+                            candidateId: string;
+                            observedAt: string;
+                        } | undefined;
+                    }[];
+                    evidence: {
+                        source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                        reason?: string | undefined;
+                        status?: number | undefined;
+                        durationMs: number;
+                        attempts: number;
+                        observedAt: string;
+                        raw?: unknown;
+                        web?: {
+                            originalUrl: string;
+                            finalUrl: string;
+                            status: number;
+                            title?: string | undefined;
+                            redirectTarget?: string | undefined;
+                            archiveUrl?: string | undefined;
+                            timestamp?: string | undefined;
+                        } | undefined;
+                        skippedDuplicates?: string[] | undefined;
+                        unusedSlots?: number | undefined;
+                        identifierAmbiguity?: string[] | undefined;
+                    }[];
+                    reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                    failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                    retraction: "retracted" | "unknown";
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    }[] | undefined;
+                };
+                manualOverride: {
+                    id: string;
+                    resultId: string;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    createdAt: string;
+                } | null;
+            }[];
+            manualOverride: {
+                id: string;
+                resultId: string;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                createdAt: string;
+            } | null;
+            manualOverrideReset: boolean;
+            quotaEffect: "free-recheck" | "new-work";
+        }[];
+        document?: {
+            text: string;
+            selection: {
+                version: string;
+                regions: {
+                    start: number;
+                    end: number;
+                }[];
+            };
+        } | null | undefined;
+    }>;
+    previewSelection: (checkId: string, input: EditSelectionRequest) => Promise<{
+        prepared?: {
+            text: string;
+            result: {
+                rejected: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    reason: "no-reference-features";
+                }[];
+                guidance: "no-references" | null;
+                quotaConsumed: 0;
+                referenceLimit: number;
+                receipt?: {
+                    expiresAt: number;
+                    signature: string;
+                } | undefined;
+                references: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                }[];
+                ai?: {
+                    reason: "configuration-unavailable" | "feature-unavailable" | "guest" | null;
+                    upgrade: boolean;
+                    fallbacks: {
+                        span: {
+                            start: number;
+                            end: number;
+                        };
+                        reason: "invalid-output" | "provider-unavailable" | "timeout";
+                    }[];
+                } | undefined;
+            };
+        }[] | undefined;
+        expectedEventSeq: number;
+        regions: {
+            start: number;
+            end: number;
+        }[];
+        unchanged: number[];
+        removed: number[];
+        added: number;
+        addedReferences: {
             originalText: string;
             span: {
                 start: number;
                 end: number;
             };
+            authorsTruncated?: boolean | undefined;
+            fieldSources: Record<string, {
+                raw: string;
+                span?: {
+                    start: number;
+                    end: number;
+                } | undefined;
+                normalized?: string | undefined;
+                provenance?: "ai" | "parser" | "user" | undefined;
+            }>;
+            structuring: {
+                path: "ai" | "parser" | "user";
+                version: string;
+            };
+            ai?: {
+                configuration: string;
+                notice: "ai-can-be-wrong";
+                proposals: {
+                    field: string;
+                    value: unknown;
+                    reason: "ungrounded";
+                }[];
+                changedFields: string[];
+            } | undefined;
             csl: {
                 type?: string | undefined;
                 author?: {
@@ -761,21 +4664,47 @@ export declare function createVerificationClient<T, Input = CreateCheckRequest>(
                 ISSN?: string | undefined;
                 PMID?: string | undefined;
                 PMCID?: string | undefined;
+                arXiv?: string | undefined;
             };
-            fieldSources: Record<string, {
-                raw: string;
-                span?: {
-                    start: number;
-                    end: number;
-                } | undefined;
-                normalized?: string | undefined;
-            }>;
-            authorsTruncated?: boolean | undefined;
-            structuring: {
-                path: "parser" | "user";
-                version: string;
-            };
+            imported?: {
+                format: "bibtex" | "ris";
+                unsupported: {
+                    name: string;
+                    value: string;
+                }[];
+                fields: {
+                    type?: string | undefined;
+                    author?: {
+                        family?: string | undefined;
+                        "non-dropping-particle"?: string | undefined;
+                        given?: string | undefined;
+                        literal?: string | undefined;
+                    }[] | undefined;
+                    issued?: {
+                        literal: string;
+                    } | undefined;
+                    title?: string | undefined;
+                    "container-title"?: string | undefined;
+                    "container-title-short"?: string | undefined;
+                    publisher?: string | undefined;
+                    "publisher-place"?: string | undefined;
+                    volume?: string | undefined;
+                    issue?: string | undefined;
+                    page?: string | undefined;
+                    "article-number"?: string | undefined;
+                    edition?: string | undefined;
+                    DOI?: string | undefined;
+                    URL?: string | undefined;
+                    ISBN?: string | undefined;
+                    ISSN?: string | undefined;
+                    PMID?: string | undefined;
+                    PMCID?: string | undefined;
+                    arXiv?: string | undefined;
+                };
+            } | undefined;
         }[];
+        total: number;
+        additionalQuota: number;
         rejected: {
             originalText: string;
             span: {
@@ -784,36 +4713,1860 @@ export declare function createVerificationClient<T, Input = CreateCheckRequest>(
             };
             reason: "no-reference-features";
         }[];
-        guidance: "no-references" | null;
-        quotaConsumed: 0;
-        referenceLimit: number;
+    }>;
+    saveFields: (id: string, slot: number, input: SaveFieldsRequest) => Promise<{
+        measuredConfigurationId?: string | undefined;
+        id: string;
+        state: "ended" | "running";
+        lastEventSeq: number;
+        lastEventCursor: string;
+        leaseRenewAfterMs: number;
+        endReason: "cancelled" | "completed" | "lease-expired" | null;
+        references: {
+            slot: number;
+            originalText: string;
+            outcome: {
+                kind: "status";
+                status: "cancelled" | "failed" | "not-checked" | "running";
+            } | {
+                kind: "verdict";
+                measuredConfigurationId?: string | undefined;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                scoringRules: {
+                    version: string;
+                    calibration: "uncalibrated";
+                    unicode: string;
+                    icu: string;
+                    profile: Record<string, number>;
+                };
+                searchStrategyVersion: string;
+                searchConfiguration: Record<string, string | number>;
+                identity: {
+                    candidateId?: string | undefined;
+                    kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                };
+                bestMatchId: string | null;
+                candidates: {
+                    id: string;
+                    source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    slot: number;
+                    retrievedAt: string;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    raw: unknown;
+                    fields: {
+                        field: string;
+                        reference: unknown;
+                        candidate: unknown;
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                        agreement?: boolean | undefined;
+                        journalAbbreviation?: {
+                            outcome: "different" | "match" | "not-determinable";
+                            reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                            attestations: {
+                                source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                role: "candidate" | "reference";
+                                journalTitle: string;
+                                abbreviation: string;
+                                nlmId?: string | undefined;
+                                snapshotDate?: string | undefined;
+                            }[];
+                        } | undefined;
+                    }[];
+                    score: {
+                        value: number;
+                        fullAgreement: boolean;
+                    } | null;
+                    identifiers?: string[] | undefined;
+                    identityAmbiguous?: boolean | undefined;
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    } | undefined;
+                }[];
+                evidence: {
+                    source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                    reason?: string | undefined;
+                    status?: number | undefined;
+                    durationMs: number;
+                    attempts: number;
+                    observedAt: string;
+                    raw?: unknown;
+                    web?: {
+                        originalUrl: string;
+                        finalUrl: string;
+                        status: number;
+                        title?: string | undefined;
+                        redirectTarget?: string | undefined;
+                        archiveUrl?: string | undefined;
+                        timestamp?: string | undefined;
+                    } | undefined;
+                    skippedDuplicates?: string[] | undefined;
+                    unusedSlots?: number | undefined;
+                    identifierAmbiguity?: string[] | undefined;
+                }[];
+                reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                retraction: "retracted" | "unknown";
+                retractionEvidence?: {
+                    source: "crossref" | "europepmc" | "openalex";
+                    candidateId: string;
+                    observedAt: string;
+                }[] | undefined;
+            };
+            progress: "arxiv" | "checking" | "crossref" | "doi.org" | "ended" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "queued" | "semanticscholar" | "url";
+            revision: number;
+            fields: {
+                type?: string | undefined;
+                author?: {
+                    family?: string | undefined;
+                    "non-dropping-particle"?: string | undefined;
+                    given?: string | undefined;
+                    literal?: string | undefined;
+                }[] | undefined;
+                issued?: {
+                    literal: string;
+                } | undefined;
+                title?: string | undefined;
+                "container-title"?: string | undefined;
+                "container-title-short"?: string | undefined;
+                publisher?: string | undefined;
+                "publisher-place"?: string | undefined;
+                volume?: string | undefined;
+                issue?: string | undefined;
+                page?: string | undefined;
+                "article-number"?: string | undefined;
+                edition?: string | undefined;
+                DOI?: string | undefined;
+                URL?: string | undefined;
+                ISBN?: string | undefined;
+                ISSN?: string | undefined;
+                PMID?: string | undefined;
+                PMCID?: string | undefined;
+                arXiv?: string | undefined;
+            };
+            authorsTruncated?: boolean | undefined;
+            revisions: {
+                revision: number;
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                provenance: "ai" | "parser" | "user";
+                createdAt: string;
+            }[];
+            results: {
+                measuredConfigurationId?: string | undefined;
+                scoringRulesVersion?: string | undefined;
+                id: string;
+                revision: number;
+                generation: number;
+                createdAt: string;
+                outcome: {
+                    kind: "status";
+                    status: "cancelled" | "failed" | "not-checked" | "running";
+                } | {
+                    kind: "verdict";
+                    measuredConfigurationId?: string | undefined;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    reference: {
+                        originalText: string;
+                        span: {
+                            start: number;
+                            end: number;
+                        };
+                        authorsTruncated?: boolean | undefined;
+                        fieldSources: Record<string, {
+                            raw: string;
+                            span?: {
+                                start: number;
+                                end: number;
+                            } | undefined;
+                            normalized?: string | undefined;
+                            provenance?: "ai" | "parser" | "user" | undefined;
+                        }>;
+                        structuring: {
+                            path: "ai" | "parser" | "user";
+                            version: string;
+                        };
+                        ai?: {
+                            configuration: string;
+                            notice: "ai-can-be-wrong";
+                            proposals: {
+                                field: string;
+                                value: unknown;
+                                reason: "ungrounded";
+                            }[];
+                            changedFields: string[];
+                        } | undefined;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        imported?: {
+                            format: "bibtex" | "ris";
+                            unsupported: {
+                                name: string;
+                                value: string;
+                            }[];
+                            fields: {
+                                type?: string | undefined;
+                                author?: {
+                                    family?: string | undefined;
+                                    "non-dropping-particle"?: string | undefined;
+                                    given?: string | undefined;
+                                    literal?: string | undefined;
+                                }[] | undefined;
+                                issued?: {
+                                    literal: string;
+                                } | undefined;
+                                title?: string | undefined;
+                                "container-title"?: string | undefined;
+                                "container-title-short"?: string | undefined;
+                                publisher?: string | undefined;
+                                "publisher-place"?: string | undefined;
+                                volume?: string | undefined;
+                                issue?: string | undefined;
+                                page?: string | undefined;
+                                "article-number"?: string | undefined;
+                                edition?: string | undefined;
+                                DOI?: string | undefined;
+                                URL?: string | undefined;
+                                ISBN?: string | undefined;
+                                ISSN?: string | undefined;
+                                PMID?: string | undefined;
+                                PMCID?: string | undefined;
+                                arXiv?: string | undefined;
+                            };
+                        } | undefined;
+                    };
+                    scoringRules: {
+                        version: string;
+                        calibration: "uncalibrated";
+                        unicode: string;
+                        icu: string;
+                        profile: Record<string, number>;
+                    };
+                    searchStrategyVersion: string;
+                    searchConfiguration: Record<string, string | number>;
+                    identity: {
+                        candidateId?: string | undefined;
+                        kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                    };
+                    bestMatchId: string | null;
+                    candidates: {
+                        id: string;
+                        source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        slot: number;
+                        retrievedAt: string;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        raw: unknown;
+                        fields: {
+                            field: string;
+                            reference: unknown;
+                            candidate: unknown;
+                            score: {
+                                value: number;
+                                fullAgreement: boolean;
+                            } | null;
+                            reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                            agreement?: boolean | undefined;
+                            journalAbbreviation?: {
+                                outcome: "different" | "match" | "not-determinable";
+                                reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                                attestations: {
+                                    source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                    role: "candidate" | "reference";
+                                    journalTitle: string;
+                                    abbreviation: string;
+                                    nlmId?: string | undefined;
+                                    snapshotDate?: string | undefined;
+                                }[];
+                            } | undefined;
+                        }[];
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        identifiers?: string[] | undefined;
+                        identityAmbiguous?: boolean | undefined;
+                        retractionEvidence?: {
+                            source: "crossref" | "europepmc" | "openalex";
+                            candidateId: string;
+                            observedAt: string;
+                        } | undefined;
+                    }[];
+                    evidence: {
+                        source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                        reason?: string | undefined;
+                        status?: number | undefined;
+                        durationMs: number;
+                        attempts: number;
+                        observedAt: string;
+                        raw?: unknown;
+                        web?: {
+                            originalUrl: string;
+                            finalUrl: string;
+                            status: number;
+                            title?: string | undefined;
+                            redirectTarget?: string | undefined;
+                            archiveUrl?: string | undefined;
+                            timestamp?: string | undefined;
+                        } | undefined;
+                        skippedDuplicates?: string[] | undefined;
+                        unusedSlots?: number | undefined;
+                        identifierAmbiguity?: string[] | undefined;
+                    }[];
+                    reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                    failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                    retraction: "retracted" | "unknown";
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    }[] | undefined;
+                };
+                manualOverride: {
+                    id: string;
+                    resultId: string;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    createdAt: string;
+                } | null;
+            }[];
+            manualOverride: {
+                id: string;
+                resultId: string;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                createdAt: string;
+            } | null;
+            manualOverrideReset: boolean;
+            quotaEffect: "free-recheck" | "new-work";
+        }[];
+        document?: {
+            text: string;
+            selection: {
+                version: string;
+                regions: {
+                    start: number;
+                    end: number;
+                }[];
+            };
+        } | null | undefined;
+    }>;
+    recheckReference: (id: string, slot: number, input: RecheckRequest) => Promise<{
+        measuredConfigurationId?: string | undefined;
+        id: string;
+        state: "ended" | "running";
+        lastEventSeq: number;
+        lastEventCursor: string;
+        leaseRenewAfterMs: number;
+        endReason: "cancelled" | "completed" | "lease-expired" | null;
+        references: {
+            slot: number;
+            originalText: string;
+            outcome: {
+                kind: "status";
+                status: "cancelled" | "failed" | "not-checked" | "running";
+            } | {
+                kind: "verdict";
+                measuredConfigurationId?: string | undefined;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                scoringRules: {
+                    version: string;
+                    calibration: "uncalibrated";
+                    unicode: string;
+                    icu: string;
+                    profile: Record<string, number>;
+                };
+                searchStrategyVersion: string;
+                searchConfiguration: Record<string, string | number>;
+                identity: {
+                    candidateId?: string | undefined;
+                    kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                };
+                bestMatchId: string | null;
+                candidates: {
+                    id: string;
+                    source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    slot: number;
+                    retrievedAt: string;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    raw: unknown;
+                    fields: {
+                        field: string;
+                        reference: unknown;
+                        candidate: unknown;
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                        agreement?: boolean | undefined;
+                        journalAbbreviation?: {
+                            outcome: "different" | "match" | "not-determinable";
+                            reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                            attestations: {
+                                source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                role: "candidate" | "reference";
+                                journalTitle: string;
+                                abbreviation: string;
+                                nlmId?: string | undefined;
+                                snapshotDate?: string | undefined;
+                            }[];
+                        } | undefined;
+                    }[];
+                    score: {
+                        value: number;
+                        fullAgreement: boolean;
+                    } | null;
+                    identifiers?: string[] | undefined;
+                    identityAmbiguous?: boolean | undefined;
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    } | undefined;
+                }[];
+                evidence: {
+                    source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                    reason?: string | undefined;
+                    status?: number | undefined;
+                    durationMs: number;
+                    attempts: number;
+                    observedAt: string;
+                    raw?: unknown;
+                    web?: {
+                        originalUrl: string;
+                        finalUrl: string;
+                        status: number;
+                        title?: string | undefined;
+                        redirectTarget?: string | undefined;
+                        archiveUrl?: string | undefined;
+                        timestamp?: string | undefined;
+                    } | undefined;
+                    skippedDuplicates?: string[] | undefined;
+                    unusedSlots?: number | undefined;
+                    identifierAmbiguity?: string[] | undefined;
+                }[];
+                reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                retraction: "retracted" | "unknown";
+                retractionEvidence?: {
+                    source: "crossref" | "europepmc" | "openalex";
+                    candidateId: string;
+                    observedAt: string;
+                }[] | undefined;
+            };
+            progress: "arxiv" | "checking" | "crossref" | "doi.org" | "ended" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "queued" | "semanticscholar" | "url";
+            revision: number;
+            fields: {
+                type?: string | undefined;
+                author?: {
+                    family?: string | undefined;
+                    "non-dropping-particle"?: string | undefined;
+                    given?: string | undefined;
+                    literal?: string | undefined;
+                }[] | undefined;
+                issued?: {
+                    literal: string;
+                } | undefined;
+                title?: string | undefined;
+                "container-title"?: string | undefined;
+                "container-title-short"?: string | undefined;
+                publisher?: string | undefined;
+                "publisher-place"?: string | undefined;
+                volume?: string | undefined;
+                issue?: string | undefined;
+                page?: string | undefined;
+                "article-number"?: string | undefined;
+                edition?: string | undefined;
+                DOI?: string | undefined;
+                URL?: string | undefined;
+                ISBN?: string | undefined;
+                ISSN?: string | undefined;
+                PMID?: string | undefined;
+                PMCID?: string | undefined;
+                arXiv?: string | undefined;
+            };
+            authorsTruncated?: boolean | undefined;
+            revisions: {
+                revision: number;
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                provenance: "ai" | "parser" | "user";
+                createdAt: string;
+            }[];
+            results: {
+                measuredConfigurationId?: string | undefined;
+                scoringRulesVersion?: string | undefined;
+                id: string;
+                revision: number;
+                generation: number;
+                createdAt: string;
+                outcome: {
+                    kind: "status";
+                    status: "cancelled" | "failed" | "not-checked" | "running";
+                } | {
+                    kind: "verdict";
+                    measuredConfigurationId?: string | undefined;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    reference: {
+                        originalText: string;
+                        span: {
+                            start: number;
+                            end: number;
+                        };
+                        authorsTruncated?: boolean | undefined;
+                        fieldSources: Record<string, {
+                            raw: string;
+                            span?: {
+                                start: number;
+                                end: number;
+                            } | undefined;
+                            normalized?: string | undefined;
+                            provenance?: "ai" | "parser" | "user" | undefined;
+                        }>;
+                        structuring: {
+                            path: "ai" | "parser" | "user";
+                            version: string;
+                        };
+                        ai?: {
+                            configuration: string;
+                            notice: "ai-can-be-wrong";
+                            proposals: {
+                                field: string;
+                                value: unknown;
+                                reason: "ungrounded";
+                            }[];
+                            changedFields: string[];
+                        } | undefined;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        imported?: {
+                            format: "bibtex" | "ris";
+                            unsupported: {
+                                name: string;
+                                value: string;
+                            }[];
+                            fields: {
+                                type?: string | undefined;
+                                author?: {
+                                    family?: string | undefined;
+                                    "non-dropping-particle"?: string | undefined;
+                                    given?: string | undefined;
+                                    literal?: string | undefined;
+                                }[] | undefined;
+                                issued?: {
+                                    literal: string;
+                                } | undefined;
+                                title?: string | undefined;
+                                "container-title"?: string | undefined;
+                                "container-title-short"?: string | undefined;
+                                publisher?: string | undefined;
+                                "publisher-place"?: string | undefined;
+                                volume?: string | undefined;
+                                issue?: string | undefined;
+                                page?: string | undefined;
+                                "article-number"?: string | undefined;
+                                edition?: string | undefined;
+                                DOI?: string | undefined;
+                                URL?: string | undefined;
+                                ISBN?: string | undefined;
+                                ISSN?: string | undefined;
+                                PMID?: string | undefined;
+                                PMCID?: string | undefined;
+                                arXiv?: string | undefined;
+                            };
+                        } | undefined;
+                    };
+                    scoringRules: {
+                        version: string;
+                        calibration: "uncalibrated";
+                        unicode: string;
+                        icu: string;
+                        profile: Record<string, number>;
+                    };
+                    searchStrategyVersion: string;
+                    searchConfiguration: Record<string, string | number>;
+                    identity: {
+                        candidateId?: string | undefined;
+                        kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                    };
+                    bestMatchId: string | null;
+                    candidates: {
+                        id: string;
+                        source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        slot: number;
+                        retrievedAt: string;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        raw: unknown;
+                        fields: {
+                            field: string;
+                            reference: unknown;
+                            candidate: unknown;
+                            score: {
+                                value: number;
+                                fullAgreement: boolean;
+                            } | null;
+                            reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                            agreement?: boolean | undefined;
+                            journalAbbreviation?: {
+                                outcome: "different" | "match" | "not-determinable";
+                                reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                                attestations: {
+                                    source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                    role: "candidate" | "reference";
+                                    journalTitle: string;
+                                    abbreviation: string;
+                                    nlmId?: string | undefined;
+                                    snapshotDate?: string | undefined;
+                                }[];
+                            } | undefined;
+                        }[];
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        identifiers?: string[] | undefined;
+                        identityAmbiguous?: boolean | undefined;
+                        retractionEvidence?: {
+                            source: "crossref" | "europepmc" | "openalex";
+                            candidateId: string;
+                            observedAt: string;
+                        } | undefined;
+                    }[];
+                    evidence: {
+                        source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                        reason?: string | undefined;
+                        status?: number | undefined;
+                        durationMs: number;
+                        attempts: number;
+                        observedAt: string;
+                        raw?: unknown;
+                        web?: {
+                            originalUrl: string;
+                            finalUrl: string;
+                            status: number;
+                            title?: string | undefined;
+                            redirectTarget?: string | undefined;
+                            archiveUrl?: string | undefined;
+                            timestamp?: string | undefined;
+                        } | undefined;
+                        skippedDuplicates?: string[] | undefined;
+                        unusedSlots?: number | undefined;
+                        identifierAmbiguity?: string[] | undefined;
+                    }[];
+                    reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                    failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                    retraction: "retracted" | "unknown";
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    }[] | undefined;
+                };
+                manualOverride: {
+                    id: string;
+                    resultId: string;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    createdAt: string;
+                } | null;
+            }[];
+            manualOverride: {
+                id: string;
+                resultId: string;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                createdAt: string;
+            } | null;
+            manualOverrideReset: boolean;
+            quotaEffect: "free-recheck" | "new-work";
+        }[];
+        document?: {
+            text: string;
+            selection: {
+                version: string;
+                regions: {
+                    start: number;
+                    end: number;
+                }[];
+            };
+        } | null | undefined;
+    }>;
+    editReferenceList: (id: string, input: EditReferenceListRequest) => Promise<{
+        measuredConfigurationId?: string | undefined;
+        id: string;
+        state: "ended" | "running";
+        lastEventSeq: number;
+        lastEventCursor: string;
+        leaseRenewAfterMs: number;
+        endReason: "cancelled" | "completed" | "lease-expired" | null;
+        references: {
+            slot: number;
+            originalText: string;
+            outcome: {
+                kind: "status";
+                status: "cancelled" | "failed" | "not-checked" | "running";
+            } | {
+                kind: "verdict";
+                measuredConfigurationId?: string | undefined;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                scoringRules: {
+                    version: string;
+                    calibration: "uncalibrated";
+                    unicode: string;
+                    icu: string;
+                    profile: Record<string, number>;
+                };
+                searchStrategyVersion: string;
+                searchConfiguration: Record<string, string | number>;
+                identity: {
+                    candidateId?: string | undefined;
+                    kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                };
+                bestMatchId: string | null;
+                candidates: {
+                    id: string;
+                    source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    slot: number;
+                    retrievedAt: string;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    raw: unknown;
+                    fields: {
+                        field: string;
+                        reference: unknown;
+                        candidate: unknown;
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                        agreement?: boolean | undefined;
+                        journalAbbreviation?: {
+                            outcome: "different" | "match" | "not-determinable";
+                            reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                            attestations: {
+                                source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                role: "candidate" | "reference";
+                                journalTitle: string;
+                                abbreviation: string;
+                                nlmId?: string | undefined;
+                                snapshotDate?: string | undefined;
+                            }[];
+                        } | undefined;
+                    }[];
+                    score: {
+                        value: number;
+                        fullAgreement: boolean;
+                    } | null;
+                    identifiers?: string[] | undefined;
+                    identityAmbiguous?: boolean | undefined;
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    } | undefined;
+                }[];
+                evidence: {
+                    source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                    operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                    outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                    reason?: string | undefined;
+                    status?: number | undefined;
+                    durationMs: number;
+                    attempts: number;
+                    observedAt: string;
+                    raw?: unknown;
+                    web?: {
+                        originalUrl: string;
+                        finalUrl: string;
+                        status: number;
+                        title?: string | undefined;
+                        redirectTarget?: string | undefined;
+                        archiveUrl?: string | undefined;
+                        timestamp?: string | undefined;
+                    } | undefined;
+                    skippedDuplicates?: string[] | undefined;
+                    unusedSlots?: number | undefined;
+                    identifierAmbiguity?: string[] | undefined;
+                }[];
+                reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                retraction: "retracted" | "unknown";
+                retractionEvidence?: {
+                    source: "crossref" | "europepmc" | "openalex";
+                    candidateId: string;
+                    observedAt: string;
+                }[] | undefined;
+            };
+            progress: "arxiv" | "checking" | "crossref" | "doi.org" | "ended" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "queued" | "semanticscholar" | "url";
+            revision: number;
+            fields: {
+                type?: string | undefined;
+                author?: {
+                    family?: string | undefined;
+                    "non-dropping-particle"?: string | undefined;
+                    given?: string | undefined;
+                    literal?: string | undefined;
+                }[] | undefined;
+                issued?: {
+                    literal: string;
+                } | undefined;
+                title?: string | undefined;
+                "container-title"?: string | undefined;
+                "container-title-short"?: string | undefined;
+                publisher?: string | undefined;
+                "publisher-place"?: string | undefined;
+                volume?: string | undefined;
+                issue?: string | undefined;
+                page?: string | undefined;
+                "article-number"?: string | undefined;
+                edition?: string | undefined;
+                DOI?: string | undefined;
+                URL?: string | undefined;
+                ISBN?: string | undefined;
+                ISSN?: string | undefined;
+                PMID?: string | undefined;
+                PMCID?: string | undefined;
+                arXiv?: string | undefined;
+            };
+            authorsTruncated?: boolean | undefined;
+            revisions: {
+                revision: number;
+                reference: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    authorsTruncated?: boolean | undefined;
+                    fieldSources: Record<string, {
+                        raw: string;
+                        span?: {
+                            start: number;
+                            end: number;
+                        } | undefined;
+                        normalized?: string | undefined;
+                        provenance?: "ai" | "parser" | "user" | undefined;
+                    }>;
+                    structuring: {
+                        path: "ai" | "parser" | "user";
+                        version: string;
+                    };
+                    ai?: {
+                        configuration: string;
+                        notice: "ai-can-be-wrong";
+                        proposals: {
+                            field: string;
+                            value: unknown;
+                            reason: "ungrounded";
+                        }[];
+                        changedFields: string[];
+                    } | undefined;
+                    csl: {
+                        type?: string | undefined;
+                        author?: {
+                            family?: string | undefined;
+                            "non-dropping-particle"?: string | undefined;
+                            given?: string | undefined;
+                            literal?: string | undefined;
+                        }[] | undefined;
+                        issued?: {
+                            literal: string;
+                        } | undefined;
+                        title?: string | undefined;
+                        "container-title"?: string | undefined;
+                        "container-title-short"?: string | undefined;
+                        publisher?: string | undefined;
+                        "publisher-place"?: string | undefined;
+                        volume?: string | undefined;
+                        issue?: string | undefined;
+                        page?: string | undefined;
+                        "article-number"?: string | undefined;
+                        edition?: string | undefined;
+                        DOI?: string | undefined;
+                        URL?: string | undefined;
+                        ISBN?: string | undefined;
+                        ISSN?: string | undefined;
+                        PMID?: string | undefined;
+                        PMCID?: string | undefined;
+                        arXiv?: string | undefined;
+                    };
+                    imported?: {
+                        format: "bibtex" | "ris";
+                        unsupported: {
+                            name: string;
+                            value: string;
+                        }[];
+                        fields: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                    } | undefined;
+                };
+                provenance: "ai" | "parser" | "user";
+                createdAt: string;
+            }[];
+            results: {
+                measuredConfigurationId?: string | undefined;
+                scoringRulesVersion?: string | undefined;
+                id: string;
+                revision: number;
+                generation: number;
+                createdAt: string;
+                outcome: {
+                    kind: "status";
+                    status: "cancelled" | "failed" | "not-checked" | "running";
+                } | {
+                    kind: "verdict";
+                    measuredConfigurationId?: string | undefined;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    reference: {
+                        originalText: string;
+                        span: {
+                            start: number;
+                            end: number;
+                        };
+                        authorsTruncated?: boolean | undefined;
+                        fieldSources: Record<string, {
+                            raw: string;
+                            span?: {
+                                start: number;
+                                end: number;
+                            } | undefined;
+                            normalized?: string | undefined;
+                            provenance?: "ai" | "parser" | "user" | undefined;
+                        }>;
+                        structuring: {
+                            path: "ai" | "parser" | "user";
+                            version: string;
+                        };
+                        ai?: {
+                            configuration: string;
+                            notice: "ai-can-be-wrong";
+                            proposals: {
+                                field: string;
+                                value: unknown;
+                                reason: "ungrounded";
+                            }[];
+                            changedFields: string[];
+                        } | undefined;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        imported?: {
+                            format: "bibtex" | "ris";
+                            unsupported: {
+                                name: string;
+                                value: string;
+                            }[];
+                            fields: {
+                                type?: string | undefined;
+                                author?: {
+                                    family?: string | undefined;
+                                    "non-dropping-particle"?: string | undefined;
+                                    given?: string | undefined;
+                                    literal?: string | undefined;
+                                }[] | undefined;
+                                issued?: {
+                                    literal: string;
+                                } | undefined;
+                                title?: string | undefined;
+                                "container-title"?: string | undefined;
+                                "container-title-short"?: string | undefined;
+                                publisher?: string | undefined;
+                                "publisher-place"?: string | undefined;
+                                volume?: string | undefined;
+                                issue?: string | undefined;
+                                page?: string | undefined;
+                                "article-number"?: string | undefined;
+                                edition?: string | undefined;
+                                DOI?: string | undefined;
+                                URL?: string | undefined;
+                                ISBN?: string | undefined;
+                                ISSN?: string | undefined;
+                                PMID?: string | undefined;
+                                PMCID?: string | undefined;
+                                arXiv?: string | undefined;
+                            };
+                        } | undefined;
+                    };
+                    scoringRules: {
+                        version: string;
+                        calibration: "uncalibrated";
+                        unicode: string;
+                        icu: string;
+                        profile: Record<string, number>;
+                    };
+                    searchStrategyVersion: string;
+                    searchConfiguration: Record<string, string | number>;
+                    identity: {
+                        candidateId?: string | undefined;
+                        kind: "independent-bibliography" | "supplied-doi" | "supplied-identifier" | "unresolved" | "web-archive" | "web-url";
+                    };
+                    bestMatchId: string | null;
+                    candidates: {
+                        id: string;
+                        source: "arxiv" | "crossref" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        origin: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        slot: number;
+                        retrievedAt: string;
+                        csl: {
+                            type?: string | undefined;
+                            author?: {
+                                family?: string | undefined;
+                                "non-dropping-particle"?: string | undefined;
+                                given?: string | undefined;
+                                literal?: string | undefined;
+                            }[] | undefined;
+                            issued?: {
+                                literal: string;
+                            } | undefined;
+                            title?: string | undefined;
+                            "container-title"?: string | undefined;
+                            "container-title-short"?: string | undefined;
+                            publisher?: string | undefined;
+                            "publisher-place"?: string | undefined;
+                            volume?: string | undefined;
+                            issue?: string | undefined;
+                            page?: string | undefined;
+                            "article-number"?: string | undefined;
+                            edition?: string | undefined;
+                            DOI?: string | undefined;
+                            URL?: string | undefined;
+                            ISBN?: string | undefined;
+                            ISSN?: string | undefined;
+                            PMID?: string | undefined;
+                            PMCID?: string | undefined;
+                            arXiv?: string | undefined;
+                        };
+                        raw: unknown;
+                        fields: {
+                            field: string;
+                            reference: unknown;
+                            candidate: unknown;
+                            score: {
+                                value: number;
+                                fullAgreement: boolean;
+                            } | null;
+                            reason: "compared" | "missing-candidate" | "missing-reference" | "not-determinable" | "resource-limit" | "unweighted";
+                            agreement?: boolean | undefined;
+                            journalAbbreviation?: {
+                                outcome: "different" | "match" | "not-determinable";
+                                reason: "attested-match" | "attested-other-journal" | "no-attestation";
+                                attestations: {
+                                    source: "crossref" | "europepmc" | "nlm" | "semanticscholar";
+                                    role: "candidate" | "reference";
+                                    journalTitle: string;
+                                    abbreviation: string;
+                                    nlmId?: string | undefined;
+                                    snapshotDate?: string | undefined;
+                                }[];
+                            } | undefined;
+                        }[];
+                        score: {
+                            value: number;
+                            fullAgreement: boolean;
+                        } | null;
+                        identifiers?: string[] | undefined;
+                        identityAmbiguous?: boolean | undefined;
+                        retractionEvidence?: {
+                            source: "crossref" | "europepmc" | "openalex";
+                            candidateId: string;
+                            observedAt: string;
+                        } | undefined;
+                    }[];
+                    evidence: {
+                        source: "arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url";
+                        operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
+                        outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
+                        reason?: string | undefined;
+                        status?: number | undefined;
+                        durationMs: number;
+                        attempts: number;
+                        observedAt: string;
+                        raw?: unknown;
+                        web?: {
+                            originalUrl: string;
+                            finalUrl: string;
+                            status: number;
+                            title?: string | undefined;
+                            redirectTarget?: string | undefined;
+                            archiveUrl?: string | undefined;
+                            timestamp?: string | undefined;
+                        } | undefined;
+                        skippedDuplicates?: string[] | undefined;
+                        unusedSlots?: number | undefined;
+                        identifierAmbiguity?: string[] | undefined;
+                    }[];
+                    reasons: ("ambiguous-identity" | "development-route-incomplete" | "doi-nonexistent" | "fields-differ" | "foreign-doi" | "identified" | "identity-unresolved" | "insufficient-search" | "mandatory-resolution-incomplete" | "metadata-unavailable" | "mixed-components" | "outside-coverage" | "search-completed" | "sources-unavailable" | "url-unavailable" | "url-verification-incomplete" | "web-original-unavailable")[];
+                    failedSources: ("arxiv" | "crossref" | "doi.org" | "europepmc" | "googlebooks" | "internetarchive" | "openalex" | "openlibrary" | "semanticscholar" | "url")[];
+                    retraction: "retracted" | "unknown";
+                    retractionEvidence?: {
+                        source: "crossref" | "europepmc" | "openalex";
+                        candidateId: string;
+                        observedAt: string;
+                    }[] | undefined;
+                };
+                manualOverride: {
+                    id: string;
+                    resultId: string;
+                    verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                    createdAt: string;
+                } | null;
+            }[];
+            manualOverride: {
+                id: string;
+                resultId: string;
+                verdict: "correct" | "doi-conflict" | "exists-with-deviations" | "mixed-citation" | "not-found" | "not-verifiable";
+                createdAt: string;
+            } | null;
+            manualOverrideReset: boolean;
+            quotaEffect: "free-recheck" | "new-work";
+        }[];
+        document?: {
+            text: string;
+            selection: {
+                version: string;
+                regions: {
+                    start: number;
+                    end: number;
+                }[];
+            };
+        } | null | undefined;
     }>;
 };
-export interface WatchOptions<Event> {
-    credentials?: CredentialSupplier;
-    client?: string;
-    /** Called once per event, in sequence order, without duplicates. */
-    onEvent: (event: Event) => void;
-    /** Origin of the API; defaults to same-origin relative URLs. */
-    baseUrl?: string;
-    /** Resume after this sequence number, e.g. a snapshot's lastEventSeq. */
-    lastEventSeq?: number;
-    signal?: AbortSignal;
-    /** Delay before reconnecting after a dropped connection. */
-    retryDelayMs?: number;
-    fetch?: typeof globalThis.fetch;
-}
-export type WatchCheckOptions = WatchOptions<CheckEvent>;
-/**
- * Follows a Check's events until the Check ends. Reconnects with
- * Last-Event-ID after dropped connections, so no event is lost or repeated.
- * Resolves after the final event; rejects with CheckStreamError on 4xx.
- */
 export declare function watchCheckEvents(checkId: string, options: WatchCheckOptions): Promise<void>;
-/** Shared cursor/reconnect transport, with a major-specific event schema. */
-export declare function watchContractEvents<Event extends {
-    checkId: string;
-    seq: number;
-}>(checkId: string, options: WatchOptions<Event>, prefix: string, schema: {
-    parse(input: unknown): Event;
-}, final: (event: Event) => boolean): Promise<void>;

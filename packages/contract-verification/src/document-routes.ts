@@ -14,7 +14,7 @@ const problem = (description: string) => ({
 });
 export const structureDocument = createRoute({
   method: "post",
-  path: "/v2/document-structurings",
+  path: "/v1/document-structurings",
   summary: "Extract the text of a PDF or DOCX and structure it with the parser",
   description:
     "The file is read in an isolated, restricted extraction area and is not stored. Only the detected Bibliography selection is structured. No detection leaves an empty selection for manual marking. Structuring never reserves or consumes Quota.",
@@ -50,7 +50,7 @@ export const structureDocument = createRoute({
 
 export const getDocumentSettings = createRoute({
   method: "get",
-  path: "/v2/document-settings",
+  path: "/v1/document-settings",
   summary: "Read the current document upload limit",
   responses: {
     429: entranceLimitResponse,
@@ -66,7 +66,7 @@ export const getDocumentSettings = createRoute({
 
 export const structureText = createRoute({
   method: "post",
-  path: "/v2/structurings",
+  path: "/v1/structurings",
   summary:
     "Detect a pasted document or structure a list; explicit regions structure only selected text",
   request: {

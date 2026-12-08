@@ -7,7 +7,7 @@ import {
   CheckResponse,
   QuotaResponse,
   type Check,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import {
   bothPrograms,
   eventually,
@@ -33,24 +33,24 @@ const api = (both: Both, token: string) => {
     fetch(`${both.apiUrl}${path}`, { headers, ...init });
   return {
     create: (text: string, query = "") =>
-      call(`/v2/checks${query}`, {
+      call(`/v1/checks${query}`, {
         method: "POST",
         body: JSON.stringify({ text }),
       }),
-    read: (id: string) => call(`/v2/checks/${id}`),
+    read: (id: string) => call(`/v1/checks/${id}`),
     get: async (id: string) =>
-      CheckResponse.parse(await (await call(`/v2/checks/${id}`)).json()),
+      CheckResponse.parse(await (await call(`/v1/checks/${id}`)).json()),
     cancel: async (id: string) =>
-      call(`/v2/checks/${id}/cancel`, { method: "POST" }),
+      call(`/v1/checks/${id}/cancel`, { method: "POST" }),
     quota: async () => {
-      const response = await call("/v2/quota");
+      const response = await call("/v1/quota");
       expect(response.status).toBe(200);
       const body = QuotaResponse.parse(await response.json());
       expect(body.data).toBeTruthy();
       return body.data as Exclude<typeof body.data, null | { status: string }>;
     },
     recheck: (check: Check, slot: number) =>
-      call(`/v2/checks/${check.id}/references/${slot}/recheck`, {
+      call(`/v1/checks/${check.id}/references/${slot}/recheck`, {
         method: "POST",
         body: JSON.stringify({
           expectedRevision: check.references.find((r) => r.slot === slot)!
@@ -58,8 +58,8 @@ const api = (both: Both, token: string) => {
         }),
       }),
     finished: async (id: string) => {
-      await untilCheckEnded(() => call(`/v2/checks/${id}`), 30000);
-      const response = await call(`/v2/checks/${id}`);
+      await untilCheckEnded(() => call(`/v1/checks/${id}`), 30000);
+      const response = await call(`/v1/checks/${id}`);
       expect(response.status).toBe(200);
       return ((await response.json()) as { data: Check }).data;
     },
@@ -349,7 +349,7 @@ test("a failed snapshot is reported as unavailable, never as an unimplemented Qu
     await lock.query(
       "LOCK TABLE service.quota_journal IN ACCESS EXCLUSIVE MODE",
     );
-    const read = await fetch(`${both.apiUrl}/v2/checks/${created.data.id}`, {
+    const read = await fetch(`${both.apiUrl}/v1/checks/${created.data.id}`, {
       headers: { authorization: `Bearer ${guest.token}` },
     });
     expect(read.status).toBe(200);
@@ -357,7 +357,7 @@ test("a failed snapshot is reported as unavailable, never as an unimplemented Qu
     expect(body.data.id).toBe(created.data.id);
     expect(body.quota).toEqual({ status: "unavailable" });
     // The dedicated read fails closed instead of degrading.
-    const quota = await fetch(`${both.apiUrl}/v2/quota`, {
+    const quota = await fetch(`${both.apiUrl}/v1/quota`, {
       headers: { authorization: `Bearer ${guest.token}` },
     });
     expect(quota.status).toBe(503);

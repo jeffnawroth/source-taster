@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import {
   CheckResponse,
   CheckEvent,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { readSseFrames } from "@source-taster/contract-verification/client";
 import { lifecycleService } from "./support/lifecycle-service.ts";
 import { startDoiFixtures } from "./support/doi-fixtures.ts";
@@ -32,7 +32,7 @@ afterEach(async () => {
   await crossref?.stop();
 });
 async function create() {
-  const response = await fetch(`${service.apiUrl}/v2/checks`, {
+  const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -52,7 +52,7 @@ async function create() {
 }
 async function snapshot(id: string) {
   return CheckResponse.parse(
-    await (await fetch(`${service.apiUrl}/v2/checks/${id}`)).json(),
+    await (await fetch(`${service.apiUrl}/v1/checks/${id}`)).json(),
   ).data;
 }
 it("names sources unfinished at the original hard deadline without sending later queries", async () => {
@@ -130,7 +130,7 @@ it("cancels a held bibliographic response and replay never resurrects its late C
   await held.arrived;
   const cancelled = CheckResponse.parse(
     await (
-      await fetch(`${service.apiUrl}/v2/checks/${created.id}/cancel`, {
+      await fetch(`${service.apiUrl}/v1/checks/${created.id}/cancel`, {
         method: "POST",
       })
     ).json(),
@@ -141,7 +141,7 @@ it("cancels a held bibliographic response and replay never resurrects its late C
     status: "cancelled",
   });
   const response = await fetch(
-    `${service.apiUrl}/v2/checks/${created.id}/events`,
+    `${service.apiUrl}/v1/checks/${created.id}/events`,
     { headers: { "last-event-id": `${created.id}:0` } },
   );
   const events = [];

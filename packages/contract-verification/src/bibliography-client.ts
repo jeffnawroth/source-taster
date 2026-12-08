@@ -8,7 +8,7 @@ import { ProblemDetails } from "./index.ts";
 export function bibliographyClient(options: VerificationClientOptions = {}) {
   return async (checkId: string, request: BibliographyRequest) => {
     const response = await (options.fetch ?? globalThis.fetch)(
-      `${options.baseUrl ?? ""}/v2/checks/${encodeURIComponent(checkId)}/bibliography`,
+      `${options.baseUrl ?? ""}/v1/checks/${encodeURIComponent(checkId)}/bibliography`,
       {
         method: "POST",
         headers: {

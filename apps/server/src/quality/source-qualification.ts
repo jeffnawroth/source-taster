@@ -2,7 +2,7 @@
 // Deployment-owned, private qualification receipts. No receipt is supplied by
 // an Operator command, adapter declaration or public synthetic fixture.
 import { createHash } from "node:crypto";
-import { ReferenceOutcome } from "@source-taster/contract-verification/v2";
+import { ReferenceOutcome } from "@source-taster/contract-verification";
 import { isDeepStrictEqual } from "node:util";
 import { scoringRules } from "../checks/scoring-rules.ts";
 import { createDevelopmentProfile, normalizeIsbn } from "@source-taster/core";

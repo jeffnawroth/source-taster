@@ -9,7 +9,7 @@ for (const overlay of ["menu", "help", "reset"] as const) {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route("**/v2/checks", async (route) => {
+    await page.route("**/v1/checks", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
       const response = await route.fetch();
       await gate;
@@ -50,7 +50,7 @@ for (const overlay of ["menu", "help", "reset"] as const) {
     const response = page.waitForResponse(
       (r) =>
         r.request().method() === "POST" &&
-        new URL(r.url()).pathname === "/v2/checks",
+        new URL(r.url()).pathname === "/v1/checks",
     );
     release();
     await response;

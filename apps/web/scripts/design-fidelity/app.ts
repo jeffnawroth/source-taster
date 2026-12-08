@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from "@playwright/test";
-import type { Check } from "@source-taster/contract-verification/v2";
+import type { Check } from "@source-taster/contract-verification";
 import {
   apiComparisonRows,
   assertComparisonRows,

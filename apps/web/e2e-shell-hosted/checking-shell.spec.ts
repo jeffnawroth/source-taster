@@ -4,7 +4,7 @@
 // qualify the independently implemented private service or change product gates.
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { expect, test } from "@playwright/test";
 import { newCheck } from "../e2e/support/workspace.ts";
 import AxeBuilder from "@axe-core/playwright";
@@ -410,7 +410,7 @@ for (const locale of ["en", "de"] as const)
       exact: true,
     });
     let beforeSearch = "";
-    await page.route("**/v2/checks", async (route) => {
+    await page.route("**/v1/checks", async (route) => {
       if (route.request().method() === "POST")
         beforeSearch = await page.getByTestId("quota-note").innerText();
       await route.continue();
@@ -426,7 +426,7 @@ for (const locale of ["en", "de"] as const)
         ? "1 references use 1 of your 20 remaining checks"
         : "1 Referenzen verbrauchen 1 Ihrer 20 verbleibenden Prüfungen",
     );
-    await page.unroute("**/v2/checks");
+    await page.unroute("**/v1/checks");
     await newCheck(page);
     await input.fill(
       Array(20)
@@ -440,7 +440,7 @@ for (const locale of ["en", "de"] as const)
     await expect(page.getByRole("grid")).toHaveCount(0);
     const created = page.waitForResponse(
       (response) =>
-        new URL(response.url()).pathname === "/v2/checks" &&
+        new URL(response.url()).pathname === "/v1/checks" &&
         response.request().method() === "POST",
     );
     await choice

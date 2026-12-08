@@ -1,6 +1,6 @@
 # @source-taster/contract-verification
 
-Public transport contracts of the verification API (`/v1` and `/v2`).
+Public transport contracts of the verification API (`/v1`).
 
 | Subpath    | Contents                                                       |
 | ---------- | -------------------------------------------------------------- |
@@ -9,9 +9,9 @@ Public transport contracts of the verification API (`/v1` and `/v2`).
 | `./client` | Fetch-based client for the Check event stream with resume      |
 
 The event stream sends every Check event as one SSE frame: `id` is the event's
-sequence number, `event` its type and `data` the event as JSON. Reconnect with
+Check-bound replay cursor, `event` its type and `data` the event as JSON. Reconnect with
 `Last-Event-ID` to receive only the events after that sequence. The server
-closes the stream after the event that ends the Check.
+closes the stream after the Check ends and its current Reference runs finish.
 
 ## License
 
@@ -43,38 +43,16 @@ this transport package; that choice does not license the implementation under MI
 
 ## Structuring preview
 
-`POST /v1/structurings` accepts `StructureRequest` and returns `StructuringResponse`
-without creating a Check. It is stateless: repeated requests do not reserve or
-consume Quota and do not need an idempotency key. It requires `structuring:create`.
-Each Reference includes original text, CSL fields, `fieldSources` indexed by CSL
-field path, and parser path/version. Every source span is a half-open UTF-16 range
-in the exact submitted text; use `text.slice(start, end)`. Scalar CSL values and
-name components are as written. `issued.literal` preserves the supplied date
-(including a suffix, partial date or no-date marker); no date or source type is
-inferred. Normalized identifiers, when available, accompany their raw evidence.
+`POST /v1/structurings` accepts text and optional bibliography regions and returns a `TextStructuringResponse`. It creates no Check and consumes no Quota. Each Reference preserves original text, CSL fields and field provenance. Source spans are half-open UTF-16 ranges into the exact submitted text. Rejected text has no Reference slot. The configured Reference limit is enforced before storing or enqueueing.
 
-Rejected text has no Reference slot. `guidance: "no-references"` asks clients to
-show input hints. `quotaConsumed` is always zero. The configured `referenceLimit`
-is initially 1,000 and counts recognized References after Structuring. Exceeding
-it returns HTTP 400 Problem Details (`reference-limit`, `problem_reference_limit`,
-`limit`), never a truncated success. The existing Check and SSE contracts remain
-unchanged; later Check execution must explicitly adopt the canonical fields.
+`verificationClient({ baseUrl?, client?, fetch? })` from `./client` supplies Check creation, snapshots, cancellation, lease renewal and History. `textStructuringClient` and `documentClient` from `./document-client` supply text and document Structuring. Clients validate success envelopes and throw `ApiError` for HTTP failures, carrying the status and optional validated Problem. Non-JSON error bodies never leak into user-facing copy.
 
-`verificationClient({ baseUrl?, client?, fetch? })` from `./client` provides
-`createCheck(text)` and `structureReferences(text)`. Both validate success envelopes
-and throw `ApiError` for HTTP failures, with the status and an optional validated
-Problem. Non-JSON error bodies never leak into user-facing copy. Network errors
-remain distinguishable from HTTP Problems. Check creation enforces the configured
-Reference limit before storing or enqueueing; it uses the same parser or accepts explicit structured References.
+## Launch bibliographic-search contract
 
-## Version 2 bibliographic-search contract
+The verification API launches with one public major, `/v1`. Use `.` schemas, `./client`, `./routes` and `./openapi.json`. The web app and extension share this contract. The six-month parallel-run rule applies to breaking changes from launch onward (ADR-0003).
 
-New clients use `./v2` schemas, `./client-v2` and `./routes-v2`, with
-`./openapi-v2.json`. The web app and later extension share this same intended
-contract. Structuring remains the compatible `/v1/structurings` operation.
-
-`/v2/checks` and its snapshot, events, cancel and lease routes reuse the existing
-Owner/current-authority, lifecycle and cursor protocol. Version 2 adds OpenAlex,
+`/v1/checks` and its snapshot, events, cancel and lease routes reuse the existing
+Owner/current-authority, lifecycle and cursor protocol. Search includes OpenAlex,
 Europe PMC, Semantic Scholar, arXiv, Open Library and Google Books, supported
 identifier provenance, per-source slots, query evidence, additional reasons and
 up to 25 scored Candidates (at most five per source, for the five article
@@ -88,25 +66,16 @@ Book routes expose `isbn` origin/operation, catalog progress, optional
 unweighted ISBN/edition deviations without changing weighted Scores. Fields,
 source observations and immutable results retain their raw evidence.
 
-Version 1 schemas and routes keep their Crossref literal, five-Candidate result
-cap and existing reason/progress enums. Creating through `/v1` keeps the prior
-DOI-tracer execution even when bibliographic development search is enabled.
-Checks persist their creation major (existing rows default to 1). `/v2` can read
-legacy snapshots/results/events unchanged; `/v1` returns 404 for Version 2 Checks,
-including streams and mutations, so a frozen client never receives an incompatible
-result. Old immutable results retain their own versions and evidence.
+Checks store no API major. The server's `SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW` flag selects execution: with it, bibliographic search; without it, the DOI tracer with its default pacing. Immutable results retain their own scoring and Search strategy versions and evidence.
 
-Both majors accept legacy numeric replay cursors and emit numeric SSE IDs for
-those requests. Check-bound cursors opt into `{checkId}:{seq}` IDs; clients check
-identity, sequence continuity and duplicates. The shared transport implementation
-handles credentials, errors, lease calls and reconnects for both schema versions.
+The API accepts legacy numeric replay cursors and emits numeric SSE IDs for those requests. Check-bound cursors use `{checkId}:{seq}` IDs; clients check identity, sequence continuity and duplicates. The transport handles credentials, errors, lease calls and reconnects.
 No scoring, authority policy, adapter, secret or AGPL implementation enters this
 package. Production/hosted activation remains subject to the separate measured
 configuration gate; these transport additions grant no activation permission.
 
-## Citation downloads (Version 2)
+## Citation downloads
 
-`POST /v2/checks/{checkId}/export` accepts `ExportRequest` from `./export`.
+`POST /v1/checks/{checkId}/export` accepts `ExportRequest` from `./export`.
 Choose `format: "csl-json" | "bibtex"` and `mode: "original" | "selected-corrections"`.
 Original mode exports current committed fields, including saved user edits; it
 requires an empty `corrections` array (the default). Selected-corrections mode

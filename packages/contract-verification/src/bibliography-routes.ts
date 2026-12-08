@@ -10,7 +10,7 @@ const problem = (description: string) => ({
 });
 export const renderBibliography = createRoute({
   method: "post",
-  path: "/v2/checks/{checkId}/bibliography",
+  path: "/v1/checks/{checkId}/bibliography",
   summary:
     "Render Correction suggestions and a formatted bibliography from an authorized snapshot",
   description:

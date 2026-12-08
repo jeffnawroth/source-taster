@@ -1,7 +1,7 @@
 import { z } from "zod";
 export declare const exportReferences: {
     method: "post";
-    path: "/v2/checks/{checkId}/export";
+    path: "/v1/checks/{checkId}/export";
     summary: string;
     description: string;
     request: {
@@ -181,5 +181,5 @@ export declare const exportReferences: {
         };
     };
 } & {
-    getRoutingPath(): "/v2/checks/:checkId/export";
+    getRoutingPath(): "/v1/checks/:checkId/export";
 };

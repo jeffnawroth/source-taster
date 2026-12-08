@@ -13,7 +13,7 @@ import {
   openExport,
 } from "./support/workspace.ts";
 import { readFile } from "node:fs/promises";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { BibliographyResponse } from "@source-taster/contract-verification/bibliography";
 import { wcagTags } from "./support/axe.ts";
 
@@ -85,13 +85,13 @@ async function start(page: Page, text: string, language: "en" | "de" = "en") {
   await choosePreferences(page, { language: t.language });
   const creation = page.waitForResponse(
     (response) =>
-      /\/v2\/checks$/u.test(response.url()) &&
+      /\/v1\/checks$/u.test(response.url()) &&
       response.request().method() === "POST",
   );
   await page.getByRole("textbox").fill(text);
   await page.getByRole("button", { name: t.check, exact: true }).click();
   const created = CheckResponse.parse(await (await creation).json()).data;
-  const url = `${api}/v2/checks/${created.id}`;
+  const url = `${api}/v1/checks/${created.id}`;
   return {
     url,
     snapshot: async () =>
@@ -687,7 +687,7 @@ test("a running Reference names the running check instead of claiming no suggest
 }) => {
   const t = copy.en;
   const rendered = page.waitForResponse((response) =>
-    /\/v2\/checks\/[^/]+\/bibliography$/u.test(response.url()),
+    /\/v1\/checks\/[^/]+\/bibliography$/u.test(response.url()),
   );
   const { grid, detail } = await start(page, held);
   await expect(grid).toContainText("Running", { timeout: 15000 });

@@ -23,11 +23,11 @@ const rewrite = (body: string) =>
     .replaceAll('"status":"not-checked"', '"status":"failed"');
 
 async function rewriteOutcomes(page: Page) {
-  await page.route("**/v2/checks/*/events", async (route) => {
+  await page.route("**/v1/checks/*/events", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, body: rewrite(await response.text()) });
   });
-  await page.route("**/v2/checks/*", async (route) => {
+  await page.route("**/v1/checks/*", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     const response = await route.fetch();
     await route.fulfill({ response, body: rewrite(await response.text()) });

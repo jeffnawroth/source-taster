@@ -7,7 +7,7 @@ import {
   type Structuring,
   type Span,
 } from "@source-taster/core";
-import type { Check } from "@source-taster/contract-verification/v2";
+import type { Check } from "@source-taster/contract-verification";
 
 export function selectionDifference(
   check: Check,

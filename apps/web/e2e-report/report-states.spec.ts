@@ -64,11 +64,11 @@ for (const language of ["en", "de"] as const) {
     page,
   }) => {
     let create: (route: Route) => Promise<void> | void = () => undefined;
-    await page.route("**/v2/checks/*/reports", (route) =>
+    await page.route("**/v1/checks/*/reports", (route) =>
       route.request().method() === "POST" ? create(route) : route.continue(),
     );
     // A job that never finishes, until it is cancelled.
-    await page.route("**/v2/checks/*/reports/*", (route) => {
+    await page.route("**/v1/checks/*/reports/*", (route) => {
       const method = route.request().method();
       if (method === "DELETE")
         return route.fulfill({ json: report(language, "cancelled") });
@@ -100,7 +100,7 @@ for (const language of ["en", "de"] as const) {
     await test.step("ready, then expired when the file is gone", async () => {
       create = (route) =>
         route.fulfill({ status: 201, json: report(language, "ready") });
-      await page.route("**/v2/checks/*/reports/*/file", (route) =>
+      await page.route("**/v1/checks/*/reports/*/file", (route) =>
         fulfillProblem(route, {
           code: "report-expired",
           status: 410,
@@ -130,7 +130,7 @@ for (const language of ["en", "de"] as const) {
     test(`states why a report failed: ${failure} (${language})`, async ({
       page,
     }) => {
-      await page.route("**/v2/checks/*/reports", (route) =>
+      await page.route("**/v1/checks/*/reports", (route) =>
         route.request().method() === "POST"
           ? route.fulfill({
               status: 201,
@@ -173,7 +173,7 @@ for (const language of ["en", "de"] as const) {
     test(`a refused report request reads as ${text}: ${code} (${language})`, async ({
       page,
     }) => {
-      await page.route("**/v2/checks/*/reports", (route) =>
+      await page.route("**/v1/checks/*/reports", (route) =>
         route.request().method() === "POST"
           ? fulfillProblem(route, { code, status, i18nKey: key })
           : route.continue(),

@@ -29,7 +29,7 @@ describe("POST /v1/checks", () => {
     const { data, quota } = CheckResponse.parse(await response.json());
     expect(quota).toBeNull();
     expect(data.state).toBe("running");
-    expect(data.references).toEqual([
+    expect(data.references).toMatchObject([
       {
         slot: 1,
         originalText:
@@ -57,8 +57,8 @@ describe("POST /v1/checks", () => {
       const problem = ProblemDetails.parse(await response.json());
       expect(problem).toMatchObject({
         status: 400,
-        code: "input-empty",
-        i18nKey: "problem_input_empty",
+        code: "invalid-request",
+        i18nKey: "problem_invalid_request",
       });
     },
   );
@@ -89,7 +89,9 @@ it("uses the Operator-configured Check intake limit", async () => {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        text: "One Reference\nTwo References\nThree References",
+        references: ["One Reference", "Two References", "Three References"].map(
+          (originalText) => ({ originalText, fields: {} }),
+        ),
       }),
     });
     expect(response.status).toBe(400);

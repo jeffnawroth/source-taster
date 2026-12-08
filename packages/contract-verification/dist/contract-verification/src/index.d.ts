@@ -1,29 +1,608 @@
 import { z } from "zod";
-export * from "./verification.ts";
 export * from "../../contract-common/src/index.ts";
-/**
- * Shown instead of a Verdict (GLOSSARY "Status", ADR-0005). A Status is never
- * a Verdict.
- */
+export * from "./structuring.ts";
+export declare const Verdict: z.ZodEnum<{
+    correct: "correct";
+    "doi-conflict": "doi-conflict";
+    "exists-with-deviations": "exists-with-deviations";
+    "mixed-citation": "mixed-citation";
+    "not-found": "not-found";
+    "not-verifiable": "not-verifiable";
+}>;
+export declare const Score: z.ZodObject<{
+    value: z.ZodNumber;
+    fullAgreement: z.ZodBoolean;
+}, z.core.$strip>;
 export declare const ReferenceStatus: z.ZodEnum<{
     cancelled: "cancelled";
     failed: "failed";
     "not-checked": "not-checked";
     running: "running";
 }>;
-export type ReferenceStatus = z.infer<typeof ReferenceStatus>;
-/**
- * Exactly one Status or one immutable Verdict result per Reference slot.
- */
-export declare const ReferenceOutcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
-    kind: z.ZodLiteral<"status">;
-    status: z.ZodEnum<{
-        cancelled: "cancelled";
-        failed: "failed";
-        "not-checked": "not-checked";
+export declare const CheckEndReason: z.ZodEnum<{
+    cancelled: "cancelled";
+    completed: "completed";
+    "lease-expired": "lease-expired";
+}>;
+export declare const CheckState: z.ZodEnum<{
+    ended: "ended";
+    running: "running";
+}>;
+export declare const CheckId: z.ZodUUID;
+export declare const CheckUpdatedEvent: z.ZodObject<{
+    seq: z.ZodNumber;
+    checkId: z.ZodUUID;
+    type: z.ZodLiteral<"check.updated">;
+    state: z.ZodEnum<{
+        ended: "ended";
         running: "running";
     }>;
+    endReason: z.ZodNullable<z.ZodEnum<{
+        cancelled: "cancelled";
+        completed: "completed";
+        "lease-expired": "lease-expired";
+    }>>;
+}, z.core.$strip>;
+export type Verdict = z.infer<typeof Verdict>;
+export type Score = z.infer<typeof Score>;
+export type ReferenceStatus = z.infer<typeof ReferenceStatus>;
+export type CheckEndReason = z.infer<typeof CheckEndReason>;
+export type CheckState = z.infer<typeof CheckState>;
+export type CheckId = z.infer<typeof CheckId>;
+export type CheckUpdatedEvent = z.infer<typeof CheckUpdatedEvent>;
+export { type BibliographyDocument } from "./document.ts";
+/** Native arXiv identifier supplied with a Reference. */
+export declare const StructuredCsl: z.ZodObject<{
+    type: z.ZodOptional<z.ZodString>;
+    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        family: z.ZodOptional<z.ZodString>;
+        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+        given: z.ZodOptional<z.ZodString>;
+        literal: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>>;
+    issued: z.ZodOptional<z.ZodObject<{
+        literal: z.ZodString;
+    }, z.core.$strip>>;
+    title: z.ZodOptional<z.ZodString>;
+    "container-title": z.ZodOptional<z.ZodString>;
+    "container-title-short": z.ZodOptional<z.ZodString>;
+    publisher: z.ZodOptional<z.ZodString>;
+    "publisher-place": z.ZodOptional<z.ZodString>;
+    volume: z.ZodOptional<z.ZodString>;
+    issue: z.ZodOptional<z.ZodString>;
+    page: z.ZodOptional<z.ZodString>;
+    "article-number": z.ZodOptional<z.ZodString>;
+    edition: z.ZodOptional<z.ZodString>;
+    DOI: z.ZodOptional<z.ZodString>;
+    URL: z.ZodOptional<z.ZodString>;
+    ISBN: z.ZodOptional<z.ZodString>;
+    ISSN: z.ZodOptional<z.ZodString>;
+    PMID: z.ZodOptional<z.ZodString>;
+    PMCID: z.ZodOptional<z.ZodString>;
+    arXiv: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+export type StructuredCsl = z.infer<typeof StructuredCsl>;
+export declare const StructuredReference: z.ZodObject<{
+    originalText: z.ZodString;
+    span: z.ZodObject<{
+        start: z.ZodNumber;
+        end: z.ZodNumber;
+    }, z.core.$strip>;
+    authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+    fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+        raw: z.ZodString;
+        span: z.ZodOptional<z.ZodObject<{
+            start: z.ZodNumber;
+            end: z.ZodNumber;
+        }, z.core.$strip>>;
+        normalized: z.ZodOptional<z.ZodString>;
+        provenance: z.ZodOptional<z.ZodEnum<{
+            ai: "ai";
+            parser: "parser";
+            user: "user";
+        }>>;
+    }, z.core.$strip>>;
+    structuring: z.ZodObject<{
+        path: z.ZodEnum<{
+            ai: "ai";
+            parser: "parser";
+            user: "user";
+        }>;
+        version: z.ZodString;
+    }, z.core.$strip>;
+    ai: z.ZodOptional<z.ZodObject<{
+        configuration: z.ZodString;
+        notice: z.ZodLiteral<"ai-can-be-wrong">;
+        proposals: z.ZodArray<z.ZodObject<{
+            field: z.ZodString;
+            value: z.ZodUnknown;
+            reason: z.ZodLiteral<"ungrounded">;
+        }, z.core.$strip>>;
+        changedFields: z.ZodArray<z.ZodString>;
+    }, z.core.$strip>>;
+    csl: z.ZodObject<{
+        type: z.ZodOptional<z.ZodString>;
+        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            family: z.ZodOptional<z.ZodString>;
+            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+            given: z.ZodOptional<z.ZodString>;
+            literal: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>;
+        issued: z.ZodOptional<z.ZodObject<{
+            literal: z.ZodString;
+        }, z.core.$strip>>;
+        title: z.ZodOptional<z.ZodString>;
+        "container-title": z.ZodOptional<z.ZodString>;
+        "container-title-short": z.ZodOptional<z.ZodString>;
+        publisher: z.ZodOptional<z.ZodString>;
+        "publisher-place": z.ZodOptional<z.ZodString>;
+        volume: z.ZodOptional<z.ZodString>;
+        issue: z.ZodOptional<z.ZodString>;
+        page: z.ZodOptional<z.ZodString>;
+        "article-number": z.ZodOptional<z.ZodString>;
+        edition: z.ZodOptional<z.ZodString>;
+        DOI: z.ZodOptional<z.ZodString>;
+        URL: z.ZodOptional<z.ZodString>;
+        ISBN: z.ZodOptional<z.ZodString>;
+        ISSN: z.ZodOptional<z.ZodString>;
+        PMID: z.ZodOptional<z.ZodString>;
+        PMCID: z.ZodOptional<z.ZodString>;
+        arXiv: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>;
+    imported: z.ZodOptional<z.ZodObject<{
+        format: z.ZodEnum<{
+            bibtex: "bibtex";
+            ris: "ris";
+        }>;
+        unsupported: z.ZodArray<z.ZodObject<{
+            name: z.ZodString;
+            value: z.ZodString;
+        }, z.core.$strip>>;
+        fields: z.ZodObject<{
+            type: z.ZodOptional<z.ZodString>;
+            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                family: z.ZodOptional<z.ZodString>;
+                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                given: z.ZodOptional<z.ZodString>;
+                literal: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>;
+            issued: z.ZodOptional<z.ZodObject<{
+                literal: z.ZodString;
+            }, z.core.$strip>>;
+            title: z.ZodOptional<z.ZodString>;
+            "container-title": z.ZodOptional<z.ZodString>;
+            "container-title-short": z.ZodOptional<z.ZodString>;
+            publisher: z.ZodOptional<z.ZodString>;
+            "publisher-place": z.ZodOptional<z.ZodString>;
+            volume: z.ZodOptional<z.ZodString>;
+            issue: z.ZodOptional<z.ZodString>;
+            page: z.ZodOptional<z.ZodString>;
+            "article-number": z.ZodOptional<z.ZodString>;
+            edition: z.ZodOptional<z.ZodString>;
+            DOI: z.ZodOptional<z.ZodString>;
+            URL: z.ZodOptional<z.ZodString>;
+            ISBN: z.ZodOptional<z.ZodString>;
+            ISSN: z.ZodOptional<z.ZodString>;
+            PMID: z.ZodOptional<z.ZodString>;
+            PMCID: z.ZodOptional<z.ZodString>;
+            arXiv: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+/** A BibTeX or RIS library file's text, decoded as UTF-8 without dropping a BOM. */
+export declare const LibraryInput: z.ZodObject<{
+    format: z.ZodEnum<{
+        bibtex: "bibtex";
+        ris: "ris";
+    }>;
+    text: z.ZodString;
+}, z.core.$strict>;
+export type LibraryInput = z.infer<typeof LibraryInput>;
+export declare const CreateCheckRequest: z.ZodUnion<readonly [z.ZodObject<{
+    extraction: z.ZodObject<{
+        text: z.ZodString;
+        regions: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            start: z.ZodNumber;
+            end: z.ZodNumber;
+        }, z.core.$strip>>>;
+        result: z.ZodObject<{
+            rejected: z.ZodArray<z.ZodObject<{
+                originalText: z.ZodString;
+                span: z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>;
+                reason: z.ZodLiteral<"no-reference-features">;
+            }, z.core.$strip>>;
+            guidance: z.ZodNullable<z.ZodLiteral<"no-references">>;
+            quotaConsumed: z.ZodLiteral<0>;
+            referenceLimit: z.ZodNumber;
+            receipt: z.ZodOptional<z.ZodObject<{
+                expiresAt: z.ZodNumber;
+                signature: z.ZodString;
+            }, z.core.$strip>>;
+            references: z.ZodArray<z.ZodObject<{
+                originalText: z.ZodString;
+                span: z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>;
+                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                csl: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    raw: z.ZodString;
+                    span: z.ZodOptional<z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>>;
+                    normalized: z.ZodOptional<z.ZodString>;
+                    provenance: z.ZodOptional<z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>>;
+                }, z.core.$strip>>;
+                structuring: z.ZodObject<{
+                    path: z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>;
+                    version: z.ZodString;
+                }, z.core.$strip>;
+                ai: z.ZodOptional<z.ZodObject<{
+                    configuration: z.ZodString;
+                    notice: z.ZodLiteral<"ai-can-be-wrong">;
+                    proposals: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        value: z.ZodUnknown;
+                        reason: z.ZodLiteral<"ungrounded">;
+                    }, z.core.$strip>>;
+                    changedFields: z.ZodArray<z.ZodString>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+            ai: z.ZodOptional<z.ZodObject<{
+                reason: z.ZodNullable<z.ZodEnum<{
+                    "configuration-unavailable": "configuration-unavailable";
+                    "feature-unavailable": "feature-unavailable";
+                    guest: "guest";
+                }>>;
+                upgrade: z.ZodBoolean;
+                fallbacks: z.ZodArray<z.ZodObject<{
+                    span: z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>;
+                    reason: z.ZodEnum<{
+                        "invalid-output": "invalid-output";
+                        "provider-unavailable": "provider-unavailable";
+                        timeout: "timeout";
+                    }>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>;
+    }, z.core.$strict>;
 }, z.core.$strict>, z.ZodObject<{
+    library: z.ZodObject<{
+        format: z.ZodEnum<{
+            bibtex: "bibtex";
+            ris: "ris";
+        }>;
+        text: z.ZodString;
+    }, z.core.$strict>;
+}, z.core.$strip>, z.ZodObject<{
+    text: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+    document: z.ZodObject<{
+        text: z.ZodString;
+        regions: z.ZodArray<z.ZodObject<{
+            start: z.ZodNumber;
+            end: z.ZodNumber;
+        }, z.core.$strip>>;
+    }, z.core.$strict>;
+}, z.core.$strict>, z.ZodObject<{
+    references: z.ZodArray<z.ZodObject<{
+        originalText: z.ZodString;
+        fields: z.ZodObject<{
+            type: z.ZodOptional<z.ZodString>;
+            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                family: z.ZodOptional<z.ZodString>;
+                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                given: z.ZodOptional<z.ZodString>;
+                literal: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>;
+            issued: z.ZodOptional<z.ZodObject<{
+                literal: z.ZodString;
+            }, z.core.$strip>>;
+            title: z.ZodOptional<z.ZodString>;
+            "container-title": z.ZodOptional<z.ZodString>;
+            "container-title-short": z.ZodOptional<z.ZodString>;
+            publisher: z.ZodOptional<z.ZodString>;
+            "publisher-place": z.ZodOptional<z.ZodString>;
+            volume: z.ZodOptional<z.ZodString>;
+            issue: z.ZodOptional<z.ZodString>;
+            page: z.ZodOptional<z.ZodString>;
+            "article-number": z.ZodOptional<z.ZodString>;
+            edition: z.ZodOptional<z.ZodString>;
+            DOI: z.ZodOptional<z.ZodString>;
+            URL: z.ZodOptional<z.ZodString>;
+            ISBN: z.ZodOptional<z.ZodString>;
+            ISSN: z.ZodOptional<z.ZodString>;
+            PMID: z.ZodOptional<z.ZodString>;
+            PMCID: z.ZodOptional<z.ZodString>;
+            arXiv: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>;
+        authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>>;
+}, z.core.$strip>]>;
+export type CreateCheckRequest = z.input<typeof CreateCheckRequest>;
+export declare const RetractionEvidence: z.ZodObject<{
+    source: z.ZodEnum<{
+        crossref: "crossref";
+        europepmc: "europepmc";
+        openalex: "openalex";
+    }>;
+    candidateId: z.ZodString;
+    observedAt: z.ZodString;
+}, z.core.$strip>;
+export declare const FieldComparison: z.ZodObject<{
+    field: z.ZodString;
+    reference: z.ZodUnknown;
+    candidate: z.ZodUnknown;
+    score: z.ZodNullable<z.ZodObject<{
+        value: z.ZodNumber;
+        fullAgreement: z.ZodBoolean;
+    }, z.core.$strip>>;
+    reason: z.ZodEnum<{
+        compared: "compared";
+        "missing-candidate": "missing-candidate";
+        "missing-reference": "missing-reference";
+        "not-determinable": "not-determinable";
+        "resource-limit": "resource-limit";
+        unweighted: "unweighted";
+    }>;
+    agreement: z.ZodOptional<z.ZodBoolean>;
+    journalAbbreviation: z.ZodOptional<z.ZodObject<{
+        outcome: z.ZodEnum<{
+            different: "different";
+            match: "match";
+            "not-determinable": "not-determinable";
+        }>;
+        reason: z.ZodEnum<{
+            "attested-match": "attested-match";
+            "attested-other-journal": "attested-other-journal";
+            "no-attestation": "no-attestation";
+        }>;
+        attestations: z.ZodArray<z.ZodObject<{
+            source: z.ZodEnum<{
+                crossref: "crossref";
+                europepmc: "europepmc";
+                nlm: "nlm";
+                semanticscholar: "semanticscholar";
+            }>;
+            role: z.ZodEnum<{
+                candidate: "candidate";
+                reference: "reference";
+            }>;
+            journalTitle: z.ZodString;
+            abbreviation: z.ZodString;
+            nlmId: z.ZodOptional<z.ZodString>;
+            snapshotDate: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export declare const Candidate: z.ZodObject<{
+    id: z.ZodString;
+    source: z.ZodEnum<{
+        arxiv: "arxiv";
+        crossref: "crossref";
+        europepmc: "europepmc";
+        googlebooks: "googlebooks";
+        internetarchive: "internetarchive";
+        openalex: "openalex";
+        openlibrary: "openlibrary";
+        semanticscholar: "semanticscholar";
+        url: "url";
+    }>;
+    origin: z.ZodEnum<{
+        archive: "archive";
+        arxiv: "arxiv";
+        "authors-year": "authors-year";
+        combined: "combined";
+        doi: "doi";
+        isbn: "isbn";
+        pmcid: "pmcid";
+        pmid: "pmid";
+        title: "title";
+        url: "url";
+    }>;
+    slot: z.ZodNumber;
+    retrievedAt: z.ZodString;
+    csl: z.ZodObject<{
+        type: z.ZodOptional<z.ZodString>;
+        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            family: z.ZodOptional<z.ZodString>;
+            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+            given: z.ZodOptional<z.ZodString>;
+            literal: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>;
+        issued: z.ZodOptional<z.ZodObject<{
+            literal: z.ZodString;
+        }, z.core.$strip>>;
+        title: z.ZodOptional<z.ZodString>;
+        "container-title": z.ZodOptional<z.ZodString>;
+        "container-title-short": z.ZodOptional<z.ZodString>;
+        publisher: z.ZodOptional<z.ZodString>;
+        "publisher-place": z.ZodOptional<z.ZodString>;
+        volume: z.ZodOptional<z.ZodString>;
+        issue: z.ZodOptional<z.ZodString>;
+        page: z.ZodOptional<z.ZodString>;
+        "article-number": z.ZodOptional<z.ZodString>;
+        edition: z.ZodOptional<z.ZodString>;
+        DOI: z.ZodOptional<z.ZodString>;
+        URL: z.ZodOptional<z.ZodString>;
+        ISBN: z.ZodOptional<z.ZodString>;
+        ISSN: z.ZodOptional<z.ZodString>;
+        PMID: z.ZodOptional<z.ZodString>;
+        PMCID: z.ZodOptional<z.ZodString>;
+        arXiv: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>;
+    raw: z.ZodUnknown;
+    fields: z.ZodArray<z.ZodObject<{
+        field: z.ZodString;
+        reference: z.ZodUnknown;
+        candidate: z.ZodUnknown;
+        score: z.ZodNullable<z.ZodObject<{
+            value: z.ZodNumber;
+            fullAgreement: z.ZodBoolean;
+        }, z.core.$strip>>;
+        reason: z.ZodEnum<{
+            compared: "compared";
+            "missing-candidate": "missing-candidate";
+            "missing-reference": "missing-reference";
+            "not-determinable": "not-determinable";
+            "resource-limit": "resource-limit";
+            unweighted: "unweighted";
+        }>;
+        agreement: z.ZodOptional<z.ZodBoolean>;
+        journalAbbreviation: z.ZodOptional<z.ZodObject<{
+            outcome: z.ZodEnum<{
+                different: "different";
+                match: "match";
+                "not-determinable": "not-determinable";
+            }>;
+            reason: z.ZodEnum<{
+                "attested-match": "attested-match";
+                "attested-other-journal": "attested-other-journal";
+                "no-attestation": "no-attestation";
+            }>;
+            attestations: z.ZodArray<z.ZodObject<{
+                source: z.ZodEnum<{
+                    crossref: "crossref";
+                    europepmc: "europepmc";
+                    nlm: "nlm";
+                    semanticscholar: "semanticscholar";
+                }>;
+                role: z.ZodEnum<{
+                    candidate: "candidate";
+                    reference: "reference";
+                }>;
+                journalTitle: z.ZodString;
+                abbreviation: z.ZodString;
+                nlmId: z.ZodOptional<z.ZodString>;
+                snapshotDate: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>;
+    score: z.ZodNullable<z.ZodObject<{
+        value: z.ZodNumber;
+        fullAgreement: z.ZodBoolean;
+    }, z.core.$strip>>;
+    identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+    retractionEvidence: z.ZodOptional<z.ZodObject<{
+        source: z.ZodEnum<{
+            crossref: "crossref";
+            europepmc: "europepmc";
+            openalex: "openalex";
+        }>;
+        candidateId: z.ZodString;
+        observedAt: z.ZodString;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export declare const WebObservation: z.ZodObject<{
+    originalUrl: z.ZodString;
+    finalUrl: z.ZodString;
+    status: z.ZodNumber;
+    title: z.ZodOptional<z.ZodString>;
+    redirectTarget: z.ZodOptional<z.ZodString>;
+    archiveUrl: z.ZodOptional<z.ZodString>;
+    timestamp: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+export declare const SourceEvidence: z.ZodObject<{
+    source: z.ZodEnum<{
+        arxiv: "arxiv";
+        crossref: "crossref";
+        "doi.org": "doi.org";
+        europepmc: "europepmc";
+        googlebooks: "googlebooks";
+        internetarchive: "internetarchive";
+        openalex: "openalex";
+        openlibrary: "openlibrary";
+        semanticscholar: "semanticscholar";
+        url: "url";
+    }>;
+    operation: z.ZodEnum<{
+        archive: "archive";
+        arxiv: "arxiv";
+        "authors-year": "authors-year";
+        combined: "combined";
+        doi: "doi";
+        isbn: "isbn";
+        pmcid: "pmcid";
+        pmid: "pmid";
+        title: "title";
+        url: "url";
+    }>;
+    outcome: z.ZodEnum<{
+        candidate: "candidate";
+        disabled: "disabled";
+        exists: "exists";
+        "no-record": "no-record";
+        nonexistent: "nonexistent";
+        redirect: "redirect";
+        skipped: "skipped";
+        unavailable: "unavailable";
+        unsupported: "unsupported";
+    }>;
+    reason: z.ZodOptional<z.ZodString>;
+    status: z.ZodOptional<z.ZodNumber>;
+    durationMs: z.ZodNumber;
+    attempts: z.ZodNumber;
+    observedAt: z.ZodString;
+    raw: z.ZodOptional<z.ZodUnknown>;
+    web: z.ZodOptional<z.ZodObject<{
+        originalUrl: z.ZodString;
+        finalUrl: z.ZodString;
+        status: z.ZodNumber;
+        title: z.ZodOptional<z.ZodString>;
+        redirectTarget: z.ZodOptional<z.ZodString>;
+        archiveUrl: z.ZodOptional<z.ZodString>;
+        timestamp: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>>;
+    skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    unusedSlots: z.ZodOptional<z.ZodNumber>;
+    identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
+}, z.core.$strip>;
+export declare const VerdictResult: z.ZodObject<{
     kind: z.ZodLiteral<"verdict">;
     measuredConfigurationId: z.ZodOptional<z.ZodString>;
     verdict: z.ZodEnum<{
@@ -40,6 +619,38 @@ export declare const ReferenceOutcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
             start: z.ZodNumber;
             end: z.ZodNumber;
         }, z.core.$strip>;
+        authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+        fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+            raw: z.ZodString;
+            span: z.ZodOptional<z.ZodObject<{
+                start: z.ZodNumber;
+                end: z.ZodNumber;
+            }, z.core.$strip>>;
+            normalized: z.ZodOptional<z.ZodString>;
+            provenance: z.ZodOptional<z.ZodEnum<{
+                ai: "ai";
+                parser: "parser";
+                user: "user";
+            }>>;
+        }, z.core.$strip>>;
+        structuring: z.ZodObject<{
+            path: z.ZodEnum<{
+                ai: "ai";
+                parser: "parser";
+                user: "user";
+            }>;
+            version: z.ZodString;
+        }, z.core.$strip>;
+        ai: z.ZodOptional<z.ZodObject<{
+            configuration: z.ZodString;
+            notice: z.ZodLiteral<"ai-can-be-wrong">;
+            proposals: z.ZodArray<z.ZodObject<{
+                field: z.ZodString;
+                value: z.ZodUnknown;
+                reason: z.ZodLiteral<"ungrounded">;
+            }, z.core.$strip>>;
+            changedFields: z.ZodArray<z.ZodString>;
+        }, z.core.$strip>>;
         csl: z.ZodObject<{
             type: z.ZodOptional<z.ZodString>;
             author: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -67,23 +678,47 @@ export declare const ReferenceOutcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
             ISSN: z.ZodOptional<z.ZodString>;
             PMID: z.ZodOptional<z.ZodString>;
             PMCID: z.ZodOptional<z.ZodString>;
+            arXiv: z.ZodOptional<z.ZodString>;
         }, z.core.$strip>;
-        fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
-            raw: z.ZodString;
-            span: z.ZodOptional<z.ZodObject<{
-                start: z.ZodNumber;
-                end: z.ZodNumber;
-            }, z.core.$strip>>;
-            normalized: z.ZodOptional<z.ZodString>;
-        }, z.core.$strip>>;
-        authorsTruncated: z.ZodOptional<z.ZodBoolean>;
-        structuring: z.ZodObject<{
-            path: z.ZodEnum<{
-                parser: "parser";
-                user: "user";
+        imported: z.ZodOptional<z.ZodObject<{
+            format: z.ZodEnum<{
+                bibtex: "bibtex";
+                ris: "ris";
             }>;
-            version: z.ZodString;
-        }, z.core.$strip>;
+            unsupported: z.ZodArray<z.ZodObject<{
+                name: z.ZodString;
+                value: z.ZodString;
+            }, z.core.$strip>>;
+            fields: z.ZodObject<{
+                type: z.ZodOptional<z.ZodString>;
+                author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    family: z.ZodOptional<z.ZodString>;
+                    "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                    given: z.ZodOptional<z.ZodString>;
+                    literal: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>;
+                issued: z.ZodOptional<z.ZodObject<{
+                    literal: z.ZodString;
+                }, z.core.$strip>>;
+                title: z.ZodOptional<z.ZodString>;
+                "container-title": z.ZodOptional<z.ZodString>;
+                "container-title-short": z.ZodOptional<z.ZodString>;
+                publisher: z.ZodOptional<z.ZodString>;
+                "publisher-place": z.ZodOptional<z.ZodString>;
+                volume: z.ZodOptional<z.ZodString>;
+                issue: z.ZodOptional<z.ZodString>;
+                page: z.ZodOptional<z.ZodString>;
+                "article-number": z.ZodOptional<z.ZodString>;
+                edition: z.ZodOptional<z.ZodString>;
+                DOI: z.ZodOptional<z.ZodString>;
+                URL: z.ZodOptional<z.ZodString>;
+                ISBN: z.ZodOptional<z.ZodString>;
+                ISSN: z.ZodOptional<z.ZodString>;
+                PMID: z.ZodOptional<z.ZodString>;
+                PMCID: z.ZodOptional<z.ZodString>;
+                arXiv: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>;
+        }, z.core.$strip>>;
     }, z.core.$strip>;
     scoringRules: z.ZodObject<{
         version: z.ZodString;
@@ -95,22 +730,41 @@ export declare const ReferenceOutcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
     searchStrategyVersion: z.ZodString;
     searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
     identity: z.ZodObject<{
+        candidateId: z.ZodOptional<z.ZodString>;
         kind: z.ZodEnum<{
             "independent-bibliography": "independent-bibliography";
             "supplied-doi": "supplied-doi";
+            "supplied-identifier": "supplied-identifier";
             unresolved: "unresolved";
+            "web-archive": "web-archive";
+            "web-url": "web-url";
         }>;
-        candidateId: z.ZodOptional<z.ZodString>;
     }, z.core.$strip>;
     bestMatchId: z.ZodNullable<z.ZodString>;
     candidates: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
-        source: z.ZodLiteral<"crossref">;
+        source: z.ZodEnum<{
+            arxiv: "arxiv";
+            crossref: "crossref";
+            europepmc: "europepmc";
+            googlebooks: "googlebooks";
+            internetarchive: "internetarchive";
+            openalex: "openalex";
+            openlibrary: "openlibrary";
+            semanticscholar: "semanticscholar";
+            url: "url";
+        }>;
         origin: z.ZodEnum<{
+            archive: "archive";
+            arxiv: "arxiv";
             "authors-year": "authors-year";
             combined: "combined";
             doi: "doi";
+            isbn: "isbn";
+            pmcid: "pmcid";
+            pmid: "pmid";
             title: "title";
+            url: "url";
         }>;
         slot: z.ZodNumber;
         retrievedAt: z.ZodString;
@@ -141,6 +795,7 @@ export declare const ReferenceOutcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
             ISSN: z.ZodOptional<z.ZodString>;
             PMID: z.ZodOptional<z.ZodString>;
             PMCID: z.ZodOptional<z.ZodString>;
+            arXiv: z.ZodOptional<z.ZodString>;
         }, z.core.$strip>;
         raw: z.ZodUnknown;
         fields: z.ZodArray<z.ZodObject<{
@@ -159,29 +814,87 @@ export declare const ReferenceOutcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 "resource-limit": "resource-limit";
                 unweighted: "unweighted";
             }>;
+            agreement: z.ZodOptional<z.ZodBoolean>;
+            journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                outcome: z.ZodEnum<{
+                    different: "different";
+                    match: "match";
+                    "not-determinable": "not-determinable";
+                }>;
+                reason: z.ZodEnum<{
+                    "attested-match": "attested-match";
+                    "attested-other-journal": "attested-other-journal";
+                    "no-attestation": "no-attestation";
+                }>;
+                attestations: z.ZodArray<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        nlm: "nlm";
+                        semanticscholar: "semanticscholar";
+                    }>;
+                    role: z.ZodEnum<{
+                        candidate: "candidate";
+                        reference: "reference";
+                    }>;
+                    journalTitle: z.ZodString;
+                    abbreviation: z.ZodString;
+                    nlmId: z.ZodOptional<z.ZodString>;
+                    snapshotDate: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
         }, z.core.$strip>>;
         score: z.ZodNullable<z.ZodObject<{
             value: z.ZodNumber;
             fullAgreement: z.ZodBoolean;
         }, z.core.$strip>>;
+        identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+        retractionEvidence: z.ZodOptional<z.ZodObject<{
+            source: z.ZodEnum<{
+                crossref: "crossref";
+                europepmc: "europepmc";
+                openalex: "openalex";
+            }>;
+            candidateId: z.ZodString;
+            observedAt: z.ZodString;
+        }, z.core.$strip>>;
     }, z.core.$strip>>;
     evidence: z.ZodArray<z.ZodObject<{
         source: z.ZodEnum<{
+            arxiv: "arxiv";
             crossref: "crossref";
             "doi.org": "doi.org";
+            europepmc: "europepmc";
+            googlebooks: "googlebooks";
+            internetarchive: "internetarchive";
+            openalex: "openalex";
+            openlibrary: "openlibrary";
+            semanticscholar: "semanticscholar";
+            url: "url";
         }>;
         operation: z.ZodEnum<{
+            archive: "archive";
+            arxiv: "arxiv";
             "authors-year": "authors-year";
             combined: "combined";
             doi: "doi";
+            isbn: "isbn";
+            pmcid: "pmcid";
+            pmid: "pmid";
             title: "title";
+            url: "url";
         }>;
         outcome: z.ZodEnum<{
             candidate: "candidate";
+            disabled: "disabled";
             exists: "exists";
             "no-record": "no-record";
             nonexistent: "nonexistent";
+            redirect: "redirect";
+            skipped: "skipped";
             unavailable: "unavailable";
+            unsupported: "unsupported";
         }>;
         reason: z.ZodOptional<z.ZodString>;
         status: z.ZodOptional<z.ZodNumber>;
@@ -189,43 +902,602 @@ export declare const ReferenceOutcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
         attempts: z.ZodNumber;
         observedAt: z.ZodString;
         raw: z.ZodOptional<z.ZodUnknown>;
+        web: z.ZodOptional<z.ZodObject<{
+            originalUrl: z.ZodString;
+            finalUrl: z.ZodString;
+            status: z.ZodNumber;
+            title: z.ZodOptional<z.ZodString>;
+            redirectTarget: z.ZodOptional<z.ZodString>;
+            archiveUrl: z.ZodOptional<z.ZodString>;
+            timestamp: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>;
+        skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        unusedSlots: z.ZodOptional<z.ZodNumber>;
+        identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strip>>;
     reasons: z.ZodArray<z.ZodEnum<{
+        "ambiguous-identity": "ambiguous-identity";
         "development-route-incomplete": "development-route-incomplete";
         "doi-nonexistent": "doi-nonexistent";
         "fields-differ": "fields-differ";
         "foreign-doi": "foreign-doi";
         identified: "identified";
         "identity-unresolved": "identity-unresolved";
+        "insufficient-search": "insufficient-search";
         "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
         "metadata-unavailable": "metadata-unavailable";
+        "mixed-components": "mixed-components";
         "outside-coverage": "outside-coverage";
+        "search-completed": "search-completed";
+        "sources-unavailable": "sources-unavailable";
+        "url-unavailable": "url-unavailable";
         "url-verification-incomplete": "url-verification-incomplete";
+        "web-original-unavailable": "web-original-unavailable";
     }>>;
     failedSources: z.ZodArray<z.ZodEnum<{
+        arxiv: "arxiv";
         crossref: "crossref";
         "doi.org": "doi.org";
+        europepmc: "europepmc";
+        googlebooks: "googlebooks";
+        internetarchive: "internetarchive";
+        openalex: "openalex";
+        openlibrary: "openlibrary";
+        semanticscholar: "semanticscholar";
+        url: "url";
     }>>;
-    retraction: z.ZodLiteral<"unknown">;
+    retraction: z.ZodEnum<{
+        retracted: "retracted";
+        unknown: "unknown";
+    }>;
+    retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        source: z.ZodEnum<{
+            crossref: "crossref";
+            europepmc: "europepmc";
+            openalex: "openalex";
+        }>;
+        candidateId: z.ZodString;
+        observedAt: z.ZodString;
+    }, z.core.$strip>>>;
+}, z.core.$strip>;
+export type VerdictResult = z.infer<typeof VerdictResult>;
+export type Candidate = z.infer<typeof Candidate>;
+export type SourceEvidence = z.infer<typeof SourceEvidence>;
+export declare const ReferenceOutcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    kind: z.ZodLiteral<"status">;
+    status: z.ZodEnum<{
+        cancelled: "cancelled";
+        failed: "failed";
+        "not-checked": "not-checked";
+        running: "running";
+    }>;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"verdict">;
+    measuredConfigurationId: z.ZodOptional<z.ZodString>;
+    verdict: z.ZodEnum<{
+        correct: "correct";
+        "doi-conflict": "doi-conflict";
+        "exists-with-deviations": "exists-with-deviations";
+        "mixed-citation": "mixed-citation";
+        "not-found": "not-found";
+        "not-verifiable": "not-verifiable";
+    }>;
+    reference: z.ZodObject<{
+        originalText: z.ZodString;
+        span: z.ZodObject<{
+            start: z.ZodNumber;
+            end: z.ZodNumber;
+        }, z.core.$strip>;
+        authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+        fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+            raw: z.ZodString;
+            span: z.ZodOptional<z.ZodObject<{
+                start: z.ZodNumber;
+                end: z.ZodNumber;
+            }, z.core.$strip>>;
+            normalized: z.ZodOptional<z.ZodString>;
+            provenance: z.ZodOptional<z.ZodEnum<{
+                ai: "ai";
+                parser: "parser";
+                user: "user";
+            }>>;
+        }, z.core.$strip>>;
+        structuring: z.ZodObject<{
+            path: z.ZodEnum<{
+                ai: "ai";
+                parser: "parser";
+                user: "user";
+            }>;
+            version: z.ZodString;
+        }, z.core.$strip>;
+        ai: z.ZodOptional<z.ZodObject<{
+            configuration: z.ZodString;
+            notice: z.ZodLiteral<"ai-can-be-wrong">;
+            proposals: z.ZodArray<z.ZodObject<{
+                field: z.ZodString;
+                value: z.ZodUnknown;
+                reason: z.ZodLiteral<"ungrounded">;
+            }, z.core.$strip>>;
+            changedFields: z.ZodArray<z.ZodString>;
+        }, z.core.$strip>>;
+        csl: z.ZodObject<{
+            type: z.ZodOptional<z.ZodString>;
+            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                family: z.ZodOptional<z.ZodString>;
+                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                given: z.ZodOptional<z.ZodString>;
+                literal: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>;
+            issued: z.ZodOptional<z.ZodObject<{
+                literal: z.ZodString;
+            }, z.core.$strip>>;
+            title: z.ZodOptional<z.ZodString>;
+            "container-title": z.ZodOptional<z.ZodString>;
+            "container-title-short": z.ZodOptional<z.ZodString>;
+            publisher: z.ZodOptional<z.ZodString>;
+            "publisher-place": z.ZodOptional<z.ZodString>;
+            volume: z.ZodOptional<z.ZodString>;
+            issue: z.ZodOptional<z.ZodString>;
+            page: z.ZodOptional<z.ZodString>;
+            "article-number": z.ZodOptional<z.ZodString>;
+            edition: z.ZodOptional<z.ZodString>;
+            DOI: z.ZodOptional<z.ZodString>;
+            URL: z.ZodOptional<z.ZodString>;
+            ISBN: z.ZodOptional<z.ZodString>;
+            ISSN: z.ZodOptional<z.ZodString>;
+            PMID: z.ZodOptional<z.ZodString>;
+            PMCID: z.ZodOptional<z.ZodString>;
+            arXiv: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>;
+        imported: z.ZodOptional<z.ZodObject<{
+            format: z.ZodEnum<{
+                bibtex: "bibtex";
+                ris: "ris";
+            }>;
+            unsupported: z.ZodArray<z.ZodObject<{
+                name: z.ZodString;
+                value: z.ZodString;
+            }, z.core.$strip>>;
+            fields: z.ZodObject<{
+                type: z.ZodOptional<z.ZodString>;
+                author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    family: z.ZodOptional<z.ZodString>;
+                    "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                    given: z.ZodOptional<z.ZodString>;
+                    literal: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>;
+                issued: z.ZodOptional<z.ZodObject<{
+                    literal: z.ZodString;
+                }, z.core.$strip>>;
+                title: z.ZodOptional<z.ZodString>;
+                "container-title": z.ZodOptional<z.ZodString>;
+                "container-title-short": z.ZodOptional<z.ZodString>;
+                publisher: z.ZodOptional<z.ZodString>;
+                "publisher-place": z.ZodOptional<z.ZodString>;
+                volume: z.ZodOptional<z.ZodString>;
+                issue: z.ZodOptional<z.ZodString>;
+                page: z.ZodOptional<z.ZodString>;
+                "article-number": z.ZodOptional<z.ZodString>;
+                edition: z.ZodOptional<z.ZodString>;
+                DOI: z.ZodOptional<z.ZodString>;
+                URL: z.ZodOptional<z.ZodString>;
+                ISBN: z.ZodOptional<z.ZodString>;
+                ISSN: z.ZodOptional<z.ZodString>;
+                PMID: z.ZodOptional<z.ZodString>;
+                PMCID: z.ZodOptional<z.ZodString>;
+                arXiv: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
+    scoringRules: z.ZodObject<{
+        version: z.ZodString;
+        calibration: z.ZodLiteral<"uncalibrated">;
+        unicode: z.ZodString;
+        icu: z.ZodString;
+        profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
+    }, z.core.$strip>;
+    searchStrategyVersion: z.ZodString;
+    searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+    identity: z.ZodObject<{
+        candidateId: z.ZodOptional<z.ZodString>;
+        kind: z.ZodEnum<{
+            "independent-bibliography": "independent-bibliography";
+            "supplied-doi": "supplied-doi";
+            "supplied-identifier": "supplied-identifier";
+            unresolved: "unresolved";
+            "web-archive": "web-archive";
+            "web-url": "web-url";
+        }>;
+    }, z.core.$strip>;
+    bestMatchId: z.ZodNullable<z.ZodString>;
+    candidates: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        source: z.ZodEnum<{
+            arxiv: "arxiv";
+            crossref: "crossref";
+            europepmc: "europepmc";
+            googlebooks: "googlebooks";
+            internetarchive: "internetarchive";
+            openalex: "openalex";
+            openlibrary: "openlibrary";
+            semanticscholar: "semanticscholar";
+            url: "url";
+        }>;
+        origin: z.ZodEnum<{
+            archive: "archive";
+            arxiv: "arxiv";
+            "authors-year": "authors-year";
+            combined: "combined";
+            doi: "doi";
+            isbn: "isbn";
+            pmcid: "pmcid";
+            pmid: "pmid";
+            title: "title";
+            url: "url";
+        }>;
+        slot: z.ZodNumber;
+        retrievedAt: z.ZodString;
+        csl: z.ZodObject<{
+            type: z.ZodOptional<z.ZodString>;
+            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                family: z.ZodOptional<z.ZodString>;
+                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                given: z.ZodOptional<z.ZodString>;
+                literal: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>;
+            issued: z.ZodOptional<z.ZodObject<{
+                literal: z.ZodString;
+            }, z.core.$strip>>;
+            title: z.ZodOptional<z.ZodString>;
+            "container-title": z.ZodOptional<z.ZodString>;
+            "container-title-short": z.ZodOptional<z.ZodString>;
+            publisher: z.ZodOptional<z.ZodString>;
+            "publisher-place": z.ZodOptional<z.ZodString>;
+            volume: z.ZodOptional<z.ZodString>;
+            issue: z.ZodOptional<z.ZodString>;
+            page: z.ZodOptional<z.ZodString>;
+            "article-number": z.ZodOptional<z.ZodString>;
+            edition: z.ZodOptional<z.ZodString>;
+            DOI: z.ZodOptional<z.ZodString>;
+            URL: z.ZodOptional<z.ZodString>;
+            ISBN: z.ZodOptional<z.ZodString>;
+            ISSN: z.ZodOptional<z.ZodString>;
+            PMID: z.ZodOptional<z.ZodString>;
+            PMCID: z.ZodOptional<z.ZodString>;
+            arXiv: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>;
+        raw: z.ZodUnknown;
+        fields: z.ZodArray<z.ZodObject<{
+            field: z.ZodString;
+            reference: z.ZodUnknown;
+            candidate: z.ZodUnknown;
+            score: z.ZodNullable<z.ZodObject<{
+                value: z.ZodNumber;
+                fullAgreement: z.ZodBoolean;
+            }, z.core.$strip>>;
+            reason: z.ZodEnum<{
+                compared: "compared";
+                "missing-candidate": "missing-candidate";
+                "missing-reference": "missing-reference";
+                "not-determinable": "not-determinable";
+                "resource-limit": "resource-limit";
+                unweighted: "unweighted";
+            }>;
+            agreement: z.ZodOptional<z.ZodBoolean>;
+            journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                outcome: z.ZodEnum<{
+                    different: "different";
+                    match: "match";
+                    "not-determinable": "not-determinable";
+                }>;
+                reason: z.ZodEnum<{
+                    "attested-match": "attested-match";
+                    "attested-other-journal": "attested-other-journal";
+                    "no-attestation": "no-attestation";
+                }>;
+                attestations: z.ZodArray<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        nlm: "nlm";
+                        semanticscholar: "semanticscholar";
+                    }>;
+                    role: z.ZodEnum<{
+                        candidate: "candidate";
+                        reference: "reference";
+                    }>;
+                    journalTitle: z.ZodString;
+                    abbreviation: z.ZodString;
+                    nlmId: z.ZodOptional<z.ZodString>;
+                    snapshotDate: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
+        score: z.ZodNullable<z.ZodObject<{
+            value: z.ZodNumber;
+            fullAgreement: z.ZodBoolean;
+        }, z.core.$strip>>;
+        identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+        retractionEvidence: z.ZodOptional<z.ZodObject<{
+            source: z.ZodEnum<{
+                crossref: "crossref";
+                europepmc: "europepmc";
+                openalex: "openalex";
+            }>;
+            candidateId: z.ZodString;
+            observedAt: z.ZodString;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>;
+    evidence: z.ZodArray<z.ZodObject<{
+        source: z.ZodEnum<{
+            arxiv: "arxiv";
+            crossref: "crossref";
+            "doi.org": "doi.org";
+            europepmc: "europepmc";
+            googlebooks: "googlebooks";
+            internetarchive: "internetarchive";
+            openalex: "openalex";
+            openlibrary: "openlibrary";
+            semanticscholar: "semanticscholar";
+            url: "url";
+        }>;
+        operation: z.ZodEnum<{
+            archive: "archive";
+            arxiv: "arxiv";
+            "authors-year": "authors-year";
+            combined: "combined";
+            doi: "doi";
+            isbn: "isbn";
+            pmcid: "pmcid";
+            pmid: "pmid";
+            title: "title";
+            url: "url";
+        }>;
+        outcome: z.ZodEnum<{
+            candidate: "candidate";
+            disabled: "disabled";
+            exists: "exists";
+            "no-record": "no-record";
+            nonexistent: "nonexistent";
+            redirect: "redirect";
+            skipped: "skipped";
+            unavailable: "unavailable";
+            unsupported: "unsupported";
+        }>;
+        reason: z.ZodOptional<z.ZodString>;
+        status: z.ZodOptional<z.ZodNumber>;
+        durationMs: z.ZodNumber;
+        attempts: z.ZodNumber;
+        observedAt: z.ZodString;
+        raw: z.ZodOptional<z.ZodUnknown>;
+        web: z.ZodOptional<z.ZodObject<{
+            originalUrl: z.ZodString;
+            finalUrl: z.ZodString;
+            status: z.ZodNumber;
+            title: z.ZodOptional<z.ZodString>;
+            redirectTarget: z.ZodOptional<z.ZodString>;
+            archiveUrl: z.ZodOptional<z.ZodString>;
+            timestamp: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>;
+        skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        unusedSlots: z.ZodOptional<z.ZodNumber>;
+        identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    }, z.core.$strip>>;
+    reasons: z.ZodArray<z.ZodEnum<{
+        "ambiguous-identity": "ambiguous-identity";
+        "development-route-incomplete": "development-route-incomplete";
+        "doi-nonexistent": "doi-nonexistent";
+        "fields-differ": "fields-differ";
+        "foreign-doi": "foreign-doi";
+        identified: "identified";
+        "identity-unresolved": "identity-unresolved";
+        "insufficient-search": "insufficient-search";
+        "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
+        "metadata-unavailable": "metadata-unavailable";
+        "mixed-components": "mixed-components";
+        "outside-coverage": "outside-coverage";
+        "search-completed": "search-completed";
+        "sources-unavailable": "sources-unavailable";
+        "url-unavailable": "url-unavailable";
+        "url-verification-incomplete": "url-verification-incomplete";
+        "web-original-unavailable": "web-original-unavailable";
+    }>>;
+    failedSources: z.ZodArray<z.ZodEnum<{
+        arxiv: "arxiv";
+        crossref: "crossref";
+        "doi.org": "doi.org";
+        europepmc: "europepmc";
+        googlebooks: "googlebooks";
+        internetarchive: "internetarchive";
+        openalex: "openalex";
+        openlibrary: "openlibrary";
+        semanticscholar: "semanticscholar";
+        url: "url";
+    }>>;
+    retraction: z.ZodEnum<{
+        retracted: "retracted";
+        unknown: "unknown";
+    }>;
+    retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        source: z.ZodEnum<{
+            crossref: "crossref";
+            europepmc: "europepmc";
+            openalex: "openalex";
+        }>;
+        candidateId: z.ZodString;
+        observedAt: z.ZodString;
+    }, z.core.$strip>>>;
 }, z.core.$strict>], "kind">;
 export type ReferenceOutcome = z.infer<typeof ReferenceOutcome>;
 export declare const ReferenceProgress: z.ZodEnum<{
+    arxiv: "arxiv";
     checking: "checking";
     crossref: "crossref";
     "doi.org": "doi.org";
     ended: "ended";
+    europepmc: "europepmc";
+    googlebooks: "googlebooks";
+    internetarchive: "internetarchive";
+    openalex: "openalex";
+    openlibrary: "openlibrary";
     queued: "queued";
+    semanticscholar: "semanticscholar";
+    url: "url";
 }>;
 export type ReferenceProgress = z.infer<typeof ReferenceProgress>;
-export declare const CheckEndReason: z.ZodEnum<{
-    cancelled: "cancelled";
-    completed: "completed";
-    "lease-expired": "lease-expired";
-}>;
-export type CheckEndReason = z.infer<typeof CheckEndReason>;
-export declare const ReferenceSlot: z.ZodObject<{
-    slot: z.ZodNumber;
-    originalText: z.ZodString;
+export declare const FieldRevision: z.ZodObject<{
+    revision: z.ZodNumber;
+    reference: z.ZodObject<{
+        originalText: z.ZodString;
+        span: z.ZodObject<{
+            start: z.ZodNumber;
+            end: z.ZodNumber;
+        }, z.core.$strip>;
+        authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+        fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+            raw: z.ZodString;
+            span: z.ZodOptional<z.ZodObject<{
+                start: z.ZodNumber;
+                end: z.ZodNumber;
+            }, z.core.$strip>>;
+            normalized: z.ZodOptional<z.ZodString>;
+            provenance: z.ZodOptional<z.ZodEnum<{
+                ai: "ai";
+                parser: "parser";
+                user: "user";
+            }>>;
+        }, z.core.$strip>>;
+        structuring: z.ZodObject<{
+            path: z.ZodEnum<{
+                ai: "ai";
+                parser: "parser";
+                user: "user";
+            }>;
+            version: z.ZodString;
+        }, z.core.$strip>;
+        ai: z.ZodOptional<z.ZodObject<{
+            configuration: z.ZodString;
+            notice: z.ZodLiteral<"ai-can-be-wrong">;
+            proposals: z.ZodArray<z.ZodObject<{
+                field: z.ZodString;
+                value: z.ZodUnknown;
+                reason: z.ZodLiteral<"ungrounded">;
+            }, z.core.$strip>>;
+            changedFields: z.ZodArray<z.ZodString>;
+        }, z.core.$strip>>;
+        csl: z.ZodObject<{
+            type: z.ZodOptional<z.ZodString>;
+            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                family: z.ZodOptional<z.ZodString>;
+                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                given: z.ZodOptional<z.ZodString>;
+                literal: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>;
+            issued: z.ZodOptional<z.ZodObject<{
+                literal: z.ZodString;
+            }, z.core.$strip>>;
+            title: z.ZodOptional<z.ZodString>;
+            "container-title": z.ZodOptional<z.ZodString>;
+            "container-title-short": z.ZodOptional<z.ZodString>;
+            publisher: z.ZodOptional<z.ZodString>;
+            "publisher-place": z.ZodOptional<z.ZodString>;
+            volume: z.ZodOptional<z.ZodString>;
+            issue: z.ZodOptional<z.ZodString>;
+            page: z.ZodOptional<z.ZodString>;
+            "article-number": z.ZodOptional<z.ZodString>;
+            edition: z.ZodOptional<z.ZodString>;
+            DOI: z.ZodOptional<z.ZodString>;
+            URL: z.ZodOptional<z.ZodString>;
+            ISBN: z.ZodOptional<z.ZodString>;
+            ISSN: z.ZodOptional<z.ZodString>;
+            PMID: z.ZodOptional<z.ZodString>;
+            PMCID: z.ZodOptional<z.ZodString>;
+            arXiv: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>;
+        imported: z.ZodOptional<z.ZodObject<{
+            format: z.ZodEnum<{
+                bibtex: "bibtex";
+                ris: "ris";
+            }>;
+            unsupported: z.ZodArray<z.ZodObject<{
+                name: z.ZodString;
+                value: z.ZodString;
+            }, z.core.$strip>>;
+            fields: z.ZodObject<{
+                type: z.ZodOptional<z.ZodString>;
+                author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    family: z.ZodOptional<z.ZodString>;
+                    "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                    given: z.ZodOptional<z.ZodString>;
+                    literal: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>;
+                issued: z.ZodOptional<z.ZodObject<{
+                    literal: z.ZodString;
+                }, z.core.$strip>>;
+                title: z.ZodOptional<z.ZodString>;
+                "container-title": z.ZodOptional<z.ZodString>;
+                "container-title-short": z.ZodOptional<z.ZodString>;
+                publisher: z.ZodOptional<z.ZodString>;
+                "publisher-place": z.ZodOptional<z.ZodString>;
+                volume: z.ZodOptional<z.ZodString>;
+                issue: z.ZodOptional<z.ZodString>;
+                page: z.ZodOptional<z.ZodString>;
+                "article-number": z.ZodOptional<z.ZodString>;
+                edition: z.ZodOptional<z.ZodString>;
+                DOI: z.ZodOptional<z.ZodString>;
+                URL: z.ZodOptional<z.ZodString>;
+                ISBN: z.ZodOptional<z.ZodString>;
+                ISSN: z.ZodOptional<z.ZodString>;
+                PMID: z.ZodOptional<z.ZodString>;
+                PMCID: z.ZodOptional<z.ZodString>;
+                arXiv: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
+    provenance: z.ZodEnum<{
+        ai: "ai";
+        parser: "parser";
+        user: "user";
+    }>;
+    createdAt: z.ZodString;
+}, z.core.$strip>;
+/** A separate manual layer; immutable system outcomes remain untouched. */
+export declare const ManualOverride: z.ZodObject<{
+    id: z.ZodUUID;
+    resultId: z.ZodUUID;
+    verdict: z.ZodEnum<{
+        correct: "correct";
+        "doi-conflict": "doi-conflict";
+        "exists-with-deviations": "exists-with-deviations";
+        "mixed-citation": "mixed-citation";
+        "not-found": "not-found";
+        "not-verifiable": "not-verifiable";
+    }>;
+    createdAt: z.ZodString;
+}, z.core.$strip>;
+export type ManualOverride = z.infer<typeof ManualOverride>;
+export declare const SetManualOverrideRequest: z.ZodObject<{
+    expectedRevision: z.ZodNumber;
+    resultId: z.ZodUUID;
+    expectedOverrideId: z.ZodNullable<z.ZodUUID>;
+    verdict: z.ZodEnum<{
+        correct: "correct";
+        "doi-conflict": "doi-conflict";
+        "exists-with-deviations": "exists-with-deviations";
+        "mixed-citation": "mixed-citation";
+        "not-found": "not-found";
+        "not-verifiable": "not-verifiable";
+    }>;
+}, z.core.$strict>;
+export type SetManualOverrideRequest = z.infer<typeof SetManualOverrideRequest>;
+export declare const HistoricalResult: z.ZodObject<{
+    measuredConfigurationId: z.ZodOptional<z.ZodString>;
+    scoringRulesVersion: z.ZodOptional<z.ZodString>;
+    id: z.ZodUUID;
+    revision: z.ZodNumber;
+    generation: z.ZodNumber;
+    createdAt: z.ZodString;
     outcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
         kind: z.ZodLiteral<"status">;
         status: z.ZodEnum<{
@@ -251,6 +1523,38 @@ export declare const ReferenceSlot: z.ZodObject<{
                 start: z.ZodNumber;
                 end: z.ZodNumber;
             }, z.core.$strip>;
+            authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+            fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                raw: z.ZodString;
+                span: z.ZodOptional<z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>>;
+                normalized: z.ZodOptional<z.ZodString>;
+                provenance: z.ZodOptional<z.ZodEnum<{
+                    ai: "ai";
+                    parser: "parser";
+                    user: "user";
+                }>>;
+            }, z.core.$strip>>;
+            structuring: z.ZodObject<{
+                path: z.ZodEnum<{
+                    ai: "ai";
+                    parser: "parser";
+                    user: "user";
+                }>;
+                version: z.ZodString;
+            }, z.core.$strip>;
+            ai: z.ZodOptional<z.ZodObject<{
+                configuration: z.ZodString;
+                notice: z.ZodLiteral<"ai-can-be-wrong">;
+                proposals: z.ZodArray<z.ZodObject<{
+                    field: z.ZodString;
+                    value: z.ZodUnknown;
+                    reason: z.ZodLiteral<"ungrounded">;
+                }, z.core.$strip>>;
+                changedFields: z.ZodArray<z.ZodString>;
+            }, z.core.$strip>>;
             csl: z.ZodObject<{
                 type: z.ZodOptional<z.ZodString>;
                 author: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -278,23 +1582,47 @@ export declare const ReferenceSlot: z.ZodObject<{
                 ISSN: z.ZodOptional<z.ZodString>;
                 PMID: z.ZodOptional<z.ZodString>;
                 PMCID: z.ZodOptional<z.ZodString>;
+                arXiv: z.ZodOptional<z.ZodString>;
             }, z.core.$strip>;
-            fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
-                raw: z.ZodString;
-                span: z.ZodOptional<z.ZodObject<{
-                    start: z.ZodNumber;
-                    end: z.ZodNumber;
-                }, z.core.$strip>>;
-                normalized: z.ZodOptional<z.ZodString>;
-            }, z.core.$strip>>;
-            authorsTruncated: z.ZodOptional<z.ZodBoolean>;
-            structuring: z.ZodObject<{
-                path: z.ZodEnum<{
-                    parser: "parser";
-                    user: "user";
+            imported: z.ZodOptional<z.ZodObject<{
+                format: z.ZodEnum<{
+                    bibtex: "bibtex";
+                    ris: "ris";
                 }>;
-                version: z.ZodString;
-            }, z.core.$strip>;
+                unsupported: z.ZodArray<z.ZodObject<{
+                    name: z.ZodString;
+                    value: z.ZodString;
+                }, z.core.$strip>>;
+                fields: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+            }, z.core.$strip>>;
         }, z.core.$strip>;
         scoringRules: z.ZodObject<{
             version: z.ZodString;
@@ -306,22 +1634,41 @@ export declare const ReferenceSlot: z.ZodObject<{
         searchStrategyVersion: z.ZodString;
         searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
         identity: z.ZodObject<{
+            candidateId: z.ZodOptional<z.ZodString>;
             kind: z.ZodEnum<{
                 "independent-bibliography": "independent-bibliography";
                 "supplied-doi": "supplied-doi";
+                "supplied-identifier": "supplied-identifier";
                 unresolved: "unresolved";
+                "web-archive": "web-archive";
+                "web-url": "web-url";
             }>;
-            candidateId: z.ZodOptional<z.ZodString>;
         }, z.core.$strip>;
         bestMatchId: z.ZodNullable<z.ZodString>;
         candidates: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
-            source: z.ZodLiteral<"crossref">;
+            source: z.ZodEnum<{
+                arxiv: "arxiv";
+                crossref: "crossref";
+                europepmc: "europepmc";
+                googlebooks: "googlebooks";
+                internetarchive: "internetarchive";
+                openalex: "openalex";
+                openlibrary: "openlibrary";
+                semanticscholar: "semanticscholar";
+                url: "url";
+            }>;
             origin: z.ZodEnum<{
+                archive: "archive";
+                arxiv: "arxiv";
                 "authors-year": "authors-year";
                 combined: "combined";
                 doi: "doi";
+                isbn: "isbn";
+                pmcid: "pmcid";
+                pmid: "pmid";
                 title: "title";
+                url: "url";
             }>;
             slot: z.ZodNumber;
             retrievedAt: z.ZodString;
@@ -352,6 +1699,7 @@ export declare const ReferenceSlot: z.ZodObject<{
                 ISSN: z.ZodOptional<z.ZodString>;
                 PMID: z.ZodOptional<z.ZodString>;
                 PMCID: z.ZodOptional<z.ZodString>;
+                arXiv: z.ZodOptional<z.ZodString>;
             }, z.core.$strip>;
             raw: z.ZodUnknown;
             fields: z.ZodArray<z.ZodObject<{
@@ -370,29 +1718,87 @@ export declare const ReferenceSlot: z.ZodObject<{
                     "resource-limit": "resource-limit";
                     unweighted: "unweighted";
                 }>;
+                agreement: z.ZodOptional<z.ZodBoolean>;
+                journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                    outcome: z.ZodEnum<{
+                        different: "different";
+                        match: "match";
+                        "not-determinable": "not-determinable";
+                    }>;
+                    reason: z.ZodEnum<{
+                        "attested-match": "attested-match";
+                        "attested-other-journal": "attested-other-journal";
+                        "no-attestation": "no-attestation";
+                    }>;
+                    attestations: z.ZodArray<z.ZodObject<{
+                        source: z.ZodEnum<{
+                            crossref: "crossref";
+                            europepmc: "europepmc";
+                            nlm: "nlm";
+                            semanticscholar: "semanticscholar";
+                        }>;
+                        role: z.ZodEnum<{
+                            candidate: "candidate";
+                            reference: "reference";
+                        }>;
+                        journalTitle: z.ZodString;
+                        abbreviation: z.ZodString;
+                        nlmId: z.ZodOptional<z.ZodString>;
+                        snapshotDate: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>>;
             score: z.ZodNullable<z.ZodObject<{
                 value: z.ZodNumber;
                 fullAgreement: z.ZodBoolean;
             }, z.core.$strip>>;
+            identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+            retractionEvidence: z.ZodOptional<z.ZodObject<{
+                source: z.ZodEnum<{
+                    crossref: "crossref";
+                    europepmc: "europepmc";
+                    openalex: "openalex";
+                }>;
+                candidateId: z.ZodString;
+                observedAt: z.ZodString;
+            }, z.core.$strip>>;
         }, z.core.$strip>>;
         evidence: z.ZodArray<z.ZodObject<{
             source: z.ZodEnum<{
+                arxiv: "arxiv";
                 crossref: "crossref";
                 "doi.org": "doi.org";
+                europepmc: "europepmc";
+                googlebooks: "googlebooks";
+                internetarchive: "internetarchive";
+                openalex: "openalex";
+                openlibrary: "openlibrary";
+                semanticscholar: "semanticscholar";
+                url: "url";
             }>;
             operation: z.ZodEnum<{
+                archive: "archive";
+                arxiv: "arxiv";
                 "authors-year": "authors-year";
                 combined: "combined";
                 doi: "doi";
+                isbn: "isbn";
+                pmcid: "pmcid";
+                pmid: "pmid";
                 title: "title";
+                url: "url";
             }>;
             outcome: z.ZodEnum<{
                 candidate: "candidate";
+                disabled: "disabled";
                 exists: "exists";
                 "no-record": "no-record";
                 nonexistent: "nonexistent";
+                redirect: "redirect";
+                skipped: "skipped";
                 unavailable: "unavailable";
+                unsupported: "unsupported";
             }>;
             reason: z.ZodOptional<z.ZodString>;
             status: z.ZodOptional<z.ZodNumber>;
@@ -400,41 +1806,1016 @@ export declare const ReferenceSlot: z.ZodObject<{
             attempts: z.ZodNumber;
             observedAt: z.ZodString;
             raw: z.ZodOptional<z.ZodUnknown>;
+            web: z.ZodOptional<z.ZodObject<{
+                originalUrl: z.ZodString;
+                finalUrl: z.ZodString;
+                status: z.ZodNumber;
+                title: z.ZodOptional<z.ZodString>;
+                redirectTarget: z.ZodOptional<z.ZodString>;
+                archiveUrl: z.ZodOptional<z.ZodString>;
+                timestamp: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>;
+            skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            unusedSlots: z.ZodOptional<z.ZodNumber>;
+            identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strip>>;
         reasons: z.ZodArray<z.ZodEnum<{
+            "ambiguous-identity": "ambiguous-identity";
             "development-route-incomplete": "development-route-incomplete";
             "doi-nonexistent": "doi-nonexistent";
             "fields-differ": "fields-differ";
             "foreign-doi": "foreign-doi";
             identified: "identified";
             "identity-unresolved": "identity-unresolved";
+            "insufficient-search": "insufficient-search";
             "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
             "metadata-unavailable": "metadata-unavailable";
+            "mixed-components": "mixed-components";
             "outside-coverage": "outside-coverage";
+            "search-completed": "search-completed";
+            "sources-unavailable": "sources-unavailable";
+            "url-unavailable": "url-unavailable";
             "url-verification-incomplete": "url-verification-incomplete";
+            "web-original-unavailable": "web-original-unavailable";
         }>>;
         failedSources: z.ZodArray<z.ZodEnum<{
+            arxiv: "arxiv";
             crossref: "crossref";
             "doi.org": "doi.org";
+            europepmc: "europepmc";
+            googlebooks: "googlebooks";
+            internetarchive: "internetarchive";
+            openalex: "openalex";
+            openlibrary: "openlibrary";
+            semanticscholar: "semanticscholar";
+            url: "url";
         }>>;
-        retraction: z.ZodLiteral<"unknown">;
+        retraction: z.ZodEnum<{
+            retracted: "retracted";
+            unknown: "unknown";
+        }>;
+        retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            source: z.ZodEnum<{
+                crossref: "crossref";
+                europepmc: "europepmc";
+                openalex: "openalex";
+            }>;
+            candidateId: z.ZodString;
+            observedAt: z.ZodString;
+        }, z.core.$strip>>>;
+    }, z.core.$strict>], "kind">;
+    manualOverride: z.ZodNullable<z.ZodObject<{
+        id: z.ZodUUID;
+        resultId: z.ZodUUID;
+        verdict: z.ZodEnum<{
+            correct: "correct";
+            "doi-conflict": "doi-conflict";
+            "exists-with-deviations": "exists-with-deviations";
+            "mixed-citation": "mixed-citation";
+            "not-found": "not-found";
+            "not-verifiable": "not-verifiable";
+        }>;
+        createdAt: z.ZodString;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export declare const ReferenceSlot: z.ZodObject<{
+    slot: z.ZodNumber;
+    originalText: z.ZodString;
+    outcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"status">;
+        status: z.ZodEnum<{
+            cancelled: "cancelled";
+            failed: "failed";
+            "not-checked": "not-checked";
+            running: "running";
+        }>;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"verdict">;
+        measuredConfigurationId: z.ZodOptional<z.ZodString>;
+        verdict: z.ZodEnum<{
+            correct: "correct";
+            "doi-conflict": "doi-conflict";
+            "exists-with-deviations": "exists-with-deviations";
+            "mixed-citation": "mixed-citation";
+            "not-found": "not-found";
+            "not-verifiable": "not-verifiable";
+        }>;
+        reference: z.ZodObject<{
+            originalText: z.ZodString;
+            span: z.ZodObject<{
+                start: z.ZodNumber;
+                end: z.ZodNumber;
+            }, z.core.$strip>;
+            authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+            fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                raw: z.ZodString;
+                span: z.ZodOptional<z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>>;
+                normalized: z.ZodOptional<z.ZodString>;
+                provenance: z.ZodOptional<z.ZodEnum<{
+                    ai: "ai";
+                    parser: "parser";
+                    user: "user";
+                }>>;
+            }, z.core.$strip>>;
+            structuring: z.ZodObject<{
+                path: z.ZodEnum<{
+                    ai: "ai";
+                    parser: "parser";
+                    user: "user";
+                }>;
+                version: z.ZodString;
+            }, z.core.$strip>;
+            ai: z.ZodOptional<z.ZodObject<{
+                configuration: z.ZodString;
+                notice: z.ZodLiteral<"ai-can-be-wrong">;
+                proposals: z.ZodArray<z.ZodObject<{
+                    field: z.ZodString;
+                    value: z.ZodUnknown;
+                    reason: z.ZodLiteral<"ungrounded">;
+                }, z.core.$strip>>;
+                changedFields: z.ZodArray<z.ZodString>;
+            }, z.core.$strip>>;
+            csl: z.ZodObject<{
+                type: z.ZodOptional<z.ZodString>;
+                author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    family: z.ZodOptional<z.ZodString>;
+                    "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                    given: z.ZodOptional<z.ZodString>;
+                    literal: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>;
+                issued: z.ZodOptional<z.ZodObject<{
+                    literal: z.ZodString;
+                }, z.core.$strip>>;
+                title: z.ZodOptional<z.ZodString>;
+                "container-title": z.ZodOptional<z.ZodString>;
+                "container-title-short": z.ZodOptional<z.ZodString>;
+                publisher: z.ZodOptional<z.ZodString>;
+                "publisher-place": z.ZodOptional<z.ZodString>;
+                volume: z.ZodOptional<z.ZodString>;
+                issue: z.ZodOptional<z.ZodString>;
+                page: z.ZodOptional<z.ZodString>;
+                "article-number": z.ZodOptional<z.ZodString>;
+                edition: z.ZodOptional<z.ZodString>;
+                DOI: z.ZodOptional<z.ZodString>;
+                URL: z.ZodOptional<z.ZodString>;
+                ISBN: z.ZodOptional<z.ZodString>;
+                ISSN: z.ZodOptional<z.ZodString>;
+                PMID: z.ZodOptional<z.ZodString>;
+                PMCID: z.ZodOptional<z.ZodString>;
+                arXiv: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>;
+            imported: z.ZodOptional<z.ZodObject<{
+                format: z.ZodEnum<{
+                    bibtex: "bibtex";
+                    ris: "ris";
+                }>;
+                unsupported: z.ZodArray<z.ZodObject<{
+                    name: z.ZodString;
+                    value: z.ZodString;
+                }, z.core.$strip>>;
+                fields: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>;
+        scoringRules: z.ZodObject<{
+            version: z.ZodString;
+            calibration: z.ZodLiteral<"uncalibrated">;
+            unicode: z.ZodString;
+            icu: z.ZodString;
+            profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
+        }, z.core.$strip>;
+        searchStrategyVersion: z.ZodString;
+        searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+        identity: z.ZodObject<{
+            candidateId: z.ZodOptional<z.ZodString>;
+            kind: z.ZodEnum<{
+                "independent-bibliography": "independent-bibliography";
+                "supplied-doi": "supplied-doi";
+                "supplied-identifier": "supplied-identifier";
+                unresolved: "unresolved";
+                "web-archive": "web-archive";
+                "web-url": "web-url";
+            }>;
+        }, z.core.$strip>;
+        bestMatchId: z.ZodNullable<z.ZodString>;
+        candidates: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            source: z.ZodEnum<{
+                arxiv: "arxiv";
+                crossref: "crossref";
+                europepmc: "europepmc";
+                googlebooks: "googlebooks";
+                internetarchive: "internetarchive";
+                openalex: "openalex";
+                openlibrary: "openlibrary";
+                semanticscholar: "semanticscholar";
+                url: "url";
+            }>;
+            origin: z.ZodEnum<{
+                archive: "archive";
+                arxiv: "arxiv";
+                "authors-year": "authors-year";
+                combined: "combined";
+                doi: "doi";
+                isbn: "isbn";
+                pmcid: "pmcid";
+                pmid: "pmid";
+                title: "title";
+                url: "url";
+            }>;
+            slot: z.ZodNumber;
+            retrievedAt: z.ZodString;
+            csl: z.ZodObject<{
+                type: z.ZodOptional<z.ZodString>;
+                author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    family: z.ZodOptional<z.ZodString>;
+                    "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                    given: z.ZodOptional<z.ZodString>;
+                    literal: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>;
+                issued: z.ZodOptional<z.ZodObject<{
+                    literal: z.ZodString;
+                }, z.core.$strip>>;
+                title: z.ZodOptional<z.ZodString>;
+                "container-title": z.ZodOptional<z.ZodString>;
+                "container-title-short": z.ZodOptional<z.ZodString>;
+                publisher: z.ZodOptional<z.ZodString>;
+                "publisher-place": z.ZodOptional<z.ZodString>;
+                volume: z.ZodOptional<z.ZodString>;
+                issue: z.ZodOptional<z.ZodString>;
+                page: z.ZodOptional<z.ZodString>;
+                "article-number": z.ZodOptional<z.ZodString>;
+                edition: z.ZodOptional<z.ZodString>;
+                DOI: z.ZodOptional<z.ZodString>;
+                URL: z.ZodOptional<z.ZodString>;
+                ISBN: z.ZodOptional<z.ZodString>;
+                ISSN: z.ZodOptional<z.ZodString>;
+                PMID: z.ZodOptional<z.ZodString>;
+                PMCID: z.ZodOptional<z.ZodString>;
+                arXiv: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>;
+            raw: z.ZodUnknown;
+            fields: z.ZodArray<z.ZodObject<{
+                field: z.ZodString;
+                reference: z.ZodUnknown;
+                candidate: z.ZodUnknown;
+                score: z.ZodNullable<z.ZodObject<{
+                    value: z.ZodNumber;
+                    fullAgreement: z.ZodBoolean;
+                }, z.core.$strip>>;
+                reason: z.ZodEnum<{
+                    compared: "compared";
+                    "missing-candidate": "missing-candidate";
+                    "missing-reference": "missing-reference";
+                    "not-determinable": "not-determinable";
+                    "resource-limit": "resource-limit";
+                    unweighted: "unweighted";
+                }>;
+                agreement: z.ZodOptional<z.ZodBoolean>;
+                journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                    outcome: z.ZodEnum<{
+                        different: "different";
+                        match: "match";
+                        "not-determinable": "not-determinable";
+                    }>;
+                    reason: z.ZodEnum<{
+                        "attested-match": "attested-match";
+                        "attested-other-journal": "attested-other-journal";
+                        "no-attestation": "no-attestation";
+                    }>;
+                    attestations: z.ZodArray<z.ZodObject<{
+                        source: z.ZodEnum<{
+                            crossref: "crossref";
+                            europepmc: "europepmc";
+                            nlm: "nlm";
+                            semanticscholar: "semanticscholar";
+                        }>;
+                        role: z.ZodEnum<{
+                            candidate: "candidate";
+                            reference: "reference";
+                        }>;
+                        journalTitle: z.ZodString;
+                        abbreviation: z.ZodString;
+                        nlmId: z.ZodOptional<z.ZodString>;
+                        snapshotDate: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+            score: z.ZodNullable<z.ZodObject<{
+                value: z.ZodNumber;
+                fullAgreement: z.ZodBoolean;
+            }, z.core.$strip>>;
+            identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+            retractionEvidence: z.ZodOptional<z.ZodObject<{
+                source: z.ZodEnum<{
+                    crossref: "crossref";
+                    europepmc: "europepmc";
+                    openalex: "openalex";
+                }>;
+                candidateId: z.ZodString;
+                observedAt: z.ZodString;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
+        evidence: z.ZodArray<z.ZodObject<{
+            source: z.ZodEnum<{
+                arxiv: "arxiv";
+                crossref: "crossref";
+                "doi.org": "doi.org";
+                europepmc: "europepmc";
+                googlebooks: "googlebooks";
+                internetarchive: "internetarchive";
+                openalex: "openalex";
+                openlibrary: "openlibrary";
+                semanticscholar: "semanticscholar";
+                url: "url";
+            }>;
+            operation: z.ZodEnum<{
+                archive: "archive";
+                arxiv: "arxiv";
+                "authors-year": "authors-year";
+                combined: "combined";
+                doi: "doi";
+                isbn: "isbn";
+                pmcid: "pmcid";
+                pmid: "pmid";
+                title: "title";
+                url: "url";
+            }>;
+            outcome: z.ZodEnum<{
+                candidate: "candidate";
+                disabled: "disabled";
+                exists: "exists";
+                "no-record": "no-record";
+                nonexistent: "nonexistent";
+                redirect: "redirect";
+                skipped: "skipped";
+                unavailable: "unavailable";
+                unsupported: "unsupported";
+            }>;
+            reason: z.ZodOptional<z.ZodString>;
+            status: z.ZodOptional<z.ZodNumber>;
+            durationMs: z.ZodNumber;
+            attempts: z.ZodNumber;
+            observedAt: z.ZodString;
+            raw: z.ZodOptional<z.ZodUnknown>;
+            web: z.ZodOptional<z.ZodObject<{
+                originalUrl: z.ZodString;
+                finalUrl: z.ZodString;
+                status: z.ZodNumber;
+                title: z.ZodOptional<z.ZodString>;
+                redirectTarget: z.ZodOptional<z.ZodString>;
+                archiveUrl: z.ZodOptional<z.ZodString>;
+                timestamp: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>;
+            skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            unusedSlots: z.ZodOptional<z.ZodNumber>;
+            identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        }, z.core.$strip>>;
+        reasons: z.ZodArray<z.ZodEnum<{
+            "ambiguous-identity": "ambiguous-identity";
+            "development-route-incomplete": "development-route-incomplete";
+            "doi-nonexistent": "doi-nonexistent";
+            "fields-differ": "fields-differ";
+            "foreign-doi": "foreign-doi";
+            identified: "identified";
+            "identity-unresolved": "identity-unresolved";
+            "insufficient-search": "insufficient-search";
+            "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
+            "metadata-unavailable": "metadata-unavailable";
+            "mixed-components": "mixed-components";
+            "outside-coverage": "outside-coverage";
+            "search-completed": "search-completed";
+            "sources-unavailable": "sources-unavailable";
+            "url-unavailable": "url-unavailable";
+            "url-verification-incomplete": "url-verification-incomplete";
+            "web-original-unavailable": "web-original-unavailable";
+        }>>;
+        failedSources: z.ZodArray<z.ZodEnum<{
+            arxiv: "arxiv";
+            crossref: "crossref";
+            "doi.org": "doi.org";
+            europepmc: "europepmc";
+            googlebooks: "googlebooks";
+            internetarchive: "internetarchive";
+            openalex: "openalex";
+            openlibrary: "openlibrary";
+            semanticscholar: "semanticscholar";
+            url: "url";
+        }>>;
+        retraction: z.ZodEnum<{
+            retracted: "retracted";
+            unknown: "unknown";
+        }>;
+        retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            source: z.ZodEnum<{
+                crossref: "crossref";
+                europepmc: "europepmc";
+                openalex: "openalex";
+            }>;
+            candidateId: z.ZodString;
+            observedAt: z.ZodString;
+        }, z.core.$strip>>>;
     }, z.core.$strict>], "kind">;
     progress: z.ZodEnum<{
+        arxiv: "arxiv";
         checking: "checking";
         crossref: "crossref";
         "doi.org": "doi.org";
         ended: "ended";
+        europepmc: "europepmc";
+        googlebooks: "googlebooks";
+        internetarchive: "internetarchive";
+        openalex: "openalex";
+        openlibrary: "openlibrary";
         queued: "queued";
+        semanticscholar: "semanticscholar";
+        url: "url";
+    }>;
+    revision: z.ZodNumber;
+    fields: z.ZodObject<{
+        type: z.ZodOptional<z.ZodString>;
+        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            family: z.ZodOptional<z.ZodString>;
+            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+            given: z.ZodOptional<z.ZodString>;
+            literal: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>;
+        issued: z.ZodOptional<z.ZodObject<{
+            literal: z.ZodString;
+        }, z.core.$strip>>;
+        title: z.ZodOptional<z.ZodString>;
+        "container-title": z.ZodOptional<z.ZodString>;
+        "container-title-short": z.ZodOptional<z.ZodString>;
+        publisher: z.ZodOptional<z.ZodString>;
+        "publisher-place": z.ZodOptional<z.ZodString>;
+        volume: z.ZodOptional<z.ZodString>;
+        issue: z.ZodOptional<z.ZodString>;
+        page: z.ZodOptional<z.ZodString>;
+        "article-number": z.ZodOptional<z.ZodString>;
+        edition: z.ZodOptional<z.ZodString>;
+        DOI: z.ZodOptional<z.ZodString>;
+        URL: z.ZodOptional<z.ZodString>;
+        ISBN: z.ZodOptional<z.ZodString>;
+        ISSN: z.ZodOptional<z.ZodString>;
+        PMID: z.ZodOptional<z.ZodString>;
+        PMCID: z.ZodOptional<z.ZodString>;
+        arXiv: z.ZodOptional<z.ZodString>;
+    }, z.core.$strip>;
+    authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+    revisions: z.ZodArray<z.ZodObject<{
+        revision: z.ZodNumber;
+        reference: z.ZodObject<{
+            originalText: z.ZodString;
+            span: z.ZodObject<{
+                start: z.ZodNumber;
+                end: z.ZodNumber;
+            }, z.core.$strip>;
+            authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+            fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                raw: z.ZodString;
+                span: z.ZodOptional<z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>>;
+                normalized: z.ZodOptional<z.ZodString>;
+                provenance: z.ZodOptional<z.ZodEnum<{
+                    ai: "ai";
+                    parser: "parser";
+                    user: "user";
+                }>>;
+            }, z.core.$strip>>;
+            structuring: z.ZodObject<{
+                path: z.ZodEnum<{
+                    ai: "ai";
+                    parser: "parser";
+                    user: "user";
+                }>;
+                version: z.ZodString;
+            }, z.core.$strip>;
+            ai: z.ZodOptional<z.ZodObject<{
+                configuration: z.ZodString;
+                notice: z.ZodLiteral<"ai-can-be-wrong">;
+                proposals: z.ZodArray<z.ZodObject<{
+                    field: z.ZodString;
+                    value: z.ZodUnknown;
+                    reason: z.ZodLiteral<"ungrounded">;
+                }, z.core.$strip>>;
+                changedFields: z.ZodArray<z.ZodString>;
+            }, z.core.$strip>>;
+            csl: z.ZodObject<{
+                type: z.ZodOptional<z.ZodString>;
+                author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    family: z.ZodOptional<z.ZodString>;
+                    "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                    given: z.ZodOptional<z.ZodString>;
+                    literal: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>;
+                issued: z.ZodOptional<z.ZodObject<{
+                    literal: z.ZodString;
+                }, z.core.$strip>>;
+                title: z.ZodOptional<z.ZodString>;
+                "container-title": z.ZodOptional<z.ZodString>;
+                "container-title-short": z.ZodOptional<z.ZodString>;
+                publisher: z.ZodOptional<z.ZodString>;
+                "publisher-place": z.ZodOptional<z.ZodString>;
+                volume: z.ZodOptional<z.ZodString>;
+                issue: z.ZodOptional<z.ZodString>;
+                page: z.ZodOptional<z.ZodString>;
+                "article-number": z.ZodOptional<z.ZodString>;
+                edition: z.ZodOptional<z.ZodString>;
+                DOI: z.ZodOptional<z.ZodString>;
+                URL: z.ZodOptional<z.ZodString>;
+                ISBN: z.ZodOptional<z.ZodString>;
+                ISSN: z.ZodOptional<z.ZodString>;
+                PMID: z.ZodOptional<z.ZodString>;
+                PMCID: z.ZodOptional<z.ZodString>;
+                arXiv: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>;
+            imported: z.ZodOptional<z.ZodObject<{
+                format: z.ZodEnum<{
+                    bibtex: "bibtex";
+                    ris: "ris";
+                }>;
+                unsupported: z.ZodArray<z.ZodObject<{
+                    name: z.ZodString;
+                    value: z.ZodString;
+                }, z.core.$strip>>;
+                fields: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>;
+        provenance: z.ZodEnum<{
+            ai: "ai";
+            parser: "parser";
+            user: "user";
+        }>;
+        createdAt: z.ZodString;
+    }, z.core.$strip>>;
+    results: z.ZodArray<z.ZodObject<{
+        measuredConfigurationId: z.ZodOptional<z.ZodString>;
+        scoringRulesVersion: z.ZodOptional<z.ZodString>;
+        id: z.ZodUUID;
+        revision: z.ZodNumber;
+        generation: z.ZodNumber;
+        createdAt: z.ZodString;
+        outcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
+            kind: z.ZodLiteral<"status">;
+            status: z.ZodEnum<{
+                cancelled: "cancelled";
+                failed: "failed";
+                "not-checked": "not-checked";
+                running: "running";
+            }>;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"verdict">;
+            measuredConfigurationId: z.ZodOptional<z.ZodString>;
+            verdict: z.ZodEnum<{
+                correct: "correct";
+                "doi-conflict": "doi-conflict";
+                "exists-with-deviations": "exists-with-deviations";
+                "mixed-citation": "mixed-citation";
+                "not-found": "not-found";
+                "not-verifiable": "not-verifiable";
+            }>;
+            reference: z.ZodObject<{
+                originalText: z.ZodString;
+                span: z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>;
+                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    raw: z.ZodString;
+                    span: z.ZodOptional<z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>>;
+                    normalized: z.ZodOptional<z.ZodString>;
+                    provenance: z.ZodOptional<z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>>;
+                }, z.core.$strip>>;
+                structuring: z.ZodObject<{
+                    path: z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>;
+                    version: z.ZodString;
+                }, z.core.$strip>;
+                ai: z.ZodOptional<z.ZodObject<{
+                    configuration: z.ZodString;
+                    notice: z.ZodLiteral<"ai-can-be-wrong">;
+                    proposals: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        value: z.ZodUnknown;
+                        reason: z.ZodLiteral<"ungrounded">;
+                    }, z.core.$strip>>;
+                    changedFields: z.ZodArray<z.ZodString>;
+                }, z.core.$strip>>;
+                csl: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+                imported: z.ZodOptional<z.ZodObject<{
+                    format: z.ZodEnum<{
+                        bibtex: "bibtex";
+                        ris: "ris";
+                    }>;
+                    unsupported: z.ZodArray<z.ZodObject<{
+                        name: z.ZodString;
+                        value: z.ZodString;
+                    }, z.core.$strip>>;
+                    fields: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>;
+            scoringRules: z.ZodObject<{
+                version: z.ZodString;
+                calibration: z.ZodLiteral<"uncalibrated">;
+                unicode: z.ZodString;
+                icu: z.ZodString;
+                profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
+            }, z.core.$strip>;
+            searchStrategyVersion: z.ZodString;
+            searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+            identity: z.ZodObject<{
+                candidateId: z.ZodOptional<z.ZodString>;
+                kind: z.ZodEnum<{
+                    "independent-bibliography": "independent-bibliography";
+                    "supplied-doi": "supplied-doi";
+                    "supplied-identifier": "supplied-identifier";
+                    unresolved: "unresolved";
+                    "web-archive": "web-archive";
+                    "web-url": "web-url";
+                }>;
+            }, z.core.$strip>;
+            bestMatchId: z.ZodNullable<z.ZodString>;
+            candidates: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                source: z.ZodEnum<{
+                    arxiv: "arxiv";
+                    crossref: "crossref";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
+                }>;
+                origin: z.ZodEnum<{
+                    archive: "archive";
+                    arxiv: "arxiv";
+                    "authors-year": "authors-year";
+                    combined: "combined";
+                    doi: "doi";
+                    isbn: "isbn";
+                    pmcid: "pmcid";
+                    pmid: "pmid";
+                    title: "title";
+                    url: "url";
+                }>;
+                slot: z.ZodNumber;
+                retrievedAt: z.ZodString;
+                csl: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+                raw: z.ZodUnknown;
+                fields: z.ZodArray<z.ZodObject<{
+                    field: z.ZodString;
+                    reference: z.ZodUnknown;
+                    candidate: z.ZodUnknown;
+                    score: z.ZodNullable<z.ZodObject<{
+                        value: z.ZodNumber;
+                        fullAgreement: z.ZodBoolean;
+                    }, z.core.$strip>>;
+                    reason: z.ZodEnum<{
+                        compared: "compared";
+                        "missing-candidate": "missing-candidate";
+                        "missing-reference": "missing-reference";
+                        "not-determinable": "not-determinable";
+                        "resource-limit": "resource-limit";
+                        unweighted: "unweighted";
+                    }>;
+                    agreement: z.ZodOptional<z.ZodBoolean>;
+                    journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                        outcome: z.ZodEnum<{
+                            different: "different";
+                            match: "match";
+                            "not-determinable": "not-determinable";
+                        }>;
+                        reason: z.ZodEnum<{
+                            "attested-match": "attested-match";
+                            "attested-other-journal": "attested-other-journal";
+                            "no-attestation": "no-attestation";
+                        }>;
+                        attestations: z.ZodArray<z.ZodObject<{
+                            source: z.ZodEnum<{
+                                crossref: "crossref";
+                                europepmc: "europepmc";
+                                nlm: "nlm";
+                                semanticscholar: "semanticscholar";
+                            }>;
+                            role: z.ZodEnum<{
+                                candidate: "candidate";
+                                reference: "reference";
+                            }>;
+                            journalTitle: z.ZodString;
+                            abbreviation: z.ZodString;
+                            nlmId: z.ZodOptional<z.ZodString>;
+                            snapshotDate: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+                score: z.ZodNullable<z.ZodObject<{
+                    value: z.ZodNumber;
+                    fullAgreement: z.ZodBoolean;
+                }, z.core.$strip>>;
+                identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+                retractionEvidence: z.ZodOptional<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        openalex: "openalex";
+                    }>;
+                    candidateId: z.ZodString;
+                    observedAt: z.ZodString;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+            evidence: z.ZodArray<z.ZodObject<{
+                source: z.ZodEnum<{
+                    arxiv: "arxiv";
+                    crossref: "crossref";
+                    "doi.org": "doi.org";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
+                }>;
+                operation: z.ZodEnum<{
+                    archive: "archive";
+                    arxiv: "arxiv";
+                    "authors-year": "authors-year";
+                    combined: "combined";
+                    doi: "doi";
+                    isbn: "isbn";
+                    pmcid: "pmcid";
+                    pmid: "pmid";
+                    title: "title";
+                    url: "url";
+                }>;
+                outcome: z.ZodEnum<{
+                    candidate: "candidate";
+                    disabled: "disabled";
+                    exists: "exists";
+                    "no-record": "no-record";
+                    nonexistent: "nonexistent";
+                    redirect: "redirect";
+                    skipped: "skipped";
+                    unavailable: "unavailable";
+                    unsupported: "unsupported";
+                }>;
+                reason: z.ZodOptional<z.ZodString>;
+                status: z.ZodOptional<z.ZodNumber>;
+                durationMs: z.ZodNumber;
+                attempts: z.ZodNumber;
+                observedAt: z.ZodString;
+                raw: z.ZodOptional<z.ZodUnknown>;
+                web: z.ZodOptional<z.ZodObject<{
+                    originalUrl: z.ZodString;
+                    finalUrl: z.ZodString;
+                    status: z.ZodNumber;
+                    title: z.ZodOptional<z.ZodString>;
+                    redirectTarget: z.ZodOptional<z.ZodString>;
+                    archiveUrl: z.ZodOptional<z.ZodString>;
+                    timestamp: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+                skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                unusedSlots: z.ZodOptional<z.ZodNumber>;
+                identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            }, z.core.$strip>>;
+            reasons: z.ZodArray<z.ZodEnum<{
+                "ambiguous-identity": "ambiguous-identity";
+                "development-route-incomplete": "development-route-incomplete";
+                "doi-nonexistent": "doi-nonexistent";
+                "fields-differ": "fields-differ";
+                "foreign-doi": "foreign-doi";
+                identified: "identified";
+                "identity-unresolved": "identity-unresolved";
+                "insufficient-search": "insufficient-search";
+                "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
+                "metadata-unavailable": "metadata-unavailable";
+                "mixed-components": "mixed-components";
+                "outside-coverage": "outside-coverage";
+                "search-completed": "search-completed";
+                "sources-unavailable": "sources-unavailable";
+                "url-unavailable": "url-unavailable";
+                "url-verification-incomplete": "url-verification-incomplete";
+                "web-original-unavailable": "web-original-unavailable";
+            }>>;
+            failedSources: z.ZodArray<z.ZodEnum<{
+                arxiv: "arxiv";
+                crossref: "crossref";
+                "doi.org": "doi.org";
+                europepmc: "europepmc";
+                googlebooks: "googlebooks";
+                internetarchive: "internetarchive";
+                openalex: "openalex";
+                openlibrary: "openlibrary";
+                semanticscholar: "semanticscholar";
+                url: "url";
+            }>>;
+            retraction: z.ZodEnum<{
+                retracted: "retracted";
+                unknown: "unknown";
+            }>;
+            retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                source: z.ZodEnum<{
+                    crossref: "crossref";
+                    europepmc: "europepmc";
+                    openalex: "openalex";
+                }>;
+                candidateId: z.ZodString;
+                observedAt: z.ZodString;
+            }, z.core.$strip>>>;
+        }, z.core.$strict>], "kind">;
+        manualOverride: z.ZodNullable<z.ZodObject<{
+            id: z.ZodUUID;
+            resultId: z.ZodUUID;
+            verdict: z.ZodEnum<{
+                correct: "correct";
+                "doi-conflict": "doi-conflict";
+                "exists-with-deviations": "exists-with-deviations";
+                "mixed-citation": "mixed-citation";
+                "not-found": "not-found";
+                "not-verifiable": "not-verifiable";
+            }>;
+            createdAt: z.ZodString;
+        }, z.core.$strip>>;
+    }, z.core.$strip>>;
+    manualOverride: z.ZodNullable<z.ZodObject<{
+        id: z.ZodUUID;
+        resultId: z.ZodUUID;
+        verdict: z.ZodEnum<{
+            correct: "correct";
+            "doi-conflict": "doi-conflict";
+            "exists-with-deviations": "exists-with-deviations";
+            "mixed-citation": "mixed-citation";
+            "not-found": "not-found";
+            "not-verifiable": "not-verifiable";
+        }>;
+        createdAt: z.ZodString;
+    }, z.core.$strip>>;
+    manualOverrideReset: z.ZodBoolean;
+    quotaEffect: z.ZodEnum<{
+        "free-recheck": "free-recheck";
+        "new-work": "new-work";
     }>;
 }, z.core.$strip>;
 export type ReferenceSlot = z.infer<typeof ReferenceSlot>;
-/** Pre-start states (Structuring, awaiting start) join when they exist. */
-export declare const CheckState: z.ZodEnum<{
-    ended: "ended";
-    running: "running";
-}>;
-export type CheckState = z.infer<typeof CheckState>;
-export declare const CheckId: z.ZodUUID;
 export declare const Check: z.ZodObject<{
     measuredConfigurationId: z.ZodOptional<z.ZodString>;
     id: z.ZodUUID;
@@ -478,6 +2859,38 @@ export declare const Check: z.ZodObject<{
                     start: z.ZodNumber;
                     end: z.ZodNumber;
                 }, z.core.$strip>;
+                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    raw: z.ZodString;
+                    span: z.ZodOptional<z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>>;
+                    normalized: z.ZodOptional<z.ZodString>;
+                    provenance: z.ZodOptional<z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>>;
+                }, z.core.$strip>>;
+                structuring: z.ZodObject<{
+                    path: z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>;
+                    version: z.ZodString;
+                }, z.core.$strip>;
+                ai: z.ZodOptional<z.ZodObject<{
+                    configuration: z.ZodString;
+                    notice: z.ZodLiteral<"ai-can-be-wrong">;
+                    proposals: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        value: z.ZodUnknown;
+                        reason: z.ZodLiteral<"ungrounded">;
+                    }, z.core.$strip>>;
+                    changedFields: z.ZodArray<z.ZodString>;
+                }, z.core.$strip>>;
                 csl: z.ZodObject<{
                     type: z.ZodOptional<z.ZodString>;
                     author: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -505,23 +2918,47 @@ export declare const Check: z.ZodObject<{
                     ISSN: z.ZodOptional<z.ZodString>;
                     PMID: z.ZodOptional<z.ZodString>;
                     PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
                 }, z.core.$strip>;
-                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
-                    raw: z.ZodString;
-                    span: z.ZodOptional<z.ZodObject<{
-                        start: z.ZodNumber;
-                        end: z.ZodNumber;
-                    }, z.core.$strip>>;
-                    normalized: z.ZodOptional<z.ZodString>;
-                }, z.core.$strip>>;
-                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
-                structuring: z.ZodObject<{
-                    path: z.ZodEnum<{
-                        parser: "parser";
-                        user: "user";
+                imported: z.ZodOptional<z.ZodObject<{
+                    format: z.ZodEnum<{
+                        bibtex: "bibtex";
+                        ris: "ris";
                     }>;
-                    version: z.ZodString;
-                }, z.core.$strip>;
+                    unsupported: z.ZodArray<z.ZodObject<{
+                        name: z.ZodString;
+                        value: z.ZodString;
+                    }, z.core.$strip>>;
+                    fields: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                }, z.core.$strip>>;
             }, z.core.$strip>;
             scoringRules: z.ZodObject<{
                 version: z.ZodString;
@@ -533,22 +2970,41 @@ export declare const Check: z.ZodObject<{
             searchStrategyVersion: z.ZodString;
             searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
             identity: z.ZodObject<{
+                candidateId: z.ZodOptional<z.ZodString>;
                 kind: z.ZodEnum<{
                     "independent-bibliography": "independent-bibliography";
                     "supplied-doi": "supplied-doi";
+                    "supplied-identifier": "supplied-identifier";
                     unresolved: "unresolved";
+                    "web-archive": "web-archive";
+                    "web-url": "web-url";
                 }>;
-                candidateId: z.ZodOptional<z.ZodString>;
             }, z.core.$strip>;
             bestMatchId: z.ZodNullable<z.ZodString>;
             candidates: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
-                source: z.ZodLiteral<"crossref">;
+                source: z.ZodEnum<{
+                    arxiv: "arxiv";
+                    crossref: "crossref";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
+                }>;
                 origin: z.ZodEnum<{
+                    archive: "archive";
+                    arxiv: "arxiv";
                     "authors-year": "authors-year";
                     combined: "combined";
                     doi: "doi";
+                    isbn: "isbn";
+                    pmcid: "pmcid";
+                    pmid: "pmid";
                     title: "title";
+                    url: "url";
                 }>;
                 slot: z.ZodNumber;
                 retrievedAt: z.ZodString;
@@ -579,6 +3035,7 @@ export declare const Check: z.ZodObject<{
                     ISSN: z.ZodOptional<z.ZodString>;
                     PMID: z.ZodOptional<z.ZodString>;
                     PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
                 }, z.core.$strip>;
                 raw: z.ZodUnknown;
                 fields: z.ZodArray<z.ZodObject<{
@@ -597,29 +3054,87 @@ export declare const Check: z.ZodObject<{
                         "resource-limit": "resource-limit";
                         unweighted: "unweighted";
                     }>;
+                    agreement: z.ZodOptional<z.ZodBoolean>;
+                    journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                        outcome: z.ZodEnum<{
+                            different: "different";
+                            match: "match";
+                            "not-determinable": "not-determinable";
+                        }>;
+                        reason: z.ZodEnum<{
+                            "attested-match": "attested-match";
+                            "attested-other-journal": "attested-other-journal";
+                            "no-attestation": "no-attestation";
+                        }>;
+                        attestations: z.ZodArray<z.ZodObject<{
+                            source: z.ZodEnum<{
+                                crossref: "crossref";
+                                europepmc: "europepmc";
+                                nlm: "nlm";
+                                semanticscholar: "semanticscholar";
+                            }>;
+                            role: z.ZodEnum<{
+                                candidate: "candidate";
+                                reference: "reference";
+                            }>;
+                            journalTitle: z.ZodString;
+                            abbreviation: z.ZodString;
+                            nlmId: z.ZodOptional<z.ZodString>;
+                            snapshotDate: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
                 }, z.core.$strip>>;
                 score: z.ZodNullable<z.ZodObject<{
                     value: z.ZodNumber;
                     fullAgreement: z.ZodBoolean;
                 }, z.core.$strip>>;
+                identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+                retractionEvidence: z.ZodOptional<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        openalex: "openalex";
+                    }>;
+                    candidateId: z.ZodString;
+                    observedAt: z.ZodString;
+                }, z.core.$strip>>;
             }, z.core.$strip>>;
             evidence: z.ZodArray<z.ZodObject<{
                 source: z.ZodEnum<{
+                    arxiv: "arxiv";
                     crossref: "crossref";
                     "doi.org": "doi.org";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
                 }>;
                 operation: z.ZodEnum<{
+                    archive: "archive";
+                    arxiv: "arxiv";
                     "authors-year": "authors-year";
                     combined: "combined";
                     doi: "doi";
+                    isbn: "isbn";
+                    pmcid: "pmcid";
+                    pmid: "pmid";
                     title: "title";
+                    url: "url";
                 }>;
                 outcome: z.ZodEnum<{
                     candidate: "candidate";
+                    disabled: "disabled";
                     exists: "exists";
                     "no-record": "no-record";
                     nonexistent: "nonexistent";
+                    redirect: "redirect";
+                    skipped: "skipped";
                     unavailable: "unavailable";
+                    unsupported: "unsupported";
                 }>;
                 reason: z.ZodOptional<z.ZodString>;
                 status: z.ZodOptional<z.ZodNumber>;
@@ -627,33 +3142,642 @@ export declare const Check: z.ZodObject<{
                 attempts: z.ZodNumber;
                 observedAt: z.ZodString;
                 raw: z.ZodOptional<z.ZodUnknown>;
+                web: z.ZodOptional<z.ZodObject<{
+                    originalUrl: z.ZodString;
+                    finalUrl: z.ZodString;
+                    status: z.ZodNumber;
+                    title: z.ZodOptional<z.ZodString>;
+                    redirectTarget: z.ZodOptional<z.ZodString>;
+                    archiveUrl: z.ZodOptional<z.ZodString>;
+                    timestamp: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+                skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                unusedSlots: z.ZodOptional<z.ZodNumber>;
+                identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strip>>;
             reasons: z.ZodArray<z.ZodEnum<{
+                "ambiguous-identity": "ambiguous-identity";
                 "development-route-incomplete": "development-route-incomplete";
                 "doi-nonexistent": "doi-nonexistent";
                 "fields-differ": "fields-differ";
                 "foreign-doi": "foreign-doi";
                 identified: "identified";
                 "identity-unresolved": "identity-unresolved";
+                "insufficient-search": "insufficient-search";
                 "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
                 "metadata-unavailable": "metadata-unavailable";
+                "mixed-components": "mixed-components";
                 "outside-coverage": "outside-coverage";
+                "search-completed": "search-completed";
+                "sources-unavailable": "sources-unavailable";
+                "url-unavailable": "url-unavailable";
                 "url-verification-incomplete": "url-verification-incomplete";
+                "web-original-unavailable": "web-original-unavailable";
             }>>;
             failedSources: z.ZodArray<z.ZodEnum<{
+                arxiv: "arxiv";
                 crossref: "crossref";
                 "doi.org": "doi.org";
+                europepmc: "europepmc";
+                googlebooks: "googlebooks";
+                internetarchive: "internetarchive";
+                openalex: "openalex";
+                openlibrary: "openlibrary";
+                semanticscholar: "semanticscholar";
+                url: "url";
             }>>;
-            retraction: z.ZodLiteral<"unknown">;
+            retraction: z.ZodEnum<{
+                retracted: "retracted";
+                unknown: "unknown";
+            }>;
+            retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                source: z.ZodEnum<{
+                    crossref: "crossref";
+                    europepmc: "europepmc";
+                    openalex: "openalex";
+                }>;
+                candidateId: z.ZodString;
+                observedAt: z.ZodString;
+            }, z.core.$strip>>>;
         }, z.core.$strict>], "kind">;
         progress: z.ZodEnum<{
+            arxiv: "arxiv";
             checking: "checking";
             crossref: "crossref";
             "doi.org": "doi.org";
             ended: "ended";
+            europepmc: "europepmc";
+            googlebooks: "googlebooks";
+            internetarchive: "internetarchive";
+            openalex: "openalex";
+            openlibrary: "openlibrary";
             queued: "queued";
+            semanticscholar: "semanticscholar";
+            url: "url";
+        }>;
+        revision: z.ZodNumber;
+        fields: z.ZodObject<{
+            type: z.ZodOptional<z.ZodString>;
+            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                family: z.ZodOptional<z.ZodString>;
+                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                given: z.ZodOptional<z.ZodString>;
+                literal: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>;
+            issued: z.ZodOptional<z.ZodObject<{
+                literal: z.ZodString;
+            }, z.core.$strip>>;
+            title: z.ZodOptional<z.ZodString>;
+            "container-title": z.ZodOptional<z.ZodString>;
+            "container-title-short": z.ZodOptional<z.ZodString>;
+            publisher: z.ZodOptional<z.ZodString>;
+            "publisher-place": z.ZodOptional<z.ZodString>;
+            volume: z.ZodOptional<z.ZodString>;
+            issue: z.ZodOptional<z.ZodString>;
+            page: z.ZodOptional<z.ZodString>;
+            "article-number": z.ZodOptional<z.ZodString>;
+            edition: z.ZodOptional<z.ZodString>;
+            DOI: z.ZodOptional<z.ZodString>;
+            URL: z.ZodOptional<z.ZodString>;
+            ISBN: z.ZodOptional<z.ZodString>;
+            ISSN: z.ZodOptional<z.ZodString>;
+            PMID: z.ZodOptional<z.ZodString>;
+            PMCID: z.ZodOptional<z.ZodString>;
+            arXiv: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>;
+        authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+        revisions: z.ZodArray<z.ZodObject<{
+            revision: z.ZodNumber;
+            reference: z.ZodObject<{
+                originalText: z.ZodString;
+                span: z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>;
+                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    raw: z.ZodString;
+                    span: z.ZodOptional<z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>>;
+                    normalized: z.ZodOptional<z.ZodString>;
+                    provenance: z.ZodOptional<z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>>;
+                }, z.core.$strip>>;
+                structuring: z.ZodObject<{
+                    path: z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>;
+                    version: z.ZodString;
+                }, z.core.$strip>;
+                ai: z.ZodOptional<z.ZodObject<{
+                    configuration: z.ZodString;
+                    notice: z.ZodLiteral<"ai-can-be-wrong">;
+                    proposals: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        value: z.ZodUnknown;
+                        reason: z.ZodLiteral<"ungrounded">;
+                    }, z.core.$strip>>;
+                    changedFields: z.ZodArray<z.ZodString>;
+                }, z.core.$strip>>;
+                csl: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+                imported: z.ZodOptional<z.ZodObject<{
+                    format: z.ZodEnum<{
+                        bibtex: "bibtex";
+                        ris: "ris";
+                    }>;
+                    unsupported: z.ZodArray<z.ZodObject<{
+                        name: z.ZodString;
+                        value: z.ZodString;
+                    }, z.core.$strip>>;
+                    fields: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>;
+            provenance: z.ZodEnum<{
+                ai: "ai";
+                parser: "parser";
+                user: "user";
+            }>;
+            createdAt: z.ZodString;
+        }, z.core.$strip>>;
+        results: z.ZodArray<z.ZodObject<{
+            measuredConfigurationId: z.ZodOptional<z.ZodString>;
+            scoringRulesVersion: z.ZodOptional<z.ZodString>;
+            id: z.ZodUUID;
+            revision: z.ZodNumber;
+            generation: z.ZodNumber;
+            createdAt: z.ZodString;
+            outcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
+                kind: z.ZodLiteral<"status">;
+                status: z.ZodEnum<{
+                    cancelled: "cancelled";
+                    failed: "failed";
+                    "not-checked": "not-checked";
+                    running: "running";
+                }>;
+            }, z.core.$strict>, z.ZodObject<{
+                kind: z.ZodLiteral<"verdict">;
+                measuredConfigurationId: z.ZodOptional<z.ZodString>;
+                verdict: z.ZodEnum<{
+                    correct: "correct";
+                    "doi-conflict": "doi-conflict";
+                    "exists-with-deviations": "exists-with-deviations";
+                    "mixed-citation": "mixed-citation";
+                    "not-found": "not-found";
+                    "not-verifiable": "not-verifiable";
+                }>;
+                reference: z.ZodObject<{
+                    originalText: z.ZodString;
+                    span: z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>;
+                    authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                    fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                        raw: z.ZodString;
+                        span: z.ZodOptional<z.ZodObject<{
+                            start: z.ZodNumber;
+                            end: z.ZodNumber;
+                        }, z.core.$strip>>;
+                        normalized: z.ZodOptional<z.ZodString>;
+                        provenance: z.ZodOptional<z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>>;
+                    }, z.core.$strip>>;
+                    structuring: z.ZodObject<{
+                        path: z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>;
+                        version: z.ZodString;
+                    }, z.core.$strip>;
+                    ai: z.ZodOptional<z.ZodObject<{
+                        configuration: z.ZodString;
+                        notice: z.ZodLiteral<"ai-can-be-wrong">;
+                        proposals: z.ZodArray<z.ZodObject<{
+                            field: z.ZodString;
+                            value: z.ZodUnknown;
+                            reason: z.ZodLiteral<"ungrounded">;
+                        }, z.core.$strip>>;
+                        changedFields: z.ZodArray<z.ZodString>;
+                    }, z.core.$strip>>;
+                    csl: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                    imported: z.ZodOptional<z.ZodObject<{
+                        format: z.ZodEnum<{
+                            bibtex: "bibtex";
+                            ris: "ris";
+                        }>;
+                        unsupported: z.ZodArray<z.ZodObject<{
+                            name: z.ZodString;
+                            value: z.ZodString;
+                        }, z.core.$strip>>;
+                        fields: z.ZodObject<{
+                            type: z.ZodOptional<z.ZodString>;
+                            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                                family: z.ZodOptional<z.ZodString>;
+                                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                                given: z.ZodOptional<z.ZodString>;
+                                literal: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>>>;
+                            issued: z.ZodOptional<z.ZodObject<{
+                                literal: z.ZodString;
+                            }, z.core.$strip>>;
+                            title: z.ZodOptional<z.ZodString>;
+                            "container-title": z.ZodOptional<z.ZodString>;
+                            "container-title-short": z.ZodOptional<z.ZodString>;
+                            publisher: z.ZodOptional<z.ZodString>;
+                            "publisher-place": z.ZodOptional<z.ZodString>;
+                            volume: z.ZodOptional<z.ZodString>;
+                            issue: z.ZodOptional<z.ZodString>;
+                            page: z.ZodOptional<z.ZodString>;
+                            "article-number": z.ZodOptional<z.ZodString>;
+                            edition: z.ZodOptional<z.ZodString>;
+                            DOI: z.ZodOptional<z.ZodString>;
+                            URL: z.ZodOptional<z.ZodString>;
+                            ISBN: z.ZodOptional<z.ZodString>;
+                            ISSN: z.ZodOptional<z.ZodString>;
+                            PMID: z.ZodOptional<z.ZodString>;
+                            PMCID: z.ZodOptional<z.ZodString>;
+                            arXiv: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>;
+                scoringRules: z.ZodObject<{
+                    version: z.ZodString;
+                    calibration: z.ZodLiteral<"uncalibrated">;
+                    unicode: z.ZodString;
+                    icu: z.ZodString;
+                    profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
+                }, z.core.$strip>;
+                searchStrategyVersion: z.ZodString;
+                searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+                identity: z.ZodObject<{
+                    candidateId: z.ZodOptional<z.ZodString>;
+                    kind: z.ZodEnum<{
+                        "independent-bibliography": "independent-bibliography";
+                        "supplied-doi": "supplied-doi";
+                        "supplied-identifier": "supplied-identifier";
+                        unresolved: "unresolved";
+                        "web-archive": "web-archive";
+                        "web-url": "web-url";
+                    }>;
+                }, z.core.$strip>;
+                bestMatchId: z.ZodNullable<z.ZodString>;
+                candidates: z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    source: z.ZodEnum<{
+                        arxiv: "arxiv";
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        googlebooks: "googlebooks";
+                        internetarchive: "internetarchive";
+                        openalex: "openalex";
+                        openlibrary: "openlibrary";
+                        semanticscholar: "semanticscholar";
+                        url: "url";
+                    }>;
+                    origin: z.ZodEnum<{
+                        archive: "archive";
+                        arxiv: "arxiv";
+                        "authors-year": "authors-year";
+                        combined: "combined";
+                        doi: "doi";
+                        isbn: "isbn";
+                        pmcid: "pmcid";
+                        pmid: "pmid";
+                        title: "title";
+                        url: "url";
+                    }>;
+                    slot: z.ZodNumber;
+                    retrievedAt: z.ZodString;
+                    csl: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                    raw: z.ZodUnknown;
+                    fields: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        reference: z.ZodUnknown;
+                        candidate: z.ZodUnknown;
+                        score: z.ZodNullable<z.ZodObject<{
+                            value: z.ZodNumber;
+                            fullAgreement: z.ZodBoolean;
+                        }, z.core.$strip>>;
+                        reason: z.ZodEnum<{
+                            compared: "compared";
+                            "missing-candidate": "missing-candidate";
+                            "missing-reference": "missing-reference";
+                            "not-determinable": "not-determinable";
+                            "resource-limit": "resource-limit";
+                            unweighted: "unweighted";
+                        }>;
+                        agreement: z.ZodOptional<z.ZodBoolean>;
+                        journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                            outcome: z.ZodEnum<{
+                                different: "different";
+                                match: "match";
+                                "not-determinable": "not-determinable";
+                            }>;
+                            reason: z.ZodEnum<{
+                                "attested-match": "attested-match";
+                                "attested-other-journal": "attested-other-journal";
+                                "no-attestation": "no-attestation";
+                            }>;
+                            attestations: z.ZodArray<z.ZodObject<{
+                                source: z.ZodEnum<{
+                                    crossref: "crossref";
+                                    europepmc: "europepmc";
+                                    nlm: "nlm";
+                                    semanticscholar: "semanticscholar";
+                                }>;
+                                role: z.ZodEnum<{
+                                    candidate: "candidate";
+                                    reference: "reference";
+                                }>;
+                                journalTitle: z.ZodString;
+                                abbreviation: z.ZodString;
+                                nlmId: z.ZodOptional<z.ZodString>;
+                                snapshotDate: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                    score: z.ZodNullable<z.ZodObject<{
+                        value: z.ZodNumber;
+                        fullAgreement: z.ZodBoolean;
+                    }, z.core.$strip>>;
+                    identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+                    retractionEvidence: z.ZodOptional<z.ZodObject<{
+                        source: z.ZodEnum<{
+                            crossref: "crossref";
+                            europepmc: "europepmc";
+                            openalex: "openalex";
+                        }>;
+                        candidateId: z.ZodString;
+                        observedAt: z.ZodString;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+                evidence: z.ZodArray<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        arxiv: "arxiv";
+                        crossref: "crossref";
+                        "doi.org": "doi.org";
+                        europepmc: "europepmc";
+                        googlebooks: "googlebooks";
+                        internetarchive: "internetarchive";
+                        openalex: "openalex";
+                        openlibrary: "openlibrary";
+                        semanticscholar: "semanticscholar";
+                        url: "url";
+                    }>;
+                    operation: z.ZodEnum<{
+                        archive: "archive";
+                        arxiv: "arxiv";
+                        "authors-year": "authors-year";
+                        combined: "combined";
+                        doi: "doi";
+                        isbn: "isbn";
+                        pmcid: "pmcid";
+                        pmid: "pmid";
+                        title: "title";
+                        url: "url";
+                    }>;
+                    outcome: z.ZodEnum<{
+                        candidate: "candidate";
+                        disabled: "disabled";
+                        exists: "exists";
+                        "no-record": "no-record";
+                        nonexistent: "nonexistent";
+                        redirect: "redirect";
+                        skipped: "skipped";
+                        unavailable: "unavailable";
+                        unsupported: "unsupported";
+                    }>;
+                    reason: z.ZodOptional<z.ZodString>;
+                    status: z.ZodOptional<z.ZodNumber>;
+                    durationMs: z.ZodNumber;
+                    attempts: z.ZodNumber;
+                    observedAt: z.ZodString;
+                    raw: z.ZodOptional<z.ZodUnknown>;
+                    web: z.ZodOptional<z.ZodObject<{
+                        originalUrl: z.ZodString;
+                        finalUrl: z.ZodString;
+                        status: z.ZodNumber;
+                        title: z.ZodOptional<z.ZodString>;
+                        redirectTarget: z.ZodOptional<z.ZodString>;
+                        archiveUrl: z.ZodOptional<z.ZodString>;
+                        timestamp: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>;
+                    skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    unusedSlots: z.ZodOptional<z.ZodNumber>;
+                    identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                }, z.core.$strip>>;
+                reasons: z.ZodArray<z.ZodEnum<{
+                    "ambiguous-identity": "ambiguous-identity";
+                    "development-route-incomplete": "development-route-incomplete";
+                    "doi-nonexistent": "doi-nonexistent";
+                    "fields-differ": "fields-differ";
+                    "foreign-doi": "foreign-doi";
+                    identified: "identified";
+                    "identity-unresolved": "identity-unresolved";
+                    "insufficient-search": "insufficient-search";
+                    "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
+                    "metadata-unavailable": "metadata-unavailable";
+                    "mixed-components": "mixed-components";
+                    "outside-coverage": "outside-coverage";
+                    "search-completed": "search-completed";
+                    "sources-unavailable": "sources-unavailable";
+                    "url-unavailable": "url-unavailable";
+                    "url-verification-incomplete": "url-verification-incomplete";
+                    "web-original-unavailable": "web-original-unavailable";
+                }>>;
+                failedSources: z.ZodArray<z.ZodEnum<{
+                    arxiv: "arxiv";
+                    crossref: "crossref";
+                    "doi.org": "doi.org";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
+                }>>;
+                retraction: z.ZodEnum<{
+                    retracted: "retracted";
+                    unknown: "unknown";
+                }>;
+                retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        openalex: "openalex";
+                    }>;
+                    candidateId: z.ZodString;
+                    observedAt: z.ZodString;
+                }, z.core.$strip>>>;
+            }, z.core.$strict>], "kind">;
+            manualOverride: z.ZodNullable<z.ZodObject<{
+                id: z.ZodUUID;
+                resultId: z.ZodUUID;
+                verdict: z.ZodEnum<{
+                    correct: "correct";
+                    "doi-conflict": "doi-conflict";
+                    "exists-with-deviations": "exists-with-deviations";
+                    "mixed-citation": "mixed-citation";
+                    "not-found": "not-found";
+                    "not-verifiable": "not-verifiable";
+                }>;
+                createdAt: z.ZodString;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>;
+        manualOverride: z.ZodNullable<z.ZodObject<{
+            id: z.ZodUUID;
+            resultId: z.ZodUUID;
+            verdict: z.ZodEnum<{
+                correct: "correct";
+                "doi-conflict": "doi-conflict";
+                "exists-with-deviations": "exists-with-deviations";
+                "mixed-citation": "mixed-citation";
+                "not-found": "not-found";
+                "not-verifiable": "not-verifiable";
+            }>;
+            createdAt: z.ZodString;
+        }, z.core.$strip>>;
+        manualOverrideReset: z.ZodBoolean;
+        quotaEffect: z.ZodEnum<{
+            "free-recheck": "free-recheck";
+            "new-work": "new-work";
         }>;
     }, z.core.$strip>>;
+    document: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        text: z.ZodString;
+        selection: z.ZodObject<{
+            version: z.ZodString;
+            regions: z.ZodArray<z.ZodObject<{
+                start: z.ZodNumber;
+                end: z.ZodNumber;
+            }, z.core.$strip>>;
+        }, z.core.$strip>;
+    }, z.core.$strip>>>;
 }, z.core.$strip>;
 export type Check = z.infer<typeof Check>;
 export declare const CheckResponse: z.ZodObject<{
@@ -700,6 +3824,38 @@ export declare const CheckResponse: z.ZodObject<{
                         start: z.ZodNumber;
                         end: z.ZodNumber;
                     }, z.core.$strip>;
+                    authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                    fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                        raw: z.ZodString;
+                        span: z.ZodOptional<z.ZodObject<{
+                            start: z.ZodNumber;
+                            end: z.ZodNumber;
+                        }, z.core.$strip>>;
+                        normalized: z.ZodOptional<z.ZodString>;
+                        provenance: z.ZodOptional<z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>>;
+                    }, z.core.$strip>>;
+                    structuring: z.ZodObject<{
+                        path: z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>;
+                        version: z.ZodString;
+                    }, z.core.$strip>;
+                    ai: z.ZodOptional<z.ZodObject<{
+                        configuration: z.ZodString;
+                        notice: z.ZodLiteral<"ai-can-be-wrong">;
+                        proposals: z.ZodArray<z.ZodObject<{
+                            field: z.ZodString;
+                            value: z.ZodUnknown;
+                            reason: z.ZodLiteral<"ungrounded">;
+                        }, z.core.$strip>>;
+                        changedFields: z.ZodArray<z.ZodString>;
+                    }, z.core.$strip>>;
                     csl: z.ZodObject<{
                         type: z.ZodOptional<z.ZodString>;
                         author: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -727,23 +3883,47 @@ export declare const CheckResponse: z.ZodObject<{
                         ISSN: z.ZodOptional<z.ZodString>;
                         PMID: z.ZodOptional<z.ZodString>;
                         PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
                     }, z.core.$strip>;
-                    fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
-                        raw: z.ZodString;
-                        span: z.ZodOptional<z.ZodObject<{
-                            start: z.ZodNumber;
-                            end: z.ZodNumber;
-                        }, z.core.$strip>>;
-                        normalized: z.ZodOptional<z.ZodString>;
-                    }, z.core.$strip>>;
-                    authorsTruncated: z.ZodOptional<z.ZodBoolean>;
-                    structuring: z.ZodObject<{
-                        path: z.ZodEnum<{
-                            parser: "parser";
-                            user: "user";
+                    imported: z.ZodOptional<z.ZodObject<{
+                        format: z.ZodEnum<{
+                            bibtex: "bibtex";
+                            ris: "ris";
                         }>;
-                        version: z.ZodString;
-                    }, z.core.$strip>;
+                        unsupported: z.ZodArray<z.ZodObject<{
+                            name: z.ZodString;
+                            value: z.ZodString;
+                        }, z.core.$strip>>;
+                        fields: z.ZodObject<{
+                            type: z.ZodOptional<z.ZodString>;
+                            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                                family: z.ZodOptional<z.ZodString>;
+                                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                                given: z.ZodOptional<z.ZodString>;
+                                literal: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>>>;
+                            issued: z.ZodOptional<z.ZodObject<{
+                                literal: z.ZodString;
+                            }, z.core.$strip>>;
+                            title: z.ZodOptional<z.ZodString>;
+                            "container-title": z.ZodOptional<z.ZodString>;
+                            "container-title-short": z.ZodOptional<z.ZodString>;
+                            publisher: z.ZodOptional<z.ZodString>;
+                            "publisher-place": z.ZodOptional<z.ZodString>;
+                            volume: z.ZodOptional<z.ZodString>;
+                            issue: z.ZodOptional<z.ZodString>;
+                            page: z.ZodOptional<z.ZodString>;
+                            "article-number": z.ZodOptional<z.ZodString>;
+                            edition: z.ZodOptional<z.ZodString>;
+                            DOI: z.ZodOptional<z.ZodString>;
+                            URL: z.ZodOptional<z.ZodString>;
+                            ISBN: z.ZodOptional<z.ZodString>;
+                            ISSN: z.ZodOptional<z.ZodString>;
+                            PMID: z.ZodOptional<z.ZodString>;
+                            PMCID: z.ZodOptional<z.ZodString>;
+                            arXiv: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>;
+                    }, z.core.$strip>>;
                 }, z.core.$strip>;
                 scoringRules: z.ZodObject<{
                     version: z.ZodString;
@@ -755,22 +3935,41 @@ export declare const CheckResponse: z.ZodObject<{
                 searchStrategyVersion: z.ZodString;
                 searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
                 identity: z.ZodObject<{
+                    candidateId: z.ZodOptional<z.ZodString>;
                     kind: z.ZodEnum<{
                         "independent-bibliography": "independent-bibliography";
                         "supplied-doi": "supplied-doi";
+                        "supplied-identifier": "supplied-identifier";
                         unresolved: "unresolved";
+                        "web-archive": "web-archive";
+                        "web-url": "web-url";
                     }>;
-                    candidateId: z.ZodOptional<z.ZodString>;
                 }, z.core.$strip>;
                 bestMatchId: z.ZodNullable<z.ZodString>;
                 candidates: z.ZodArray<z.ZodObject<{
                     id: z.ZodString;
-                    source: z.ZodLiteral<"crossref">;
+                    source: z.ZodEnum<{
+                        arxiv: "arxiv";
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        googlebooks: "googlebooks";
+                        internetarchive: "internetarchive";
+                        openalex: "openalex";
+                        openlibrary: "openlibrary";
+                        semanticscholar: "semanticscholar";
+                        url: "url";
+                    }>;
                     origin: z.ZodEnum<{
+                        archive: "archive";
+                        arxiv: "arxiv";
                         "authors-year": "authors-year";
                         combined: "combined";
                         doi: "doi";
+                        isbn: "isbn";
+                        pmcid: "pmcid";
+                        pmid: "pmid";
                         title: "title";
+                        url: "url";
                     }>;
                     slot: z.ZodNumber;
                     retrievedAt: z.ZodString;
@@ -801,6 +4000,7 @@ export declare const CheckResponse: z.ZodObject<{
                         ISSN: z.ZodOptional<z.ZodString>;
                         PMID: z.ZodOptional<z.ZodString>;
                         PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
                     }, z.core.$strip>;
                     raw: z.ZodUnknown;
                     fields: z.ZodArray<z.ZodObject<{
@@ -819,29 +4019,87 @@ export declare const CheckResponse: z.ZodObject<{
                             "resource-limit": "resource-limit";
                             unweighted: "unweighted";
                         }>;
+                        agreement: z.ZodOptional<z.ZodBoolean>;
+                        journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                            outcome: z.ZodEnum<{
+                                different: "different";
+                                match: "match";
+                                "not-determinable": "not-determinable";
+                            }>;
+                            reason: z.ZodEnum<{
+                                "attested-match": "attested-match";
+                                "attested-other-journal": "attested-other-journal";
+                                "no-attestation": "no-attestation";
+                            }>;
+                            attestations: z.ZodArray<z.ZodObject<{
+                                source: z.ZodEnum<{
+                                    crossref: "crossref";
+                                    europepmc: "europepmc";
+                                    nlm: "nlm";
+                                    semanticscholar: "semanticscholar";
+                                }>;
+                                role: z.ZodEnum<{
+                                    candidate: "candidate";
+                                    reference: "reference";
+                                }>;
+                                journalTitle: z.ZodString;
+                                abbreviation: z.ZodString;
+                                nlmId: z.ZodOptional<z.ZodString>;
+                                snapshotDate: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
                     }, z.core.$strip>>;
                     score: z.ZodNullable<z.ZodObject<{
                         value: z.ZodNumber;
                         fullAgreement: z.ZodBoolean;
                     }, z.core.$strip>>;
+                    identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+                    retractionEvidence: z.ZodOptional<z.ZodObject<{
+                        source: z.ZodEnum<{
+                            crossref: "crossref";
+                            europepmc: "europepmc";
+                            openalex: "openalex";
+                        }>;
+                        candidateId: z.ZodString;
+                        observedAt: z.ZodString;
+                    }, z.core.$strip>>;
                 }, z.core.$strip>>;
                 evidence: z.ZodArray<z.ZodObject<{
                     source: z.ZodEnum<{
+                        arxiv: "arxiv";
                         crossref: "crossref";
                         "doi.org": "doi.org";
+                        europepmc: "europepmc";
+                        googlebooks: "googlebooks";
+                        internetarchive: "internetarchive";
+                        openalex: "openalex";
+                        openlibrary: "openlibrary";
+                        semanticscholar: "semanticscholar";
+                        url: "url";
                     }>;
                     operation: z.ZodEnum<{
+                        archive: "archive";
+                        arxiv: "arxiv";
                         "authors-year": "authors-year";
                         combined: "combined";
                         doi: "doi";
+                        isbn: "isbn";
+                        pmcid: "pmcid";
+                        pmid: "pmid";
                         title: "title";
+                        url: "url";
                     }>;
                     outcome: z.ZodEnum<{
                         candidate: "candidate";
+                        disabled: "disabled";
                         exists: "exists";
                         "no-record": "no-record";
                         nonexistent: "nonexistent";
+                        redirect: "redirect";
+                        skipped: "skipped";
                         unavailable: "unavailable";
+                        unsupported: "unsupported";
                     }>;
                     reason: z.ZodOptional<z.ZodString>;
                     status: z.ZodOptional<z.ZodNumber>;
@@ -849,33 +4107,642 @@ export declare const CheckResponse: z.ZodObject<{
                     attempts: z.ZodNumber;
                     observedAt: z.ZodString;
                     raw: z.ZodOptional<z.ZodUnknown>;
+                    web: z.ZodOptional<z.ZodObject<{
+                        originalUrl: z.ZodString;
+                        finalUrl: z.ZodString;
+                        status: z.ZodNumber;
+                        title: z.ZodOptional<z.ZodString>;
+                        redirectTarget: z.ZodOptional<z.ZodString>;
+                        archiveUrl: z.ZodOptional<z.ZodString>;
+                        timestamp: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>;
+                    skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    unusedSlots: z.ZodOptional<z.ZodNumber>;
+                    identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 }, z.core.$strip>>;
                 reasons: z.ZodArray<z.ZodEnum<{
+                    "ambiguous-identity": "ambiguous-identity";
                     "development-route-incomplete": "development-route-incomplete";
                     "doi-nonexistent": "doi-nonexistent";
                     "fields-differ": "fields-differ";
                     "foreign-doi": "foreign-doi";
                     identified: "identified";
                     "identity-unresolved": "identity-unresolved";
+                    "insufficient-search": "insufficient-search";
                     "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
                     "metadata-unavailable": "metadata-unavailable";
+                    "mixed-components": "mixed-components";
                     "outside-coverage": "outside-coverage";
+                    "search-completed": "search-completed";
+                    "sources-unavailable": "sources-unavailable";
+                    "url-unavailable": "url-unavailable";
                     "url-verification-incomplete": "url-verification-incomplete";
+                    "web-original-unavailable": "web-original-unavailable";
                 }>>;
                 failedSources: z.ZodArray<z.ZodEnum<{
+                    arxiv: "arxiv";
                     crossref: "crossref";
                     "doi.org": "doi.org";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
                 }>>;
-                retraction: z.ZodLiteral<"unknown">;
+                retraction: z.ZodEnum<{
+                    retracted: "retracted";
+                    unknown: "unknown";
+                }>;
+                retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        openalex: "openalex";
+                    }>;
+                    candidateId: z.ZodString;
+                    observedAt: z.ZodString;
+                }, z.core.$strip>>>;
             }, z.core.$strict>], "kind">;
             progress: z.ZodEnum<{
+                arxiv: "arxiv";
                 checking: "checking";
                 crossref: "crossref";
                 "doi.org": "doi.org";
                 ended: "ended";
+                europepmc: "europepmc";
+                googlebooks: "googlebooks";
+                internetarchive: "internetarchive";
+                openalex: "openalex";
+                openlibrary: "openlibrary";
                 queued: "queued";
+                semanticscholar: "semanticscholar";
+                url: "url";
+            }>;
+            revision: z.ZodNumber;
+            fields: z.ZodObject<{
+                type: z.ZodOptional<z.ZodString>;
+                author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    family: z.ZodOptional<z.ZodString>;
+                    "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                    given: z.ZodOptional<z.ZodString>;
+                    literal: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>;
+                issued: z.ZodOptional<z.ZodObject<{
+                    literal: z.ZodString;
+                }, z.core.$strip>>;
+                title: z.ZodOptional<z.ZodString>;
+                "container-title": z.ZodOptional<z.ZodString>;
+                "container-title-short": z.ZodOptional<z.ZodString>;
+                publisher: z.ZodOptional<z.ZodString>;
+                "publisher-place": z.ZodOptional<z.ZodString>;
+                volume: z.ZodOptional<z.ZodString>;
+                issue: z.ZodOptional<z.ZodString>;
+                page: z.ZodOptional<z.ZodString>;
+                "article-number": z.ZodOptional<z.ZodString>;
+                edition: z.ZodOptional<z.ZodString>;
+                DOI: z.ZodOptional<z.ZodString>;
+                URL: z.ZodOptional<z.ZodString>;
+                ISBN: z.ZodOptional<z.ZodString>;
+                ISSN: z.ZodOptional<z.ZodString>;
+                PMID: z.ZodOptional<z.ZodString>;
+                PMCID: z.ZodOptional<z.ZodString>;
+                arXiv: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>;
+            authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+            revisions: z.ZodArray<z.ZodObject<{
+                revision: z.ZodNumber;
+                reference: z.ZodObject<{
+                    originalText: z.ZodString;
+                    span: z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>;
+                    authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                    fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                        raw: z.ZodString;
+                        span: z.ZodOptional<z.ZodObject<{
+                            start: z.ZodNumber;
+                            end: z.ZodNumber;
+                        }, z.core.$strip>>;
+                        normalized: z.ZodOptional<z.ZodString>;
+                        provenance: z.ZodOptional<z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>>;
+                    }, z.core.$strip>>;
+                    structuring: z.ZodObject<{
+                        path: z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>;
+                        version: z.ZodString;
+                    }, z.core.$strip>;
+                    ai: z.ZodOptional<z.ZodObject<{
+                        configuration: z.ZodString;
+                        notice: z.ZodLiteral<"ai-can-be-wrong">;
+                        proposals: z.ZodArray<z.ZodObject<{
+                            field: z.ZodString;
+                            value: z.ZodUnknown;
+                            reason: z.ZodLiteral<"ungrounded">;
+                        }, z.core.$strip>>;
+                        changedFields: z.ZodArray<z.ZodString>;
+                    }, z.core.$strip>>;
+                    csl: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                    imported: z.ZodOptional<z.ZodObject<{
+                        format: z.ZodEnum<{
+                            bibtex: "bibtex";
+                            ris: "ris";
+                        }>;
+                        unsupported: z.ZodArray<z.ZodObject<{
+                            name: z.ZodString;
+                            value: z.ZodString;
+                        }, z.core.$strip>>;
+                        fields: z.ZodObject<{
+                            type: z.ZodOptional<z.ZodString>;
+                            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                                family: z.ZodOptional<z.ZodString>;
+                                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                                given: z.ZodOptional<z.ZodString>;
+                                literal: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>>>;
+                            issued: z.ZodOptional<z.ZodObject<{
+                                literal: z.ZodString;
+                            }, z.core.$strip>>;
+                            title: z.ZodOptional<z.ZodString>;
+                            "container-title": z.ZodOptional<z.ZodString>;
+                            "container-title-short": z.ZodOptional<z.ZodString>;
+                            publisher: z.ZodOptional<z.ZodString>;
+                            "publisher-place": z.ZodOptional<z.ZodString>;
+                            volume: z.ZodOptional<z.ZodString>;
+                            issue: z.ZodOptional<z.ZodString>;
+                            page: z.ZodOptional<z.ZodString>;
+                            "article-number": z.ZodOptional<z.ZodString>;
+                            edition: z.ZodOptional<z.ZodString>;
+                            DOI: z.ZodOptional<z.ZodString>;
+                            URL: z.ZodOptional<z.ZodString>;
+                            ISBN: z.ZodOptional<z.ZodString>;
+                            ISSN: z.ZodOptional<z.ZodString>;
+                            PMID: z.ZodOptional<z.ZodString>;
+                            PMCID: z.ZodOptional<z.ZodString>;
+                            arXiv: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>;
+                provenance: z.ZodEnum<{
+                    ai: "ai";
+                    parser: "parser";
+                    user: "user";
+                }>;
+                createdAt: z.ZodString;
+            }, z.core.$strip>>;
+            results: z.ZodArray<z.ZodObject<{
+                measuredConfigurationId: z.ZodOptional<z.ZodString>;
+                scoringRulesVersion: z.ZodOptional<z.ZodString>;
+                id: z.ZodUUID;
+                revision: z.ZodNumber;
+                generation: z.ZodNumber;
+                createdAt: z.ZodString;
+                outcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
+                    kind: z.ZodLiteral<"status">;
+                    status: z.ZodEnum<{
+                        cancelled: "cancelled";
+                        failed: "failed";
+                        "not-checked": "not-checked";
+                        running: "running";
+                    }>;
+                }, z.core.$strict>, z.ZodObject<{
+                    kind: z.ZodLiteral<"verdict">;
+                    measuredConfigurationId: z.ZodOptional<z.ZodString>;
+                    verdict: z.ZodEnum<{
+                        correct: "correct";
+                        "doi-conflict": "doi-conflict";
+                        "exists-with-deviations": "exists-with-deviations";
+                        "mixed-citation": "mixed-citation";
+                        "not-found": "not-found";
+                        "not-verifiable": "not-verifiable";
+                    }>;
+                    reference: z.ZodObject<{
+                        originalText: z.ZodString;
+                        span: z.ZodObject<{
+                            start: z.ZodNumber;
+                            end: z.ZodNumber;
+                        }, z.core.$strip>;
+                        authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                        fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                            raw: z.ZodString;
+                            span: z.ZodOptional<z.ZodObject<{
+                                start: z.ZodNumber;
+                                end: z.ZodNumber;
+                            }, z.core.$strip>>;
+                            normalized: z.ZodOptional<z.ZodString>;
+                            provenance: z.ZodOptional<z.ZodEnum<{
+                                ai: "ai";
+                                parser: "parser";
+                                user: "user";
+                            }>>;
+                        }, z.core.$strip>>;
+                        structuring: z.ZodObject<{
+                            path: z.ZodEnum<{
+                                ai: "ai";
+                                parser: "parser";
+                                user: "user";
+                            }>;
+                            version: z.ZodString;
+                        }, z.core.$strip>;
+                        ai: z.ZodOptional<z.ZodObject<{
+                            configuration: z.ZodString;
+                            notice: z.ZodLiteral<"ai-can-be-wrong">;
+                            proposals: z.ZodArray<z.ZodObject<{
+                                field: z.ZodString;
+                                value: z.ZodUnknown;
+                                reason: z.ZodLiteral<"ungrounded">;
+                            }, z.core.$strip>>;
+                            changedFields: z.ZodArray<z.ZodString>;
+                        }, z.core.$strip>>;
+                        csl: z.ZodObject<{
+                            type: z.ZodOptional<z.ZodString>;
+                            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                                family: z.ZodOptional<z.ZodString>;
+                                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                                given: z.ZodOptional<z.ZodString>;
+                                literal: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>>>;
+                            issued: z.ZodOptional<z.ZodObject<{
+                                literal: z.ZodString;
+                            }, z.core.$strip>>;
+                            title: z.ZodOptional<z.ZodString>;
+                            "container-title": z.ZodOptional<z.ZodString>;
+                            "container-title-short": z.ZodOptional<z.ZodString>;
+                            publisher: z.ZodOptional<z.ZodString>;
+                            "publisher-place": z.ZodOptional<z.ZodString>;
+                            volume: z.ZodOptional<z.ZodString>;
+                            issue: z.ZodOptional<z.ZodString>;
+                            page: z.ZodOptional<z.ZodString>;
+                            "article-number": z.ZodOptional<z.ZodString>;
+                            edition: z.ZodOptional<z.ZodString>;
+                            DOI: z.ZodOptional<z.ZodString>;
+                            URL: z.ZodOptional<z.ZodString>;
+                            ISBN: z.ZodOptional<z.ZodString>;
+                            ISSN: z.ZodOptional<z.ZodString>;
+                            PMID: z.ZodOptional<z.ZodString>;
+                            PMCID: z.ZodOptional<z.ZodString>;
+                            arXiv: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>;
+                        imported: z.ZodOptional<z.ZodObject<{
+                            format: z.ZodEnum<{
+                                bibtex: "bibtex";
+                                ris: "ris";
+                            }>;
+                            unsupported: z.ZodArray<z.ZodObject<{
+                                name: z.ZodString;
+                                value: z.ZodString;
+                            }, z.core.$strip>>;
+                            fields: z.ZodObject<{
+                                type: z.ZodOptional<z.ZodString>;
+                                author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                                    family: z.ZodOptional<z.ZodString>;
+                                    "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                                    given: z.ZodOptional<z.ZodString>;
+                                    literal: z.ZodOptional<z.ZodString>;
+                                }, z.core.$strip>>>;
+                                issued: z.ZodOptional<z.ZodObject<{
+                                    literal: z.ZodString;
+                                }, z.core.$strip>>;
+                                title: z.ZodOptional<z.ZodString>;
+                                "container-title": z.ZodOptional<z.ZodString>;
+                                "container-title-short": z.ZodOptional<z.ZodString>;
+                                publisher: z.ZodOptional<z.ZodString>;
+                                "publisher-place": z.ZodOptional<z.ZodString>;
+                                volume: z.ZodOptional<z.ZodString>;
+                                issue: z.ZodOptional<z.ZodString>;
+                                page: z.ZodOptional<z.ZodString>;
+                                "article-number": z.ZodOptional<z.ZodString>;
+                                edition: z.ZodOptional<z.ZodString>;
+                                DOI: z.ZodOptional<z.ZodString>;
+                                URL: z.ZodOptional<z.ZodString>;
+                                ISBN: z.ZodOptional<z.ZodString>;
+                                ISSN: z.ZodOptional<z.ZodString>;
+                                PMID: z.ZodOptional<z.ZodString>;
+                                PMCID: z.ZodOptional<z.ZodString>;
+                                arXiv: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>;
+                    scoringRules: z.ZodObject<{
+                        version: z.ZodString;
+                        calibration: z.ZodLiteral<"uncalibrated">;
+                        unicode: z.ZodString;
+                        icu: z.ZodString;
+                        profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
+                    }, z.core.$strip>;
+                    searchStrategyVersion: z.ZodString;
+                    searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+                    identity: z.ZodObject<{
+                        candidateId: z.ZodOptional<z.ZodString>;
+                        kind: z.ZodEnum<{
+                            "independent-bibliography": "independent-bibliography";
+                            "supplied-doi": "supplied-doi";
+                            "supplied-identifier": "supplied-identifier";
+                            unresolved: "unresolved";
+                            "web-archive": "web-archive";
+                            "web-url": "web-url";
+                        }>;
+                    }, z.core.$strip>;
+                    bestMatchId: z.ZodNullable<z.ZodString>;
+                    candidates: z.ZodArray<z.ZodObject<{
+                        id: z.ZodString;
+                        source: z.ZodEnum<{
+                            arxiv: "arxiv";
+                            crossref: "crossref";
+                            europepmc: "europepmc";
+                            googlebooks: "googlebooks";
+                            internetarchive: "internetarchive";
+                            openalex: "openalex";
+                            openlibrary: "openlibrary";
+                            semanticscholar: "semanticscholar";
+                            url: "url";
+                        }>;
+                        origin: z.ZodEnum<{
+                            archive: "archive";
+                            arxiv: "arxiv";
+                            "authors-year": "authors-year";
+                            combined: "combined";
+                            doi: "doi";
+                            isbn: "isbn";
+                            pmcid: "pmcid";
+                            pmid: "pmid";
+                            title: "title";
+                            url: "url";
+                        }>;
+                        slot: z.ZodNumber;
+                        retrievedAt: z.ZodString;
+                        csl: z.ZodObject<{
+                            type: z.ZodOptional<z.ZodString>;
+                            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                                family: z.ZodOptional<z.ZodString>;
+                                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                                given: z.ZodOptional<z.ZodString>;
+                                literal: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>>>;
+                            issued: z.ZodOptional<z.ZodObject<{
+                                literal: z.ZodString;
+                            }, z.core.$strip>>;
+                            title: z.ZodOptional<z.ZodString>;
+                            "container-title": z.ZodOptional<z.ZodString>;
+                            "container-title-short": z.ZodOptional<z.ZodString>;
+                            publisher: z.ZodOptional<z.ZodString>;
+                            "publisher-place": z.ZodOptional<z.ZodString>;
+                            volume: z.ZodOptional<z.ZodString>;
+                            issue: z.ZodOptional<z.ZodString>;
+                            page: z.ZodOptional<z.ZodString>;
+                            "article-number": z.ZodOptional<z.ZodString>;
+                            edition: z.ZodOptional<z.ZodString>;
+                            DOI: z.ZodOptional<z.ZodString>;
+                            URL: z.ZodOptional<z.ZodString>;
+                            ISBN: z.ZodOptional<z.ZodString>;
+                            ISSN: z.ZodOptional<z.ZodString>;
+                            PMID: z.ZodOptional<z.ZodString>;
+                            PMCID: z.ZodOptional<z.ZodString>;
+                            arXiv: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>;
+                        raw: z.ZodUnknown;
+                        fields: z.ZodArray<z.ZodObject<{
+                            field: z.ZodString;
+                            reference: z.ZodUnknown;
+                            candidate: z.ZodUnknown;
+                            score: z.ZodNullable<z.ZodObject<{
+                                value: z.ZodNumber;
+                                fullAgreement: z.ZodBoolean;
+                            }, z.core.$strip>>;
+                            reason: z.ZodEnum<{
+                                compared: "compared";
+                                "missing-candidate": "missing-candidate";
+                                "missing-reference": "missing-reference";
+                                "not-determinable": "not-determinable";
+                                "resource-limit": "resource-limit";
+                                unweighted: "unweighted";
+                            }>;
+                            agreement: z.ZodOptional<z.ZodBoolean>;
+                            journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                                outcome: z.ZodEnum<{
+                                    different: "different";
+                                    match: "match";
+                                    "not-determinable": "not-determinable";
+                                }>;
+                                reason: z.ZodEnum<{
+                                    "attested-match": "attested-match";
+                                    "attested-other-journal": "attested-other-journal";
+                                    "no-attestation": "no-attestation";
+                                }>;
+                                attestations: z.ZodArray<z.ZodObject<{
+                                    source: z.ZodEnum<{
+                                        crossref: "crossref";
+                                        europepmc: "europepmc";
+                                        nlm: "nlm";
+                                        semanticscholar: "semanticscholar";
+                                    }>;
+                                    role: z.ZodEnum<{
+                                        candidate: "candidate";
+                                        reference: "reference";
+                                    }>;
+                                    journalTitle: z.ZodString;
+                                    abbreviation: z.ZodString;
+                                    nlmId: z.ZodOptional<z.ZodString>;
+                                    snapshotDate: z.ZodOptional<z.ZodString>;
+                                }, z.core.$strip>>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                        score: z.ZodNullable<z.ZodObject<{
+                            value: z.ZodNumber;
+                            fullAgreement: z.ZodBoolean;
+                        }, z.core.$strip>>;
+                        identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                        identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+                        retractionEvidence: z.ZodOptional<z.ZodObject<{
+                            source: z.ZodEnum<{
+                                crossref: "crossref";
+                                europepmc: "europepmc";
+                                openalex: "openalex";
+                            }>;
+                            candidateId: z.ZodString;
+                            observedAt: z.ZodString;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                    evidence: z.ZodArray<z.ZodObject<{
+                        source: z.ZodEnum<{
+                            arxiv: "arxiv";
+                            crossref: "crossref";
+                            "doi.org": "doi.org";
+                            europepmc: "europepmc";
+                            googlebooks: "googlebooks";
+                            internetarchive: "internetarchive";
+                            openalex: "openalex";
+                            openlibrary: "openlibrary";
+                            semanticscholar: "semanticscholar";
+                            url: "url";
+                        }>;
+                        operation: z.ZodEnum<{
+                            archive: "archive";
+                            arxiv: "arxiv";
+                            "authors-year": "authors-year";
+                            combined: "combined";
+                            doi: "doi";
+                            isbn: "isbn";
+                            pmcid: "pmcid";
+                            pmid: "pmid";
+                            title: "title";
+                            url: "url";
+                        }>;
+                        outcome: z.ZodEnum<{
+                            candidate: "candidate";
+                            disabled: "disabled";
+                            exists: "exists";
+                            "no-record": "no-record";
+                            nonexistent: "nonexistent";
+                            redirect: "redirect";
+                            skipped: "skipped";
+                            unavailable: "unavailable";
+                            unsupported: "unsupported";
+                        }>;
+                        reason: z.ZodOptional<z.ZodString>;
+                        status: z.ZodOptional<z.ZodNumber>;
+                        durationMs: z.ZodNumber;
+                        attempts: z.ZodNumber;
+                        observedAt: z.ZodString;
+                        raw: z.ZodOptional<z.ZodUnknown>;
+                        web: z.ZodOptional<z.ZodObject<{
+                            originalUrl: z.ZodString;
+                            finalUrl: z.ZodString;
+                            status: z.ZodNumber;
+                            title: z.ZodOptional<z.ZodString>;
+                            redirectTarget: z.ZodOptional<z.ZodString>;
+                            archiveUrl: z.ZodOptional<z.ZodString>;
+                            timestamp: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>;
+                        skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                        unusedSlots: z.ZodOptional<z.ZodNumber>;
+                        identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    }, z.core.$strip>>;
+                    reasons: z.ZodArray<z.ZodEnum<{
+                        "ambiguous-identity": "ambiguous-identity";
+                        "development-route-incomplete": "development-route-incomplete";
+                        "doi-nonexistent": "doi-nonexistent";
+                        "fields-differ": "fields-differ";
+                        "foreign-doi": "foreign-doi";
+                        identified: "identified";
+                        "identity-unresolved": "identity-unresolved";
+                        "insufficient-search": "insufficient-search";
+                        "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
+                        "metadata-unavailable": "metadata-unavailable";
+                        "mixed-components": "mixed-components";
+                        "outside-coverage": "outside-coverage";
+                        "search-completed": "search-completed";
+                        "sources-unavailable": "sources-unavailable";
+                        "url-unavailable": "url-unavailable";
+                        "url-verification-incomplete": "url-verification-incomplete";
+                        "web-original-unavailable": "web-original-unavailable";
+                    }>>;
+                    failedSources: z.ZodArray<z.ZodEnum<{
+                        arxiv: "arxiv";
+                        crossref: "crossref";
+                        "doi.org": "doi.org";
+                        europepmc: "europepmc";
+                        googlebooks: "googlebooks";
+                        internetarchive: "internetarchive";
+                        openalex: "openalex";
+                        openlibrary: "openlibrary";
+                        semanticscholar: "semanticscholar";
+                        url: "url";
+                    }>>;
+                    retraction: z.ZodEnum<{
+                        retracted: "retracted";
+                        unknown: "unknown";
+                    }>;
+                    retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        source: z.ZodEnum<{
+                            crossref: "crossref";
+                            europepmc: "europepmc";
+                            openalex: "openalex";
+                        }>;
+                        candidateId: z.ZodString;
+                        observedAt: z.ZodString;
+                    }, z.core.$strip>>>;
+                }, z.core.$strict>], "kind">;
+                manualOverride: z.ZodNullable<z.ZodObject<{
+                    id: z.ZodUUID;
+                    resultId: z.ZodUUID;
+                    verdict: z.ZodEnum<{
+                        correct: "correct";
+                        "doi-conflict": "doi-conflict";
+                        "exists-with-deviations": "exists-with-deviations";
+                        "mixed-citation": "mixed-citation";
+                        "not-found": "not-found";
+                        "not-verifiable": "not-verifiable";
+                    }>;
+                    createdAt: z.ZodString;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+            manualOverride: z.ZodNullable<z.ZodObject<{
+                id: z.ZodUUID;
+                resultId: z.ZodUUID;
+                verdict: z.ZodEnum<{
+                    correct: "correct";
+                    "doi-conflict": "doi-conflict";
+                    "exists-with-deviations": "exists-with-deviations";
+                    "mixed-citation": "mixed-citation";
+                    "not-found": "not-found";
+                    "not-verifiable": "not-verifiable";
+                }>;
+                createdAt: z.ZodString;
+            }, z.core.$strip>>;
+            manualOverrideReset: z.ZodBoolean;
+            quotaEffect: z.ZodEnum<{
+                "free-recheck": "free-recheck";
+                "new-work": "new-work";
             }>;
         }, z.core.$strip>>;
+        document: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            text: z.ZodString;
+            selection: z.ZodObject<{
+                version: z.ZodString;
+                regions: z.ZodArray<z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>>;
+            }, z.core.$strip>;
+        }, z.core.$strip>>>;
     }, z.core.$strip>;
     quota: z.ZodUnion<readonly [z.ZodObject<{
         consumed: z.ZodNumber;
@@ -915,10 +4782,2026 @@ export declare const CheckResponse: z.ZodObject<{
     }, z.core.$strict>, z.ZodNull]>;
 }, z.core.$strip>;
 export type CheckResponse = z.infer<typeof CheckResponse>;
-export declare const CreateCheckRequest: z.ZodUnion<readonly [z.ZodObject<{
-    text: z.ZodString;
+/** Current Quota of the acting Owner; `null` data when the installation holds no Quota. */
+export declare const QuotaResponse: z.ZodObject<{
+    data: z.ZodUnion<readonly [z.ZodObject<{
+        consumed: z.ZodNumber;
+        remaining: z.ZodNumber;
+        granted: z.ZodNumber;
+        reserved: z.ZodNumber;
+        warning: z.ZodEnum<{
+            eighty: "eighty";
+            exhausted: "exhausted";
+            none: "none";
+        }>;
+        grants: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<{
+                "check-pack": "check-pack";
+                credit: "credit";
+                free: "free";
+                guest: "guest";
+                pro: "pro";
+            }>;
+            granted: z.ZodNumber;
+            remaining: z.ZodNumber;
+            expiresAt: z.ZodISODateTime;
+        }, z.core.$strip>>;
+        features: z.ZodArray<z.ZodString>;
+        history: z.ZodOptional<z.ZodObject<{
+            extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+            authorityVersion: z.ZodNumber;
+            settingsVersion: z.ZodOptional<z.ZodNumber>;
+            freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+            freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+            paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+        status: z.ZodLiteral<"not-implemented">;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"unavailable">;
+    }, z.core.$strict>, z.ZodNull]>;
+    quota: z.ZodUnion<readonly [z.ZodObject<{
+        consumed: z.ZodNumber;
+        remaining: z.ZodNumber;
+        granted: z.ZodNumber;
+        reserved: z.ZodNumber;
+        warning: z.ZodEnum<{
+            eighty: "eighty";
+            exhausted: "exhausted";
+            none: "none";
+        }>;
+        grants: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<{
+                "check-pack": "check-pack";
+                credit: "credit";
+                free: "free";
+                guest: "guest";
+                pro: "pro";
+            }>;
+            granted: z.ZodNumber;
+            remaining: z.ZodNumber;
+            expiresAt: z.ZodISODateTime;
+        }, z.core.$strip>>;
+        features: z.ZodArray<z.ZodString>;
+        history: z.ZodOptional<z.ZodObject<{
+            extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+            authorityVersion: z.ZodNumber;
+            settingsVersion: z.ZodOptional<z.ZodNumber>;
+            freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+            freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+            paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+        status: z.ZodLiteral<"not-implemented">;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"unavailable">;
+    }, z.core.$strict>, z.ZodNull]>;
+}, z.core.$strip>;
+/** Optional cap on how many References of a new Check start: the first N in input order. */
+export declare const MaxReferences: z.ZodCoercedNumber<unknown>;
+export declare const ReferenceUpdatedEvent: z.ZodObject<{
+    seq: z.ZodNumber;
+    checkId: z.ZodUUID;
+    type: z.ZodLiteral<"reference.updated">;
+    reference: z.ZodObject<{
+        slot: z.ZodNonOptional<z.ZodOptional<z.ZodNumber>>;
+        originalText: z.ZodOptional<z.ZodString>;
+        outcome: z.ZodNonOptional<z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            kind: z.ZodLiteral<"status">;
+            status: z.ZodEnum<{
+                cancelled: "cancelled";
+                failed: "failed";
+                "not-checked": "not-checked";
+                running: "running";
+            }>;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"verdict">;
+            measuredConfigurationId: z.ZodOptional<z.ZodString>;
+            verdict: z.ZodEnum<{
+                correct: "correct";
+                "doi-conflict": "doi-conflict";
+                "exists-with-deviations": "exists-with-deviations";
+                "mixed-citation": "mixed-citation";
+                "not-found": "not-found";
+                "not-verifiable": "not-verifiable";
+            }>;
+            reference: z.ZodObject<{
+                originalText: z.ZodString;
+                span: z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>;
+                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    raw: z.ZodString;
+                    span: z.ZodOptional<z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>>;
+                    normalized: z.ZodOptional<z.ZodString>;
+                    provenance: z.ZodOptional<z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>>;
+                }, z.core.$strip>>;
+                structuring: z.ZodObject<{
+                    path: z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>;
+                    version: z.ZodString;
+                }, z.core.$strip>;
+                ai: z.ZodOptional<z.ZodObject<{
+                    configuration: z.ZodString;
+                    notice: z.ZodLiteral<"ai-can-be-wrong">;
+                    proposals: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        value: z.ZodUnknown;
+                        reason: z.ZodLiteral<"ungrounded">;
+                    }, z.core.$strip>>;
+                    changedFields: z.ZodArray<z.ZodString>;
+                }, z.core.$strip>>;
+                csl: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+                imported: z.ZodOptional<z.ZodObject<{
+                    format: z.ZodEnum<{
+                        bibtex: "bibtex";
+                        ris: "ris";
+                    }>;
+                    unsupported: z.ZodArray<z.ZodObject<{
+                        name: z.ZodString;
+                        value: z.ZodString;
+                    }, z.core.$strip>>;
+                    fields: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>;
+            scoringRules: z.ZodObject<{
+                version: z.ZodString;
+                calibration: z.ZodLiteral<"uncalibrated">;
+                unicode: z.ZodString;
+                icu: z.ZodString;
+                profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
+            }, z.core.$strip>;
+            searchStrategyVersion: z.ZodString;
+            searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+            identity: z.ZodObject<{
+                candidateId: z.ZodOptional<z.ZodString>;
+                kind: z.ZodEnum<{
+                    "independent-bibliography": "independent-bibliography";
+                    "supplied-doi": "supplied-doi";
+                    "supplied-identifier": "supplied-identifier";
+                    unresolved: "unresolved";
+                    "web-archive": "web-archive";
+                    "web-url": "web-url";
+                }>;
+            }, z.core.$strip>;
+            bestMatchId: z.ZodNullable<z.ZodString>;
+            candidates: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                source: z.ZodEnum<{
+                    arxiv: "arxiv";
+                    crossref: "crossref";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
+                }>;
+                origin: z.ZodEnum<{
+                    archive: "archive";
+                    arxiv: "arxiv";
+                    "authors-year": "authors-year";
+                    combined: "combined";
+                    doi: "doi";
+                    isbn: "isbn";
+                    pmcid: "pmcid";
+                    pmid: "pmid";
+                    title: "title";
+                    url: "url";
+                }>;
+                slot: z.ZodNumber;
+                retrievedAt: z.ZodString;
+                csl: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+                raw: z.ZodUnknown;
+                fields: z.ZodArray<z.ZodObject<{
+                    field: z.ZodString;
+                    reference: z.ZodUnknown;
+                    candidate: z.ZodUnknown;
+                    score: z.ZodNullable<z.ZodObject<{
+                        value: z.ZodNumber;
+                        fullAgreement: z.ZodBoolean;
+                    }, z.core.$strip>>;
+                    reason: z.ZodEnum<{
+                        compared: "compared";
+                        "missing-candidate": "missing-candidate";
+                        "missing-reference": "missing-reference";
+                        "not-determinable": "not-determinable";
+                        "resource-limit": "resource-limit";
+                        unweighted: "unweighted";
+                    }>;
+                    agreement: z.ZodOptional<z.ZodBoolean>;
+                    journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                        outcome: z.ZodEnum<{
+                            different: "different";
+                            match: "match";
+                            "not-determinable": "not-determinable";
+                        }>;
+                        reason: z.ZodEnum<{
+                            "attested-match": "attested-match";
+                            "attested-other-journal": "attested-other-journal";
+                            "no-attestation": "no-attestation";
+                        }>;
+                        attestations: z.ZodArray<z.ZodObject<{
+                            source: z.ZodEnum<{
+                                crossref: "crossref";
+                                europepmc: "europepmc";
+                                nlm: "nlm";
+                                semanticscholar: "semanticscholar";
+                            }>;
+                            role: z.ZodEnum<{
+                                candidate: "candidate";
+                                reference: "reference";
+                            }>;
+                            journalTitle: z.ZodString;
+                            abbreviation: z.ZodString;
+                            nlmId: z.ZodOptional<z.ZodString>;
+                            snapshotDate: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+                score: z.ZodNullable<z.ZodObject<{
+                    value: z.ZodNumber;
+                    fullAgreement: z.ZodBoolean;
+                }, z.core.$strip>>;
+                identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+                retractionEvidence: z.ZodOptional<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        openalex: "openalex";
+                    }>;
+                    candidateId: z.ZodString;
+                    observedAt: z.ZodString;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+            evidence: z.ZodArray<z.ZodObject<{
+                source: z.ZodEnum<{
+                    arxiv: "arxiv";
+                    crossref: "crossref";
+                    "doi.org": "doi.org";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
+                }>;
+                operation: z.ZodEnum<{
+                    archive: "archive";
+                    arxiv: "arxiv";
+                    "authors-year": "authors-year";
+                    combined: "combined";
+                    doi: "doi";
+                    isbn: "isbn";
+                    pmcid: "pmcid";
+                    pmid: "pmid";
+                    title: "title";
+                    url: "url";
+                }>;
+                outcome: z.ZodEnum<{
+                    candidate: "candidate";
+                    disabled: "disabled";
+                    exists: "exists";
+                    "no-record": "no-record";
+                    nonexistent: "nonexistent";
+                    redirect: "redirect";
+                    skipped: "skipped";
+                    unavailable: "unavailable";
+                    unsupported: "unsupported";
+                }>;
+                reason: z.ZodOptional<z.ZodString>;
+                status: z.ZodOptional<z.ZodNumber>;
+                durationMs: z.ZodNumber;
+                attempts: z.ZodNumber;
+                observedAt: z.ZodString;
+                raw: z.ZodOptional<z.ZodUnknown>;
+                web: z.ZodOptional<z.ZodObject<{
+                    originalUrl: z.ZodString;
+                    finalUrl: z.ZodString;
+                    status: z.ZodNumber;
+                    title: z.ZodOptional<z.ZodString>;
+                    redirectTarget: z.ZodOptional<z.ZodString>;
+                    archiveUrl: z.ZodOptional<z.ZodString>;
+                    timestamp: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+                skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                unusedSlots: z.ZodOptional<z.ZodNumber>;
+                identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            }, z.core.$strip>>;
+            reasons: z.ZodArray<z.ZodEnum<{
+                "ambiguous-identity": "ambiguous-identity";
+                "development-route-incomplete": "development-route-incomplete";
+                "doi-nonexistent": "doi-nonexistent";
+                "fields-differ": "fields-differ";
+                "foreign-doi": "foreign-doi";
+                identified: "identified";
+                "identity-unresolved": "identity-unresolved";
+                "insufficient-search": "insufficient-search";
+                "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
+                "metadata-unavailable": "metadata-unavailable";
+                "mixed-components": "mixed-components";
+                "outside-coverage": "outside-coverage";
+                "search-completed": "search-completed";
+                "sources-unavailable": "sources-unavailable";
+                "url-unavailable": "url-unavailable";
+                "url-verification-incomplete": "url-verification-incomplete";
+                "web-original-unavailable": "web-original-unavailable";
+            }>>;
+            failedSources: z.ZodArray<z.ZodEnum<{
+                arxiv: "arxiv";
+                crossref: "crossref";
+                "doi.org": "doi.org";
+                europepmc: "europepmc";
+                googlebooks: "googlebooks";
+                internetarchive: "internetarchive";
+                openalex: "openalex";
+                openlibrary: "openlibrary";
+                semanticscholar: "semanticscholar";
+                url: "url";
+            }>>;
+            retraction: z.ZodEnum<{
+                retracted: "retracted";
+                unknown: "unknown";
+            }>;
+            retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                source: z.ZodEnum<{
+                    crossref: "crossref";
+                    europepmc: "europepmc";
+                    openalex: "openalex";
+                }>;
+                candidateId: z.ZodString;
+                observedAt: z.ZodString;
+            }, z.core.$strip>>>;
+        }, z.core.$strict>], "kind">>>;
+        progress: z.ZodNonOptional<z.ZodOptional<z.ZodEnum<{
+            arxiv: "arxiv";
+            checking: "checking";
+            crossref: "crossref";
+            "doi.org": "doi.org";
+            ended: "ended";
+            europepmc: "europepmc";
+            googlebooks: "googlebooks";
+            internetarchive: "internetarchive";
+            openalex: "openalex";
+            openlibrary: "openlibrary";
+            queued: "queued";
+            semanticscholar: "semanticscholar";
+            url: "url";
+        }>>>;
+        revision: z.ZodOptional<z.ZodNumber>;
+        fields: z.ZodOptional<z.ZodObject<{
+            type: z.ZodOptional<z.ZodString>;
+            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                family: z.ZodOptional<z.ZodString>;
+                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                given: z.ZodOptional<z.ZodString>;
+                literal: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>;
+            issued: z.ZodOptional<z.ZodObject<{
+                literal: z.ZodString;
+            }, z.core.$strip>>;
+            title: z.ZodOptional<z.ZodString>;
+            "container-title": z.ZodOptional<z.ZodString>;
+            "container-title-short": z.ZodOptional<z.ZodString>;
+            publisher: z.ZodOptional<z.ZodString>;
+            "publisher-place": z.ZodOptional<z.ZodString>;
+            volume: z.ZodOptional<z.ZodString>;
+            issue: z.ZodOptional<z.ZodString>;
+            page: z.ZodOptional<z.ZodString>;
+            "article-number": z.ZodOptional<z.ZodString>;
+            edition: z.ZodOptional<z.ZodString>;
+            DOI: z.ZodOptional<z.ZodString>;
+            URL: z.ZodOptional<z.ZodString>;
+            ISBN: z.ZodOptional<z.ZodString>;
+            ISSN: z.ZodOptional<z.ZodString>;
+            PMID: z.ZodOptional<z.ZodString>;
+            PMCID: z.ZodOptional<z.ZodString>;
+            arXiv: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>;
+        authorsTruncated: z.ZodOptional<z.ZodOptional<z.ZodBoolean>>;
+        revisions: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            revision: z.ZodNumber;
+            reference: z.ZodObject<{
+                originalText: z.ZodString;
+                span: z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>;
+                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    raw: z.ZodString;
+                    span: z.ZodOptional<z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>>;
+                    normalized: z.ZodOptional<z.ZodString>;
+                    provenance: z.ZodOptional<z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>>;
+                }, z.core.$strip>>;
+                structuring: z.ZodObject<{
+                    path: z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>;
+                    version: z.ZodString;
+                }, z.core.$strip>;
+                ai: z.ZodOptional<z.ZodObject<{
+                    configuration: z.ZodString;
+                    notice: z.ZodLiteral<"ai-can-be-wrong">;
+                    proposals: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        value: z.ZodUnknown;
+                        reason: z.ZodLiteral<"ungrounded">;
+                    }, z.core.$strip>>;
+                    changedFields: z.ZodArray<z.ZodString>;
+                }, z.core.$strip>>;
+                csl: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+                imported: z.ZodOptional<z.ZodObject<{
+                    format: z.ZodEnum<{
+                        bibtex: "bibtex";
+                        ris: "ris";
+                    }>;
+                    unsupported: z.ZodArray<z.ZodObject<{
+                        name: z.ZodString;
+                        value: z.ZodString;
+                    }, z.core.$strip>>;
+                    fields: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>;
+            provenance: z.ZodEnum<{
+                ai: "ai";
+                parser: "parser";
+                user: "user";
+            }>;
+            createdAt: z.ZodString;
+        }, z.core.$strip>>>;
+        results: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            measuredConfigurationId: z.ZodOptional<z.ZodString>;
+            scoringRulesVersion: z.ZodOptional<z.ZodString>;
+            id: z.ZodUUID;
+            revision: z.ZodNumber;
+            generation: z.ZodNumber;
+            createdAt: z.ZodString;
+            outcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
+                kind: z.ZodLiteral<"status">;
+                status: z.ZodEnum<{
+                    cancelled: "cancelled";
+                    failed: "failed";
+                    "not-checked": "not-checked";
+                    running: "running";
+                }>;
+            }, z.core.$strict>, z.ZodObject<{
+                kind: z.ZodLiteral<"verdict">;
+                measuredConfigurationId: z.ZodOptional<z.ZodString>;
+                verdict: z.ZodEnum<{
+                    correct: "correct";
+                    "doi-conflict": "doi-conflict";
+                    "exists-with-deviations": "exists-with-deviations";
+                    "mixed-citation": "mixed-citation";
+                    "not-found": "not-found";
+                    "not-verifiable": "not-verifiable";
+                }>;
+                reference: z.ZodObject<{
+                    originalText: z.ZodString;
+                    span: z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>;
+                    authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                    fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                        raw: z.ZodString;
+                        span: z.ZodOptional<z.ZodObject<{
+                            start: z.ZodNumber;
+                            end: z.ZodNumber;
+                        }, z.core.$strip>>;
+                        normalized: z.ZodOptional<z.ZodString>;
+                        provenance: z.ZodOptional<z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>>;
+                    }, z.core.$strip>>;
+                    structuring: z.ZodObject<{
+                        path: z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>;
+                        version: z.ZodString;
+                    }, z.core.$strip>;
+                    ai: z.ZodOptional<z.ZodObject<{
+                        configuration: z.ZodString;
+                        notice: z.ZodLiteral<"ai-can-be-wrong">;
+                        proposals: z.ZodArray<z.ZodObject<{
+                            field: z.ZodString;
+                            value: z.ZodUnknown;
+                            reason: z.ZodLiteral<"ungrounded">;
+                        }, z.core.$strip>>;
+                        changedFields: z.ZodArray<z.ZodString>;
+                    }, z.core.$strip>>;
+                    csl: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                    imported: z.ZodOptional<z.ZodObject<{
+                        format: z.ZodEnum<{
+                            bibtex: "bibtex";
+                            ris: "ris";
+                        }>;
+                        unsupported: z.ZodArray<z.ZodObject<{
+                            name: z.ZodString;
+                            value: z.ZodString;
+                        }, z.core.$strip>>;
+                        fields: z.ZodObject<{
+                            type: z.ZodOptional<z.ZodString>;
+                            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                                family: z.ZodOptional<z.ZodString>;
+                                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                                given: z.ZodOptional<z.ZodString>;
+                                literal: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>>>;
+                            issued: z.ZodOptional<z.ZodObject<{
+                                literal: z.ZodString;
+                            }, z.core.$strip>>;
+                            title: z.ZodOptional<z.ZodString>;
+                            "container-title": z.ZodOptional<z.ZodString>;
+                            "container-title-short": z.ZodOptional<z.ZodString>;
+                            publisher: z.ZodOptional<z.ZodString>;
+                            "publisher-place": z.ZodOptional<z.ZodString>;
+                            volume: z.ZodOptional<z.ZodString>;
+                            issue: z.ZodOptional<z.ZodString>;
+                            page: z.ZodOptional<z.ZodString>;
+                            "article-number": z.ZodOptional<z.ZodString>;
+                            edition: z.ZodOptional<z.ZodString>;
+                            DOI: z.ZodOptional<z.ZodString>;
+                            URL: z.ZodOptional<z.ZodString>;
+                            ISBN: z.ZodOptional<z.ZodString>;
+                            ISSN: z.ZodOptional<z.ZodString>;
+                            PMID: z.ZodOptional<z.ZodString>;
+                            PMCID: z.ZodOptional<z.ZodString>;
+                            arXiv: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>;
+                scoringRules: z.ZodObject<{
+                    version: z.ZodString;
+                    calibration: z.ZodLiteral<"uncalibrated">;
+                    unicode: z.ZodString;
+                    icu: z.ZodString;
+                    profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
+                }, z.core.$strip>;
+                searchStrategyVersion: z.ZodString;
+                searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+                identity: z.ZodObject<{
+                    candidateId: z.ZodOptional<z.ZodString>;
+                    kind: z.ZodEnum<{
+                        "independent-bibliography": "independent-bibliography";
+                        "supplied-doi": "supplied-doi";
+                        "supplied-identifier": "supplied-identifier";
+                        unresolved: "unresolved";
+                        "web-archive": "web-archive";
+                        "web-url": "web-url";
+                    }>;
+                }, z.core.$strip>;
+                bestMatchId: z.ZodNullable<z.ZodString>;
+                candidates: z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    source: z.ZodEnum<{
+                        arxiv: "arxiv";
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        googlebooks: "googlebooks";
+                        internetarchive: "internetarchive";
+                        openalex: "openalex";
+                        openlibrary: "openlibrary";
+                        semanticscholar: "semanticscholar";
+                        url: "url";
+                    }>;
+                    origin: z.ZodEnum<{
+                        archive: "archive";
+                        arxiv: "arxiv";
+                        "authors-year": "authors-year";
+                        combined: "combined";
+                        doi: "doi";
+                        isbn: "isbn";
+                        pmcid: "pmcid";
+                        pmid: "pmid";
+                        title: "title";
+                        url: "url";
+                    }>;
+                    slot: z.ZodNumber;
+                    retrievedAt: z.ZodString;
+                    csl: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                    raw: z.ZodUnknown;
+                    fields: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        reference: z.ZodUnknown;
+                        candidate: z.ZodUnknown;
+                        score: z.ZodNullable<z.ZodObject<{
+                            value: z.ZodNumber;
+                            fullAgreement: z.ZodBoolean;
+                        }, z.core.$strip>>;
+                        reason: z.ZodEnum<{
+                            compared: "compared";
+                            "missing-candidate": "missing-candidate";
+                            "missing-reference": "missing-reference";
+                            "not-determinable": "not-determinable";
+                            "resource-limit": "resource-limit";
+                            unweighted: "unweighted";
+                        }>;
+                        agreement: z.ZodOptional<z.ZodBoolean>;
+                        journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                            outcome: z.ZodEnum<{
+                                different: "different";
+                                match: "match";
+                                "not-determinable": "not-determinable";
+                            }>;
+                            reason: z.ZodEnum<{
+                                "attested-match": "attested-match";
+                                "attested-other-journal": "attested-other-journal";
+                                "no-attestation": "no-attestation";
+                            }>;
+                            attestations: z.ZodArray<z.ZodObject<{
+                                source: z.ZodEnum<{
+                                    crossref: "crossref";
+                                    europepmc: "europepmc";
+                                    nlm: "nlm";
+                                    semanticscholar: "semanticscholar";
+                                }>;
+                                role: z.ZodEnum<{
+                                    candidate: "candidate";
+                                    reference: "reference";
+                                }>;
+                                journalTitle: z.ZodString;
+                                abbreviation: z.ZodString;
+                                nlmId: z.ZodOptional<z.ZodString>;
+                                snapshotDate: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                    score: z.ZodNullable<z.ZodObject<{
+                        value: z.ZodNumber;
+                        fullAgreement: z.ZodBoolean;
+                    }, z.core.$strip>>;
+                    identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+                    retractionEvidence: z.ZodOptional<z.ZodObject<{
+                        source: z.ZodEnum<{
+                            crossref: "crossref";
+                            europepmc: "europepmc";
+                            openalex: "openalex";
+                        }>;
+                        candidateId: z.ZodString;
+                        observedAt: z.ZodString;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+                evidence: z.ZodArray<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        arxiv: "arxiv";
+                        crossref: "crossref";
+                        "doi.org": "doi.org";
+                        europepmc: "europepmc";
+                        googlebooks: "googlebooks";
+                        internetarchive: "internetarchive";
+                        openalex: "openalex";
+                        openlibrary: "openlibrary";
+                        semanticscholar: "semanticscholar";
+                        url: "url";
+                    }>;
+                    operation: z.ZodEnum<{
+                        archive: "archive";
+                        arxiv: "arxiv";
+                        "authors-year": "authors-year";
+                        combined: "combined";
+                        doi: "doi";
+                        isbn: "isbn";
+                        pmcid: "pmcid";
+                        pmid: "pmid";
+                        title: "title";
+                        url: "url";
+                    }>;
+                    outcome: z.ZodEnum<{
+                        candidate: "candidate";
+                        disabled: "disabled";
+                        exists: "exists";
+                        "no-record": "no-record";
+                        nonexistent: "nonexistent";
+                        redirect: "redirect";
+                        skipped: "skipped";
+                        unavailable: "unavailable";
+                        unsupported: "unsupported";
+                    }>;
+                    reason: z.ZodOptional<z.ZodString>;
+                    status: z.ZodOptional<z.ZodNumber>;
+                    durationMs: z.ZodNumber;
+                    attempts: z.ZodNumber;
+                    observedAt: z.ZodString;
+                    raw: z.ZodOptional<z.ZodUnknown>;
+                    web: z.ZodOptional<z.ZodObject<{
+                        originalUrl: z.ZodString;
+                        finalUrl: z.ZodString;
+                        status: z.ZodNumber;
+                        title: z.ZodOptional<z.ZodString>;
+                        redirectTarget: z.ZodOptional<z.ZodString>;
+                        archiveUrl: z.ZodOptional<z.ZodString>;
+                        timestamp: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>;
+                    skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    unusedSlots: z.ZodOptional<z.ZodNumber>;
+                    identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                }, z.core.$strip>>;
+                reasons: z.ZodArray<z.ZodEnum<{
+                    "ambiguous-identity": "ambiguous-identity";
+                    "development-route-incomplete": "development-route-incomplete";
+                    "doi-nonexistent": "doi-nonexistent";
+                    "fields-differ": "fields-differ";
+                    "foreign-doi": "foreign-doi";
+                    identified: "identified";
+                    "identity-unresolved": "identity-unresolved";
+                    "insufficient-search": "insufficient-search";
+                    "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
+                    "metadata-unavailable": "metadata-unavailable";
+                    "mixed-components": "mixed-components";
+                    "outside-coverage": "outside-coverage";
+                    "search-completed": "search-completed";
+                    "sources-unavailable": "sources-unavailable";
+                    "url-unavailable": "url-unavailable";
+                    "url-verification-incomplete": "url-verification-incomplete";
+                    "web-original-unavailable": "web-original-unavailable";
+                }>>;
+                failedSources: z.ZodArray<z.ZodEnum<{
+                    arxiv: "arxiv";
+                    crossref: "crossref";
+                    "doi.org": "doi.org";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
+                }>>;
+                retraction: z.ZodEnum<{
+                    retracted: "retracted";
+                    unknown: "unknown";
+                }>;
+                retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        openalex: "openalex";
+                    }>;
+                    candidateId: z.ZodString;
+                    observedAt: z.ZodString;
+                }, z.core.$strip>>>;
+            }, z.core.$strict>], "kind">;
+            manualOverride: z.ZodNullable<z.ZodObject<{
+                id: z.ZodUUID;
+                resultId: z.ZodUUID;
+                verdict: z.ZodEnum<{
+                    correct: "correct";
+                    "doi-conflict": "doi-conflict";
+                    "exists-with-deviations": "exists-with-deviations";
+                    "mixed-citation": "mixed-citation";
+                    "not-found": "not-found";
+                    "not-verifiable": "not-verifiable";
+                }>;
+                createdAt: z.ZodString;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>>;
+        manualOverride: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            id: z.ZodUUID;
+            resultId: z.ZodUUID;
+            verdict: z.ZodEnum<{
+                correct: "correct";
+                "doi-conflict": "doi-conflict";
+                "exists-with-deviations": "exists-with-deviations";
+                "mixed-citation": "mixed-citation";
+                "not-found": "not-found";
+                "not-verifiable": "not-verifiable";
+            }>;
+            createdAt: z.ZodString;
+        }, z.core.$strip>>>;
+        manualOverrideReset: z.ZodOptional<z.ZodBoolean>;
+        quotaEffect: z.ZodOptional<z.ZodEnum<{
+            "free-recheck": "free-recheck";
+            "new-work": "new-work";
+        }>>;
+        removed: z.ZodOptional<z.ZodLiteral<true>>;
+    }, z.core.$strip>;
+}, z.core.$strip>;
+export declare const CheckEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    seq: z.ZodNumber;
+    checkId: z.ZodUUID;
+    type: z.ZodLiteral<"check.updated">;
+    state: z.ZodEnum<{
+        ended: "ended";
+        running: "running";
+    }>;
+    endReason: z.ZodNullable<z.ZodEnum<{
+        cancelled: "cancelled";
+        completed: "completed";
+        "lease-expired": "lease-expired";
+    }>>;
 }, z.core.$strip>, z.ZodObject<{
-    references: z.ZodArray<z.ZodObject<{
+    seq: z.ZodNumber;
+    checkId: z.ZodUUID;
+    type: z.ZodLiteral<"reference.updated">;
+    reference: z.ZodObject<{
+        slot: z.ZodNonOptional<z.ZodOptional<z.ZodNumber>>;
+        originalText: z.ZodOptional<z.ZodString>;
+        outcome: z.ZodNonOptional<z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            kind: z.ZodLiteral<"status">;
+            status: z.ZodEnum<{
+                cancelled: "cancelled";
+                failed: "failed";
+                "not-checked": "not-checked";
+                running: "running";
+            }>;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"verdict">;
+            measuredConfigurationId: z.ZodOptional<z.ZodString>;
+            verdict: z.ZodEnum<{
+                correct: "correct";
+                "doi-conflict": "doi-conflict";
+                "exists-with-deviations": "exists-with-deviations";
+                "mixed-citation": "mixed-citation";
+                "not-found": "not-found";
+                "not-verifiable": "not-verifiable";
+            }>;
+            reference: z.ZodObject<{
+                originalText: z.ZodString;
+                span: z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>;
+                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    raw: z.ZodString;
+                    span: z.ZodOptional<z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>>;
+                    normalized: z.ZodOptional<z.ZodString>;
+                    provenance: z.ZodOptional<z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>>;
+                }, z.core.$strip>>;
+                structuring: z.ZodObject<{
+                    path: z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>;
+                    version: z.ZodString;
+                }, z.core.$strip>;
+                ai: z.ZodOptional<z.ZodObject<{
+                    configuration: z.ZodString;
+                    notice: z.ZodLiteral<"ai-can-be-wrong">;
+                    proposals: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        value: z.ZodUnknown;
+                        reason: z.ZodLiteral<"ungrounded">;
+                    }, z.core.$strip>>;
+                    changedFields: z.ZodArray<z.ZodString>;
+                }, z.core.$strip>>;
+                csl: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+                imported: z.ZodOptional<z.ZodObject<{
+                    format: z.ZodEnum<{
+                        bibtex: "bibtex";
+                        ris: "ris";
+                    }>;
+                    unsupported: z.ZodArray<z.ZodObject<{
+                        name: z.ZodString;
+                        value: z.ZodString;
+                    }, z.core.$strip>>;
+                    fields: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>;
+            scoringRules: z.ZodObject<{
+                version: z.ZodString;
+                calibration: z.ZodLiteral<"uncalibrated">;
+                unicode: z.ZodString;
+                icu: z.ZodString;
+                profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
+            }, z.core.$strip>;
+            searchStrategyVersion: z.ZodString;
+            searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+            identity: z.ZodObject<{
+                candidateId: z.ZodOptional<z.ZodString>;
+                kind: z.ZodEnum<{
+                    "independent-bibliography": "independent-bibliography";
+                    "supplied-doi": "supplied-doi";
+                    "supplied-identifier": "supplied-identifier";
+                    unresolved: "unresolved";
+                    "web-archive": "web-archive";
+                    "web-url": "web-url";
+                }>;
+            }, z.core.$strip>;
+            bestMatchId: z.ZodNullable<z.ZodString>;
+            candidates: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                source: z.ZodEnum<{
+                    arxiv: "arxiv";
+                    crossref: "crossref";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
+                }>;
+                origin: z.ZodEnum<{
+                    archive: "archive";
+                    arxiv: "arxiv";
+                    "authors-year": "authors-year";
+                    combined: "combined";
+                    doi: "doi";
+                    isbn: "isbn";
+                    pmcid: "pmcid";
+                    pmid: "pmid";
+                    title: "title";
+                    url: "url";
+                }>;
+                slot: z.ZodNumber;
+                retrievedAt: z.ZodString;
+                csl: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+                raw: z.ZodUnknown;
+                fields: z.ZodArray<z.ZodObject<{
+                    field: z.ZodString;
+                    reference: z.ZodUnknown;
+                    candidate: z.ZodUnknown;
+                    score: z.ZodNullable<z.ZodObject<{
+                        value: z.ZodNumber;
+                        fullAgreement: z.ZodBoolean;
+                    }, z.core.$strip>>;
+                    reason: z.ZodEnum<{
+                        compared: "compared";
+                        "missing-candidate": "missing-candidate";
+                        "missing-reference": "missing-reference";
+                        "not-determinable": "not-determinable";
+                        "resource-limit": "resource-limit";
+                        unweighted: "unweighted";
+                    }>;
+                    agreement: z.ZodOptional<z.ZodBoolean>;
+                    journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                        outcome: z.ZodEnum<{
+                            different: "different";
+                            match: "match";
+                            "not-determinable": "not-determinable";
+                        }>;
+                        reason: z.ZodEnum<{
+                            "attested-match": "attested-match";
+                            "attested-other-journal": "attested-other-journal";
+                            "no-attestation": "no-attestation";
+                        }>;
+                        attestations: z.ZodArray<z.ZodObject<{
+                            source: z.ZodEnum<{
+                                crossref: "crossref";
+                                europepmc: "europepmc";
+                                nlm: "nlm";
+                                semanticscholar: "semanticscholar";
+                            }>;
+                            role: z.ZodEnum<{
+                                candidate: "candidate";
+                                reference: "reference";
+                            }>;
+                            journalTitle: z.ZodString;
+                            abbreviation: z.ZodString;
+                            nlmId: z.ZodOptional<z.ZodString>;
+                            snapshotDate: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+                score: z.ZodNullable<z.ZodObject<{
+                    value: z.ZodNumber;
+                    fullAgreement: z.ZodBoolean;
+                }, z.core.$strip>>;
+                identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+                retractionEvidence: z.ZodOptional<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        openalex: "openalex";
+                    }>;
+                    candidateId: z.ZodString;
+                    observedAt: z.ZodString;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+            evidence: z.ZodArray<z.ZodObject<{
+                source: z.ZodEnum<{
+                    arxiv: "arxiv";
+                    crossref: "crossref";
+                    "doi.org": "doi.org";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
+                }>;
+                operation: z.ZodEnum<{
+                    archive: "archive";
+                    arxiv: "arxiv";
+                    "authors-year": "authors-year";
+                    combined: "combined";
+                    doi: "doi";
+                    isbn: "isbn";
+                    pmcid: "pmcid";
+                    pmid: "pmid";
+                    title: "title";
+                    url: "url";
+                }>;
+                outcome: z.ZodEnum<{
+                    candidate: "candidate";
+                    disabled: "disabled";
+                    exists: "exists";
+                    "no-record": "no-record";
+                    nonexistent: "nonexistent";
+                    redirect: "redirect";
+                    skipped: "skipped";
+                    unavailable: "unavailable";
+                    unsupported: "unsupported";
+                }>;
+                reason: z.ZodOptional<z.ZodString>;
+                status: z.ZodOptional<z.ZodNumber>;
+                durationMs: z.ZodNumber;
+                attempts: z.ZodNumber;
+                observedAt: z.ZodString;
+                raw: z.ZodOptional<z.ZodUnknown>;
+                web: z.ZodOptional<z.ZodObject<{
+                    originalUrl: z.ZodString;
+                    finalUrl: z.ZodString;
+                    status: z.ZodNumber;
+                    title: z.ZodOptional<z.ZodString>;
+                    redirectTarget: z.ZodOptional<z.ZodString>;
+                    archiveUrl: z.ZodOptional<z.ZodString>;
+                    timestamp: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>;
+                skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                unusedSlots: z.ZodOptional<z.ZodNumber>;
+                identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            }, z.core.$strip>>;
+            reasons: z.ZodArray<z.ZodEnum<{
+                "ambiguous-identity": "ambiguous-identity";
+                "development-route-incomplete": "development-route-incomplete";
+                "doi-nonexistent": "doi-nonexistent";
+                "fields-differ": "fields-differ";
+                "foreign-doi": "foreign-doi";
+                identified: "identified";
+                "identity-unresolved": "identity-unresolved";
+                "insufficient-search": "insufficient-search";
+                "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
+                "metadata-unavailable": "metadata-unavailable";
+                "mixed-components": "mixed-components";
+                "outside-coverage": "outside-coverage";
+                "search-completed": "search-completed";
+                "sources-unavailable": "sources-unavailable";
+                "url-unavailable": "url-unavailable";
+                "url-verification-incomplete": "url-verification-incomplete";
+                "web-original-unavailable": "web-original-unavailable";
+            }>>;
+            failedSources: z.ZodArray<z.ZodEnum<{
+                arxiv: "arxiv";
+                crossref: "crossref";
+                "doi.org": "doi.org";
+                europepmc: "europepmc";
+                googlebooks: "googlebooks";
+                internetarchive: "internetarchive";
+                openalex: "openalex";
+                openlibrary: "openlibrary";
+                semanticscholar: "semanticscholar";
+                url: "url";
+            }>>;
+            retraction: z.ZodEnum<{
+                retracted: "retracted";
+                unknown: "unknown";
+            }>;
+            retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                source: z.ZodEnum<{
+                    crossref: "crossref";
+                    europepmc: "europepmc";
+                    openalex: "openalex";
+                }>;
+                candidateId: z.ZodString;
+                observedAt: z.ZodString;
+            }, z.core.$strip>>>;
+        }, z.core.$strict>], "kind">>>;
+        progress: z.ZodNonOptional<z.ZodOptional<z.ZodEnum<{
+            arxiv: "arxiv";
+            checking: "checking";
+            crossref: "crossref";
+            "doi.org": "doi.org";
+            ended: "ended";
+            europepmc: "europepmc";
+            googlebooks: "googlebooks";
+            internetarchive: "internetarchive";
+            openalex: "openalex";
+            openlibrary: "openlibrary";
+            queued: "queued";
+            semanticscholar: "semanticscholar";
+            url: "url";
+        }>>>;
+        revision: z.ZodOptional<z.ZodNumber>;
+        fields: z.ZodOptional<z.ZodObject<{
+            type: z.ZodOptional<z.ZodString>;
+            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                family: z.ZodOptional<z.ZodString>;
+                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                given: z.ZodOptional<z.ZodString>;
+                literal: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>>>;
+            issued: z.ZodOptional<z.ZodObject<{
+                literal: z.ZodString;
+            }, z.core.$strip>>;
+            title: z.ZodOptional<z.ZodString>;
+            "container-title": z.ZodOptional<z.ZodString>;
+            "container-title-short": z.ZodOptional<z.ZodString>;
+            publisher: z.ZodOptional<z.ZodString>;
+            "publisher-place": z.ZodOptional<z.ZodString>;
+            volume: z.ZodOptional<z.ZodString>;
+            issue: z.ZodOptional<z.ZodString>;
+            page: z.ZodOptional<z.ZodString>;
+            "article-number": z.ZodOptional<z.ZodString>;
+            edition: z.ZodOptional<z.ZodString>;
+            DOI: z.ZodOptional<z.ZodString>;
+            URL: z.ZodOptional<z.ZodString>;
+            ISBN: z.ZodOptional<z.ZodString>;
+            ISSN: z.ZodOptional<z.ZodString>;
+            PMID: z.ZodOptional<z.ZodString>;
+            PMCID: z.ZodOptional<z.ZodString>;
+            arXiv: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>;
+        authorsTruncated: z.ZodOptional<z.ZodOptional<z.ZodBoolean>>;
+        revisions: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            revision: z.ZodNumber;
+            reference: z.ZodObject<{
+                originalText: z.ZodString;
+                span: z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>;
+                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    raw: z.ZodString;
+                    span: z.ZodOptional<z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>>;
+                    normalized: z.ZodOptional<z.ZodString>;
+                    provenance: z.ZodOptional<z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>>;
+                }, z.core.$strip>>;
+                structuring: z.ZodObject<{
+                    path: z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>;
+                    version: z.ZodString;
+                }, z.core.$strip>;
+                ai: z.ZodOptional<z.ZodObject<{
+                    configuration: z.ZodString;
+                    notice: z.ZodLiteral<"ai-can-be-wrong">;
+                    proposals: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        value: z.ZodUnknown;
+                        reason: z.ZodLiteral<"ungrounded">;
+                    }, z.core.$strip>>;
+                    changedFields: z.ZodArray<z.ZodString>;
+                }, z.core.$strip>>;
+                csl: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+                imported: z.ZodOptional<z.ZodObject<{
+                    format: z.ZodEnum<{
+                        bibtex: "bibtex";
+                        ris: "ris";
+                    }>;
+                    unsupported: z.ZodArray<z.ZodObject<{
+                        name: z.ZodString;
+                        value: z.ZodString;
+                    }, z.core.$strip>>;
+                    fields: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>;
+            provenance: z.ZodEnum<{
+                ai: "ai";
+                parser: "parser";
+                user: "user";
+            }>;
+            createdAt: z.ZodString;
+        }, z.core.$strip>>>;
+        results: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            measuredConfigurationId: z.ZodOptional<z.ZodString>;
+            scoringRulesVersion: z.ZodOptional<z.ZodString>;
+            id: z.ZodUUID;
+            revision: z.ZodNumber;
+            generation: z.ZodNumber;
+            createdAt: z.ZodString;
+            outcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
+                kind: z.ZodLiteral<"status">;
+                status: z.ZodEnum<{
+                    cancelled: "cancelled";
+                    failed: "failed";
+                    "not-checked": "not-checked";
+                    running: "running";
+                }>;
+            }, z.core.$strict>, z.ZodObject<{
+                kind: z.ZodLiteral<"verdict">;
+                measuredConfigurationId: z.ZodOptional<z.ZodString>;
+                verdict: z.ZodEnum<{
+                    correct: "correct";
+                    "doi-conflict": "doi-conflict";
+                    "exists-with-deviations": "exists-with-deviations";
+                    "mixed-citation": "mixed-citation";
+                    "not-found": "not-found";
+                    "not-verifiable": "not-verifiable";
+                }>;
+                reference: z.ZodObject<{
+                    originalText: z.ZodString;
+                    span: z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>;
+                    authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                    fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                        raw: z.ZodString;
+                        span: z.ZodOptional<z.ZodObject<{
+                            start: z.ZodNumber;
+                            end: z.ZodNumber;
+                        }, z.core.$strip>>;
+                        normalized: z.ZodOptional<z.ZodString>;
+                        provenance: z.ZodOptional<z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>>;
+                    }, z.core.$strip>>;
+                    structuring: z.ZodObject<{
+                        path: z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>;
+                        version: z.ZodString;
+                    }, z.core.$strip>;
+                    ai: z.ZodOptional<z.ZodObject<{
+                        configuration: z.ZodString;
+                        notice: z.ZodLiteral<"ai-can-be-wrong">;
+                        proposals: z.ZodArray<z.ZodObject<{
+                            field: z.ZodString;
+                            value: z.ZodUnknown;
+                            reason: z.ZodLiteral<"ungrounded">;
+                        }, z.core.$strip>>;
+                        changedFields: z.ZodArray<z.ZodString>;
+                    }, z.core.$strip>>;
+                    csl: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                    imported: z.ZodOptional<z.ZodObject<{
+                        format: z.ZodEnum<{
+                            bibtex: "bibtex";
+                            ris: "ris";
+                        }>;
+                        unsupported: z.ZodArray<z.ZodObject<{
+                            name: z.ZodString;
+                            value: z.ZodString;
+                        }, z.core.$strip>>;
+                        fields: z.ZodObject<{
+                            type: z.ZodOptional<z.ZodString>;
+                            author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                                family: z.ZodOptional<z.ZodString>;
+                                "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                                given: z.ZodOptional<z.ZodString>;
+                                literal: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>>>;
+                            issued: z.ZodOptional<z.ZodObject<{
+                                literal: z.ZodString;
+                            }, z.core.$strip>>;
+                            title: z.ZodOptional<z.ZodString>;
+                            "container-title": z.ZodOptional<z.ZodString>;
+                            "container-title-short": z.ZodOptional<z.ZodString>;
+                            publisher: z.ZodOptional<z.ZodString>;
+                            "publisher-place": z.ZodOptional<z.ZodString>;
+                            volume: z.ZodOptional<z.ZodString>;
+                            issue: z.ZodOptional<z.ZodString>;
+                            page: z.ZodOptional<z.ZodString>;
+                            "article-number": z.ZodOptional<z.ZodString>;
+                            edition: z.ZodOptional<z.ZodString>;
+                            DOI: z.ZodOptional<z.ZodString>;
+                            URL: z.ZodOptional<z.ZodString>;
+                            ISBN: z.ZodOptional<z.ZodString>;
+                            ISSN: z.ZodOptional<z.ZodString>;
+                            PMID: z.ZodOptional<z.ZodString>;
+                            PMCID: z.ZodOptional<z.ZodString>;
+                            arXiv: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>;
+                scoringRules: z.ZodObject<{
+                    version: z.ZodString;
+                    calibration: z.ZodLiteral<"uncalibrated">;
+                    unicode: z.ZodString;
+                    icu: z.ZodString;
+                    profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
+                }, z.core.$strip>;
+                searchStrategyVersion: z.ZodString;
+                searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
+                identity: z.ZodObject<{
+                    candidateId: z.ZodOptional<z.ZodString>;
+                    kind: z.ZodEnum<{
+                        "independent-bibliography": "independent-bibliography";
+                        "supplied-doi": "supplied-doi";
+                        "supplied-identifier": "supplied-identifier";
+                        unresolved: "unresolved";
+                        "web-archive": "web-archive";
+                        "web-url": "web-url";
+                    }>;
+                }, z.core.$strip>;
+                bestMatchId: z.ZodNullable<z.ZodString>;
+                candidates: z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    source: z.ZodEnum<{
+                        arxiv: "arxiv";
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        googlebooks: "googlebooks";
+                        internetarchive: "internetarchive";
+                        openalex: "openalex";
+                        openlibrary: "openlibrary";
+                        semanticscholar: "semanticscholar";
+                        url: "url";
+                    }>;
+                    origin: z.ZodEnum<{
+                        archive: "archive";
+                        arxiv: "arxiv";
+                        "authors-year": "authors-year";
+                        combined: "combined";
+                        doi: "doi";
+                        isbn: "isbn";
+                        pmcid: "pmcid";
+                        pmid: "pmid";
+                        title: "title";
+                        url: "url";
+                    }>;
+                    slot: z.ZodNumber;
+                    retrievedAt: z.ZodString;
+                    csl: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                    raw: z.ZodUnknown;
+                    fields: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        reference: z.ZodUnknown;
+                        candidate: z.ZodUnknown;
+                        score: z.ZodNullable<z.ZodObject<{
+                            value: z.ZodNumber;
+                            fullAgreement: z.ZodBoolean;
+                        }, z.core.$strip>>;
+                        reason: z.ZodEnum<{
+                            compared: "compared";
+                            "missing-candidate": "missing-candidate";
+                            "missing-reference": "missing-reference";
+                            "not-determinable": "not-determinable";
+                            "resource-limit": "resource-limit";
+                            unweighted: "unweighted";
+                        }>;
+                        agreement: z.ZodOptional<z.ZodBoolean>;
+                        journalAbbreviation: z.ZodOptional<z.ZodObject<{
+                            outcome: z.ZodEnum<{
+                                different: "different";
+                                match: "match";
+                                "not-determinable": "not-determinable";
+                            }>;
+                            reason: z.ZodEnum<{
+                                "attested-match": "attested-match";
+                                "attested-other-journal": "attested-other-journal";
+                                "no-attestation": "no-attestation";
+                            }>;
+                            attestations: z.ZodArray<z.ZodObject<{
+                                source: z.ZodEnum<{
+                                    crossref: "crossref";
+                                    europepmc: "europepmc";
+                                    nlm: "nlm";
+                                    semanticscholar: "semanticscholar";
+                                }>;
+                                role: z.ZodEnum<{
+                                    candidate: "candidate";
+                                    reference: "reference";
+                                }>;
+                                journalTitle: z.ZodString;
+                                abbreviation: z.ZodString;
+                                nlmId: z.ZodOptional<z.ZodString>;
+                                snapshotDate: z.ZodOptional<z.ZodString>;
+                            }, z.core.$strip>>;
+                        }, z.core.$strip>>;
+                    }, z.core.$strip>>;
+                    score: z.ZodNullable<z.ZodObject<{
+                        value: z.ZodNumber;
+                        fullAgreement: z.ZodBoolean;
+                    }, z.core.$strip>>;
+                    identifiers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    identityAmbiguous: z.ZodOptional<z.ZodBoolean>;
+                    retractionEvidence: z.ZodOptional<z.ZodObject<{
+                        source: z.ZodEnum<{
+                            crossref: "crossref";
+                            europepmc: "europepmc";
+                            openalex: "openalex";
+                        }>;
+                        candidateId: z.ZodString;
+                        observedAt: z.ZodString;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
+                evidence: z.ZodArray<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        arxiv: "arxiv";
+                        crossref: "crossref";
+                        "doi.org": "doi.org";
+                        europepmc: "europepmc";
+                        googlebooks: "googlebooks";
+                        internetarchive: "internetarchive";
+                        openalex: "openalex";
+                        openlibrary: "openlibrary";
+                        semanticscholar: "semanticscholar";
+                        url: "url";
+                    }>;
+                    operation: z.ZodEnum<{
+                        archive: "archive";
+                        arxiv: "arxiv";
+                        "authors-year": "authors-year";
+                        combined: "combined";
+                        doi: "doi";
+                        isbn: "isbn";
+                        pmcid: "pmcid";
+                        pmid: "pmid";
+                        title: "title";
+                        url: "url";
+                    }>;
+                    outcome: z.ZodEnum<{
+                        candidate: "candidate";
+                        disabled: "disabled";
+                        exists: "exists";
+                        "no-record": "no-record";
+                        nonexistent: "nonexistent";
+                        redirect: "redirect";
+                        skipped: "skipped";
+                        unavailable: "unavailable";
+                        unsupported: "unsupported";
+                    }>;
+                    reason: z.ZodOptional<z.ZodString>;
+                    status: z.ZodOptional<z.ZodNumber>;
+                    durationMs: z.ZodNumber;
+                    attempts: z.ZodNumber;
+                    observedAt: z.ZodString;
+                    raw: z.ZodOptional<z.ZodUnknown>;
+                    web: z.ZodOptional<z.ZodObject<{
+                        originalUrl: z.ZodString;
+                        finalUrl: z.ZodString;
+                        status: z.ZodNumber;
+                        title: z.ZodOptional<z.ZodString>;
+                        redirectTarget: z.ZodOptional<z.ZodString>;
+                        archiveUrl: z.ZodOptional<z.ZodString>;
+                        timestamp: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>;
+                    skippedDuplicates: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    unusedSlots: z.ZodOptional<z.ZodNumber>;
+                    identifierAmbiguity: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                }, z.core.$strip>>;
+                reasons: z.ZodArray<z.ZodEnum<{
+                    "ambiguous-identity": "ambiguous-identity";
+                    "development-route-incomplete": "development-route-incomplete";
+                    "doi-nonexistent": "doi-nonexistent";
+                    "fields-differ": "fields-differ";
+                    "foreign-doi": "foreign-doi";
+                    identified: "identified";
+                    "identity-unresolved": "identity-unresolved";
+                    "insufficient-search": "insufficient-search";
+                    "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
+                    "metadata-unavailable": "metadata-unavailable";
+                    "mixed-components": "mixed-components";
+                    "outside-coverage": "outside-coverage";
+                    "search-completed": "search-completed";
+                    "sources-unavailable": "sources-unavailable";
+                    "url-unavailable": "url-unavailable";
+                    "url-verification-incomplete": "url-verification-incomplete";
+                    "web-original-unavailable": "web-original-unavailable";
+                }>>;
+                failedSources: z.ZodArray<z.ZodEnum<{
+                    arxiv: "arxiv";
+                    crossref: "crossref";
+                    "doi.org": "doi.org";
+                    europepmc: "europepmc";
+                    googlebooks: "googlebooks";
+                    internetarchive: "internetarchive";
+                    openalex: "openalex";
+                    openlibrary: "openlibrary";
+                    semanticscholar: "semanticscholar";
+                    url: "url";
+                }>>;
+                retraction: z.ZodEnum<{
+                    retracted: "retracted";
+                    unknown: "unknown";
+                }>;
+                retractionEvidence: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    source: z.ZodEnum<{
+                        crossref: "crossref";
+                        europepmc: "europepmc";
+                        openalex: "openalex";
+                    }>;
+                    candidateId: z.ZodString;
+                    observedAt: z.ZodString;
+                }, z.core.$strip>>>;
+            }, z.core.$strict>], "kind">;
+            manualOverride: z.ZodNullable<z.ZodObject<{
+                id: z.ZodUUID;
+                resultId: z.ZodUUID;
+                verdict: z.ZodEnum<{
+                    correct: "correct";
+                    "doi-conflict": "doi-conflict";
+                    "exists-with-deviations": "exists-with-deviations";
+                    "mixed-citation": "mixed-citation";
+                    "not-found": "not-found";
+                    "not-verifiable": "not-verifiable";
+                }>;
+                createdAt: z.ZodString;
+            }, z.core.$strip>>;
+        }, z.core.$strip>>>;
+        manualOverride: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            id: z.ZodUUID;
+            resultId: z.ZodUUID;
+            verdict: z.ZodEnum<{
+                correct: "correct";
+                "doi-conflict": "doi-conflict";
+                "exists-with-deviations": "exists-with-deviations";
+                "mixed-citation": "mixed-citation";
+                "not-found": "not-found";
+                "not-verifiable": "not-verifiable";
+            }>;
+            createdAt: z.ZodString;
+        }, z.core.$strip>>>;
+        manualOverrideReset: z.ZodOptional<z.ZodBoolean>;
+        quotaEffect: z.ZodOptional<z.ZodEnum<{
+            "free-recheck": "free-recheck";
+            "new-work": "new-work";
+        }>>;
+        removed: z.ZodOptional<z.ZodLiteral<true>>;
+    }, z.core.$strip>;
+}, z.core.$strip>], "type">;
+export type CheckEvent = z.infer<typeof CheckEvent>;
+export declare function isFinalEvent(event: CheckEvent): boolean;
+export declare const SaveFieldsRequest: z.ZodObject<{
+    expectedRevision: z.ZodNumber;
+    fields: z.ZodObject<{
+        type: z.ZodOptional<z.ZodString>;
+        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            family: z.ZodOptional<z.ZodString>;
+            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+            given: z.ZodOptional<z.ZodString>;
+            literal: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>;
+        issued: z.ZodOptional<z.ZodObject<{
+            literal: z.ZodString;
+        }, z.core.$strip>>;
+        title: z.ZodOptional<z.ZodString>;
+        "container-title": z.ZodOptional<z.ZodString>;
+        "container-title-short": z.ZodOptional<z.ZodString>;
+        publisher: z.ZodOptional<z.ZodString>;
+        "publisher-place": z.ZodOptional<z.ZodString>;
+        volume: z.ZodOptional<z.ZodString>;
+        issue: z.ZodOptional<z.ZodString>;
+        page: z.ZodOptional<z.ZodString>;
+        "article-number": z.ZodOptional<z.ZodString>;
+        edition: z.ZodOptional<z.ZodString>;
+        DOI: z.ZodOptional<z.ZodString>;
+        URL: z.ZodOptional<z.ZodString>;
+        ISBN: z.ZodOptional<z.ZodString>;
+        ISSN: z.ZodOptional<z.ZodString>;
+        PMID: z.ZodOptional<z.ZodString>;
+        PMCID: z.ZodOptional<z.ZodString>;
+        arXiv: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>;
+    authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+    recheck: z.ZodBoolean;
+}, z.core.$strict>;
+export type SaveFieldsRequest = z.infer<typeof SaveFieldsRequest>;
+export declare const RecheckRequest: z.ZodObject<{
+    expectedRevision: z.ZodNumber;
+}, z.core.$strict>;
+export type RecheckRequest = z.infer<typeof RecheckRequest>;
+export declare const EditReferenceListRequest: z.ZodObject<{
+    expectedEventSeq: z.ZodNumber;
+    add: z.ZodArray<z.ZodObject<{
         originalText: z.ZodString;
         fields: z.ZodObject<{
             type: z.ZodOptional<z.ZodString>;
@@ -947,353 +6830,322 @@ export declare const CreateCheckRequest: z.ZodUnion<readonly [z.ZodObject<{
             ISSN: z.ZodOptional<z.ZodString>;
             PMID: z.ZodOptional<z.ZodString>;
             PMCID: z.ZodOptional<z.ZodString>;
-        }, z.core.$strip>;
+            arXiv: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
         authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strict>>;
+    remove: z.ZodArray<z.ZodNumber>;
+}, z.core.$strict>;
+export type EditReferenceListRequest = z.infer<typeof EditReferenceListRequest>;
+export declare const EditSelectionRequest: z.ZodObject<{
+    prepared: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        text: z.ZodString;
+        result: z.ZodObject<{
+            rejected: z.ZodArray<z.ZodObject<{
+                originalText: z.ZodString;
+                span: z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>;
+                reason: z.ZodLiteral<"no-reference-features">;
+            }, z.core.$strip>>;
+            guidance: z.ZodNullable<z.ZodLiteral<"no-references">>;
+            quotaConsumed: z.ZodLiteral<0>;
+            referenceLimit: z.ZodNumber;
+            receipt: z.ZodOptional<z.ZodObject<{
+                expiresAt: z.ZodNumber;
+                signature: z.ZodString;
+            }, z.core.$strip>>;
+            references: z.ZodArray<z.ZodObject<{
+                originalText: z.ZodString;
+                span: z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>;
+                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                csl: z.ZodObject<{
+                    type: z.ZodOptional<z.ZodString>;
+                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        family: z.ZodOptional<z.ZodString>;
+                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                        given: z.ZodOptional<z.ZodString>;
+                        literal: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>>>;
+                    issued: z.ZodOptional<z.ZodObject<{
+                        literal: z.ZodString;
+                    }, z.core.$strip>>;
+                    title: z.ZodOptional<z.ZodString>;
+                    "container-title": z.ZodOptional<z.ZodString>;
+                    "container-title-short": z.ZodOptional<z.ZodString>;
+                    publisher: z.ZodOptional<z.ZodString>;
+                    "publisher-place": z.ZodOptional<z.ZodString>;
+                    volume: z.ZodOptional<z.ZodString>;
+                    issue: z.ZodOptional<z.ZodString>;
+                    page: z.ZodOptional<z.ZodString>;
+                    "article-number": z.ZodOptional<z.ZodString>;
+                    edition: z.ZodOptional<z.ZodString>;
+                    DOI: z.ZodOptional<z.ZodString>;
+                    URL: z.ZodOptional<z.ZodString>;
+                    ISBN: z.ZodOptional<z.ZodString>;
+                    ISSN: z.ZodOptional<z.ZodString>;
+                    PMID: z.ZodOptional<z.ZodString>;
+                    PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>;
+                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    raw: z.ZodString;
+                    span: z.ZodOptional<z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>>;
+                    normalized: z.ZodOptional<z.ZodString>;
+                    provenance: z.ZodOptional<z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>>;
+                }, z.core.$strip>>;
+                structuring: z.ZodObject<{
+                    path: z.ZodEnum<{
+                        ai: "ai";
+                        parser: "parser";
+                        user: "user";
+                    }>;
+                    version: z.ZodString;
+                }, z.core.$strip>;
+                ai: z.ZodOptional<z.ZodObject<{
+                    configuration: z.ZodString;
+                    notice: z.ZodLiteral<"ai-can-be-wrong">;
+                    proposals: z.ZodArray<z.ZodObject<{
+                        field: z.ZodString;
+                        value: z.ZodUnknown;
+                        reason: z.ZodLiteral<"ungrounded">;
+                    }, z.core.$strip>>;
+                    changedFields: z.ZodArray<z.ZodString>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+            ai: z.ZodOptional<z.ZodObject<{
+                reason: z.ZodNullable<z.ZodEnum<{
+                    "configuration-unavailable": "configuration-unavailable";
+                    "feature-unavailable": "feature-unavailable";
+                    guest: "guest";
+                }>>;
+                upgrade: z.ZodBoolean;
+                fallbacks: z.ZodArray<z.ZodObject<{
+                    span: z.ZodObject<{
+                        start: z.ZodNumber;
+                        end: z.ZodNumber;
+                    }, z.core.$strip>;
+                    reason: z.ZodEnum<{
+                        "invalid-output": "invalid-output";
+                        "provider-unavailable": "provider-unavailable";
+                        timeout: "timeout";
+                    }>;
+                }, z.core.$strip>>;
+            }, z.core.$strip>>;
+        }, z.core.$strip>;
+    }, z.core.$strip>>>;
+    expectedEventSeq: z.ZodNumber;
+    regions: z.ZodArray<z.ZodObject<{
+        start: z.ZodNumber;
+        end: z.ZodNumber;
     }, z.core.$strip>>;
-}, z.core.$strip>]>;
-export type CreateCheckRequest = z.input<typeof CreateCheckRequest>;
-export declare const CheckUpdatedEvent: z.ZodObject<{
-    seq: z.ZodNumber;
-    checkId: z.ZodUUID;
-    type: z.ZodLiteral<"check.updated">;
-    state: z.ZodEnum<{
-        ended: "ended";
-        running: "running";
-    }>;
-    endReason: z.ZodNullable<z.ZodEnum<{
-        cancelled: "cancelled";
-        completed: "completed";
-        "lease-expired": "lease-expired";
-    }>>;
-}, z.core.$strip>;
-export declare const ReferenceUpdatedEvent: z.ZodObject<{
-    seq: z.ZodNumber;
-    checkId: z.ZodUUID;
-    type: z.ZodLiteral<"reference.updated">;
-    reference: z.ZodObject<{
-        slot: z.ZodNumber;
-        outcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
-            kind: z.ZodLiteral<"status">;
-            status: z.ZodEnum<{
-                cancelled: "cancelled";
-                failed: "failed";
-                "not-checked": "not-checked";
-                running: "running";
-            }>;
-        }, z.core.$strict>, z.ZodObject<{
-            kind: z.ZodLiteral<"verdict">;
-            measuredConfigurationId: z.ZodOptional<z.ZodString>;
-            verdict: z.ZodEnum<{
-                correct: "correct";
-                "doi-conflict": "doi-conflict";
-                "exists-with-deviations": "exists-with-deviations";
-                "mixed-citation": "mixed-citation";
-                "not-found": "not-found";
-                "not-verifiable": "not-verifiable";
-            }>;
-            reference: z.ZodObject<{
-                originalText: z.ZodString;
-                span: z.ZodObject<{
-                    start: z.ZodNumber;
-                    end: z.ZodNumber;
-                }, z.core.$strip>;
-                csl: z.ZodObject<{
-                    type: z.ZodOptional<z.ZodString>;
-                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
-                        family: z.ZodOptional<z.ZodString>;
-                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
-                        given: z.ZodOptional<z.ZodString>;
-                        literal: z.ZodOptional<z.ZodString>;
-                    }, z.core.$strip>>>;
-                    issued: z.ZodOptional<z.ZodObject<{
-                        literal: z.ZodString;
-                    }, z.core.$strip>>;
-                    title: z.ZodOptional<z.ZodString>;
-                    "container-title": z.ZodOptional<z.ZodString>;
-                    "container-title-short": z.ZodOptional<z.ZodString>;
-                    publisher: z.ZodOptional<z.ZodString>;
-                    "publisher-place": z.ZodOptional<z.ZodString>;
-                    volume: z.ZodOptional<z.ZodString>;
-                    issue: z.ZodOptional<z.ZodString>;
-                    page: z.ZodOptional<z.ZodString>;
-                    "article-number": z.ZodOptional<z.ZodString>;
-                    edition: z.ZodOptional<z.ZodString>;
-                    DOI: z.ZodOptional<z.ZodString>;
-                    URL: z.ZodOptional<z.ZodString>;
-                    ISBN: z.ZodOptional<z.ZodString>;
-                    ISSN: z.ZodOptional<z.ZodString>;
-                    PMID: z.ZodOptional<z.ZodString>;
-                    PMCID: z.ZodOptional<z.ZodString>;
-                }, z.core.$strip>;
-                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
-                    raw: z.ZodString;
-                    span: z.ZodOptional<z.ZodObject<{
+}, z.core.$strict>;
+export type EditSelectionRequest = z.infer<typeof EditSelectionRequest>;
+export declare const SelectionPreviewResponse: z.ZodObject<{
+    data: z.ZodObject<{
+        prepared: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            text: z.ZodString;
+            result: z.ZodObject<{
+                rejected: z.ZodArray<z.ZodObject<{
+                    originalText: z.ZodString;
+                    span: z.ZodObject<{
                         start: z.ZodNumber;
                         end: z.ZodNumber;
-                    }, z.core.$strip>>;
-                    normalized: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                    reason: z.ZodLiteral<"no-reference-features">;
                 }, z.core.$strip>>;
-                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
-                structuring: z.ZodObject<{
-                    path: z.ZodEnum<{
-                        parser: "parser";
-                        user: "user";
-                    }>;
-                    version: z.ZodString;
-                }, z.core.$strip>;
-            }, z.core.$strip>;
-            scoringRules: z.ZodObject<{
-                version: z.ZodString;
-                calibration: z.ZodLiteral<"uncalibrated">;
-                unicode: z.ZodString;
-                icu: z.ZodString;
-                profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
-            }, z.core.$strip>;
-            searchStrategyVersion: z.ZodString;
-            searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
-            identity: z.ZodObject<{
-                kind: z.ZodEnum<{
-                    "independent-bibliography": "independent-bibliography";
-                    "supplied-doi": "supplied-doi";
-                    unresolved: "unresolved";
-                }>;
-                candidateId: z.ZodOptional<z.ZodString>;
-            }, z.core.$strip>;
-            bestMatchId: z.ZodNullable<z.ZodString>;
-            candidates: z.ZodArray<z.ZodObject<{
-                id: z.ZodString;
-                source: z.ZodLiteral<"crossref">;
-                origin: z.ZodEnum<{
-                    "authors-year": "authors-year";
-                    combined: "combined";
-                    doi: "doi";
-                    title: "title";
-                }>;
-                slot: z.ZodNumber;
-                retrievedAt: z.ZodString;
-                csl: z.ZodObject<{
-                    type: z.ZodOptional<z.ZodString>;
-                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
-                        family: z.ZodOptional<z.ZodString>;
-                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
-                        given: z.ZodOptional<z.ZodString>;
-                        literal: z.ZodOptional<z.ZodString>;
-                    }, z.core.$strip>>>;
-                    issued: z.ZodOptional<z.ZodObject<{
-                        literal: z.ZodString;
-                    }, z.core.$strip>>;
-                    title: z.ZodOptional<z.ZodString>;
-                    "container-title": z.ZodOptional<z.ZodString>;
-                    "container-title-short": z.ZodOptional<z.ZodString>;
-                    publisher: z.ZodOptional<z.ZodString>;
-                    "publisher-place": z.ZodOptional<z.ZodString>;
-                    volume: z.ZodOptional<z.ZodString>;
-                    issue: z.ZodOptional<z.ZodString>;
-                    page: z.ZodOptional<z.ZodString>;
-                    "article-number": z.ZodOptional<z.ZodString>;
-                    edition: z.ZodOptional<z.ZodString>;
-                    DOI: z.ZodOptional<z.ZodString>;
-                    URL: z.ZodOptional<z.ZodString>;
-                    ISBN: z.ZodOptional<z.ZodString>;
-                    ISSN: z.ZodOptional<z.ZodString>;
-                    PMID: z.ZodOptional<z.ZodString>;
-                    PMCID: z.ZodOptional<z.ZodString>;
-                }, z.core.$strip>;
-                raw: z.ZodUnknown;
-                fields: z.ZodArray<z.ZodObject<{
-                    field: z.ZodString;
-                    reference: z.ZodUnknown;
-                    candidate: z.ZodUnknown;
-                    score: z.ZodNullable<z.ZodObject<{
-                        value: z.ZodNumber;
-                        fullAgreement: z.ZodBoolean;
-                    }, z.core.$strip>>;
-                    reason: z.ZodEnum<{
-                        compared: "compared";
-                        "missing-candidate": "missing-candidate";
-                        "missing-reference": "missing-reference";
-                        "not-determinable": "not-determinable";
-                        "resource-limit": "resource-limit";
-                        unweighted: "unweighted";
-                    }>;
+                guidance: z.ZodNullable<z.ZodLiteral<"no-references">>;
+                quotaConsumed: z.ZodLiteral<0>;
+                referenceLimit: z.ZodNumber;
+                receipt: z.ZodOptional<z.ZodObject<{
+                    expiresAt: z.ZodNumber;
+                    signature: z.ZodString;
                 }, z.core.$strip>>;
-                score: z.ZodNullable<z.ZodObject<{
-                    value: z.ZodNumber;
-                    fullAgreement: z.ZodBoolean;
-                }, z.core.$strip>>;
-            }, z.core.$strip>>;
-            evidence: z.ZodArray<z.ZodObject<{
-                source: z.ZodEnum<{
-                    crossref: "crossref";
-                    "doi.org": "doi.org";
-                }>;
-                operation: z.ZodEnum<{
-                    "authors-year": "authors-year";
-                    combined: "combined";
-                    doi: "doi";
-                    title: "title";
-                }>;
-                outcome: z.ZodEnum<{
-                    candidate: "candidate";
-                    exists: "exists";
-                    "no-record": "no-record";
-                    nonexistent: "nonexistent";
-                    unavailable: "unavailable";
-                }>;
-                reason: z.ZodOptional<z.ZodString>;
-                status: z.ZodOptional<z.ZodNumber>;
-                durationMs: z.ZodNumber;
-                attempts: z.ZodNumber;
-                observedAt: z.ZodString;
-                raw: z.ZodOptional<z.ZodUnknown>;
-            }, z.core.$strip>>;
-            reasons: z.ZodArray<z.ZodEnum<{
-                "development-route-incomplete": "development-route-incomplete";
-                "doi-nonexistent": "doi-nonexistent";
-                "fields-differ": "fields-differ";
-                "foreign-doi": "foreign-doi";
-                identified: "identified";
-                "identity-unresolved": "identity-unresolved";
-                "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
-                "metadata-unavailable": "metadata-unavailable";
-                "outside-coverage": "outside-coverage";
-                "url-verification-incomplete": "url-verification-incomplete";
-            }>>;
-            failedSources: z.ZodArray<z.ZodEnum<{
-                crossref: "crossref";
-                "doi.org": "doi.org";
-            }>>;
-            retraction: z.ZodLiteral<"unknown">;
-        }, z.core.$strict>], "kind">;
-        progress: z.ZodEnum<{
-            checking: "checking";
-            crossref: "crossref";
-            "doi.org": "doi.org";
-            ended: "ended";
-            queued: "queued";
-        }>;
-    }, z.core.$strip>;
-}, z.core.$strip>;
-/** The `data` of every SSE event on `GET /v1/checks/{id}/events`. */
-export declare const CheckEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
-    seq: z.ZodNumber;
-    checkId: z.ZodUUID;
-    type: z.ZodLiteral<"check.updated">;
-    state: z.ZodEnum<{
-        ended: "ended";
-        running: "running";
-    }>;
-    endReason: z.ZodNullable<z.ZodEnum<{
-        cancelled: "cancelled";
-        completed: "completed";
-        "lease-expired": "lease-expired";
-    }>>;
-}, z.core.$strip>, z.ZodObject<{
-    seq: z.ZodNumber;
-    checkId: z.ZodUUID;
-    type: z.ZodLiteral<"reference.updated">;
-    reference: z.ZodObject<{
-        slot: z.ZodNumber;
-        outcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
-            kind: z.ZodLiteral<"status">;
-            status: z.ZodEnum<{
-                cancelled: "cancelled";
-                failed: "failed";
-                "not-checked": "not-checked";
-                running: "running";
-            }>;
-        }, z.core.$strict>, z.ZodObject<{
-            kind: z.ZodLiteral<"verdict">;
-            measuredConfigurationId: z.ZodOptional<z.ZodString>;
-            verdict: z.ZodEnum<{
-                correct: "correct";
-                "doi-conflict": "doi-conflict";
-                "exists-with-deviations": "exists-with-deviations";
-                "mixed-citation": "mixed-citation";
-                "not-found": "not-found";
-                "not-verifiable": "not-verifiable";
-            }>;
-            reference: z.ZodObject<{
-                originalText: z.ZodString;
-                span: z.ZodObject<{
-                    start: z.ZodNumber;
-                    end: z.ZodNumber;
-                }, z.core.$strip>;
-                csl: z.ZodObject<{
-                    type: z.ZodOptional<z.ZodString>;
-                    author: z.ZodOptional<z.ZodArray<z.ZodObject<{
-                        family: z.ZodOptional<z.ZodString>;
-                        "non-dropping-particle": z.ZodOptional<z.ZodString>;
-                        given: z.ZodOptional<z.ZodString>;
-                        literal: z.ZodOptional<z.ZodString>;
-                    }, z.core.$strip>>>;
-                    issued: z.ZodOptional<z.ZodObject<{
-                        literal: z.ZodString;
-                    }, z.core.$strip>>;
-                    title: z.ZodOptional<z.ZodString>;
-                    "container-title": z.ZodOptional<z.ZodString>;
-                    "container-title-short": z.ZodOptional<z.ZodString>;
-                    publisher: z.ZodOptional<z.ZodString>;
-                    "publisher-place": z.ZodOptional<z.ZodString>;
-                    volume: z.ZodOptional<z.ZodString>;
-                    issue: z.ZodOptional<z.ZodString>;
-                    page: z.ZodOptional<z.ZodString>;
-                    "article-number": z.ZodOptional<z.ZodString>;
-                    edition: z.ZodOptional<z.ZodString>;
-                    DOI: z.ZodOptional<z.ZodString>;
-                    URL: z.ZodOptional<z.ZodString>;
-                    ISBN: z.ZodOptional<z.ZodString>;
-                    ISSN: z.ZodOptional<z.ZodString>;
-                    PMID: z.ZodOptional<z.ZodString>;
-                    PMCID: z.ZodOptional<z.ZodString>;
-                }, z.core.$strip>;
-                fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
-                    raw: z.ZodString;
-                    span: z.ZodOptional<z.ZodObject<{
+                references: z.ZodArray<z.ZodObject<{
+                    originalText: z.ZodString;
+                    span: z.ZodObject<{
                         start: z.ZodNumber;
                         end: z.ZodNumber;
+                    }, z.core.$strip>;
+                    authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+                    csl: z.ZodObject<{
+                        type: z.ZodOptional<z.ZodString>;
+                        author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            family: z.ZodOptional<z.ZodString>;
+                            "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                            given: z.ZodOptional<z.ZodString>;
+                            literal: z.ZodOptional<z.ZodString>;
+                        }, z.core.$strip>>>;
+                        issued: z.ZodOptional<z.ZodObject<{
+                            literal: z.ZodString;
+                        }, z.core.$strip>>;
+                        title: z.ZodOptional<z.ZodString>;
+                        "container-title": z.ZodOptional<z.ZodString>;
+                        "container-title-short": z.ZodOptional<z.ZodString>;
+                        publisher: z.ZodOptional<z.ZodString>;
+                        "publisher-place": z.ZodOptional<z.ZodString>;
+                        volume: z.ZodOptional<z.ZodString>;
+                        issue: z.ZodOptional<z.ZodString>;
+                        page: z.ZodOptional<z.ZodString>;
+                        "article-number": z.ZodOptional<z.ZodString>;
+                        edition: z.ZodOptional<z.ZodString>;
+                        DOI: z.ZodOptional<z.ZodString>;
+                        URL: z.ZodOptional<z.ZodString>;
+                        ISBN: z.ZodOptional<z.ZodString>;
+                        ISSN: z.ZodOptional<z.ZodString>;
+                        PMID: z.ZodOptional<z.ZodString>;
+                        PMCID: z.ZodOptional<z.ZodString>;
+                        arXiv: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strip>;
+                    fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                        raw: z.ZodString;
+                        span: z.ZodOptional<z.ZodObject<{
+                            start: z.ZodNumber;
+                            end: z.ZodNumber;
+                        }, z.core.$strip>>;
+                        normalized: z.ZodOptional<z.ZodString>;
+                        provenance: z.ZodOptional<z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>>;
                     }, z.core.$strip>>;
-                    normalized: z.ZodOptional<z.ZodString>;
+                    structuring: z.ZodObject<{
+                        path: z.ZodEnum<{
+                            ai: "ai";
+                            parser: "parser";
+                            user: "user";
+                        }>;
+                        version: z.ZodString;
+                    }, z.core.$strip>;
+                    ai: z.ZodOptional<z.ZodObject<{
+                        configuration: z.ZodString;
+                        notice: z.ZodLiteral<"ai-can-be-wrong">;
+                        proposals: z.ZodArray<z.ZodObject<{
+                            field: z.ZodString;
+                            value: z.ZodUnknown;
+                            reason: z.ZodLiteral<"ungrounded">;
+                        }, z.core.$strip>>;
+                        changedFields: z.ZodArray<z.ZodString>;
+                    }, z.core.$strip>>;
                 }, z.core.$strip>>;
-                authorsTruncated: z.ZodOptional<z.ZodBoolean>;
-                structuring: z.ZodObject<{
-                    path: z.ZodEnum<{
-                        parser: "parser";
-                        user: "user";
-                    }>;
-                    version: z.ZodString;
-                }, z.core.$strip>;
+                ai: z.ZodOptional<z.ZodObject<{
+                    reason: z.ZodNullable<z.ZodEnum<{
+                        "configuration-unavailable": "configuration-unavailable";
+                        "feature-unavailable": "feature-unavailable";
+                        guest: "guest";
+                    }>>;
+                    upgrade: z.ZodBoolean;
+                    fallbacks: z.ZodArray<z.ZodObject<{
+                        span: z.ZodObject<{
+                            start: z.ZodNumber;
+                            end: z.ZodNumber;
+                        }, z.core.$strip>;
+                        reason: z.ZodEnum<{
+                            "invalid-output": "invalid-output";
+                            "provider-unavailable": "provider-unavailable";
+                            timeout: "timeout";
+                        }>;
+                    }, z.core.$strip>>;
+                }, z.core.$strip>>;
             }, z.core.$strip>;
-            scoringRules: z.ZodObject<{
+        }, z.core.$strip>>>;
+        expectedEventSeq: z.ZodNumber;
+        regions: z.ZodArray<z.ZodObject<{
+            start: z.ZodNumber;
+            end: z.ZodNumber;
+        }, z.core.$strip>>;
+        unchanged: z.ZodArray<z.ZodNumber>;
+        removed: z.ZodArray<z.ZodNumber>;
+        added: z.ZodNumber;
+        addedReferences: z.ZodArray<z.ZodObject<{
+            originalText: z.ZodString;
+            span: z.ZodObject<{
+                start: z.ZodNumber;
+                end: z.ZodNumber;
+            }, z.core.$strip>;
+            authorsTruncated: z.ZodOptional<z.ZodBoolean>;
+            fieldSources: z.ZodRecord<z.ZodString, z.ZodObject<{
+                raw: z.ZodString;
+                span: z.ZodOptional<z.ZodObject<{
+                    start: z.ZodNumber;
+                    end: z.ZodNumber;
+                }, z.core.$strip>>;
+                normalized: z.ZodOptional<z.ZodString>;
+                provenance: z.ZodOptional<z.ZodEnum<{
+                    ai: "ai";
+                    parser: "parser";
+                    user: "user";
+                }>>;
+            }, z.core.$strip>>;
+            structuring: z.ZodObject<{
+                path: z.ZodEnum<{
+                    ai: "ai";
+                    parser: "parser";
+                    user: "user";
+                }>;
                 version: z.ZodString;
-                calibration: z.ZodLiteral<"uncalibrated">;
-                unicode: z.ZodString;
-                icu: z.ZodString;
-                profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
             }, z.core.$strip>;
-            searchStrategyVersion: z.ZodString;
-            searchConfiguration: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber]>>;
-            identity: z.ZodObject<{
-                kind: z.ZodEnum<{
-                    "independent-bibliography": "independent-bibliography";
-                    "supplied-doi": "supplied-doi";
-                    unresolved: "unresolved";
-                }>;
-                candidateId: z.ZodOptional<z.ZodString>;
+            ai: z.ZodOptional<z.ZodObject<{
+                configuration: z.ZodString;
+                notice: z.ZodLiteral<"ai-can-be-wrong">;
+                proposals: z.ZodArray<z.ZodObject<{
+                    field: z.ZodString;
+                    value: z.ZodUnknown;
+                    reason: z.ZodLiteral<"ungrounded">;
+                }, z.core.$strip>>;
+                changedFields: z.ZodArray<z.ZodString>;
+            }, z.core.$strip>>;
+            csl: z.ZodObject<{
+                type: z.ZodOptional<z.ZodString>;
+                author: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    family: z.ZodOptional<z.ZodString>;
+                    "non-dropping-particle": z.ZodOptional<z.ZodString>;
+                    given: z.ZodOptional<z.ZodString>;
+                    literal: z.ZodOptional<z.ZodString>;
+                }, z.core.$strip>>>;
+                issued: z.ZodOptional<z.ZodObject<{
+                    literal: z.ZodString;
+                }, z.core.$strip>>;
+                title: z.ZodOptional<z.ZodString>;
+                "container-title": z.ZodOptional<z.ZodString>;
+                "container-title-short": z.ZodOptional<z.ZodString>;
+                publisher: z.ZodOptional<z.ZodString>;
+                "publisher-place": z.ZodOptional<z.ZodString>;
+                volume: z.ZodOptional<z.ZodString>;
+                issue: z.ZodOptional<z.ZodString>;
+                page: z.ZodOptional<z.ZodString>;
+                "article-number": z.ZodOptional<z.ZodString>;
+                edition: z.ZodOptional<z.ZodString>;
+                DOI: z.ZodOptional<z.ZodString>;
+                URL: z.ZodOptional<z.ZodString>;
+                ISBN: z.ZodOptional<z.ZodString>;
+                ISSN: z.ZodOptional<z.ZodString>;
+                PMID: z.ZodOptional<z.ZodString>;
+                PMCID: z.ZodOptional<z.ZodString>;
+                arXiv: z.ZodOptional<z.ZodString>;
             }, z.core.$strip>;
-            bestMatchId: z.ZodNullable<z.ZodString>;
-            candidates: z.ZodArray<z.ZodObject<{
-                id: z.ZodString;
-                source: z.ZodLiteral<"crossref">;
-                origin: z.ZodEnum<{
-                    "authors-year": "authors-year";
-                    combined: "combined";
-                    doi: "doi";
-                    title: "title";
+            imported: z.ZodOptional<z.ZodObject<{
+                format: z.ZodEnum<{
+                    bibtex: "bibtex";
+                    ris: "ris";
                 }>;
-                slot: z.ZodNumber;
-                retrievedAt: z.ZodString;
-                csl: z.ZodObject<{
+                unsupported: z.ZodArray<z.ZodObject<{
+                    name: z.ZodString;
+                    value: z.ZodString;
+                }, z.core.$strip>>;
+                fields: z.ZodObject<{
                     type: z.ZodOptional<z.ZodString>;
                     author: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         family: z.ZodOptional<z.ZodString>;
@@ -1320,83 +7172,124 @@ export declare const CheckEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
                     ISSN: z.ZodOptional<z.ZodString>;
                     PMID: z.ZodOptional<z.ZodString>;
                     PMCID: z.ZodOptional<z.ZodString>;
+                    arXiv: z.ZodOptional<z.ZodString>;
                 }, z.core.$strip>;
-                raw: z.ZodUnknown;
-                fields: z.ZodArray<z.ZodObject<{
-                    field: z.ZodString;
-                    reference: z.ZodUnknown;
-                    candidate: z.ZodUnknown;
-                    score: z.ZodNullable<z.ZodObject<{
-                        value: z.ZodNumber;
-                        fullAgreement: z.ZodBoolean;
-                    }, z.core.$strip>>;
-                    reason: z.ZodEnum<{
-                        compared: "compared";
-                        "missing-candidate": "missing-candidate";
-                        "missing-reference": "missing-reference";
-                        "not-determinable": "not-determinable";
-                        "resource-limit": "resource-limit";
-                        unweighted: "unweighted";
-                    }>;
-                }, z.core.$strip>>;
-                score: z.ZodNullable<z.ZodObject<{
-                    value: z.ZodNumber;
-                    fullAgreement: z.ZodBoolean;
-                }, z.core.$strip>>;
             }, z.core.$strip>>;
-            evidence: z.ZodArray<z.ZodObject<{
-                source: z.ZodEnum<{
-                    crossref: "crossref";
-                    "doi.org": "doi.org";
-                }>;
-                operation: z.ZodEnum<{
-                    "authors-year": "authors-year";
-                    combined: "combined";
-                    doi: "doi";
-                    title: "title";
-                }>;
-                outcome: z.ZodEnum<{
-                    candidate: "candidate";
-                    exists: "exists";
-                    "no-record": "no-record";
-                    nonexistent: "nonexistent";
-                    unavailable: "unavailable";
-                }>;
-                reason: z.ZodOptional<z.ZodString>;
-                status: z.ZodOptional<z.ZodNumber>;
-                durationMs: z.ZodNumber;
-                attempts: z.ZodNumber;
-                observedAt: z.ZodString;
-                raw: z.ZodOptional<z.ZodUnknown>;
-            }, z.core.$strip>>;
-            reasons: z.ZodArray<z.ZodEnum<{
-                "development-route-incomplete": "development-route-incomplete";
-                "doi-nonexistent": "doi-nonexistent";
-                "fields-differ": "fields-differ";
-                "foreign-doi": "foreign-doi";
-                identified: "identified";
-                "identity-unresolved": "identity-unresolved";
-                "mandatory-resolution-incomplete": "mandatory-resolution-incomplete";
-                "metadata-unavailable": "metadata-unavailable";
-                "outside-coverage": "outside-coverage";
-                "url-verification-incomplete": "url-verification-incomplete";
-            }>>;
-            failedSources: z.ZodArray<z.ZodEnum<{
-                crossref: "crossref";
-                "doi.org": "doi.org";
-            }>>;
-            retraction: z.ZodLiteral<"unknown">;
-        }, z.core.$strict>], "kind">;
-        progress: z.ZodEnum<{
-            checking: "checking";
-            crossref: "crossref";
-            "doi.org": "doi.org";
-            ended: "ended";
-            queued: "queued";
-        }>;
+        }, z.core.$strip>>;
+        total: z.ZodNumber;
+        additionalQuota: z.ZodNumber;
+        rejected: z.ZodArray<z.ZodObject<{
+            originalText: z.ZodString;
+            span: z.ZodObject<{
+                start: z.ZodNumber;
+                end: z.ZodNumber;
+            }, z.core.$strip>;
+            reason: z.ZodLiteral<"no-reference-features">;
+        }, z.core.$strip>>;
     }, z.core.$strip>;
-}, z.core.$strip>], "type">;
-export type CheckEvent = z.infer<typeof CheckEvent>;
-/** The stream closes after the event that moves the Check into this state. */
-export declare function isFinalEvent(event: CheckEvent): boolean;
-export * from "./structuring.ts";
+    quota: z.ZodUnion<readonly [z.ZodObject<{
+        consumed: z.ZodNumber;
+        remaining: z.ZodNumber;
+        granted: z.ZodNumber;
+        reserved: z.ZodNumber;
+        warning: z.ZodEnum<{
+            eighty: "eighty";
+            exhausted: "exhausted";
+            none: "none";
+        }>;
+        grants: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<{
+                "check-pack": "check-pack";
+                credit: "credit";
+                free: "free";
+                guest: "guest";
+                pro: "pro";
+            }>;
+            granted: z.ZodNumber;
+            remaining: z.ZodNumber;
+            expiresAt: z.ZodISODateTime;
+        }, z.core.$strip>>;
+        features: z.ZodArray<z.ZodString>;
+        history: z.ZodOptional<z.ZodObject<{
+            extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+            authorityVersion: z.ZodNumber;
+            settingsVersion: z.ZodOptional<z.ZodNumber>;
+            freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+            freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+            paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+        status: z.ZodLiteral<"not-implemented">;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"unavailable">;
+    }, z.core.$strict>, z.ZodNull]>;
+}, z.core.$strip>;
+export declare const History: z.ZodObject<{
+    enabled: z.ZodBoolean;
+    entries: z.ZodArray<z.ZodObject<{
+        id: z.ZodUUID;
+        storedAt: z.ZodISODateTime;
+        expiresAt: z.ZodISODateTime;
+        label: z.ZodOptional<z.ZodString>;
+        locked: z.ZodBoolean;
+        referenceCount: z.ZodNumber;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export declare const HistoryResponse: z.ZodObject<{
+    data: z.ZodObject<{
+        enabled: z.ZodBoolean;
+        entries: z.ZodArray<z.ZodObject<{
+            id: z.ZodUUID;
+            storedAt: z.ZodISODateTime;
+            expiresAt: z.ZodISODateTime;
+            label: z.ZodOptional<z.ZodString>;
+            locked: z.ZodBoolean;
+            referenceCount: z.ZodNumber;
+        }, z.core.$strip>>;
+    }, z.core.$strip>;
+    quota: z.ZodUnion<readonly [z.ZodObject<{
+        consumed: z.ZodNumber;
+        remaining: z.ZodNumber;
+        granted: z.ZodNumber;
+        reserved: z.ZodNumber;
+        warning: z.ZodEnum<{
+            eighty: "eighty";
+            exhausted: "exhausted";
+            none: "none";
+        }>;
+        grants: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<{
+                "check-pack": "check-pack";
+                credit: "credit";
+                free: "free";
+                guest: "guest";
+                pro: "pro";
+            }>;
+            granted: z.ZodNumber;
+            remaining: z.ZodNumber;
+            expiresAt: z.ZodISODateTime;
+        }, z.core.$strip>>;
+        features: z.ZodArray<z.ZodString>;
+        history: z.ZodOptional<z.ZodObject<{
+            extendedUntil: z.ZodNullable<z.ZodISODateTime>;
+            authorityVersion: z.ZodNumber;
+            settingsVersion: z.ZodOptional<z.ZodNumber>;
+            freeHistoryChecks: z.ZodOptional<z.ZodNumber>;
+            freeHistoryDays: z.ZodOptional<z.ZodNumber>;
+            paidHistoryDays: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>>;
+    }, z.core.$strip>, z.ZodObject<{
+        status: z.ZodLiteral<"not-implemented">;
+    }, z.core.$strict>, z.ZodObject<{
+        status: z.ZodLiteral<"unavailable">;
+    }, z.core.$strict>, z.ZodNull]>;
+}, z.core.$strip>;
+/** Account controls may receive consent only, never History entries or labels. */
+export declare const HistoryConsent: z.ZodObject<{
+    enabled: z.ZodBoolean;
+}, z.core.$strict>;
+export declare const HistoryConsentResponse: z.ZodObject<{
+    data: z.ZodObject<{
+        enabled: z.ZodBoolean;
+    }, z.core.$strict>;
+}, z.core.$strict>;

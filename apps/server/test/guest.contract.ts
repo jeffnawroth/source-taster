@@ -1408,7 +1408,7 @@ test("hosted concurrent workers revalidate the global turn before admitting eith
 
 test("v2 bibliographic execution retains current Guest authority through source waits and late body cancellation", async () => {
   const { CheckResponse: V2 } =
-    await import("@source-taster/contract-verification/v2");
+    await import("@source-taster/contract-verification");
   const { startDoiFixtures } = await import("./support/doi-fixtures.ts");
   const oa = await startDoiFixtures();
   const held = oa.hold("/works", true);
@@ -1440,7 +1440,7 @@ test("v2 bibliographic execution retains current Guest authority through source 
   };
   const created = V2.parse(
     await (
-      await fetch(`${both.apiUrl}/v2/checks`, {
+      await fetch(`${both.apiUrl}/v1/checks`, {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -1468,7 +1468,7 @@ test("v2 bibliographic execution retains current Guest authority through source 
   ])
     expect(
       (
-        await fetch(`${both.apiUrl}/v2/checks/${created.id}${suffix}`, {
+        await fetch(`${both.apiUrl}/v1/checks/${created.id}${suffix}`, {
           method,
           headers,
         })
@@ -1480,7 +1480,7 @@ test("v2 bibliographic execution retains current Guest authority through source 
 
 test("v2 output cannot publish a prefetched bibliographic snapshot after drained authority invalidation", async () => {
   const { CheckResponse: V2 } =
-    await import("@source-taster/contract-verification/v2");
+    await import("@source-taster/contract-verification");
   const both = await bothPrograms({ startWorker: false });
   cleanup.push(both.stop);
   const guest = await both.issue();
@@ -1490,7 +1490,7 @@ test("v2 output cannot publish a prefetched bibliographic snapshot after drained
   };
   const created = V2.parse(
     await (
-      await fetch(`${both.apiUrl}/v2/checks`, {
+      await fetch(`${both.apiUrl}/v1/checks`, {
         method: "POST",
         headers,
         body: JSON.stringify({ text: physicsReference }),
@@ -1498,7 +1498,7 @@ test("v2 output cannot publish a prefetched bibliographic snapshot after drained
     ).json(),
   ).data;
   const held = both.trap("check:read", "request", 2);
-  const pending = fetch(`${both.apiUrl}/v2/checks/${created.id}`, { headers });
+  const pending = fetch(`${both.apiUrl}/v1/checks/${created.id}`, { headers });
   await held.arrived;
   await both.change(guest.guestId, { revoke: true });
   held.release();
@@ -1509,7 +1509,7 @@ test("v2 output cannot publish a prefetched bibliographic snapshot after drained
 
 test("v2 completed OpenAlex evidence cannot commit through a stale precommit authority decision", async () => {
   const { CheckResponse: V2 } =
-    await import("@source-taster/contract-verification/v2");
+    await import("@source-taster/contract-verification");
   const { startDoiFixtures } = await import("./support/doi-fixtures.ts");
   const { Permission } = await import("@source-taster/contract-internal");
   const oa = await startDoiFixtures();
@@ -1542,7 +1542,7 @@ test("v2 completed OpenAlex evidence cannot commit through a stale precommit aut
   };
   const created = V2.parse(
     await (
-      await fetch(`${both.apiUrl}/v2/checks`, {
+      await fetch(`${both.apiUrl}/v1/checks`, {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -1572,14 +1572,14 @@ test("v2 completed OpenAlex evidence cannot commit through a stale precommit aut
   await both.restartWeb();
   const snapshot = V2.parse(
     await (
-      await fetch(`${both.apiUrl}/v2/checks/${created.id}`, { headers })
+      await fetch(`${both.apiUrl}/v1/checks/${created.id}`, { headers })
     ).json(),
   ).data;
   expect(snapshot.references[0]!.outcome).toEqual({
     kind: "status",
     status: "cancelled",
   });
-  const replay = await fetch(`${both.apiUrl}/v2/checks/${created.id}/events`, {
+  const replay = await fetch(`${both.apiUrl}/v1/checks/${created.id}/events`, {
     headers: { ...headers, "last-event-id": snapshot.lastEventCursor },
   });
   expect(await replay.text()).toBe("");
@@ -1590,7 +1590,7 @@ test.each([2, 3])(
   "citation downloads require current Owner authority through publication guard %s",
   async (skip) => {
     const { CheckResponse: V2 } =
-      await import("@source-taster/contract-verification/v2");
+      await import("@source-taster/contract-verification");
     const both = await bothPrograms({ startWorker: false });
     cleanup.push(both.stop);
     const guest = await both.issue();
@@ -1600,14 +1600,14 @@ test.each([2, 3])(
     };
     const created = V2.parse(
       await (
-        await fetch(`${both.apiUrl}/v2/checks`, {
+        await fetch(`${both.apiUrl}/v1/checks`, {
           method: "POST",
           headers,
           body: JSON.stringify({ text: physicsReference }),
         })
       ).json(),
     ).data;
-    const url = `${both.apiUrl}/v2/checks/${created.id}/export`;
+    const url = `${both.apiUrl}/v1/checks/${created.id}/export`;
     const body = JSON.stringify({ format: "csl-json", mode: "original" });
     expect(
       (

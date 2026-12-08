@@ -8,7 +8,7 @@ import { createParser } from "@source-taster/core";
 import {
   CheckResponse,
   SelectionPreviewResponse,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { TextStructuringResponse } from "@source-taster/contract-verification/document";
 import { fail } from "../src/http/problems.ts";
 import { createApp } from "../src/http/app.ts";
@@ -193,7 +193,7 @@ guardWorkIsolation({ appUrl: () => database.appUrl, mode: "discard" });
 
 it("uses the parser with an explicit feature-scope reason and no structuring bill", async () => {
   features = [];
-  const response = await fetch(`${api}/v2/structurings`, {
+  const response = await fetch(`${api}/v1/structurings`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ text: "10.5555/EXACT" }),
@@ -210,7 +210,7 @@ it("uses the parser with an explicit feature-scope reason and no structuring bil
 });
 
 async function structure(text: string) {
-  return fetch(`${api}/v2/structurings`, {
+  return fetch(`${api}/v1/structurings`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ text }),
@@ -298,7 +298,7 @@ it("preserves the reviewed extraction as immutable evidence and only adopts a pr
       await structure("We discussed Doe (2020). Exact maps. yesterday.")
     ).json(),
   ).data.structuring;
-  const response = await fetch(`${api}/v2/checks`, {
+  const response = await fetch(`${api}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -315,12 +315,12 @@ it("preserves the reviewed extraction as immutable evidence and only adopts a pr
     span: { start: 13, end: 36 },
   });
   expect(check.references[0]!.fields.DOI).toBeUndefined();
-  const canceled = await fetch(`${api}/v2/checks/${check.id}/cancel`, {
+  const canceled = await fetch(`${api}/v1/checks/${check.id}/cancel`, {
     method: "POST",
   });
   expect(canceled.status).toBe(200);
   const saved = await fetch(
-    `${api}/v2/checks/${check.id}/references/1/revisions`,
+    `${api}/v1/checks/${check.id}/references/1/revisions`,
     {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -418,7 +418,7 @@ it("keeps document offsets and drops AI slots when their Bibliography selection 
   };
   const text = "Outside\n\n10.5555/EXACT";
   const regions = [{ start: 9, end: 22 }];
-  const previewResponse = await fetch(`${api}/v2/structurings`, {
+  const previewResponse = await fetch(`${api}/v1/structurings`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ text, document: true, regions }),
@@ -430,7 +430,7 @@ it("keeps document offsets and drops AI slots when their Bibliography selection 
     span: { start: 9, end: 22 },
     fieldSources: { DOI: { span: { start: 9, end: 22 } } },
   });
-  const response = await fetch(`${api}/v2/checks`, {
+  const response = await fetch(`${api}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -441,10 +441,10 @@ it("keeps document offsets and drops AI slots when their Bibliography selection 
   const check = CheckResponse.parse(await response.json()).data;
   const canceled = CheckResponse.parse(
     await (
-      await fetch(`${api}/v2/checks/${check.id}/cancel`, { method: "POST" })
+      await fetch(`${api}/v1/checks/${check.id}/cancel`, { method: "POST" })
     ).json(),
   ).data;
-  const diff = await fetch(`${api}/v2/checks/${check.id}/selection/preview`, {
+  const diff = await fetch(`${api}/v1/checks/${check.id}/selection/preview`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -475,14 +475,14 @@ it("structures only newly selected document text and applies the exact reviewed 
   const regions = [{ start: 0, end: 13 }];
   const preview = TextStructuringResponse.parse(
     await (
-      await fetch(`${api}/v2/structurings`, {
+      await fetch(`${api}/v1/structurings`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ text, document: true, regions }),
       })
     ).json(),
   ).data.structuring;
-  const response = await fetch(`${api}/v2/checks`, {
+  const response = await fetch(`${api}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ extraction: { text, regions, result: preview } }),
@@ -490,7 +490,7 @@ it("structures only newly selected document text and applies the exact reviewed 
   const check = CheckResponse.parse(await response.json()).data;
   const canceled = CheckResponse.parse(
     await (
-      await fetch(`${api}/v2/checks/${check.id}/cancel`, { method: "POST" })
+      await fetch(`${api}/v1/checks/${check.id}/cancel`, { method: "POST" })
     ).json(),
   ).data;
   calls = 0;
@@ -498,7 +498,7 @@ it("structures only newly selected document text and applies the exact reviewed 
     expectedEventSeq: canceled.lastEventSeq,
     regions: [{ start: 0, end: text.length }],
   };
-  const diff = await fetch(`${api}/v2/checks/${check.id}/selection/preview`, {
+  const diff = await fetch(`${api}/v1/checks/${check.id}/selection/preview`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(request),
@@ -509,7 +509,7 @@ it("structures only newly selected document text and applies the exact reviewed 
     { structuring: { path: "ai" }, span: { start: 15, end: 29 } },
   ]);
   expect(calls).toBe(1);
-  const applied = await fetch(`${api}/v2/checks/${check.id}/selection`, {
+  const applied = await fetch(`${api}/v1/checks/${check.id}/selection`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ ...request, prepared: reviewed.prepared }),
@@ -580,7 +580,7 @@ it("rejects tampered previews and paid-scope revocation before creating a Check"
   const tampered = structuredClone(result);
   tampered.references[0]!.csl.DOI = "10.5555/INVENTED";
   const create = (reviewed: unknown) =>
-    fetch(`${api}/v2/checks`, {
+    fetch(`${api}/v1/checks`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ extraction: { text, result: reviewed } }),
@@ -612,7 +612,7 @@ it("cancels a provider request when the client cancels Structuring, without retr
       started();
     });
   const controller = new AbortController();
-  const pending = fetch(`${api}/v2/structurings`, {
+  const pending = fetch(`${api}/v1/structurings`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ text: "10.5555/EXACT" }),
@@ -701,8 +701,8 @@ it("retries only the timed-out chunk and keeps the successful chunk's grounded A
   expect(reservations).toBe(0);
 });
 
-it("uses the same authorized grounded path for direct v2 Check intake", async () => {
-  const response = await fetch(`${api}/v2/checks`, {
+it("uses the same authorized grounded path for direct Check intake", async () => {
+  const response = await fetch(`${api}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -715,7 +715,7 @@ it("uses the same authorized grounded path for direct v2 Check intake", async ()
   expect(check.references[0]?.fields.DOI).toBeUndefined();
   expect(calls).toBe(1);
   expect(reservations).toBe(1);
-  await fetch(`${api}/v2/checks/${check.id}/cancel`, { method: "POST" });
+  await fetch(`${api}/v1/checks/${check.id}/cancel`, { method: "POST" });
 });
 
 it("retains exact name-part and native arXiv provenance through the signed preview contract", async () => {
@@ -749,7 +749,7 @@ it("retains exact name-part and native arXiv provenance through the signed previ
     provenance: "ai",
   });
   expect(result.references[0]?.ai?.changedFields).toContain("title");
-  const response = await fetch(`${api}/v2/checks`, {
+  const response = await fetch(`${api}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ extraction: { text, result } }),
@@ -757,7 +757,7 @@ it("retains exact name-part and native arXiv provenance through the signed previ
   expect(response.status).toBe(201);
   const check = CheckResponse.parse(await response.json()).data;
   expect(check.references[0]?.fields.arXiv).toBe("2401.00001");
-  await fetch(`${api}/v2/checks/${check.id}/cancel`, { method: "POST" });
+  await fetch(`${api}/v1/checks/${check.id}/cancel`, { method: "POST" });
 });
 
 it("keeps an ungrounded DOI proposal out of search and scoring until a user revision adopts it", async () => {
@@ -807,10 +807,10 @@ it("keeps an ungrounded DOI proposal out of search and scoring until a user revi
   const queried = () =>
     fixtures.requests.filter((r) => r.path.includes(probe)).length;
   const snapshot = async (id: string) =>
-    CheckResponse.parse(await (await fetch(`${api}/v2/checks/${id}`)).json())
+    CheckResponse.parse(await (await fetch(`${api}/v1/checks/${id}`)).json())
       .data;
   try {
-    const created = await fetch(`${api}/v2/checks`, {
+    const created = await fetch(`${api}/v1/checks`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ extraction: { text, result: preview } }),
@@ -834,7 +834,7 @@ it("keeps an ungrounded DOI proposal out of search and scoring until a user revi
     expect(JSON.stringify(ended.references[0]?.results)).not.toContain(probe);
     // Explicit adoption is a legitimate field revision; only then is it used.
     const adopted = await fetch(
-      `${api}/v2/checks/${check.id}/references/1/revisions`,
+      `${api}/v1/checks/${check.id}/references/1/revisions`,
       {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -860,7 +860,7 @@ it("binds an AI preview to its selected configuration and rejects it after a con
   ).data.structuring;
   configurationIdentity = "controlled-source-b";
   const create = (result: unknown) =>
-    fetch(`${api}/v2/checks`, {
+    fetch(`${api}/v1/checks`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ extraction: { text, result } }),

@@ -13,7 +13,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { createParser } from "@source-taster/core";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { createApp } from "../src/http/app.ts";
 import { createPrisma } from "../src/db/prisma.ts";
 import { createQueue } from "../src/checks/queue.ts";
@@ -159,14 +159,14 @@ const call = (
     }),
   );
 const createCheck = async (headers: Record<string, string>) => {
-  const response = await call("POST", "/v2/checks", headers, {
+  const response = await call("POST", "/v1/checks", headers, {
     references: [{ originalText: "Simulated reference", fields: {} }],
   });
   expect(response.status).toBe(201);
   return CheckResponse.parse(await response.json()).data;
 };
 const read = (id: string, headers: Record<string, string>) =>
-  call("GET", `/v2/checks/${id}`, headers);
+  call("GET", `/v1/checks/${id}`, headers);
 const row = async (id: string) => {
   const client = new pg.Client({ connectionString: database.appUrl });
   await client.connect();
@@ -192,27 +192,25 @@ const PROTECTED: Record<string, Entry> = {
   "POST /v1/checks/:checkId/cancel": { permission: "check:cancel" },
   "POST /v1/checks/:checkId/lease": { permission: "check:renew" },
   "GET /v1/checks/:checkId/events": { permission: "check:read" },
-  "POST /v2/structurings": { permission: "structuring:create", body: text },
-  "GET /v2/document-settings": { permission: "structuring:create" },
-  "POST /v2/document-structurings": {
+  "GET /v1/document-settings": { permission: "structuring:create" },
+  "POST /v1/document-structurings": {
     permission: "structuring:create",
     body: {},
   },
-  "GET /v2/history": { permission: "check:read" },
-  "PUT /v2/history": { permission: "check:create", body: { enabled: true } },
-  "DELETE /v2/history/:checkId": { permission: "check:create" },
-  "POST /v2/history/:checkId/restart": { permission: "check:create" },
-  "GET /v2/quota": { permission: "check:read" },
-  "POST /v2/imports": {
+  "GET /v1/history": { permission: "check:read" },
+  "PUT /v1/history": { permission: "check:create", body: { enabled: true } },
+  "DELETE /v1/history/:checkId": { permission: "check:create" },
+  "POST /v1/history/:checkId/restart": { permission: "check:create" },
+  "GET /v1/quota": { permission: "check:read" },
+  "POST /v1/imports": {
     permission: "structuring:create",
     body: { format: "bibtex", text: "@article{a, title={T}}" },
   },
-  "POST /v2/checks": { permission: "check:create", body: newCheck },
-  "POST /v2/checks/:checkId/references/:slot/revisions": {
+  "POST /v1/checks/:checkId/references/:slot/revisions": {
     permission: "check:create",
     body: { expectedRevision: 1, fields: {}, recheck: false },
   },
-  "POST /v2/checks/:checkId/references/:slot/manual-override": {
+  "POST /v1/checks/:checkId/references/:slot/manual-override": {
     permission: "check:create",
     body: {
       expectedRevision: 1,
@@ -221,48 +219,44 @@ const PROTECTED: Record<string, Entry> = {
       verdict: "correct",
     },
   },
-  "POST /v2/checks/:checkId/selection/preview": {
+  "POST /v1/checks/:checkId/selection/preview": {
     permission: "check:create",
     body: { expectedEventSeq: 0, regions: [] },
   },
-  "POST /v2/checks/:checkId/selection": {
+  "POST /v1/checks/:checkId/selection": {
     permission: "check:create",
     body: { expectedEventSeq: 0, regions: [] },
   },
-  "POST /v2/checks/:checkId/references/:slot/recheck": {
+  "POST /v1/checks/:checkId/references/:slot/recheck": {
     permission: "check:create",
     body: { expectedRevision: 1 },
   },
-  "POST /v2/checks/:checkId/references": {
+  "POST /v1/checks/:checkId/references": {
     permission: "check:create",
     body: { expectedEventSeq: 0, add: [], remove: [] },
   },
-  "POST /v2/checks/:checkId/bibliography": {
+  "POST /v1/checks/:checkId/bibliography": {
     permission: "check:read",
     body: { style },
   },
-  "POST /v2/checks/:checkId/export": {
+  "POST /v1/checks/:checkId/export": {
     permission: "check:read",
     body: { format: "csl-json", mode: "original" },
   },
-  "POST /v2/checks/:checkId/reports": {
+  "POST /v1/checks/:checkId/reports": {
     permission: "check:read",
     body: { language: "en", style },
   },
-  "GET /v2/checks/:checkId/reports/:reportId": { permission: "check:read" },
-  "DELETE /v2/checks/:checkId/reports/:reportId": { permission: "check:read" },
-  "GET /v2/checks/:checkId/reports/:reportId/file": {
+  "GET /v1/checks/:checkId/reports/:reportId": { permission: "check:read" },
+  "DELETE /v1/checks/:checkId/reports/:reportId": { permission: "check:read" },
+  "GET /v1/checks/:checkId/reports/:reportId/file": {
     permission: "check:read",
   },
-  "GET /v2/history/consent": { permission: "check:read" },
-  "PUT /v2/history/consent": {
+  "GET /v1/history/consent": { permission: "check:read" },
+  "PUT /v1/history/consent": {
     permission: "check:create",
     body: { enabled: false },
   },
-  "GET /v2/checks/:checkId": { permission: "check:read" },
-  "POST /v2/checks/:checkId/cancel": { permission: "check:cancel" },
-  "POST /v2/checks/:checkId/lease": { permission: "check:renew" },
-  "GET /v2/checks/:checkId/events": { permission: "check:read" },
 };
 const request = (key: string, headers: Record<string, string>) => {
   const [method, template] = key.split(" ") as [string, string];
@@ -276,7 +270,7 @@ const keys = Object.keys(PROTECTED);
 /** Neither authentication nor authorization stopped the request. */
 const reachedHandler = (status: number) => status !== 401 && status !== 403;
 
-it("classifies every business route of both API versions; a new unclassified route fails here", () => {
+it("classifies every business route of the launch API; a new unclassified route fails here", () => {
   const registered = [...new Set(routes)]
     .filter((route) => route !== "GET /health")
     .filter((route) => !route.endsWith("/openapi.json"))
@@ -320,7 +314,7 @@ it("a simulated new role takes effect through the role table alone: only its per
     ).toBe(allowed ? true : 403);
   }
   // An unknown role grants nothing: the resolver refuses to authenticate it.
-  const unknown = await request("GET /v2/checks/:checkId", {
+  const unknown = await request("GET /v1/checks/:checkId", {
     "Test-Account": account,
     "Test-Role": "not-a-role",
   });
@@ -376,7 +370,7 @@ it("joining an organization adds a membership only: same Account and session, pe
     ...asPersonal,
     "Test-Organization": readOnlyOrganization,
   };
-  expect((await call("POST", "/v2/checks", asReviewer, newCheck)).status).toBe(
+  expect((await call("POST", "/v1/checks", asReviewer, newCheck)).status).toBe(
     403,
   );
   expect((await createCheck(asPersonal)).id).toBeTruthy();

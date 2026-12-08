@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Candidate } from "@source-taster/contract-verification/v2";
+import type { Candidate } from "@source-taster/contract-verification";
 import { m } from "@source-taster/i18n";
 export function JournalAbbreviationExplanation({
   evidence,

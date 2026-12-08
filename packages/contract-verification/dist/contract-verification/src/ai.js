@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR MIT
-// Version 2 AI provenance. Version 1 structuring contracts stay frozen.
+// AI provenance for the verification transport contract.
 import { z } from "zod";
 import { StructuredReference, StructuringResult, SourceSpan, StructuredCsl, FieldSource, } from "./structuring.js";
 export const AiReference = StructuredReference.extend({

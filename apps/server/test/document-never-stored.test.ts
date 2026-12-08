@@ -28,7 +28,7 @@ import pg from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { ProblemDetails } from "@source-taster/contract-verification";
 import { DocumentStructuringResponse } from "@source-taster/contract-verification/document";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { docx, pdf, upload } from "./support/documents.ts";
 import { startDoiFixtures, physicsReference } from "./support/doi-fixtures.ts";
 import { startTestService } from "./support/service.ts";
@@ -293,7 +293,7 @@ it("stores no raw bytes of a successful upload, nor after its References are sto
 
   // The Check commits the References' content in its own transaction. The raw
   // upload is still nowhere: only the Reference text was added.
-  const created = await fetch(`${service.apiUrl}/v2/checks`, {
+  const created = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -307,7 +307,7 @@ it("stores no raw bytes of a successful upload, nor after its References are sto
   const check = CheckResponse.parse(await created.json()).data;
   await expect
     .poll(async () => {
-      const current = await fetch(`${service.apiUrl}/v2/checks/${check.id}`);
+      const current = await fetch(`${service.apiUrl}/v1/checks/${check.id}`);
       return CheckResponse.parse(await current.json()).data.state;
     })
     .toBe("ended");
@@ -390,7 +390,7 @@ it("stores no raw bytes of an oversized chunked upload, which is rejected while 
     `--chunked\r\nContent-Disposition: form-data; name="file"; filename="large.pdf"\r\n\r\n${found.text}`,
   );
   const before = await databaseBytes();
-  const response = await fetch(`${service.apiUrl}/v2/document-structurings`, {
+  const response = await fetch(`${service.apiUrl}/v1/document-structurings`, {
     method: "POST",
     headers: { "content-type": "multipart/form-data; boundary=chunked" },
     body: new ReadableStream({

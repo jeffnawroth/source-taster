@@ -1,7 +1,7 @@
 import { z } from "zod";
 export declare const createReport: {
     method: "post";
-    path: "/v2/checks/{checkId}/reports";
+    path: "/v1/checks/{checkId}/reports";
     summary: string;
     description: string;
     request: {
@@ -261,11 +261,11 @@ export declare const createReport: {
         };
     };
 } & {
-    getRoutingPath(): "/v2/checks/:checkId/reports";
+    getRoutingPath(): "/v1/checks/:checkId/reports";
 };
 export declare const getReport: {
     method: "get";
-    path: "/v2/checks/{checkId}/reports/{reportId}";
+    path: "/v1/checks/{checkId}/reports/{reportId}";
     summary: string;
     request: {
         params: z.ZodObject<{
@@ -460,11 +460,11 @@ export declare const getReport: {
         };
     };
 } & {
-    getRoutingPath(): "/v2/checks/:checkId/reports/:reportId";
+    getRoutingPath(): "/v1/checks/:checkId/reports/:reportId";
 };
 export declare const downloadReport: {
     method: "get";
-    path: "/v2/checks/{checkId}/reports/{reportId}/file";
+    path: "/v1/checks/{checkId}/reports/{reportId}/file";
     summary: string;
     description: string;
     request: {
@@ -620,11 +620,11 @@ export declare const downloadReport: {
         };
     };
 } & {
-    getRoutingPath(): "/v2/checks/:checkId/reports/:reportId/file";
+    getRoutingPath(): "/v1/checks/:checkId/reports/:reportId/file";
 };
 export declare const cancelReport: {
     method: "delete";
-    path: "/v2/checks/{checkId}/reports/{reportId}";
+    path: "/v1/checks/{checkId}/reports/{reportId}";
     summary: string;
     description: string;
     request: {
@@ -820,5 +820,5 @@ export declare const cancelReport: {
         };
     };
 } & {
-    getRoutingPath(): "/v2/checks/:checkId/reports/:reportId";
+    getRoutingPath(): "/v1/checks/:checkId/reports/:reportId";
 };

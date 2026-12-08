@@ -15,7 +15,7 @@ import {
   qualificationApiPort,
   qualificationWebPort,
 } from "../e2e/support/qualification-ports.ts";
-import type { Check } from "@source-taster/contract-verification/v2";
+import type { Check } from "@source-taster/contract-verification";
 
 const privateRoot = process.env.SOURCE_TASTER_QUALIFICATION_ROOT;
 if (!privateRoot)
@@ -127,7 +127,7 @@ try {
       const original = window.fetch.bind(window);
       window.fetch = async (...args) => {
         const response = await original(...args);
-        if (String(args[0]).endsWith("/v2/checks") && args[1]?.method === "POST") {
+        if (String(args[0]).endsWith("/v1/checks") && args[1]?.method === "POST") {
           window.__qualificationCheck = (await response.clone().json()).data;
         }
         return response;
@@ -151,7 +151,7 @@ try {
       async () => {
         await new Promise((resolve) => setTimeout(resolve, 500));
         const response = await fetch(
-          `${service.apiUrl}/v2/checks/${created.id}`,
+          `${service.apiUrl}/v1/checks/${created.id}`,
         );
         const data = ((await response.json()) as { data: Check }).data;
         return data?.state === "ended" && data;

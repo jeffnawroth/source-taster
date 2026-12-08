@@ -122,11 +122,11 @@ for (const language of ["en", "de"] as const) {
     page.on("request", (request) => {
       if (
         request.method() === "POST" &&
-        new URL(request.url()).pathname === "/v2/checks"
+        new URL(request.url()).pathname === "/v1/checks"
       )
         checks++;
     });
-    await page.route("**/v2/structurings", async (route) => {
+    await page.route("**/v1/structurings", async (route) => {
       const response = await route.fetch();
       const body = (await response.json()) as {
         data: {
@@ -277,13 +277,13 @@ for (const language of ["en", "de"] as const) {
     page.on("request", (request) => {
       if (
         request.method() === "POST" &&
-        new URL(request.url()).pathname === "/v2/document-structurings"
+        new URL(request.url()).pathname === "/v1/document-structurings"
       )
         uploads++;
     });
     // The operator allows 1.5 MB; the browser compares the file with that
     // limit before it sends a byte.
-    await page.route("**/v2/document-settings", async (route) => {
+    await page.route("**/v1/document-settings", async (route) => {
       const response = await route.fetch();
       const body = (await response.json()) as { data: { inputBytes: number } };
       body.data.inputBytes = 1_572_864;

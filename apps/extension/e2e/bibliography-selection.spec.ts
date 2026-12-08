@@ -72,7 +72,7 @@ for (const language of ["en", "de"] as const)
       );
       expect(
         panel.requests.filter(
-          (r) => r.method === "POST" && r.url.endsWith("/v2/checks"),
+          (r) => r.method === "POST" && r.url.endsWith("/v1/checks"),
         ),
       ).toHaveLength(0);
       expect(await panel.axe()).toEqual([]);

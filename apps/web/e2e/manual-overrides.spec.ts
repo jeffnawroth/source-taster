@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { choosePreferences } from "./support/workspace.ts";
 import AxeBuilder from "@axe-core/playwright";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 for (const language of ["en", "de"] as const) {
   test(`manual verdicts filter and reset while preserving historical evidence in ${language}`, async ({
     page,
@@ -337,7 +337,7 @@ test("a manual draft cannot silently move to a newer same-revision result", asyn
   page.on("response", async (response) => {
     if (
       response.request().method() === "POST" &&
-      /\/v2\/checks$/.test(response.url()) &&
+      /\/v1\/checks$/.test(response.url()) &&
       response.status() === 201
     )
       checkId = CheckResponse.parse(await response.json()).data.id;
@@ -364,7 +364,7 @@ test("a manual draft cannot silently move to a newer same-revision result", asyn
     .getByRole("radiogroup", { name: "Manual verdict", exact: true })
     .getByText("Not found", { exact: true })
     .click();
-  const url = `http://127.0.0.1:${apiPort}/v2/checks/${checkId}`;
+  const url = `http://127.0.0.1:${apiPort}/v1/checks/${checkId}`;
   // Another client runs the same field revision, producing a different immutable result ID.
   expect(
     (

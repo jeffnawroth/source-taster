@@ -42,7 +42,7 @@ for (const language of ["en", "de"] as const) {
     page,
   }) => {
     let current: Problem = documentProblems[0]!;
-    await page.route("**/v2/document-structurings", (route) =>
+    await page.route("**/v1/document-structurings", (route) =>
       fulfillProblem(route, current),
     );
     await page.goto("/");
@@ -122,7 +122,7 @@ for (const language of ["en", "de"] as const) {
     page,
   }) => {
     let current: Problem = startProblems[0]!;
-    await page.route("**/v2/checks", (route) =>
+    await page.route("**/v1/checks", (route) =>
       route.request().method() === "POST"
         ? fulfillProblem(route, current)
         : route.continue(),
@@ -150,7 +150,7 @@ for (const language of ["en", "de"] as const) {
   }) => {
     // The server states how many References the Owner can still start. The
     // alert is then replaced by the choice, which names both numbers.
-    await page.route("**/v2/checks", (route) =>
+    await page.route("**/v1/checks", (route) =>
       route.request().method() === "POST"
         ? fulfillProblem(
             route,
@@ -193,7 +193,7 @@ for (const language of ["en", "de"] as const) {
   test(`shows "check not found" when the stream finds no Check (${language})`, async ({
     page,
   }) => {
-    await page.route("**/v2/checks/*/events", (route) =>
+    await page.route("**/v1/checks/*/events", (route) =>
       fulfillProblem(route, {
         code: "check-not-found",
         status: 404,
@@ -220,7 +220,7 @@ for (const language of ["en", "de"] as const) {
   test(`shows "invalid request" when a changed bibliography selection is refused (${language})`, async ({
     page,
   }) => {
-    await page.route("**/v2/checks/*/selection/preview", (route) =>
+    await page.route("**/v1/checks/*/selection/preview", (route) =>
       fulfillProblem(route, {
         code: "invalid-request",
         status: 400,

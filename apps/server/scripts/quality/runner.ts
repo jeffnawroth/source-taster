@@ -8,12 +8,13 @@ import { createHash } from "node:crypto";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { verificationClient } from "@source-taster/contract-verification/client-v2";
+import { textStructuringClient } from "@source-taster/contract-verification/document-client";
+import { verificationClient } from "@source-taster/contract-verification/client";
 import type {
   Check,
   ReferenceOutcome,
   StructuredCsl,
-} from "@source-taster/contract-verification/v2";
+} from "@source-taster/contract-verification";
 import { startTestService } from "../../test/support/service.ts";
 import { codeVersion } from "./code-version.ts";
 import {
@@ -170,7 +171,7 @@ async function structure(
   records: GateRecord[],
   extraction?: ExtractionPort,
 ) {
-  const client = verificationClient({
+  const structureText = textStructuringClient({
     baseUrl: apiUrl,
     client: "quality-gate",
   });
@@ -183,9 +184,9 @@ async function structure(
       try {
         references =
           path === "parser"
-            ? (await client.structureReferences(record.input)).references.map(
-                (r) => r.csl,
-              )
+            ? (
+                await structureText({ text: record.input })
+              ).structuring.references.map((r) => r.csl)
             : await extraction!.extract(record.input);
         break;
       } catch {

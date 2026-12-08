@@ -5,7 +5,7 @@ import {
   ExportFormat,
   type ExportRequest,
 } from "@source-taster/contract-verification/export";
-import type { VerificationClientOptions } from "@source-taster/contract-verification/client-v2";
+import type { VerificationClientOptions } from "@source-taster/contract-verification/client";
 import { m } from "@source-taster/i18n";
 import { Download } from "lucide-react";
 import type { Rendered } from "./correction-suggestions.tsx";

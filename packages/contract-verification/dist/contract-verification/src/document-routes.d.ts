@@ -1,6 +1,6 @@
 export declare const structureDocument: {
     method: "post";
-    path: "/v2/document-structurings";
+    path: "/v1/document-structurings";
     summary: string;
     description: string;
     request: {
@@ -340,11 +340,11 @@ export declare const structureDocument: {
         };
     };
 } & {
-    getRoutingPath(): "/v2/document-structurings";
+    getRoutingPath(): "/v1/document-structurings";
 };
 export declare const getDocumentSettings: {
     method: "get";
-    path: "/v2/document-settings";
+    path: "/v1/document-settings";
     summary: string;
     responses: {
         429: {
@@ -476,11 +476,11 @@ export declare const getDocumentSettings: {
         };
     };
 } & {
-    getRoutingPath(): "/v2/document-settings";
+    getRoutingPath(): "/v1/document-settings";
 };
 export declare const structureText: {
     method: "post";
-    path: "/v2/structurings";
+    path: "/v1/structurings";
     summary: string;
     request: {
         body: {
@@ -743,5 +743,5 @@ export declare const structureText: {
         };
     };
 } & {
-    getRoutingPath(): "/v2/structurings";
+    getRoutingPath(): "/v1/structurings";
 };

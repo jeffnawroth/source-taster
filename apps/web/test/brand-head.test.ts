@@ -59,7 +59,7 @@ await test("the dev server forwards the documentation site and every linked bran
   for (const path of [
     "/",
     "/v1/checks",
-    "/v2/checks",
+    "/v1/checks",
     "/health",
     "/assets/index.js",
     "/favicon.ico.map",

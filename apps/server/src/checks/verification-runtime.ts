@@ -40,7 +40,6 @@ export function referenceExecution(
   config: Config,
   db: Db,
   context: {
-    apiVersion?: number;
     clock?: SourceClock;
     signal?: AbortSignal;
     dispatchSource?: (
@@ -52,10 +51,10 @@ export function referenceExecution(
   } = {},
 ) {
   const clock = context.clock ?? systemSourceClock;
-  const bibliographic =
-    context.apiVersion === 2 && !!config.bibliographicPreview;
-  // Version 1 stays frozen: default pacing, and a permit wait bounded only by
-  // the Reference deadline.
+  const bibliographic = !!config.bibliographicPreview;
+  // Without the bibliographic preview, the DOI tracer keeps its default
+  // pacing, and a permit wait bounded only by the Reference deadline
+  // (ADR-0029).
   const settings: SearchSettings = bibliographic
     ? config.searchSettings
     : {
@@ -80,7 +79,8 @@ export function referenceExecution(
     reference: StructuredReference,
     execution?: { startedAt: number },
   ) => {
-    // Extended Crossref/OpenAlex book metadata only on the /v2 book route.
+    // Extended Crossref/OpenAlex book metadata only with the bibliographic
+    // preview.
     const bookMetadata = bibliographic && isBookReference(reference.csl.type);
     const adapters = createDoiAdapters({
       bookMetadata,

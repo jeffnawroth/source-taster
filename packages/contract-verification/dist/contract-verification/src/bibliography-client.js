@@ -4,7 +4,7 @@ import { ApiError } from "./client.js";
 import { ProblemDetails } from "./index.js";
 export function bibliographyClient(options = {}) {
     return async (checkId, request) => {
-        const response = await (options.fetch ?? globalThis.fetch)(`${options.baseUrl ?? ""}/v2/checks/${encodeURIComponent(checkId)}/bibliography`, {
+        const response = await (options.fetch ?? globalThis.fetch)(`${options.baseUrl ?? ""}/v1/checks/${encodeURIComponent(checkId)}/bibliography`, {
             method: "POST",
             headers: {
                 "content-type": "application/json",

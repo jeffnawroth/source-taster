@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pg from "pg";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { CheckResponse } from "@source-taster/contract-verification/v2";
+import { CheckResponse } from "@source-taster/contract-verification";
 import { lifecycleService } from "./support/lifecycle-service.ts";
 
 type Service = Awaited<ReturnType<typeof lifecycleService>>;
@@ -38,7 +38,7 @@ afterEach(async () => {
 });
 
 const create = async (api: string) => {
-  const response = await fetch(api + "/v2/checks", {
+  const response = await fetch(api + "/v1/checks", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -49,7 +49,7 @@ const create = async (api: string) => {
   return CheckResponse.parse(await response.json()).data;
 };
 const get = async (api: string, id: string) =>
-  CheckResponse.parse(await (await fetch(api + `/v2/checks/${id}`)).json())
+  CheckResponse.parse(await (await fetch(api + `/v1/checks/${id}`)).json())
     .data;
 const stored = async (appUrl: string, checkId: string) => {
   const client = new pg.Client({ connectionString: appUrl });

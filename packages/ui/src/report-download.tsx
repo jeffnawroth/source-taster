@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useRef, useState } from "react";
-import type { Check } from "@source-taster/contract-verification/v2";
+import type { Check } from "@source-taster/contract-verification";
 import { ApiError } from "@source-taster/contract-verification/client";
-import type { VerificationClientOptions } from "@source-taster/contract-verification/client-v2";
+import type { VerificationClientOptions } from "@source-taster/contract-verification/client";
 import { reportClient } from "@source-taster/contract-verification/report-client";
 import {
   ReportLanguage,

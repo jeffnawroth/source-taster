@@ -66,17 +66,14 @@ function ownerLock() {
 
 it("does not hold the Owner lock while a client leaves a large response unread", async () => {
   const { entitlements, timeouts } = ownerLock();
-  const app = createApp(
-    {
-      structuring: createParser({ referenceLimit: 100_000 }),
-      events: {} as EventListener,
-      heartbeatMs: 1000,
-      referenceLimit: 100_000,
-      checks: {} as CheckStore,
-      entitlements,
-    },
-    2,
-  );
+  const app = createApp({
+    structuring: createParser({ referenceLimit: 100_000 }),
+    events: {} as EventListener,
+    heartbeatMs: 1000,
+    referenceLimit: 100_000,
+    checks: {} as CheckStore,
+    entitlements,
+  });
   const server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" });
   closers.push(() => server.close());
   await once(server, "listening");
@@ -95,7 +92,7 @@ it("does not hold the Owner lock while a client leaves a large response unread",
   await once(stalled, "connect");
   stalled.pause();
   stalled.write(
-    `POST /v2/structurings HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`,
+    `POST /v1/structurings HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`,
   );
   // Give the request time to be decided, serialized and handed off.
   await new Promise((resolve) => setTimeout(resolve, 750));

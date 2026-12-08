@@ -79,13 +79,13 @@ test("real mail extension and cookie clients share Owner and Checks but sign-out
     expect((await read(web.token)).status).toBe(200);
     const quota = async (token: string): Promise<unknown> =>
       (
-        await fetch(b.apiUrl + "/v2/quota", {
+        await fetch(b.apiUrl + "/v1/quota", {
           headers: { authorization: `Bearer ${token}` },
         })
       ).json();
     expect(await quota(web.token)).toEqual(await quota(ext.token));
     const download = (token: string) =>
-      fetch(`${b.apiUrl}/v2/checks/${check.id}/export`, {
+      fetch(`${b.apiUrl}/v1/checks/${check.id}/export`, {
         method: "POST",
         headers: {
           authorization: `Bearer ${token}`,
@@ -204,7 +204,7 @@ test("a real restored private dump cannot revive revoked sessions, consumed proo
     expect((await web.call("/v1/account-tokens", {})).status).toBe(401);
     expect(
       (
-        await fetch(b.apiUrl + "/v2/quota", {
+        await fetch(b.apiUrl + "/v1/quota", {
           headers: { authorization: `Bearer ${ext.token}` },
         })
       ).status,
@@ -213,7 +213,7 @@ test("a real restored private dump cannot revive revoked sessions, consumed proo
     expect(fresh.session).toEqual(ext.session);
     expect(
       (
-        await fetch(b.apiUrl + "/v2/quota", {
+        await fetch(b.apiUrl + "/v1/quota", {
           headers: { authorization: `Bearer ${fresh.token}` },
         })
       ).status,
@@ -228,7 +228,7 @@ test("extension authority fails closed across JWT expiry, logout renewal races a
   try {
     const ext = await extension(b);
     const quota = (token: string) =>
-      fetch(b.apiUrl + "/v2/quota", {
+      fetch(b.apiUrl + "/v1/quota", {
         headers: { authorization: `Bearer ${token}` },
       });
     expect((await quota(ext.token)).status).toBe(200);
