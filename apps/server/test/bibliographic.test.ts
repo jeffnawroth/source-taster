@@ -1305,7 +1305,9 @@ it("publishes the sole launch OpenAPI document", async () => {
   );
   expect(actual).toEqual(expected);
   expect(
-    Object.keys((actual as { paths: Record<string, unknown> }).paths).every((path) => path.startsWith("/v1/")),
+    Object.keys((actual as { paths: Record<string, unknown> }).paths).every(
+      (path) => path.startsWith("/v1/"),
+    ),
   ).toBe(true);
 });
 it("records supplied PMID identity separately from independent bibliographic proof", async () => {

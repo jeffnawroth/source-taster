@@ -592,6 +592,14 @@ test("another panel's sign-out clears the open panel and its unsent Account cont
   });
 });
 
+// The mock serves the private service's own `/v1/extension/*` and
+// `/v1/commerce/*` routes next to the verification API, which also uses
+// `/v1`. Verification and Guest-token requests are everything else.
+const isVerificationOrGuestRequest = (path: string) =>
+  path.startsWith("/v1/") &&
+  !path.startsWith("/v1/extension/") &&
+  !path.startsWith("/v1/commerce/");
+
 test("an expired Account access token never reaches verification, including after Reset", async () => {
   await withPanel(async ({ panel, requests, state }) => {
     await signIn(panel);
@@ -606,11 +614,7 @@ test("an expired Account access token never reaches verification, including afte
     await panel.click("button", "Check reference");
     await panel.waitForText("alert", undefined, /./);
     expect(
-      requests
-        .slice(mark)
-        .filter(
-          (r) => r.path.startsWith("/v1/") || r.path === "/v1/guest-tokens",
-        ),
+      requests.slice(mark).filter((r) => isVerificationOrGuestRequest(r.path)),
     ).toEqual([]);
   });
 });
@@ -643,11 +647,7 @@ test("revoked Account renewal stays denied after Reset and never changes into Gu
       requests.filter((r) => r.path === "/v1/extension/account-tokens"),
     ).toHaveLength(1);
     expect(
-      requests
-        .slice(mark)
-        .filter(
-          (r) => r.path.startsWith("/v1/") || r.path === "/v1/guest-tokens",
-        ),
+      requests.slice(mark).filter((r) => isVerificationOrGuestRequest(r.path)),
     ).toEqual([]);
     expect(await browser.storage()).toEqual({
       [guestKey]: guestId,

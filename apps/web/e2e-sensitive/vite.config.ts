@@ -18,7 +18,6 @@ export default defineConfig({
     host: "127.0.0.1",
     proxy: {
       "/v1": { target: process.env.SOURCE_TASTER_API_URL, changeOrigin: true },
-      "/v1": { target: process.env.SOURCE_TASTER_API_URL, changeOrigin: true },
     },
   },
 });
