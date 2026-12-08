@@ -60,6 +60,16 @@ const lineage = expect.stringMatching(
 const guestKey = "source-taster-guest-id-v1";
 const guestId = "44444444-4444-4444-8444-444444444444";
 
+// The mock serves the private service's own `/v1` routes. Verification
+// requests (the former `/v2` major) carry one of the verification API's own
+// path segments; the mock forbids them and reports them separately.
+const isVerificationRequest = (path: string) =>
+  /^\/v1\/(?:structurings|document-structurings|document-settings|checks|imports|quota|history)(?:[/?]|$)/u.test(
+    path,
+  );
+const isVerificationOrGuestRequest = (path: string) =>
+  isVerificationRequest(path) || path === "/v1/guest-tokens";
+
 async function withPanel(
   run: (tools: {
     panel: Panel;
@@ -311,7 +321,7 @@ async function withPanel(
           Date.now() + (state.expiredToken ? -1000 : 300000),
         ).toISOString(),
       };
-    } else if (req.url?.startsWith("/v1/")) status = 403;
+    } else if (isVerificationRequest(req.url ?? "")) status = 403;
     else if (!req.url?.startsWith("/v1/extension/")) status = 404;
     res.statusCode = status;
     res.setHeader(
@@ -591,14 +601,6 @@ test("another panel's sign-out clears the open panel and its unsent Account cont
     ).toBe("");
   });
 });
-
-// The mock serves the private service's own `/v1/extension/*` and
-// `/v1/commerce/*` routes next to the verification API, which also uses
-// `/v1`. Verification and Guest-token requests are everything else.
-const isVerificationOrGuestRequest = (path: string) =>
-  path.startsWith("/v1/") &&
-  !path.startsWith("/v1/extension/") &&
-  !path.startsWith("/v1/commerce/");
 
 test("an expired Account access token never reaches verification, including after Reset", async () => {
   await withPanel(async ({ panel, requests, state }) => {
