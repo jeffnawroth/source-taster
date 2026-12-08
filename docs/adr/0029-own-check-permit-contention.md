@@ -72,4 +72,4 @@ The faster rows are faster only because they skip source calls. Three active Ref
 
 ## Note — 2026-12-08
 
-[#450](https://github.com/jeffnawroth/source-taster/issues/450) removed the frozen Version 1 before launch. The former Version 2 contract is now the only public major and is served as `/v1` (ADR-0003, launch API amendment). Every permit wait the Reference deadline ends now reports `deadline`. The text above is kept as the record of the decision at the time.
+[#450](https://github.com/jeffnawroth/source-taster/issues/450) removed the frozen Version 1 before launch. The former Version 2 contract is now the only public major and is served as `/v1` (ADR-0003, launch API amendment). The execution choice now depends on the bibliographic preview flag alone: with it, a permit wait the Reference deadline ends reports `deadline`; without it, the DOI tracer keeps its default pacing and reports `rate-budget`, as Version 1 did. The text above is kept as the record of the decision at the time.

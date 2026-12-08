@@ -53,7 +53,7 @@ A Check and its per-Reference jobs commit together. Immutable result content and
 
 ## Structuring preview
 
-`POST /v1/structurings` previews References without creating a Check or consuming Quota. It returns recognized References with original text, CSL fields, provenance and rejected text. Source spans are half-open UTF-16 offsets into the submitted text. `POST /v1/checks` adopts these canonical fields for durable bibliographic search; the web app and extension share this contract.
+`POST /v1/structurings` previews References without creating a Check or consuming Quota. It returns recognized References with original text, CSL fields, provenance and rejected text. Source spans are half-open UTF-16 offsets into the submitted text. `POST /v1/checks` adopts these canonical fields for the durable Check; the web app and extension share this contract.
 
 The verification API launches with one major, `/v1`. Its schemas and client use the unsuffixed contract exports. A future breaking change after launch will introduce a new major and keep the previous one available for at least six months (ADR-0003).
 

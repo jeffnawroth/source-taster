@@ -66,7 +66,7 @@ Book routes expose `isbn` origin/operation, catalog progress, optional
 unweighted ISBN/edition deviations without changing weighted Scores. Fields,
 source observations and immutable results retain their raw evidence.
 
-Checks have one execution path and no stored API major. Immutable results retain their own scoring and Search strategy versions and evidence.
+Checks store no API major. The server's `SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW` flag selects execution: with it, bibliographic search; without it, the DOI tracer with its default pacing. Immutable results retain their own scoring and Search strategy versions and evidence.
 
 The API accepts legacy numeric replay cursors and emits numeric SSE IDs for those requests. Check-bound cursors use `{checkId}:{seq}` IDs; clients check identity, sequence continuity and duplicates. The transport handles credentials, errors, lease calls and reconnects.
 No scoring, authority policy, adapter, secret or AGPL implementation enters this
