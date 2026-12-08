@@ -53,15 +53,13 @@ A Check and its per-Reference jobs commit together. Immutable result content and
 
 ## Structuring preview
 
-`POST /v1/structurings` accepts `{ "text": "…" }` and returns a `StructuringResponse`: recognized References with exact original text, CSL fields and field provenance, plus rejected text and no-References guidance. Source spans are half-open UTF-16 offsets into the unmodified request text. Values remain as written; normalized identifiers are separate. Every Reference records parser path/version. Uncertain fields remain absent.
+`POST /v1/structurings` previews References without creating a Check or consuming Quota. It returns recognized References with original text, CSL fields, provenance and rejected text. Source spans are half-open UTF-16 offsets into the submitted text. `POST /v1/checks` adopts these canonical fields for durable bibliographic search; the web app and extension share this contract.
 
-The preview is stateless and consumes no Quota. `SOURCE_TASTER_REFERENCE_LIMIT` is an Operator-configurable positive integer, initially 1,000, counted after Structuring. Over-limit requests return Problem Details with the applicable `limit`; input is never truncated. The web app presents fields and collapsible rejected text in DE/EN.
-
-This endpoint deliberately leaves the existing `/v1/checks` placeholder contract and paste-and-watch behavior intact. A preview does not create Reference slots or start search. Connecting canonical Structuring to durable Check execution belongs to the later lifecycle/search slices. Preferences remain separate (#85). See [implementation scope and validation](docs/implementation/72-parser.md).
+The verification API launches with one major, `/v1`. Its schemas and client use the unsuffixed contract exports. A future breaking change after launch will introduce a new major and keep the previous one available for at least six months (ADR-0003).
 
 ## Book route preview
 
-Version 2 book and chapter Checks use the ISBN catalogs and bibliographic route
+Book and chapter Checks use the ISBN catalogs and bibliographic route
 of [#79](https://github.com/jeffnawroth/source-taster/issues/79). Alongside the DOI
 and bibliographic preview flags, explicitly enable
 `SOURCE_TASTER_OPENLIBRARY_ENABLED=true`, `SOURCE_TASTER_GOOGLEBOOKS_ENABLED=true`

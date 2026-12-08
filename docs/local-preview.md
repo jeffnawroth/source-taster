@@ -10,7 +10,7 @@ What it starts (all on `127.0.0.1`, ports from 5491 so it never collides with th
 
 | Part                             | URL / address                       | Notes                                                                                                                    |
 | -------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Web app (Check workspace)        | <http://127.0.0.1:5493/>            | Vite, proxies `/v1` and `/v2` to the API                                                                                 |
+| Web app (Check workspace)        | <http://127.0.0.1:5493/>            | Vite, proxies `/v1` to the API                                                                                 |
 | Website (marketing, docs, legal) | <http://127.0.0.1:5493/en/>         | also `/de/`, `/docs/en/`, `/en/terms/`, `/en/privacy/`, … (`/docs/` alone is a 404)                                      |
 | Verification API + worker        | <http://127.0.0.1:5492/>            | `/health`, `/v1/openapi.json`                                                                                            |
 | PostgreSQL 18                    | `stpreview-pg` on `127.0.0.1:5491`  | Docker container created on demand; every run gets a fresh, empty database that is dropped on exit                       |
