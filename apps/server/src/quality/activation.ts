@@ -41,6 +41,9 @@ export const configurationDigest = (value: unknown) =>
 export function measuredConfigurations(
   registry = process.env.SOURCE_TASTER_MEASURED_CONFIGURATIONS,
   clock = { now: Date.now },
+  releaseSettings: { paidPlansActive?: boolean } = {
+    paidPlansActive: paidPlansFromEnvironment(process.env),
+  },
 ) {
   async function load() {
     if (!registry) return [];
@@ -95,7 +98,7 @@ export function measuredConfigurations(
       configurationDigest: file.digest,
       now: clock.now(),
       runtimeCalibration: scoringRulesCalibration,
-      paidPlansActive: paidPlansFromEnvironment(process.env),
+      paidPlansActive: releaseSettings.paidPlansActive,
       env: {
         SOURCE_TASTER_OPENLIBRARY_CONTACT:
           process.env.SOURCE_TASTER_OPENLIBRARY_CONTACT,

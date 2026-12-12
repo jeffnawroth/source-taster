@@ -7,6 +7,7 @@ import {
   enabledRoutes,
   openLibraryContactValid,
   openLibraryUseUnconfirmed,
+  googleBooksDeploymentRefused,
   googleBooksRefused,
   routesWithoutRights,
 } from "../../ops/route-rights.mjs";
@@ -50,15 +51,17 @@ export function routeRightsReasons({
     ),
   );
   const all = places.flatMap(([, routes]) => routes);
-  if (googleBooksRefused(all, paidPlansActive))
-    reasons.push("googlebooks-with-paid-plans");
   if (
-    all.includes("googlebooks") &&
-    paidPlansActive !== undefined &&
-    env.SOURCE_TASTER_PAID_PLANS_ACTIVE !== undefined &&
-    env.SOURCE_TASTER_PAID_PLANS_ACTIVE !== String(paidPlansActive)
+    googleBooksRefused(all, paidPlansActive) ||
+    deploymentEnvironments.some((environment) =>
+      googleBooksDeploymentRefused(
+        enabledRoutes(environment),
+        paidPlansActive,
+        environment,
+      ),
+    )
   )
-    reasons.push("paid-plans-status-mismatch");
+    reasons.push("googlebooks-with-paid-plans");
   if (publicRelease) {
     const openLibraryEnvironments = deploymentEnvironments.filter((e) =>
       enabledRoutes(e).includes("openlibrary"),

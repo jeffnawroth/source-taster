@@ -184,6 +184,16 @@ export const googleBooksRefused = (routes, paidPlansActive) =>
 export const paidPlansFromEnvironment = (environment) =>
   environment.SOURCE_TASTER_PAID_PLANS_ACTIVE === "false" ? false : true;
 
+// The SHA-bound paid Plans status governs preflight. A runtime that enables
+// Google Books must also receive the explicit inactive status at startup.
+export const googleBooksDeploymentRefused = (
+  routes,
+  paidPlansActive,
+  environment,
+) =>
+  googleBooksRefused(routes, paidPlansActive) ||
+  googleBooksRefused(routes, paidPlansFromEnvironment(environment));
+
 export const openLibraryPlaceholder = "contact@example.invalid";
 export const openLibraryContactValid = (contact) =>
   typeof contact === "string" &&

@@ -6,7 +6,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,9 +32,10 @@ const step = workflow.jobs.deploy.steps.find(
 
 assert.ok(step, "input step renamed or removed");
 
-async function load(config, inputs = {}, sha) {
+async function load(config, inputs = {}, sha, selected = step) {
   const work = await mkdtemp(join(tmpdir(), "st-deploy-inputs-"));
   try {
+    await symlink(join(root, "apps"), join(work, "apps"));
     await mkdir(join(work, ".qualification", "root"), { recursive: true });
     await writeFile(join(work, ".qualification", "load.json"), "{}");
     await writeFile(join(work, ".qualification", "config.json"), "{}");
@@ -38,8 +46,10 @@ async function load(config, inputs = {}, sha) {
     await writeFile(githubEnv, "");
     const bytes = JSON.stringify(config);
     // Every `${{ … }}` input of the step exists; unset ones are empty.
-    const env = Object.fromEntries(Object.keys(step.env).map((k) => [k, ""]));
-    const run = spawnSync("bash", ["-c", step.run], {
+    const env = Object.fromEntries(
+      Object.keys(selected.env).map((k) => [k, ""]),
+    );
+    const run = spawnSync("bash", ["-c", selected.run], {
       cwd: work,
       encoding: "utf8",
       env: {
@@ -117,7 +127,7 @@ test("the public preview still requires the load report and keeps the configurat
   );
 });
 
-test("any other profile loads exactly the normal inputs", async () => {
+test("any other profile loads the supplied normal inputs", async () => {
   const normal = [
     ...approvals,
     "SOURCE_TASTER_LOAD_REPORT",
@@ -132,20 +142,6 @@ test("any other profile loads exactly the normal inputs", async () => {
       exported: normal,
       registryWritten: true,
     });
-    for (const missing of Object.keys(normalInputs))
-      assert.notEqual(
-        (
-          await load(
-            { profile, appId: "app" },
-            {
-              ...normalInputs,
-              [missing]: "",
-            },
-          )
-        ).status,
-        0,
-        `${profile} without ${missing}`,
-      );
   }
 });
 
@@ -186,4 +182,36 @@ test("the Scalingo workflow loads only a Scalingo configuration", async () => {
       assert.deepEqual(run.exported, []);
     }
   }
+});
+
+const singleHostWorkflow = parse(
+  await readFile(
+    join(root, ".github", "workflows", "deploy-single-host.yml"),
+    "utf8",
+  ),
+);
+const singleHostStep = singleHostWorkflow.jobs.deploy.steps.find(
+  (s) => s.name === step.name,
+);
+
+test("single-host forwards candidate public evidence and leaves qualification to the guard", async () => {
+  for (const input of Object.keys(normalInputs))
+    assert.ok(Object.hasOwn(singleHostStep.env, input), input);
+  const config = { hostingTarget: "single-host", audience: "public" };
+  const withoutEvidence = await load(config, {}, undefined, singleHostStep);
+  assert.equal(withoutEvidence.status, 0);
+  assert.equal(withoutEvidence.registryWritten, false);
+  assert.deepEqual(
+    await load(config, normalInputs, undefined, singleHostStep),
+    await load({ audience: "public" }, normalInputs),
+  );
+  const nonPublic = {
+    ...config,
+    audience: "non-public",
+    profile: "public-preview",
+  };
+  assert.deepEqual(
+    await load(nonPublic, normalInputs, undefined, singleHostStep),
+    await load(preview, normalInputs),
+  );
 });

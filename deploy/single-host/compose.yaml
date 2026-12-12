@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Single-host stack for the public preview (#462, spec #458). Start it with
+# Single-host stack for hosted releases (#462, spec #458). Start it with
 #   docker compose --env-file stack.env -f deploy/single-host/compose.yaml up -d --wait
 # See docs/implementation/462-single-host-stack.md. Every third-party image is
 # pinned by digest; the app and extractor images are local image IDs built from
@@ -23,9 +23,6 @@ x-app: &app
 x-program-env: &program-env
   NODE_ENV: production
   SOURCE_TASTER_MODE: hosted
-  SOURCE_TASTER_LAUNCH_PROFILE: public-preview
-  SOURCE_TASTER_DOI_PREVIEW: uncalibrated
-  SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: uncalibrated
   SOURCE_TASTER_AUTH_CONFIG: /run/secrets/auth-config
   DATABASE_URL: postgres://source_taster:${SOURCE_TASTER_DB_PASSWORD:?}@postgres:5432/source_taster
 

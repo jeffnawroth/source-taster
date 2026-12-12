@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
-import { writeFileSync } from "node:fs";
+import { copyFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -79,6 +79,8 @@ process.exit(Number(process.env.STUB_EXIT));
   return { root, commit, keys, other };
 })();
 
+after(() => rmSync(fixture.root, { recursive: true, force: true }));
+
 function previewConfig() {
   const environment = { SOURCE_TASTER_LAUNCH_PROFILE: "public-preview" };
   return {
@@ -126,8 +128,9 @@ function run({
   signWith = fixture.keys.privateKey,
   signedBytes,
   releaseExit = 0,
+  guardPath = guard,
 } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "deploy-preview-run-"));
+  const dir = mkdtempSync(join(fixture.root, "run-"));
   const config = previewConfig();
   mutateConfig(config);
   const configBytes = JSON.stringify(config);
@@ -168,7 +171,7 @@ function run({
     STUB_EXIT: String(releaseExit),
   };
   mutateEnv(env);
-  const r = spawnSync(process.execPath, [guard], {
+  const r = spawnSync(process.execPath, [guardPath], {
     cwd: fixture.root,
     env,
     encoding: "utf8",
@@ -177,6 +180,7 @@ function run({
     ...r,
     config,
     configSha256,
+    configFile: files.config,
     packet,
     releaseArgs: existsSync(files.marker)
       ? JSON.parse(readFileSync(files.marker, "utf8"))
@@ -494,6 +498,52 @@ test("Google Books is refused while paid Plans are active or not stated inactive
   // Free launch: the paid Plans rule holds, so the rights rule decides.
   const free = run({ config: books(false, "false") });
   assert.equal(free.status, 0, free.stderr);
+});
+
+test("release and deploy agree on paid Plans from the reviewed configuration", () => {
+  for (const [paid, runtime] of [
+    [false, "false"],
+    [true, "false"],
+    [false, "true"],
+    [undefined, "false"],
+  ]) {
+    const checked = runSingleHost({
+      config: (c) => {
+        if (paid !== undefined) c.paidPlansActive = paid;
+        for (const { environment } of Object.values(c.processes)) {
+          environment.SOURCE_TASTER_GOOGLEBOOKS_ENABLED = "true";
+          environment.SOURCE_TASTER_PAID_PLANS_ACTIVE = runtime;
+        }
+      },
+    });
+    const release = spawnSync(
+      process.execPath,
+      ["apps/server/scripts/release-check.ts", "--profile", "public-preview"],
+      {
+        env: {
+          PATH: process.env.PATH,
+          OPS_DEPLOY_CONFIG: checked.configFile,
+          OPS_CONFIG_SHA256: checked.configSha256,
+          // A contradictory CI flag cannot override the configured status.
+          SOURCE_TASTER_PAID_PLANS_ACTIVE: paid === false ? "true" : "false",
+        },
+        encoding: "utf8",
+      },
+    );
+    const refused = paid !== false || runtime !== "false";
+    assert.equal(
+      checked.stderr.includes("googlebooks-paid-plans"),
+      refused,
+      checked.stderr,
+    );
+    assert.match(release.stderr, /^Release refused \(profile public-preview\)/);
+    assert.equal(
+      release.stderr.includes("googlebooks-with-paid-plans"),
+      refused,
+      release.stderr,
+    );
+    assert.doesNotMatch(release.stderr, /paid-plans-status-mismatch/);
+  }
 });
 
 test("public-preview preflight refuses Measured inputs and needs the load report", () => {
@@ -1027,6 +1077,117 @@ test("normal profile reaches the release check only with a valid single-host tar
     }),
     "location",
   );
+});
+
+test("the public single-host guard requires a passed Measured configuration and publishes the exact binding", () => {
+  // The actual release check recomputes measurement evidence in quality-release.test.ts.
+  // Here the two qualification results are synthetic so we can exercise the
+  // signed config, packet, registry and publication through the preflight CLI.
+  const ops = join(fixture.root, "apps/server/ops");
+  const quality = join(fixture.root, "apps/server/src/quality");
+  mkdirSync(ops, { recursive: true });
+  mkdirSync(quality, { recursive: true });
+  const guardPath = join(ops, "deployment.mjs");
+  copyFileSync(guard, guardPath);
+  symlinkSync(
+    resolve("apps/server/ops/route-rights.mjs"),
+    join(ops, "route-rights.mjs"),
+  );
+  symlinkSync(
+    resolve("apps/server/src/quality/configuration.ts"),
+    join(quality, "configuration.ts"),
+  );
+  const configuration = JSON.stringify({
+    enabledSources: ["arxiv", "europepmc"],
+  });
+  const configurationFile = join(quality, "configuration.json");
+  writeFileSync(configurationFile, configuration);
+  const registry = JSON.stringify([{ configuration: configurationFile }]);
+  const registryFile = join(quality, "registry.json");
+  writeFileSync(registryFile, registry);
+  const measured = `sha256:${digest("measured")}`;
+  const evidence = `sha256:${digest("evidence")}`;
+  const configurationDigest = `sha256:${digest(configuration)}`;
+  writeFileSync(
+    join(quality, "activation.ts"),
+    `
+    export const measuredConfigurations = () => ({
+      resolve(id, evidence) {
+        if (id !== ${JSON.stringify(measured)} || evidence !== ${JSON.stringify(evidence)})
+          throw new Error("unknown-measured-configuration");
+        return { summary: {
+          eligible: process.env.STUB_ELIGIBLE === "true",
+          codeVersion: process.env.OPS_COMMIT,
+          configurationDigest: ${JSON.stringify(configurationDigest)},
+        } };
+      },
+    });
+  `,
+  );
+
+  function publicDeploy({
+    eligible = false,
+    missing = false,
+    runtimeProfile,
+    releaseExit = 0,
+  } = {}) {
+    return run({
+      guardPath,
+      releaseExit,
+      config(c) {
+        singleHostConfig(c);
+        delete c.profile;
+        c.audience = "public";
+        c.configurationDigest = configurationDigest;
+        c.measuredConfiguration = measured;
+        c.measuredConfigurationEvidence = evidence;
+        c.registrySha256 = digest(registry);
+        for (const { environment } of Object.values(c.processes)) {
+          delete environment.SOURCE_TASTER_LAUNCH_PROFILE;
+          if (runtimeProfile)
+            environment.SOURCE_TASTER_LAUNCH_PROFILE = runtimeProfile;
+          environment.SOURCE_TASTER_ARXIV_ENABLED = "true";
+          environment.SOURCE_TASTER_EUROPEPMC_ENABLED = "true";
+        }
+      },
+      packet(p) {
+        singleHostPacket(p);
+        for (const name of ["quality", "calibration", "active-configuration"])
+          p.gates[name] = { status: "passed", evidenceSha256: digest(name) };
+      },
+      env(e) {
+        if (!missing) e.SOURCE_TASTER_MEASURED_CONFIGURATIONS = registryFile;
+        e.SOURCE_TASTER_QUALITY_CONFIGURATION = configurationFile;
+        e.SOURCE_TASTER_QUALITY_ROOT = quality;
+        e.STUB_ELIGIBLE = String(eligible);
+      },
+    });
+  }
+  assertRefused(publicDeploy({ missing: true }), "measured-configuration");
+  assertRefused(publicDeploy({ releaseExit: 78 }), "release-not-qualified", {
+    releaseCheckRan: [],
+  });
+  assertRefused(publicDeploy(), "selected-configuration-not-qualified", {
+    releaseCheckRan: [],
+  });
+  assertRefused(
+    publicDeploy({ eligible: true, runtimeProfile: "public-preview" }),
+    "launch-profile",
+  );
+  const publicRelease = publicDeploy({ eligible: true });
+  assert.equal(publicRelease.status, 0, publicRelease.stderr);
+  assert.deepEqual(publicRelease.releaseArgs, []);
+  const publication = JSON.parse(publicRelease.stdout);
+  assert.equal(publication.audience, "public");
+  assert.equal(publication.profile, "normal");
+  assert.equal(publication.configSha256, publicRelease.configSha256);
+  assert.equal(publication.measuredConfiguration, measured);
+  assert.equal(publication.configurationDigest, configurationDigest);
+  assert.equal(publication.evidenceDigest, evidence);
+
+  const previewRelease = runSingleHost();
+  assert.equal(previewRelease.status, 0, previewRelease.stderr);
+  assert.equal(JSON.parse(previewRelease.stdout).audience, "non-public");
 });
 
 // #480: the examples show the two modes. The preview examples are the
