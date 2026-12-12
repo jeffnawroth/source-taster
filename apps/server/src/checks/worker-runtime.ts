@@ -3,11 +3,13 @@ import { measuredConfigurations } from "../quality/activation.ts";
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Injectable composition root, also used by real-PG HTTP/SSE lifecycle tests.
 import { setTimeout } from "node:timers/promises";
+import { ZodError } from "zod";
 import { referenceDeadlineMs } from "@source-taster/core";
 import type { PgBoss } from "pg-boss";
 import type { ReportFailure } from "@source-taster/contract-verification/report";
 import type { Config } from "../config.ts";
 import type { Db } from "../db/prisma.ts";
+import { Prisma } from "../generated/prisma/client.ts";
 import {
   REFERENCE_QUEUE,
   REPORT_QUEUE,
@@ -269,13 +271,27 @@ export async function startWorkerRuntime(
               : outcome,
           ),
         );
-      } catch {
+      } catch (error) {
         if (!abort.signal.aborted) {
           console.error(
             JSON.stringify({
               code: "reference-failed",
               checkId: attempt.checkId,
               slot: attempt.slot,
+              // Messages, stacks and validation issues can contain Reference data.
+              ...(error instanceof Prisma.PrismaClientKnownRequestError
+                ? {
+                    errorClass: "PrismaClientKnownRequestError",
+                    errorCode: error.code,
+                  }
+                : {
+                    errorClass:
+                      error instanceof ZodError
+                        ? "ZodError"
+                        : error instanceof TypeError
+                          ? "TypeError"
+                          : "unknown",
+                  }),
             }),
           );
           await guard(attempt, "commit", () =>

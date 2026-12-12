@@ -714,6 +714,8 @@ it("reports an optional source outage with Not found", async () => {
   );
 });
 
+// Real source pacing and retries can exceed Vitest's 20 s default before
+// the worker reaches the 30 s Reference deadline.
 it("is Not verifiable naming every source when all responsible sources fail", async () => {
   openalex.respond("/works", 500, {});
   crossref.respond("/works", 502, {});
@@ -725,7 +727,7 @@ it("is Not verifiable naming every source when all responsible sources fail", as
     reasons: ["sources-unavailable"],
     failedSources: ["openalex", "crossref", "europepmc", "semanticscholar"],
   });
-});
+}, 40_000);
 
 it("does not count malformed metadata as a failed source", async () => {
   openalex.respond("/works", 500, {});
@@ -748,7 +750,7 @@ it("does not count malformed metadata as a failed source", async () => {
       reason: "invalid-metadata",
     }),
   );
-});
+}, 40_000);
 
 it("does not name a source as failed for an identifier mismatch", async () => {
   const record = await fixture("europepmc-pmid29456894.json");

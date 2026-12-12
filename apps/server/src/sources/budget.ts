@@ -112,17 +112,26 @@ export function sourceBudget(
       const seq = place!.seq;
       let granted = false;
       try {
+        // Seed the rate row outside the poll transaction so its first insert
+        // cannot make another poll wait on the creating transaction's work.
+        await db.$executeRaw`INSERT INTO verification.source_rates(source) VALUES (${source}) ON CONFLICT DO NOTHING`;
         while (clock.now() < waitUntil) {
           stop?.throwIfAborted();
           const id = randomUUID();
           const acquired = await db.$transaction(async (tx) => {
-            await tx.$executeRaw`INSERT INTO verification.source_rates(source) VALUES (${source}) ON CONFLICT DO NOTHING`;
-            await tx.$queryRaw`SELECT source FROM verification.source_rates WHERE source=${source} FOR UPDATE`;
+            // A busy rate row is part of the permit wait. Keep the waiter's
+            // FIFO place and poll again outside the transaction.
+            const [locked] = await tx.$queryRaw<{ source: string }[]>`
+              SELECT source FROM verification.source_rates
+              WHERE source=${source} FOR UPDATE SKIP LOCKED`;
+            if (!locked) return false;
             await tx.$executeRaw`INSERT INTO verification.source_rates(source) VALUES (${key}) ON CONFLICT DO NOTHING`;
             const [timestamp] = await tx.$queryRaw<
               { now: Date }[]
             >`SELECT clock_timestamp() AS now`;
             const now = timestamp!.now;
+            if (clock.now() >= waitUntil) return false;
+            stop?.throwIfAborted();
             await tx.sourceRequest.deleteMany({
               where: { source, expiresAt: { lte: now } },
             });

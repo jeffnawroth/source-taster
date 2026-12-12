@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Explicitly synthetic protocol witnesses; real PG and public HTTP/SSE only.
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import pg from "pg";
 import {
   CheckResponse,
   CheckEvent,
@@ -138,7 +139,8 @@ async function run(fields: Fields, { apiUrl } = service) {
     await (await fetch(`${apiUrl}/v1/checks/${created.id}`)).json(),
   ).data;
   const outcome = snapshot.references[0]!.outcome;
-  if (outcome.kind !== "verdict") throw new Error("Expected Verdict");
+  if (outcome.kind !== "verdict")
+    throw new Error(`Expected Verdict, received ${outcome.status}`);
   expect(events).toContainEqual(
     expect.objectContaining({
       type: "reference.updated",
@@ -152,6 +154,49 @@ const oa = (n: number, title = `Unrelated ${n}`, author = "Beta") => ({
   title,
   authorships: [{ author: { display_name: author } }],
   publication_year: 2021,
+});
+it("returns a Verdict when a Data source permit row stays locked past the database transaction timeout", async () => {
+  openalex.respond("/works", 200, {
+    results: [oa(395, "Synthetic article", "Alpha")],
+  });
+  const blocker = new pg.Client({ connectionString: service.appUrl });
+  const observer = new pg.Client({ connectionString: service.appUrl });
+  try {
+    await Promise.all([blocker.connect(), observer.connect()]);
+    await blocker.query(
+      "INSERT INTO verification.source_rates(source) VALUES ('openalex') ON CONFLICT DO NOTHING",
+    );
+    await blocker.query("BEGIN");
+    await blocker.query(
+      "SELECT source FROM verification.source_rates WHERE source='openalex' FOR UPDATE",
+    );
+    const release = async () => {
+      try {
+        await expect
+          .poll(
+            async () => {
+              const result = await observer.query(
+                "SELECT 1 FROM verification.source_waiters WHERE source='openalex'",
+              );
+              return result.rowCount;
+            },
+            { timeout: 3_000, interval: 25 },
+          )
+          .toBe(1);
+        // Hold longer than Prisma's default 5 s, within the 10 s permit wait.
+        await blocker.query("SELECT pg_sleep(6)");
+      } finally {
+        await blocker.query("ROLLBACK");
+      }
+    };
+    const [{ outcome }] = await Promise.all([run(article), release()]);
+    expect(outcome).toMatchObject({
+      verdict: "correct",
+      failedSources: [],
+    });
+  } finally {
+    await Promise.all([observer.end(), blocker.end()]);
+  }
 });
 it.each([
   ["PMC999", "exists-with-deviations"],
