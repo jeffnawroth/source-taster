@@ -29,6 +29,8 @@ interface Line {
   y: number;
   /** Font height of the line's tallest run, when known. */
   size?: number;
+  /** Right edge of the line's last run, when run widths are known. */
+  end?: number;
 }
 /** Lines this close to the bottom or top edge are page furniture, not body. */
 const bottomZone = 0.055;
@@ -75,11 +77,22 @@ function rawLines(runs: PdfRun[]): Line[] {
   let text = "";
   let x: number | undefined;
   let y = 0;
+  let size = 0;
+  let end: number | undefined;
   let previousY: number | undefined;
   const flush = () => {
-    if (text.trim()) lines.push({ text: text.trimEnd(), x: x ?? 0, y });
+    if (text.trim())
+      lines.push({
+        text: text.trimEnd(),
+        x: x ?? 0,
+        y,
+        ...(size ? { size } : {}),
+        ...(end === undefined ? {} : { end }),
+      });
     text = "";
     x = undefined;
+    size = 0;
+    end = undefined;
   };
   for (const run of runs) {
     if (previousY !== undefined && Math.abs(run.y - previousY) > lineTolerance)
@@ -89,6 +102,11 @@ function rawLines(runs: PdfRun[]): Line[] {
       y = run.y;
     }
     text += run.str;
+    if (run.str.trim()) {
+      size = Math.max(size, run.height ?? 0);
+      if (run.width !== undefined)
+        end = Math.max(end ?? -Infinity, run.x + run.width);
+    }
     if (run.hasEOL) flush();
     previousY = run.y;
   }
@@ -303,12 +321,14 @@ function lineOf(runs: Measured[]): Line | undefined {
   if (!text.trim()) return undefined;
   let x = Infinity;
   let size = 0;
+  let end = -Infinity;
   for (const r of runs)
     if (r.str.trim()) {
       x = Math.min(x, r.x);
       size = Math.max(size, r.height ?? 0);
+      end = Math.max(end, r.end);
     }
-  return { text, x, y: baseline(runs), size };
+  return { text, x, y: baseline(runs), size, end };
 }
 
 /**
@@ -338,6 +358,64 @@ function footnote(group: Line[], body: number): Line[] {
     );
   });
   return start < 0 ? [] : group.splice(start);
+}
+
+/** Numbers that small marks call from the body: the notes a page carries. */
+function noteCalls(runs: PdfRun[], body: number): Set<string> {
+  return new Set(
+    runs
+      .filter(
+        (run) =>
+          (run.height ?? 0) > 0 &&
+          run.height! < body * noteSizeRatio &&
+          /^\d{1,3}$/u.test(run.str.trim()),
+      )
+      .map((run) => run.str.trim()),
+  );
+}
+
+/**
+ * A note set in body type with a plain number: the last line that opens with a
+ * number the body calls by a small mark, set off from the lines above by more
+ * than two line steps, and every line under it. A numbered entry stays in
+ * place when nothing calls its number, when a heading sits right above it (the
+ * first entry of a list), or when a line above opens with the number before it
+ * (a later entry of a list that numeric citations call by the same marks).
+ */
+function calledNote(lines: Line[], called: Set<string>): Line[] {
+  if (!called.size) return [];
+  const step = lowerMedian(
+    lines
+      .slice(1)
+      .map((line, index) => lines[index]!.y - line.y)
+      .filter((value) => value > lineTolerance),
+  );
+  for (let index = lines.length - 1; index > 0 && step; index--) {
+    const mark = /^(\d{1,3})\s+\S/u.exec(lines[index]!.text.trimStart());
+    if (
+      mark &&
+      called.has(mark[1]!) &&
+      lines[index - 1]!.y - lines[index]!.y > step * 2 &&
+      !headingShaped(lines[index - 1]!.text) &&
+      !lines
+        .slice(0, index)
+        .some((line) =>
+          line.text.trimStart().startsWith(`${Number(mark[1]) - 1} `),
+        )
+    )
+      return lines.splice(index);
+  }
+  return [];
+}
+
+/** A short line without closing punctuation: a heading, not running text. */
+function headingShaped(text: string) {
+  const trimmed = text.trim();
+  return (
+    trimmed.split(/\s+/u).length <= 4 &&
+    !/[.,;:)\]]$/u.test(trimmed) &&
+    !bareNumber.test(trimmed)
+  );
 }
 
 /** Whether most of the letters on a page belong to right-to-left scripts. */
@@ -407,12 +485,39 @@ function columnGroups(
     if (right) band.right.push(right);
   }
   closeBand();
-  const sizes = groups.flat().map((line) => line.size ?? 0);
-  const body = lowerMedian(sizes.filter((size) => size > 0));
+  const body = bodySize(groups.flat());
   const notes = body ? groups.flatMap((group) => footnote(group, body)) : [];
   notes.push(...rawLines(runs.filter((r) => r.rotated)));
   return { centre, groups: groups.filter((group) => group.length), notes };
 }
+
+/** A line that ends inside a link: no closing punctuation after it. */
+const openLink = /(?:https?:\/\/|\b10\.\d{4,9}\/)\S*[\p{L}\p{N}/_=&#%~]$/u;
+/** A fragment of a link: link characters only, not a capitalised word or an access note. */
+const linkFragment =
+  /^(?!\p{Lu}\p{Ll}+\b|(?:accessed|retrieved|viewed|available|abgerufen|zugegriffen)\b)[\p{L}\p{N}\-._~%/?#=&+]+?[.,;]?(?=\s|$)/u;
+
+/** A line that opens an entry: a list label, or a family name after lowercase particles. */
+const entryOpening = /^(?:\d{1,3}[.)]\s|(?:\p{Ll}+\s+)+\p{Lu}[\p{L}'’-]*,)/u;
+
+/**
+ * The start of `line` that finishes a link cut without a hyphen at the end of
+ * `previous`: the fragment would not have fitted on that line before the
+ * column's right edge, so the line broke inside the link, not after it.
+ */
+function linkTail(previous: Line, line: Line, right: number) {
+  if (previous.end === undefined || line.end === undefined) return undefined;
+  if (!openLink.test(previous.text)) return undefined;
+  const text = line.text.trimStart();
+  const fragment = linkFragment.exec(text)?.[0];
+  if (!fragment || entryOpening.test(text)) return undefined;
+  const width = ((line.end - line.x) * fragment.length) / text.length;
+  return previous.end + width > right ? fragment : undefined;
+}
+
+/** The usual font height of a page's lines, or 0 when the runs carry none. */
+const bodySize = (lines: Line[]) =>
+  lowerMedian(lines.map((line) => line.size ?? 0).filter((size) => size > 0));
 
 /** The lower median: with alternating line and paragraph steps, the line step. */
 const lowerMedian = (values: number[]) => {
@@ -441,10 +546,15 @@ export function pageLines(
     line.y - bottom < height * bottomZone ||
     line.y - bottom > height * (1 - topZone);
   const body = all.filter((line) => !edge(line));
+  // A single-column page sheds the notes at its foot as #383 does for columns.
+  const size = groups ? 0 : bodySize(body);
+  const pageNotes = size ? footnote(body, size) : [];
+  if (size && !pageNotes.length)
+    pageNotes.push(...calledNote(body, noteCalls(runs, size)));
   // A page that is entirely edge text keeps it as its body.
   const bodyLines = body.length ? body : all;
   const furniture = body.length
-    ? [...all.filter(edge), ...(geometry?.notes ?? [])]
+    ? [...all.filter(edge), ...(geometry?.notes ?? []), ...pageNotes]
         .map((line) => line.text.trim())
         .filter((text) => !bareNumber.test(text))
     : [];
@@ -481,13 +591,22 @@ export function pageLines(
       out.push("");
     last = column.at(-1);
     const left = column.reduce((x, line) => Math.min(x, line.x), Infinity);
+    const right = column.reduce(
+      (end, line) => Math.max(end, line.end ?? -Infinity),
+      -Infinity,
+    );
     column.forEach((line, index) => {
       const previous = column[index - 1];
       if (previous && step && previous.y - line.y > step * paragraphGapRatio)
         out.push("");
-      out.push(
-        (line.x - left > indentTolerance ? "  " : "") + line.text.trimStart(),
-      );
+      let text = line.text.trimStart();
+      const tail = previous && out.at(-1) && linkTail(previous, line, right);
+      if (tail) {
+        out[out.length - 1] += tail;
+        text = text.slice(tail.length).trimStart();
+        if (!text) return;
+      }
+      out.push((line.x - left > indentTolerance ? "  " : "") + text);
     });
   }
   return { body: out.join("\n").trim(), furniture, gutter: geometry?.centre };
