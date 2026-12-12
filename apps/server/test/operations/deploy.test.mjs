@@ -400,7 +400,9 @@ test("a missing or misspelled profile follows the normal path", () => {
 // Hosting target (#460, spec #458). A missing `hostingTarget` means Scalingo;
 // config and packet must name the same target.
 const invalidTargets = [
-  "single-host",
+  "Single-Host",
+  "single_host",
+  "hetzner",
   "Scalingo",
   "",
   null,
@@ -514,4 +516,255 @@ test("normal profile refuses an unknown target or a mismatch before the release 
       assert.deepEqual(JSON.parse(r.stderr), { code: "deployment-refused" });
       assert.equal(r.releaseArgs, undefined);
     }
+});
+
+// Single-host target (#461, spec #458). The host key, location and stack
+// digest are synthetic and generated here. The guard cannot reach the host:
+// it checks their format and binds them through `configSha256`; the deploy
+// workflow pins the key at SSH connect and recomputes the stack digest.
+
+/** OpenSSH `SHA256:<base64>` fingerprint of an Ed25519 public key. */
+function hostKeyFingerprint(publicKey) {
+  const raw = publicKey.export({ type: "spki", format: "der" }).subarray(-32);
+  const field = (bytes) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(bytes.length);
+    return Buffer.concat([length, bytes]);
+  };
+  const blob = Buffer.concat([field(Buffer.from("ssh-ed25519")), field(raw)]);
+  return `SHA256:${createHash("sha256").update(blob).digest("base64").replace(/=+$/, "")}`;
+}
+const hostKey = hostKeyFingerprint(generateKeyPairSync("ed25519").publicKey);
+const otherHostKey = hostKeyFingerprint(
+  generateKeyPairSync("ed25519").publicKey,
+);
+const stackDigest = `sha256:${digest("single-host-stack")}`;
+
+const singleHostConfig = (c) => {
+  delete c.region;
+  delete c.appId;
+  delete c.runtime;
+  c.hostingTarget = "single-host";
+  c.location = "fsn1";
+  c.sshHostKeyFingerprint = hostKey;
+  c.stackDigest = stackDigest;
+};
+const singleHostPacket = (p) => (p.hostingTarget = "single-host");
+
+/** A single-host preview run; `config`/`packet` change one input after it. */
+function runSingleHost({ config = () => {}, packet = () => {}, ...rest } = {}) {
+  return run({
+    ...rest,
+    config: (c) => {
+      singleHostConfig(c);
+      config(c);
+    },
+    packet: (p) => {
+      singleHostPacket(p);
+      packet(p);
+    },
+  });
+}
+
+test("single-host public preview emits the publication with host, location and stack", () => {
+  const r = runSingleHost();
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.releaseArgs, ["--profile", "public-preview"]);
+  const publication = JSON.parse(r.stdout);
+  assert.deepEqual(publication, {
+    version: 1,
+    program: "verification",
+    profile: "public-preview",
+    commit: fixture.commit,
+    configSha256: r.configSha256,
+    hostingTarget: "single-host",
+    location: "fsn1",
+    sshHostKeyFingerprint: hostKey,
+    stackDigest,
+    configuration: null,
+    measuredConfiguration: null,
+    registrySha256: null,
+    releaseCheckExitCode: 0,
+    issuedAt: r.packet.issuedAt,
+    expiresAt: r.packet.expiresAt,
+    gates: r.packet.gates,
+    activationEvidenceSha256: null,
+    configurationDigest: null,
+    evidenceDigest: null,
+    complete: true,
+  });
+  assert.deepEqual(Object.keys(publication).slice(5, 9), [
+    "hostingTarget",
+    "location",
+    "sshHostKeyFingerprint",
+    "stackDigest",
+  ]);
+});
+
+test("single-host target refuses a malformed host key fingerprint", () => {
+  for (const fingerprint of [
+    undefined,
+    null,
+    [hostKey],
+    hostKey.toLowerCase(),
+    hostKey.replace("SHA256:", "MD5:"),
+    `${hostKey}=`,
+    hostKey.slice(0, -1),
+    `SHA256:${digest("host-key")}`,
+    "",
+  ])
+    assertRefused(
+      runSingleHost({
+        config: (c) => {
+          if (fingerprint === undefined) delete c.sshHostKeyFingerprint;
+          else c.sshHostKeyFingerprint = fingerprint;
+        },
+      }),
+    );
+});
+
+test("single-host target refuses a location outside the EU allow-list", () => {
+  for (const location of [
+    undefined,
+    "ash",
+    "hil",
+    "sin",
+    "FSN1",
+    "fsn1-dc14",
+    "eu-central",
+    "",
+    null,
+    ["fsn1"],
+  ])
+    assertRefused(
+      runSingleHost({
+        config: (c) => {
+          if (location === undefined) delete c.location;
+          else c.location = location;
+        },
+      }),
+    );
+  for (const location of ["nbg1", "hel1"]) {
+    const r = runSingleHost({ config: (c) => (c.location = location) });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).location, location);
+  }
+});
+
+test("single-host target refuses a malformed stack digest", () => {
+  for (const value of [
+    undefined,
+    digest("single-host-stack"),
+    stackDigest.toUpperCase(),
+    `sha256:${digest("stack").slice(1)}`,
+    `sha512:${digest("stack")}`,
+    [stackDigest],
+    null,
+  ])
+    assertRefused(
+      runSingleHost({
+        config: (c) => {
+          if (value === undefined) delete c.stackDigest;
+          else c.stackDigest = value;
+        },
+      }),
+    );
+});
+
+test("single-host target refuses a host key or stack other than the signed one", () => {
+  // The packet is signed over configuration A; the run deploys B, which
+  // differs only in the host key or the stack digest.
+  for (const mutate of [
+    (c) => (c.sshHostKeyFingerprint = otherHostKey),
+    (c) => (c.stackDigest = `sha256:${digest("other-stack")}`),
+  ]) {
+    const signed = previewConfig();
+    singleHostConfig(signed);
+    const signedSha = digest(JSON.stringify(signed));
+    assertRefused(
+      runSingleHost({
+        config: mutate,
+        packet: (p) => (p.configSha256 = signedSha),
+      }),
+    );
+  }
+});
+
+test("single-host and Scalingo targets refuse each other's configuration and packet", () => {
+  // A packet without `hostingTarget` was signed for Scalingo.
+  assertRefused(runSingleHost({ packet: (p) => delete p.hostingTarget }));
+  assertRefused(
+    runSingleHost({ packet: (p) => (p.hostingTarget = "scalingo") }),
+  );
+  assertRefused(run({ packet: singleHostPacket }));
+  assertRefused(
+    run({
+      config: (c) => (c.hostingTarget = "scalingo"),
+      packet: singleHostPacket,
+    }),
+  );
+  // A relabelled configuration of the other target.
+  assertRefused(
+    run({
+      config: (c) => (c.hostingTarget = "single-host"),
+      packet: singleHostPacket,
+    }),
+  );
+  for (const [key, value] of [
+    ["region", "osc-fr1"],
+    ["appId", "00000000-0000-4000-8000-000000000000"],
+    ["runtime", "node24-pg18"],
+  ])
+    assertRefused(runSingleHost({ config: (c) => (c[key] = value) }));
+  assertRefused(
+    run({
+      config: (c) => {
+        singleHostConfig(c);
+        c.hostingTarget = "scalingo";
+      },
+    }),
+  );
+});
+
+test("single-host public preview keeps the shared checks", () => {
+  assertRefused(
+    runSingleHost({
+      config: (c) =>
+        (c.processes.web.environment.SOURCE_TASTER_OPENALEX_ENABLED = "true"),
+    }),
+  );
+  assertRefused(
+    runSingleHost({
+      config: (c) =>
+        (c.processes.worker.environment.SOURCE_TASTER_AI_EXTRACTION = ""),
+    }),
+  );
+  assertRefused(runSingleHost({ config: (c) => delete c.extraction.image }));
+  assertRefused(runSingleHost({ config: (c) => delete c.extraction }));
+  assertRefused(
+    runSingleHost({ config: (c) => (c.extraction.enforcement = "advisory") }),
+  );
+  assertRefused(runSingleHost({ signWith: fixture.other.privateKey }));
+  assertRefused(runSingleHost({ packet: (p) => delete p.gates.hosting }));
+  assertRefused(runSingleHost({ releaseExit: 78 }), { releaseCheckRan: true });
+});
+
+test("normal profile reaches the release check only with a valid single-host target", () => {
+  const ok = runNormal({ config: singleHostConfig, packet: singleHostPacket });
+  assert.equal(ok.status, 78, ok.stderr);
+  assert.deepEqual(ok.releaseArgs, []);
+  for (const mutate of [
+    { config: singleHostConfig },
+    {
+      config: (c) => {
+        singleHostConfig(c);
+        c.location = "ash";
+      },
+      packet: singleHostPacket,
+    },
+  ]) {
+    const r = runNormal(mutate);
+    assert.equal(r.status, 78, r.stderr);
+    assert.equal(r.releaseArgs, undefined);
+  }
 });
