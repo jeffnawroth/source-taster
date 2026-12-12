@@ -1,5 +1,6 @@
 {
   "profile": "public-preview",
+  "audience": "non-public",
   "hostingTarget": "single-host",
   "program": "verification",
   "commit": "REQUIRES_REVIEWED_EXACT_COMMIT",

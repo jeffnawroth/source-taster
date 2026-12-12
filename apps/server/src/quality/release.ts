@@ -16,6 +16,7 @@ import { isDeepStrictEqual } from "node:util";
 import { loadDataset } from "./dataset.ts";
 import { measureStructuring } from "./structuring.ts";
 import { checkLoadReplay } from "../load/release.ts";
+import { routeRightsReasons } from "./route-rights.ts";
 import { qualifiedAi, type AiConfiguration } from "./extraction.ts";
 import type { GateConfiguration } from "./configuration-types.ts";
 import {
@@ -92,6 +93,11 @@ export interface ReleaseInput {
    * key is required so no caller can skip the replay by omission.
    */
   loadReport: string | undefined;
+  /**
+   * The process environment the release is built with; its enabled routes
+   * need rights records (ADR-0030 as amended by #480). Absent means none.
+   */
+  env?: Record<string, string | undefined>;
   /** The frozen configuration being released/activated, never inferred from a log. */
   expected?: {
     configuration: GateConfiguration;
@@ -151,6 +157,10 @@ export async function checkRelease(
       now: input.now,
     })),
     ...replay.reasons,
+    ...routeRightsReasons({
+      env: input.env ?? {},
+      configured: input.expected?.configuration.enabledSources ?? [],
+    }),
     ...(input.runtimeCalibration === "uncalibrated" ? ["uncalibrated"] : []),
     ...(input.code.dirty ? ["code-version-dirty"] : []),
     ...(!input.expected ? ["no-measured-configuration"] : []),

@@ -26,9 +26,9 @@ const regionText = (text: string, list = false) =>
     text.slice(r.start, r.end),
   );
 
-test("rules version is bibliography-rules/3", () => {
-  assert.equal(bibliographyRulesVersion, "bibliography-rules/3");
-  assert.equal(detectBibliography("x").version, "bibliography-rules/3");
+test("rules version is bibliography-rules/4", () => {
+  assert.equal(bibliographyRulesVersion, "bibliography-rules/4");
+  assert.equal(detectBibliography("x").version, "bibliography-rules/4");
 });
 
 test("author-year entries without punctuation after the initials start an entry", () => {
@@ -447,4 +447,215 @@ test("an issue and page tail after a break stays with its entry", () => {
   ].join("\n");
   assert.equal(emitted(text).length, 2);
   assert.match(emitted(text)[0]!, /Acoustics 8 \(8\):1404/u);
+});
+
+// #418: pasted bibliographies hard-wrapped with no blank line between entries.
+// Each entry is broken where a wrapped tail looks like a new entry: a journal
+// line with its own year and link, an author-like word before a comma, a
+// title sentence that ends at the line end.
+const wrappedEntries = [
+  [
+    "Marlowe, Q., Oduya, R. and zu Falk, E. (1995) 'Measuring invented harbours', Journal of Invented Signal",
+    "Studies, 44(9), pp. 861-878. doi:10.1000/abc.1995.41434.",
+  ],
+  [
+    'Thornbury, Yusuf B., et al. 2002. "Notes on invented lamp glass."',
+    "Archive Portal North. December 10, 2002. https://archive.example.net/page23.",
+  ],
+  [
+    "Falk N, Thornbury Q. An invented study of lamp glass. Ann Test. 2010;28(2):49-68.",
+    "doi:10.1000/abc.19",
+  ],
+  [
+    'Q. Marrow and E. C. zur Falk, "Notes on invented bridges," Invented Review, vol. 7, no. 2,',
+    "pp. 15–21, 2019.",
+  ],
+  [
+    "Oduya, R. (2021) Third invented title on quiet harbours. Testville: Press of Nowhere.",
+  ],
+];
+const pasted = (block: string[]) =>
+  [
+    "Some invented prose before the list.",
+    "",
+    "References",
+    "",
+    ...block,
+    "",
+    "Appendix A",
+    "",
+    "More prose.",
+  ].join("\n");
+const joined = (entry: string[]) => entry.join(" ");
+
+test("a numbered list wrapped without blank lines opens an entry only at the next label", () => {
+  for (const label of [(n: number) => `[${n}] `, (n: number) => `${n}. `]) {
+    const text = pasted(
+      wrappedEntries.flatMap(([head, ...tail], i) => [
+        `${label(i + 1)}${head}`,
+        ...tail,
+      ]),
+    );
+    assert.deepEqual(
+      emitted(text).map((e) => e.replace(/^(?:\[\d+\]|\d+\.) /u, "")),
+      wrappedEntries.map(joined),
+    );
+  }
+});
+
+test("a hanging indent without blank lines opens an entry at every flush line", () => {
+  const text = pasted(
+    wrappedEntries.flatMap(([head, ...tail]) => [
+      head!,
+      ...tail.map((line) => `    ${line}`),
+    ]),
+  );
+  assert.deepEqual(emitted(text), wrappedEntries.map(joined));
+});
+
+const fill = (entry: string, width: number) => {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of entry.split(" ")) {
+    if (line && line.length + 1 + word.length > width) {
+      lines.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  return [...lines, line];
+};
+
+test("a flush list hard-wrapped without blank lines breaks where the next word would have fitted", () => {
+  for (const width of [56, 64, 72]) {
+    const text = pasted(
+      wrappedEntries.flatMap((entry) => fill(joined(entry), width)),
+    );
+    assert.deepEqual(
+      emitted(text),
+      wrappedEntries.map(joined),
+      `width ${width}`,
+    );
+  }
+});
+
+test("in a hard-wrapped list a corporate author opens an entry after a full line that closes its entry", () => {
+  const entries = [
+    [
+      "Marlowe, Q. and Oduya, R. (1995) 'Measuring invented harbours', Journal",
+      "of Invented Signal Studies on the Quiet Coast, 44(9), pp. 861-878.",
+    ],
+    [
+      "Office of Invented Harbour Records (2004) Lamp glass in practice on the",
+      "harbour coast: methods. Testville: Press of Nowhere North, pp. 12-19.",
+    ],
+    [
+      "Guild of Imaginary Lighthouse Keepers (2010) Notes on lamp glass and",
+      "wicks. https://guild.example.org/page4 (Accessed: September 10, 2010).",
+    ],
+    ["Council of Fictional Archivists. 2012. Notes on harbours. Testville."],
+  ];
+  const width = Math.max(...entries.flat().map((line) => line.length));
+  for (const [i, entry] of entries.slice(0, -1).entries())
+    assert.ok(
+      entry.at(-1)!.length + 1 + entries[i + 1]![0]!.split(" ")[0]!.length >
+        width,
+    );
+  assert.deepEqual(emitted(pasted(entries.flat())), entries.map(joined));
+});
+
+test("in a raggedly wrapped list a tail after a finished line stays with its entry", () => {
+  const entries = [
+    [
+      "Marlowe, Q. and Oduya, R. (1995) 'Measuring invented harbours',",
+      "Journal of Invented Signal Studies, 44(9), pp. 861-878.",
+      "https://doi.org/10.1000/abc.1995.41434",
+    ],
+    [
+      "Oduya, R. & Falk, N. (2004). A study of lamp glass on the quiet coast:",
+      "methods. In Q. Marlowe (ed.), Invented harbours (pp. 232–247).",
+      "Lindenhof.",
+    ],
+    [
+      "Abendroth, E.; van der Falk, B. P. Notes on lamp glass and wicks on",
+      "the quiet coast.",
+      "Invented Signal Studies 2010, 18 (6), 194–213.",
+    ],
+    ["Falk N, Thornbury Q. An invented study. Ann Test. 2010;28(2):49-68."],
+  ];
+  const wrapped = wrappedEntries.map((entry) => fill(joined(entry), 72));
+  assert.deepEqual(
+    emitted(pasted([...wrapped, ...entries].flat())),
+    [...wrappedEntries, ...entries].map(joined),
+  );
+});
+
+test("a list without blank lines runs on past a yearless publisher line and a capitalised family name", () => {
+  const entries = [
+    [
+      "Oduya, R. & Falk, N. (2021). A study of lamp glass on the quiet coast:",
+      "methods, data and open questions (3rd ed.).",
+      "Lindenhof.",
+    ],
+    [
+      "MARLOWE, Quentin; ODUYA, Rahel, 2001.",
+      "Notes on quiet harbours across three regions.",
+      "Testville: Press of Nowhere.",
+    ],
+    [
+      "Falk N, Thornbury Q. An invented study of lamp glass. Ann Test.",
+      "2010;28(2):49-68. doi:10.1000/abc.19",
+    ],
+    [
+      "Thornbury, Q. et al. (2017) Measuring invented harbours: results of a",
+      "long observation.",
+      "3rd edn. Testville: Press of Nowhere.",
+    ],
+    ['Q. Marrow, "Notes on invented bridges," Invented Review, vol. 7, 2019.'],
+  ];
+  // Among hard-wrapped entries, as the dev corpora paste them.
+  const wrapped = wrappedEntries.map((entry) => fill(joined(entry), 72));
+  assert.deepEqual(
+    emitted(pasted([...wrapped, ...entries].flat())),
+    [...wrappedEntries, ...entries].map(joined),
+  );
+  assert.deepEqual(emitted(pasted(entries.map(joined))), entries.map(joined));
+});
+
+// Wrapped in a proportional font and pasted as plain text: the wrap width is
+// measured in glyph widths, so full lines differ in their character counts.
+const glyphs = (text: string) =>
+  [...text].reduce(
+    (sum, c) =>
+      sum + (/[ijlt.,;:'()| ]/u.test(c) ? 0.5 : /[A-Zmw]/u.test(c) ? 1.4 : 1),
+    0,
+  );
+const fillProportional = (entry: string, width: number) => {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of entry.split(" ")) {
+    if (line && glyphs(`${line} ${word}`) > width) {
+      lines.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  return [...lines, line];
+};
+
+test("a flush list wrapped in a proportional font without blank lines breaks where the next word would have fitted", () => {
+  const entries = [
+    ...wrappedEntries.map(joined),
+    "Marlowe, Q. and Oduya, R. (1995) 'Measuring invented harbours', Journal of Invented Signal Studies on the Quiet Coast, 44(9), pp. 861-878.",
+    "Oduya, R. & Falk, N. (2004). A study of lamp glass on the quiet coast: methods. In Q. Marlowe (ed.), Invented harbours (pp. 232–247). Lindenhof.",
+    "Abendroth, E.; van der Falk, B. P. Notes on lamp glass and wicks on the quiet coast. Invented Signal Studies 2010, 18 (6), 194–213.",
+    "Thornbury, Q. et al. (2017) Measuring invented harbours: results of a long observation. 3rd edn. Testville: Press of Nowhere.",
+    "Falk, N. (2021) Third invented title. Testville: Press of Nowhere.",
+    "Marrow, Q., Oduya, R. and Thornbury, Y. (2008) 'Quiet water in invented ports', Bulletin of Invented Acoustics, 12(3), pp. 101-119. doi:10.1000/abc.2008.3.",
+    'Oduya, Gesa, et al. 2011. "An invented title on harbour lamps." Bulletin of Invented Acoustics 8 (8):1404-1427. https://doi.org/10.1000/abc.7',
+  ];
+  for (const width of [44, 55, 62]) {
+    const text = pasted(
+      entries.flatMap((entry) => fillProportional(entry, width)),
+    );
+    assert.deepEqual(emitted(text), entries, `width ${width}`);
+  }
 });

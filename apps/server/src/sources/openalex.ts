@@ -161,20 +161,10 @@ export function openalexAdapter(
         (c) => c.csl[key]?.toLowerCase() === value.toLowerCase(),
       );
     },
+    // DOI first (#390) lives in core: a DOI lookup that identifies the cited
+    // work ends the Reference before any search. An unidentified DOI still
+    // needs this search to establish the intended Source (ADR-0008 rule 2).
     async search(reference: Csl, kind, deadline) {
-      if (reference.DOI)
-        return {
-          candidates: [],
-          evidence: {
-            source: "openalex",
-            operation: kind,
-            outcome: "skipped",
-            reason: "doi-lookup-only",
-            durationMs: 0,
-            attempts: 0,
-            observedAt: new Date().toISOString(),
-          },
-        };
       const url = endpoint("/works");
       // Filter values cannot inject OpenAlex's comma/pipe/colon operators.
       const filters = [];

@@ -69,7 +69,7 @@ export function referenceExecution(
       };
   const openalexSettings = config.openalexEnabled
     ? {
-        openalexDoiStrategy: "lookup-only",
+        openalexDoiStrategy: "lookup-first-search-if-unidentified",
         openalexDailySearchCap:
           settings.openalexDailySearchCap ?? defaultOpenAlexDailySearchCap,
         openalexPool: "daily-free-allowance",

@@ -17,7 +17,7 @@ The deployment configuration and the signed packet each name a hosting target wi
 - A missing `hostingTarget` is treated as `"scalingo"`, in the configuration and in the packet. Configurations and packets signed before #460 therefore keep working unchanged. New configurations name the target explicitly, as both `deploy/scalingo*.example.json` do.
 - Any other value is refused, including `null`, `""`, a different spelling, and a target the guard does not know yet.
 - The configuration and the packet must name the same target; a packet signed for one target never deploys to another. The configuration's target is also bound by `configSha256`.
-- Each target owns only its platform checks and its publication fields. For Scalingo these are region `osc-fr1`, the app UUID and runtime `node24-pg18`, published as `region` and `appId`; the publication shapes below are unchanged. Every other check is shared by all targets and both profiles: the packet signature, commit, configuration SHA and time window, program, mode, OS-enforced extraction and image, provider register digest, the launch profile and Deferred routes of the preview, the Measured bindings of the normal profile, and the gate lists.
+- Each target owns only its platform checks and its publication fields. For Scalingo these are region `osc-fr1`, the app UUID and runtime `node24-pg18`, published as `region` and `appId`; the publication shapes below are unchanged. Every other check is shared by all targets and both profiles: the packet signature, commit, configuration SHA and time window, program, mode, OS-enforced extraction and image, provider register digest, the launch profile and `audience` of the preview, the route rights records of both profiles ([ADR-0030](../adr/0030-public-preview-launch.md), #480), the Measured bindings of the normal profile, and the gate lists.
 - `deploy-scalingo.yml` deploys only the Scalingo target. It refuses configuration bytes that name any other target before it loads further inputs.
 
 #### Single-host target
@@ -52,7 +52,7 @@ Every guard refusal exits with code 78, prints nothing on stdout and prints one 
 3. `configuration`: a shared configuration check fails. These cover commit, `HEAD`, `OPS_COMMIT`, `OPS_CONFIG_SHA256`, program, mode, provider register and a non-boolean `paidPlansActive`.
 4. `isolation`: extraction is not OS-enforced or the extraction image is not a digest.
 5. The target's own checks. On Scalingo, a wrong region, app ID or runtime gives `target-configuration`. On single-host, Scalingo fields come first and give `target-configuration`, so a relabelled Scalingo configuration reports that. Then come `host-key-fingerprint`, `location` and `stack-digest`.
-6. Profile checks on the configuration. In the public preview, `launch-profile` comes first: Measured fields in the configuration, or a web or worker process without the preview launch profile or with Measured environment. Then comes `deferred-route`. On the normal path, a missing or malformed Measured configuration field gives `configuration`.
+6. Profile checks on the configuration. In the public preview, `launch-profile` comes first: Measured fields in the configuration, or a web or worker process without the preview launch profile or with Measured environment. A preview configuration without `"audience": "non-public"` also gives `launch-profile`. Then, per process, comes `googlebooks-paid-plans` (Google Books enabled while the configuration or process does not set paid Plans explicitly inactive) and `route-without-rights` (a source or AI route enabled without a complete record in `apps/server/ops/route-rights.mjs`). On the normal path, a missing or malformed Measured configuration field, or an `audience` other than `"public"`, gives `configuration`; when the configuration declares `processes`, the same two route checks follow.
 7. The signed packet. A missing packet, signature or public key file, a packet that is not JSON or a key that cannot verify gives `unreadable`. A bad signature gives `packet`. A packet that names the other hosting target gives `hosting-target`. A commit, `configSha256` or time window that does not match gives `packet`.
 8. `gates`: a required gate is missing, not passed or without evidence, or a public-preview packet carries a waived Measured gate. Then `legal-approval`: the legal and tax approval kind does not fit the paid-Plan state.
 9. Then come the existing later checks: `preview-environment`, `measured-configuration`, `release-not-qualified`, `registry-binding`, `configuration-binding` and `selected-configuration-not-qualified`.
@@ -67,7 +67,7 @@ The signed packet's `gates["legal-tax"].approvalKind` records the approval along
 
 ### Publication shapes by profile
 
-The signed deployment configuration selects the profile with its `profile` field. Only the exact string `"public-preview"` selects the public preview ([ADR-0030](../adr/0030-public-preview-launch.md), #421). A missing, misspelled or other value follows the normal path unchanged.
+The signed deployment configuration selects the profile with its `profile` field. Only the exact string `"public-preview"` selects the public preview ([ADR-0030](../adr/0030-public-preview-launch.md), #421). Since #480 the preview is a non-public pre-launch mode: its configuration must declare `"audience": "non-public"`. A public deploy uses the normal profile and may declare `"audience": "public"`; `deploy/single-host.example.json` shows that launch shape. A missing, misspelled or other value follows the normal path unchanged.
 
 **Normal** (`deploy/scalingo.example.json`). Every check above applies. The publication is:
 
@@ -90,6 +90,7 @@ The signed deployment configuration selects the profile with its `profile` field
   "activationEvidenceSha256": "<active-configuration evidence>",
   "configurationDigest": "sha256:<64-hex>",
   "evidenceDigest": "sha256:<64-hex>",
+  "audience": "public",
   "complete": true
 }
 ```
@@ -97,7 +98,7 @@ The signed deployment configuration selects the profile with its `profile` field
 **Public preview** (`deploy/scalingo-preview.example.json`). The guard never resolves, creates or activates a Measured configuration and imports no quality module. It keeps the commit, configuration SHA, program, mode, extraction and provider-register checks, the checks of its [hosting target](#hosting-target) (region, app and runtime for Scalingo), and the packet signature, commit, configuration SHA, hosting target and time checks. It additionally refuses when:
 
 - the configuration names `measuredConfiguration`, `configurationDigest`, `measuredConfigurationEvidence` or `registrySha256`, even as `null`;
-- `processes.web.environment` or `processes.worker.environment` lacks `SOURCE_TASTER_LAUNCH_PROFILE=public-preview`, sets `SOURCE_TASTER_MEASURED_CONFIGURATIONS` or `SOURCE_TASTER_QUALITY_EXTRACTION`, or enables a route ADR-0030 defers (`SOURCE_TASTER_<ROUTE>_ENABLED=true` for Semantic Scholar, Open Library, Google Books, URL, Internet Archive or OpenAlex, or any `SOURCE_TASTER_AI_EXTRACTION`). This block is the reviewed runtime configuration of both verification processes; the Operator sets the same values on the Scalingo app, where the preview launch profile (#409, implemented in #414) refuses them at startup. The deploy workflow sets no app environment;
+- `processes.web.environment` or `processes.worker.environment` lacks `SOURCE_TASTER_LAUNCH_PROFILE=public-preview`, sets `SOURCE_TASTER_MEASURED_CONFIGURATIONS` or `SOURCE_TASTER_QUALITY_EXTRACTION`, or enables a route without a complete rights record (`SOURCE_TASTER_<ROUTE>_ENABLED=true` for a source, or any `SOURCE_TASTER_AI_EXTRACTION`; today every route except Europe PMC and arXiv), or enables Google Books unless paid Plans are explicitly inactive. This block is the reviewed runtime configuration of both verification processes; the Operator sets the same values on the Scalingo app, where the preview launch profile (#409, implemented in #414) refuses them at startup. The deploy workflow sets no app environment;
 - the signed packet lacks real reviewed evidence for any remaining gate: ci, security, licenses, source-publication, load-replay, live-load, sources, providers, isolation, browser, legal-tax, selected-dependencies, hosting, recovery;
 - the signed packet carries a `quality`, `calibration` or `active-configuration` gate, which means it was signed for the wrong profile;
 - the preflight environment lacks `SOURCE_TASTER_LOAD_REPORT` or sets `SOURCE_TASTER_MEASURED_CONFIGURATIONS` or `SOURCE_TASTER_QUALITY_EXTRACTION`;
@@ -124,11 +125,12 @@ The publication is:
   "activationEvidenceSha256": null,
   "configurationDigest": null,
   "evidenceDigest": null,
+  "audience": "non-public",
   "complete": true
 }
 ```
 
-Field names are identical in both shapes; the private service verifies them (service #88). `apps/server/test/operations/deploy.test.mjs` covers the preview publication and each refusal with keys and packets generated inside the test and a stub release check; none of it is release evidence.
+Field names are identical in both shapes; `audience` is `"public"` on the normal path and `"non-public"` in the preview (#480); the private service verifies them (service #88). `apps/server/test/operations/deploy.test.mjs` covers the preview publication and each refusal with keys and packets generated inside the test and a stub release check; none of it is release evidence.
 
 The manual workflow reads the profile from the protected `DEPLOY_CONFIGURATION_JSON` bytes, after checking that their SHA-256 equals the `config_sha256` input, never from a separate input (#422). It loads these inputs per profile:
 
