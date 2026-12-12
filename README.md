@@ -36,6 +36,10 @@ Open the Vite URL (default port 5173). After `pnpm build`, Vite serves the marke
 
 Standalone is an **explicit** `SOURCE_TASTER_MODE=standalone` choice. It supplies one local Owner, every permission and no Quota (`quota: null`). Missing and unknown modes refuse startup. Hosted authority is implemented, but deployable hosted startup remains closed until #94 supplies an eligible exact measurement; it never falls back to standalone. See the [Guest authority handoff](docs/implementation/96-guest-authority.md) for the source-only both-program harness and hosted web bootstrap.
 
+## Self-hosting
+
+The public preview runs as one Docker Compose stack on a single host: a TLS proxy, web, worker, backup scheduler, PostgreSQL 18 and isolated document extraction. See [Single-host stack](docs/implementation/462-single-host-stack.md) for building the images, starting the stack, the stack digest and the remaining risks.
+
 ## Workspace and contracts
 
 - `apps/server`: Hono web process, pg-boss worker, Prisma schema and real PostgreSQL contract tests.

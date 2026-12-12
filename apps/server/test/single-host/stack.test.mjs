@@ -225,6 +225,6 @@ test("the preview refuses to start with a Deferred route enabled", () => {
   assert.notEqual(refused.status, 0);
   assert.match(
     refused.stdout + refused.stderr,
-    /semanticscholar|Deferred|preview/i,
+    /Public preview cannot enable deferred route semanticscholar \(ADR-0030\)\./,
   );
 });
