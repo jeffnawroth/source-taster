@@ -46,7 +46,7 @@ Requirements: a Linux host with Docker Engine and the Compose plugin, ports 80 a
    ```
 
 2. Write the host settings, outside the repository, mode 0600, from [`deploy/single-host/stack.example.env`](../../deploy/single-host/stack.example.env): both image IDs, `SOURCE_TASTER_SITE`, `SOURCE_TASTER_TLS` (the ACME account email in production, `internal` for a trial with Caddy's local CA), two hex database passwords, and the paths of the hosted authority file (`SOURCE_TASTER_AUTH_CONFIG`, #96) and the origin key file (`SOURCE_TASTER_ABUSE_ORIGIN_CONFIG`, #100). Both files are mounted as Compose secrets.
-3. Optional program settings for web, worker and backup (backup target and keys, further preview opt-ins) go into the file named by `SOURCE_TASTER_PROGRAM_ENV` (default `deploy/single-host/program.env`, ignored by Git). #465 writes it from the signed deployment configuration.
+3. Optional program settings for web, worker and backup go into the file named by `SOURCE_TASTER_PROGRAM_ENV` (default `deploy/single-host/program.env`, ignored by Git). #465 writes it from the signed deployment configuration. Set `SOURCE_TASTER_BACKUP_DIR` to the separate [backup settings directory](116-deployment-backup-status.md#single-host-preview) and disable provider disk backups and snapshots.
 4. Start and wait for health:
 
    ```sh
@@ -101,6 +101,8 @@ cd deploy/single-host && {
 `apps/server/test/operations/stack-digest.test.mjs` checks that the script and this recipe agree.
 
 ## CI
+
+The job sets `SOURCE_TASTER_STACK_BACKUP=1` for the backup drill. This loads [`compose.backup-ci.yaml`](../../deploy/single-host/compose.backup-ci.yaml), whose digest-pinned MinIO fixture has a versioned Object Lock bucket. The drill runs the stack scheduler once, restores the locked export into a fresh fenced database and checks a retained row and empty transient-key storage. The production Compose file is the stack digest input and the CI override lives outside that digest.
 
 The `single-host-stack` job in `.github/workflows/ci.yml` builds both images from the commit, prints the stack digest, and runs [`apps/server/test/single-host/stack.test.mjs`](../../apps/server/test/single-host/stack.test.mjs). That test starts the stack with synthetic hosted authority and origin keys, then checks through the proxy with Caddy's local CA (never with verification switched off): readiness returns `200 {"status":"ready"}` with web's HSTS header; web extracts a PDF through the Docker API proxy under the pinned seccomp profile; web has no Docker socket and cannot list images or networks; the preview refuses a Deferred route. The job removes the stack, its volumes and its networks even when a step fails, and is part of the aggregate `checks` gate. The static shape (digest pins, published ports, internal networks, socket access, preview settings, HSTS, seccomp wiring) is checked by `apps/server/test/operations/single-host-stack.test.mjs` in the verify job.
 

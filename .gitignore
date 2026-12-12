@@ -45,3 +45,4 @@ apps/extension/test-results-*/
 # Single-host stack: host and program settings never enter the repository.
 deploy/single-host/program.env
 deploy/single-host/stack.env
+deploy/single-host/backup/

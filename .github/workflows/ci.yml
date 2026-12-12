@@ -757,6 +757,7 @@ jobs:
       - name: Boot the stack; readiness, extraction and refusals through the proxy
         env:
           SOURCE_TASTER_STACK_KEEP: "1"
+          SOURCE_TASTER_STACK_BACKUP: "1"
         run: node --test apps/server/test/single-host/stack.test.mjs
       - name: Stack logs
         if: failure()
