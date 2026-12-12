@@ -6,6 +6,7 @@
       "author": [{ "family": "Smith", "given": "John" }],
       "issued": { "literal": "2020" },
       "title": "A measured title",
+      "type": "article",
       "container-title": "Journal of Testing",
       "volume": "12",
       "issue": "3",
@@ -17,6 +18,7 @@
       "issued": { "literal": "2022" },
       "title": "Global health report",
       "publisher-place": "Geneva",
+      "type": "book",
       "publisher": "Example Press"
     }
   ]

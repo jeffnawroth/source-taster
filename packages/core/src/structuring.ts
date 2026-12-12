@@ -102,6 +102,14 @@ export class ReferenceLimitExceeded extends Error {
 
 const date =
   /(?<![\d./])\b(?:[12]\d{3}[a-z]?(?!\d)(?:,?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Januar|Februar|März|Mai|Juni|Juli|Oktober|Dezember)(?:\s+\d{1,2})?)?|n\.d\.|o\.\s*J\.)/u;
+const month =
+  "(?:Jan(?:uary|uar)?|Feb(?:ruary|ruar)?|Mar(?:ch)?|März|Apr(?:il)?|May|Mai|Jun(?:e|i)?|Jul(?:y|i)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Dez(?:ember)?)\\.?";
+const accessDate = new RegExp(
+  `\\b(?:accessed|retrieved|abgerufen(?:\\s+am)?|zuletzt\\s+aufgerufen(?:\\s+am)?|zugriff(?:\\s+am)?)\\s*:?\\s*(?:` +
+    `\\d{1,2}\\.?\\s+${month}\\s+[12]\\d{3}|${month}\\s+\\d{1,2},?\\s+[12]\\d{3}|` +
+    "\\d{1,2}[./]\\d{1,2}[./][12]\\d{3}|[12]\\d{3}-\\d{2}-\\d{2})\\b",
+  "iu",
+);
 const entryMarker =
   /^(?:(?:\[\d+\]|\(\d+\)|\d+[.)])\s+|[¹²³⁴⁵⁶⁷⁸⁹⁰]+\s*|[*†‡]+\s*)/u;
 const ieeeAuthors =
@@ -112,6 +120,8 @@ const springerAuthors =
   /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)*\p{Lu}\.(?:,\s*[\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)*\p{Lu}\.)*):\s+/du;
 const compactAuthors =
   /^([\p{L}\p{M}’' -]+? \p{Lu}{1,4}(?:,\s*[\p{L}\p{M}’' -]+? \p{Lu}{1,4})*)(?:\.\s+|,\s*et al\.\s+)/du;
+const mlaInitialsAuthors =
+  /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)+,\s*and\s+(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)\.\s+(?=[“"‘'])/du;
 const heading =
   /^(?:references|bibliography|works cited|literatur(?:verzeichnis)?|quellen(?:verzeichnis)?)\s*:?$/iu;
 
@@ -150,7 +160,7 @@ const authorSyntaxes: Record<
 
 function oxfordOpening(text: string) {
   const match =
-    /^([\p{L}\p{M}.’' -]+(?:,\s*(?!(?:and|&)\s)[\p{L}\p{M}.’' -]+)?(?:,?\s+(?:and|&)\s+[\p{L}\p{M}.’' -]+)?),\s+/du.exec(
+    /^([\p{L}\p{M}.’' -]+(?:,\s*(?!(?:and|&)\s)[\p{L}\p{M}.’' -]+)?(?:,?\s+(?:and|&)\s+[\p{L}\p{M}.’' -]+)?(?:,?\s+et al\.)?),\s+/du.exec(
       text,
     );
   return match?.[1] &&
@@ -166,9 +176,19 @@ const closingQuotes: Record<string, string> = {
   "‘": "’",
   "'": "'",
 };
-function quotedTitle(body: string): RegExpExecArray | null {
+function quotedTitle(
+  body: string,
+  allowQuotedLead: boolean,
+): RegExpExecArray | null {
   const closing = closingQuotes[body[0] ?? ""];
   if (!closing) return null;
+  if (allowQuotedLead) {
+    const lead = new RegExp(
+      `^(${body[0]}[^${closing}]+${closing}:\\s+.+?)\\.(?:\\s+|$)`,
+      "du",
+    ).exec(body);
+    if (lead) return lead;
+  }
   let boundary: number | undefined;
   for (
     let index = body.indexOf(closing, 1);
@@ -201,20 +221,26 @@ type Layout =
 // Each layout names its fields so date position never shifts another field's capture.
 const journalPatterns: Record<Layout, RegExp> = {
   "early-date":
-    /^(?<container>[^,\r\n]+?),?\s+(?<volume>\d+)(?:\s*\((?<issue>[^)]+)\))?[:,]\s*(?:pp\.\s*)?(?<pages>\d+[–-]\d+|e\d+)/du,
+    /^(?<container>[^,\r\n]+?),?\s+(?<volume>\d+)(?:\s*\((?<issue>[^)]+)\))?[:,]\s*(?:pp\.\s*)?(?<pages>\d+(?:[–-]\d+)?|e\d+)(?=[.,]?\s|[.,]?$)/du,
   mla: /^(?<container>.+?),\s*vol\.\s*(?<volume>\d+),\s*(?:no\.\s*(?<issue>[^,]+),\s*)?(?<issued>[12]\d{3}[a-z]?),\s*pp\.\s*(?<pages>\d+[–-]\d+|e\d+)/du,
-  ieee: /^(?<container>.+?),\s*vol\.\s*(?<volume>\d+),\s*(?:no\.\s*(?<issue>[^,]+),\s*)?pp\.\s*(?<pages>\d+[–-]\d+|e\d+),\s*(?<issued>[12]\d{3}[a-z]?)\.(?:\s|$)/du,
+  ieee: /^(?<container>.+?),\s*vol\.\s*(?<volume>\d+),\s*(?:no\.\s*(?<issue>[^,]+),\s*)?pp?\.\s*(?<pages>\d+(?:[–-]\d+)?|e\d+),\s*(?<issued>[12]\d{3}[a-z]?)[.,](?:\s|$)/du,
   medical:
     /^(?<container>.+?)\.\s*(?<issued>[12]\d{3}[a-z]?);\s*(?<volume>\d+)(?:\((?<issue>[^)]+)\))?:\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)\.(?:\s|$)/du,
   acs: /^(?<container>.+?)\s+(?<issued>[12]\d{3}[a-z]?),\s*(?<volume>\d+)(?:\s*\((?<issue>[^)]+)\))?,\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)\.(?:\s|$)/du,
   springer:
     /^(?<container>.+?)\s+(?<volume>\d+)(?:\((?<issue>[^)]+)\))?,\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)\s+\((?<issued>[12]\d{3}[a-z]?)\)\.(?:\s|$)/du,
   oxford:
-    /^(?<container>[^,\r\n]+),\s*(?<volume>\d+)(?:\/(?<issue>\d+))?\s+\((?<issued>[12]\d{3}[a-z]?)\),\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)\.(?:\s|$)/du,
+    /^(?<container>[^,\r\n]+),\s*(?<volume>\d+)(?:\/(?<issue>\d+))?\s+\((?<issued>[12]\d{3}[a-z]?)\),\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)[.,](?:\s|$)/du,
   iso: /^In:\s*(?<container>.+?)\.\s*Bd\.\s*(?<volume>\d+),\s*(?:Nr\.\s*(?<issue>[^,]+),\s*)?S\.\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)\.(?:\s|$)/du,
 };
 const placePublisher =
   /^(?<place>[^.:\r\n]+):\s*(?<publisher>[^\r\n]+?)\.(?:\s|$)/du;
+const ieeeChapter =
+  /^in:?\s+(?<container>[^,\r\n]+),\s*(?<publisher>[^,\r\n]+),\s*(?<issued>[12]\d{3}[a-z]?),\s*pp?\.\s*(?<pages>\d+(?:[–-]\d+)?)[.,](?:\s|$)/diu;
+const paginatedChapter =
+  /^in:?\s+(?:[^\r\n]+?\((?:eds?\.|hrsg\.)\),\s*)?(?<container>[^\r\n]+?)\s+\((?:pp?\.|s\.)\s*(?<pages>\d+(?:[–-]\d+)?)\)\.(?:\s|$)/diu;
+const markedChapter =
+  /^(?:in:\s*|in\s+[^\r\n]+?\((?:eds?\.|hrsg\.)\),\s*)(?<container>[^.!?;\r\n]+)[.;](?:\s|$)/diu;
 const bookPatterns: Record<Layout, RegExp> = {
   "early-date": placePublisher,
   mla: placePublisher,
@@ -518,6 +544,13 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl[key] = raw;
     evidence(key, raw, offset, normalized);
   }
+  function typeFrom(type: "article" | "book", key: string) {
+    const source = fieldSources[key];
+    if (source) {
+      csl.type = type;
+      fieldSources.type = { ...source, normalized: type };
+    }
+  }
   const doi =
     /(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?(10\.\d{4,9}\/[^\s]+?)(?=[.,;]?\s*$|\s)/iu.exec(
       originalText,
@@ -556,11 +589,13 @@ function parse(text: string, span: Span): StructuredReference | null {
   if (pmid?.[1]) field("PMID", pmid[1], pmid.indices![1]![0]);
   const pmcid = /\bPMCID:\s*(PMC\d+)\b/diu.exec(originalText);
   if (pmcid?.[1]) field("PMCID", pmcid[1], pmcid.indices![1]![0]);
+  const mask = (value: string) => " ".repeat(value.length);
   const yearText = originalText.replace(
     /https?:\/\/[^\s]+|10\.\d{4,9}\/[^\s]+/gu,
-    (value) => " ".repeat(value.length),
+    mask,
   );
-  const year = date.exec(yearText);
+  const accessed = accessDate.exec(yearText);
+  const year = date.exec(yearText.replace(accessDate, mask));
   if (year) {
     csl.issued = { literal: year[0] };
     evidence("issued", year[0], year.index);
@@ -602,10 +637,15 @@ function parse(text: string, span: Span): StructuredReference | null {
       if (!clean) continue;
       const position = raw.indexOf(clean, cursor);
       cursor = position + clean.length;
-      const person = authorSyntax.person.exec(clean);
+      const nameSyntax =
+        syntax === "family-given" &&
+        authorSyntaxes["initial-first"].person.test(clean)
+          ? authorSyntaxes["initial-first"]
+          : authorSyntax;
+      const person = nameSyntax.person.exec(clean);
       const index = names.length;
       if (person?.[1] && person[2]) {
-        const { familyGroup, givenGroup } = authorSyntax;
+        const { familyGroup, givenGroup } = nameSyntax;
         const family = person[familyGroup]!;
         const given = person[givenGroup]!.trimEnd();
         names.push({ family, given });
@@ -717,6 +757,7 @@ function parse(text: string, span: Span): StructuredReference | null {
   }
   if (bodyOffset === undefined) {
     const opening =
+      mlaInitialsAuthors.exec(originalText) ??
       /^([\p{L}\p{M}'’ -]+,\s*[\p{L}\p{M}.'’ -]+?)\.\s+(?=[“"‘']|[^,]+\.(?:\s|$))/du.exec(
         originalText,
       );
@@ -741,7 +782,7 @@ function parse(text: string, span: Span): StructuredReference | null {
   }
   if (bodyOffset !== undefined) {
     const body = originalText.slice(bodyOffset);
-    const quoted = quotedTitle(body);
+    const quoted = quotedTitle(body, layout === "medical");
     const plain =
       layout === "oxford"
         ? /^(.+?)\s+(?=\([^():]+:\s*[^()]+,\s*[12]\d{3}[a-z]?\))/du.exec(body)
@@ -762,6 +803,10 @@ function parse(text: string, span: Span): StructuredReference | null {
       const restOffset = bodyOffset + title[0].length;
       const rest = originalText.slice(restOffset);
       const journal = journalPatterns[layout ?? "early-date"].exec(rest);
+      const chapter =
+        (layout === "ieee" ? ieeeChapter.exec(rest) : null) ??
+        paginatedChapter.exec(rest) ??
+        markedChapter.exec(rest);
       if (journal) {
         publicationDate(journal, restOffset);
         take(
@@ -786,13 +831,24 @@ function parse(text: string, span: Span): StructuredReference | null {
           "pages",
           restOffset,
         );
+      } else if (chapter) {
+        publicationDate(chapter, restOffset);
+        take("container-title", chapter, "container", restOffset);
+        take("publisher", chapter, "publisher", restOffset);
+        take("page", chapter, "pages", restOffset);
+        csl.type = "chapter";
+        const containerEnd = chapter.indices?.groups?.container?.[1];
+        if (containerEnd !== undefined)
+          evidence("type", rest.slice(0, containerEnd), restOffset, csl.type);
       } else {
-        const book = bookPatterns[layout ?? "early-date"].exec(rest);
+        const book = /^(?:https?:\/\/|doi:)/iu.test(rest)
+          ? null
+          : bookPatterns[layout ?? "early-date"].exec(rest);
         const mlaPublisher =
           layout === "mla"
             ? /^(.+?),\s*[12]\d{3}[a-z]?\.(?:\s|$)/du.exec(rest)
             : null;
-        if (book) {
+        if (book && !/^https?:\/\//iu.test(book.groups?.publisher ?? "")) {
           publicationDate(book, restOffset);
           take("publisher-place", book, "place", restOffset);
           take("publisher", book, "publisher", restOffset);
@@ -811,13 +867,30 @@ function parse(text: string, span: Span): StructuredReference | null {
   }
   if (!year && !doi && !url && !isbn && !issn && !pmid && !pmcid && !csl.author)
     return null;
+  if (!csl.type) {
+    if (csl.URL && accessed) {
+      csl.type = "webpage";
+      evidence(
+        "type",
+        originalText.slice(accessed.index, accessed.index + accessed[0].length),
+        accessed.index,
+        csl.type,
+      );
+    } else if (csl["container-title"] || csl["container-title-short"])
+      typeFrom(
+        "article",
+        csl["container-title"] ? "container-title" : "container-title-short",
+      );
+    else if (csl.ISBN || csl.publisher)
+      typeFrom("book", csl.ISBN ? "ISBN" : "publisher");
+  }
   return {
     originalText: originalInput,
     span,
     csl,
     fieldSources,
     ...(authorsTruncated ? { authorsTruncated } : {}),
-    structuring: { path: "parser", version: "citation-styles/2" },
+    structuring: { path: "parser", version: "citation-styles/3" },
   };
 }
 

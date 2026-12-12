@@ -9,6 +9,7 @@
       ],
       "issued": { "literal": "2021a" },
       "title": "Written exactly",
+      "type": "article",
       "container-title": "Journal of Testing",
       "volume": "8",
       "issue": "2",
@@ -20,6 +21,7 @@
       "issued": { "literal": "2019" },
       "title": "A careful book",
       "publisher-place": "Oxford",
+      "type": "book",
       "publisher": "Example Press"
     }
   ]

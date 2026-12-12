@@ -32,6 +32,7 @@ it("keeps every Oxford book author separate from the title", async () => {
       author: [{ family: "Doe", given: "Jane" }, { literal: "Alex Roe" }],
       title: "Careful Systems",
       "publisher-place": "Oxford",
+      type: "book",
       publisher: "Example Press",
       issued: { literal: "2019" },
     },
@@ -52,6 +53,7 @@ it.each([" et al.", ", et al."])(
       {
         author: [{ given: "J.", family: "Doe" }],
         title: "Signal maps",
+        type: "article",
         "container-title-short": "IEEE Trans. Signal Process.",
         volume: "12",
         issue: "3",
@@ -93,7 +95,7 @@ it("structures the recorded APA bibliography through HTTP, preserving text and e
       title: { raw: "A study of things", span: { start: 18, end: 35 } },
       DOI: { raw: "10.1234/EXAMPLE", normalized: "10.1234/example" },
     },
-    structuring: { path: "parser", version: "citation-styles/2" },
+    structuring: { path: "parser", version: "citation-styles/3" },
   });
   for (const reference of data.references) {
     expect(fixture.text.slice(reference.span.start, reference.span.end)).toBe(
@@ -233,12 +235,14 @@ it("joins unindented continuations before rejecting, keeps author-title Referenc
       author: [{ family: "Darwin", given: "C." }],
       issued: { literal: "1859" },
       title: "On the origin of species",
+      type: "book",
       publisher: "John Murray",
     },
     {
       author: [{ family: "Smith", given: "Jane" }],
       issued: { literal: "2020" },
       title: "A careful 🧪 title",
+      type: "article",
       "container-title": "Journal of Testing",
       volume: "12",
       issue: "3",
@@ -269,6 +273,7 @@ it("retains identifier-only References without manufacturing dates and preserves
       author: [{ family: "Doe", given: "J." }],
       issued: { literal: "2020, March" },
       title: "A title",
+      type: "article",
       "container-title-short": "J. Test.",
       volume: "12",
       issue: "3",
@@ -278,6 +283,7 @@ it("retains identifier-only References without manufacturing dates and preserves
       author: [{ family: "Müller", given: "A." }],
       issued: { literal: "o. J." },
       title: "Ein Titel",
+      type: "book",
       publisher: "Beispielverlag",
     },
   ]);
@@ -311,8 +317,8 @@ it("retains labeled identifiers as written, validates check digits and separates
     await (await structure(text)).json(),
   );
   expect(data.references.map((reference) => reference.csl)).toEqual([
-    { ISBN: "0-306-40615-2" },
-    { ISBN: "978-0-306-40615-7" },
+    { type: "book", ISBN: "0-306-40615-2" },
+    { type: "book", ISBN: "978-0-306-40615-7" },
     { ISSN: "0378-5955" },
     { PMID: "12345678" },
     { PMCID: "PMC1234567" },
@@ -344,6 +350,7 @@ it("structures author-date articles whose journal supplies no issue", async () =
       author: [{ family: "Doe", given: "J." }],
       issued: { literal: "2020" },
       title: "A title",
+      type: "article",
       "container-title": "Journal of Testing",
       volume: "12",
       page: "45–67",
@@ -352,6 +359,7 @@ it("structures author-date articles whose journal supplies no issue", async () =
       author: [{ family: "Smith", given: "Jane" }],
       issued: { literal: "2021" },
       title: "A title",
+      type: "article",
       "container-title": "Journal of Testing",
       volume: "12",
       "article-number": "e1234",
@@ -360,6 +368,7 @@ it("structures author-date articles whose journal supplies no issue", async () =
       author: [{ family: "Roe", given: "Jane" }],
       issued: { literal: "2022" },
       title: "A title",
+      type: "article",
       "container-title": "Journal of Testing",
       volume: "12",
       page: "45–67",
@@ -423,14 +432,16 @@ it.each([
     for (const reference of data.references) {
       expect(reference.structuring).toEqual({
         path: "parser",
-        version: "citation-styles/2",
+        version: "citation-styles/3",
       });
       expect(fixture.text.slice(reference.span.start, reference.span.end)).toBe(
         reference.originalText,
       );
       for (const [key, value] of Object.entries(reference.csl)) {
         expect(reference.fieldSources[key]).toBeDefined();
-        if (typeof value === "string")
+        if (key === "type")
+          expect(reference.fieldSources.type?.normalized).toBe(value);
+        else if (typeof value === "string")
           expect(reference.fieldSources[key]?.raw).toBe(value);
       }
       if (reference.csl.issued)
@@ -555,7 +566,7 @@ it("removes only list and note markers, retaining exact original input and rejec
   expect(data.references.map((reference) => reference.csl)).toEqual([
     { DOI: "10.5555/ONLY" },
     { URL: "https://example.org/2021/article" },
-    { ISBN: "0-306-40615-2" },
+    { type: "book", ISBN: "0-306-40615-2" },
     { PMID: "12345" },
   ]);
   expect(data.rejected.map((entry) => entry.originalText)).toEqual([
@@ -645,6 +656,7 @@ it("splits unnumbered numeric-style References and preserves ordered comma-separ
         { given: "B.", family: "Ng" },
       ],
       title: "An exact title",
+      type: "article",
       "container-title-short": "J. Test.",
       volume: "2",
       page: "10–12",
@@ -656,6 +668,7 @@ it("splits unnumbered numeric-style References and preserves ordered comma-separ
         { family: "Chen", given: "B." },
       ],
       title: "More maps",
+      type: "article",
       "container-title-short": "J. Chem.",
       volume: "3",
       page: "20–21",
@@ -667,6 +680,7 @@ it("splits unnumbered numeric-style References and preserves ordered comma-separ
         { family: "Roe", given: "AB" },
       ],
       title: "Last maps",
+      type: "article",
       "container-title-short": "J Med",
       volume: "4",
       page: "22–23",
@@ -723,12 +737,14 @@ it("structures explicit Vancouver, AMA and ACS book layouts without treating ide
       author: [{ family: "Doe", given: "J" }],
       title: "Careful systems",
       "publisher-place": "Berlin",
+      type: "book",
       publisher: "Example Press",
       issued: { literal: "2020" },
     },
     {
       author: [{ family: "Roe", given: "AB" }],
       title: "Open archives",
+      type: "book",
       publisher: "Another Press",
       issued: { literal: "2021" },
     },
@@ -738,6 +754,7 @@ it("structures explicit Vancouver, AMA and ACS book layouts without treating ide
         { family: "Chen", given: "B." },
       ],
       title: "Coastal records",
+      type: "book",
       publisher: "East Press",
       "publisher-place": "London",
       issued: { literal: "2022" },
@@ -763,6 +780,7 @@ it("removes attached superscript and symbol note markers while keeping their ori
     {
       author: [{ literal: "Jane Doe" }],
       title: "Open archives",
+      type: "article",
       "container-title": "Archives Quarterly",
       volume: "8",
       issued: { literal: "2021" },
@@ -771,6 +789,7 @@ it("removes attached superscript and symbol note markers while keeping their ori
     {
       author: [{ literal: "Jane Roe" }],
       title: "Coastal records",
+      type: "article",
       "container-title": "Archives Quarterly",
       volume: "9",
       issued: { literal: "2022" },
@@ -796,6 +815,7 @@ it("keeps wrapped late-date book publishers with their Reference", async () => {
     {
       author: [{ given: "A.", family: "Roe" }],
       title: "Careful Systems",
+      type: "book",
       publisher: "Example Press",
       "publisher-place": "Berlin",
       issued: { literal: "2019" },
@@ -803,6 +823,7 @@ it("keeps wrapped late-date book publishers with their Reference", async () => {
     {
       author: [{ family: "Doe", given: "J." }],
       title: "Open archives",
+      type: "book",
       publisher: "Another Press",
       "publisher-place": "London",
       issued: { literal: "2020" },
@@ -810,6 +831,7 @@ it("keeps wrapped late-date book publishers with their Reference", async () => {
     {
       author: [{ family: "Ng", given: "A" }],
       title: "Coastal records",
+      type: "book",
       publisher: "East Press",
       issued: { literal: "2021" },
     },

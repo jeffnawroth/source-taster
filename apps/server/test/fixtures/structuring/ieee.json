@@ -14,6 +14,7 @@
         }
       ],
       "title": "Signal maps",
+      "type": "article",
       "container-title-short": "IEEE Trans. Signal Process.",
       "volume": "12",
       "issue": "3",
@@ -32,6 +33,7 @@
       ],
       "title": "Careful Systems",
       "publisher-place": "Berlin",
+      "type": "book",
       "publisher": "Example Press",
       "issued": {
         "literal": "2019"

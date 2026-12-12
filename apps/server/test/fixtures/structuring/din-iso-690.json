@@ -14,6 +14,7 @@
         }
       ],
       "title": "Küsten und Städte",
+      "type": "article",
       "container-title": "Zeitschrift für Beispiele",
       "issued": {
         "literal": "2020"
@@ -32,6 +33,7 @@
       ],
       "title": "Ein sorgfältiges Buch",
       "publisher-place": "Berlin",
+      "type": "book",
       "publisher": "Beispielverlag",
       "issued": {
         "literal": "2019"
