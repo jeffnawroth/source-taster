@@ -4,6 +4,7 @@
 // hanging indent, or hard-wrapped. Shared by bibliography detection and entry
 // splitting so both read the layout the same way.
 import {
+  barePublisher,
   entryStart,
   knownTail,
   strongEvidence,
@@ -64,8 +65,9 @@ const closed = (entry: string) =>
     /[,\d]\s(?:1[5-9]|20)\d{2}[a-z]?[)\]]?\.?$/u.test(entry));
 
 /** A tail that only ever follows its entry, also after a closing line. */
-const tail = (line: string) =>
+const tail = (entry: string, line: string) =>
   knownTail(line) ||
+  barePublisher(entry, line) ||
   /^(?:Available|Retrieved|Abgerufen|Accessed|DOI\b|URL\b|ISBN\b)/iu.test(line);
 
 const firstWord = (line: string) => line.trim().split(/\s/u)[0]!.length;
@@ -111,11 +113,16 @@ function wrapStarts(lines: string[]): boolean[] | undefined {
         (full[i - 1]
           ? !unfinished(previous) &&
             ((entryStart(line) && strongEvidence(entry)) ||
-              (closed(entry) && /^\p{Lu}/u.test(line) && !tail(line))) &&
+              (closed(entry) && /^\p{Lu}/u.test(line) && !tail(entry, line))) &&
             // A short last line with no year of its own is the tail of the
             // entry before ("Ravensworth Books, Bergen, pp 221–230").
             (full[i] || weakEvidence(line))
-          : !unfinished(previous) || entryStart(line)));
+          : // An entry with no year yet keeps its next line unless that line
+            // has an entry form ("... im Rheindelta." / "Archivwiss Mitt 2010").
+            (!unfinished(previous) &&
+              !tail(entry, line) &&
+              weakEvidence(entry)) ||
+            entryStart(line)));
     entry = opens ? line : `${entry} ${line}`;
     return opens;
   });

@@ -562,3 +562,29 @@ test("in a hard-wrapped list a corporate author opens an entry after a full line
     );
   assert.deepEqual(emitted(pasted(entries.flat())), entries.map(joined));
 });
+
+test("in a raggedly wrapped list a tail after a finished line stays with its entry", () => {
+  const entries = [
+    [
+      "Marlowe, Q. and Oduya, R. (1995) 'Measuring invented harbours',",
+      "Journal of Invented Signal Studies, 44(9), pp. 861-878.",
+      "https://doi.org/10.1000/abc.1995.41434",
+    ],
+    [
+      "Oduya, R. & Falk, N. (2004). A study of lamp glass on the quiet coast:",
+      "methods. In Q. Marlowe (ed.), Invented harbours (pp. 232–247).",
+      "Lindenhof.",
+    ],
+    [
+      "Abendroth, E.; van der Falk, B. P. Notes on lamp glass and wicks on",
+      "the quiet coast.",
+      "Invented Signal Studies 2010, 18 (6), 194–213.",
+    ],
+    ["Falk N, Thornbury Q. An invented study. Ann Test. 2010;28(2):49-68."],
+  ];
+  const wrapped = wrappedEntries.map((entry) => fill(joined(entry), 72));
+  assert.deepEqual(
+    emitted(pasted([...wrapped, ...entries].flat())),
+    [...wrappedEntries, ...entries].map(joined),
+  );
+});
