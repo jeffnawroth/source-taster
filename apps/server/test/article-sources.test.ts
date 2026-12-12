@@ -714,11 +714,13 @@ it("reports an optional source outage with Not found", async () => {
   );
 });
 
+// These cases test Verdict and failure classification. A non-retryable
+// Semantic Scholar error avoids three extra paced sends in each case.
 it("is Not verifiable naming every source when all responsible sources fail", async () => {
   openalex.respond("/works", 500, {});
   crossref.respond("/works", 502, {});
   europepmc.respond(epmcSearch, 503, {});
-  semanticscholar.respond("/graph/v1/paper/search", 500, {});
+  semanticscholar.respond("/graph/v1/paper/search", 403, {});
   const { outcome } = await run(stateOfOa);
   expect(outcome).toMatchObject({
     verdict: "not-verifiable",
@@ -734,7 +736,7 @@ it("does not count malformed metadata as a failed source", async () => {
     message: { items: [{ title: ["Malformed"] }] },
   });
   europepmc.respond(epmcSearch, 503, {});
-  semanticscholar.respond("/graph/v1/paper/search", 500, {});
+  semanticscholar.respond("/graph/v1/paper/search", 403, {});
   const { outcome } = await run(stateOfOa);
   expect(outcome).toMatchObject({
     verdict: "not-verifiable",
