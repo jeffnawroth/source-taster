@@ -202,6 +202,46 @@ describe("public-preview profile", () => {
     expect(await reasons({})).not.toContain("user-agent-contact-unconfirmed");
   });
 
+  it("checks the User-Agent contact in each deployment environment that enables Europe PMC or arXiv (#486)", async () => {
+    const reasons = async (
+      env: Record<string, string>,
+      deployment: Record<string, string>,
+    ) =>
+      (
+        await checkRelease({
+          root: undefined,
+          loadReport,
+          code,
+          runtimeCalibration: "uncalibrated",
+          env,
+          deploymentEnvironments: [deployment, {}],
+          expected: {
+            configuration: { enabledSources: ["europepmc"] },
+            aiModel: null,
+            aiConfiguration: null,
+          },
+        } as Parameters<typeof checkRelease>[0])
+      ).reasons;
+    expect(
+      await reasons(
+        { SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test" },
+        {
+          SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
+          SOURCE_TASTER_USER_AGENT_CONTACT: "contact@example.invalid",
+        },
+      ),
+    ).toContain("user-agent-contact-unconfirmed");
+    expect(
+      await reasons(
+        {},
+        {
+          SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
+          SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test",
+        },
+      ),
+    ).not.toContain("user-agent-contact-unconfirmed");
+  });
+
   it("refuses a normal release with a route that has no rights record, or Google Books while paid Plans may be active", async () => {
     const normal = await checkRelease({
       root: undefined,
