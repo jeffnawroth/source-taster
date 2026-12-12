@@ -6,22 +6,27 @@
 //   SOURCE_TASTER_DOCUMENT_IMAGE=$(node apps/server/scripts/extractor-image.ts) \
 //   node --test apps/server/test/single-host/stack.test.mjs
 // The stack, its volumes and the generated secrets are removed afterwards.
-// Later checks (backup export/restore #464, synthetic Check #463) extend this
-// file or add services through an override passed in SOURCE_TASTER_STACK_OVERRIDES.
+// Later checks extend this file or add services through an override passed in
+// SOURCE_TASTER_STACK_OVERRIDES. Every run loads checks.compose.yaml: its
+// service stand-in answers the abuse entrance of every /v1 request, so the
+// client-address checks (#473) need it as much as the synthetic Check and the
+// sign-in (#463, operational-checks.mjs).
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { request } from "node:https";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pdf } from "../support/documents.ts";
+import { parse } from "yaml";
+import { startClient } from "./abuse-origin.mjs";
 import {
-  abuseServiceOrigin,
-  startClient,
-  writeAbuseService,
-} from "./abuse-origin.mjs";
+  checksOverride,
+  registerOperationalChecks,
+} from "./operational-checks.mjs";
 import { checkBackupRestore, prepareBackup } from "./backup-drill.mjs";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
@@ -33,11 +38,11 @@ let ca;
 
 function compose(args, options = {}) {
   const overrides = [
-    ...(process.env.SOURCE_TASTER_STACK_OVERRIDES ?? "").split(":"),
-    join(dir, "abuse-service.compose.yaml"),
-  ]
-    .filter(Boolean)
-    .flatMap((file) => ["-f", file]);
+    checksOverride,
+    ...(process.env.SOURCE_TASTER_STACK_OVERRIDES ?? "")
+      .split(":")
+      .filter((file) => file && resolve(file) !== checksOverride),
+  ].flatMap((file) => ["-f", file]);
   const result = spawnSync(
     "docker",
     [
@@ -98,14 +103,12 @@ before(async () => {
   dir = await mkdtemp(join(tmpdir(), "st462-stack-"));
   const own = generateKeyPairSync("ed25519");
   const peer = generateKeyPairSync("ed25519");
-  // Synthetic hosted authority: readiness never contacts the service origin;
-  // the abuse entrance reaches the CI stand-in (#473). Real values come from
-  // the Operator's signed config (#465).
-  await writeAbuseService(dir);
+  // Synthetic hosted authority at the stand-in of checks.compose.yaml. Real
+  // values come from the Operator's signed config (#465).
   await writeFile(
     join(dir, "auth.json"),
     JSON.stringify({
-      serviceOrigin: abuseServiceOrigin,
+      serviceOrigin: "https://service.example.invalid",
       serviceIssuer: "https://service.example.invalid",
       verificationAudience: `https://${site}`,
       assertionIssuer: `https://${site}`,
@@ -235,6 +238,15 @@ test("the web container has no Docker socket and reaches no other Docker API sec
   assert.equal(must(probe, "Docker API probe").trim(), "closed");
 });
 
+// #463: synthetic Check and sign-in with captured mail (checks.compose.yaml).
+registerOperationalChecks({
+  compose,
+  must,
+  dir: () => dir,
+  ca: () => ca,
+  site,
+});
+
 test("the preview refuses to start with a Deferred route enabled", () => {
   const refused = compose([
     "run",
@@ -252,29 +264,37 @@ test("the preview refuses to start with a Deferred route enabled", () => {
 });
 
 test("behind the proxy each client address has its own origin abuse budget, and forwarding headers select none (#473)", (t) => {
+  // The stand-in's policy allows `limit` entrances per origin and day; web
+  // counts them itself and refuses the next one (429). Allowed probes reach
+  // routing and end as 404. The test host's own requests share another
+  // address, so the order of the cases does not matter.
+  const limit = Number(
+    parse(readFileSync(checksOverride, "utf8")).services.service.environment
+      .STAND_IN_ORIGIN_LIMIT,
+  );
+  assert.ok(Number.isInteger(limit) && limit >= 2, `origin limit ${limit}`);
+  const allowed = Array(limit).fill(404);
   const clients = [startClient(dir), startClient(dir), startClient(dir)];
   t.after(() => clients.forEach((client) => client.stop()));
-  // The stand-in allows two entrances per origin; web refuses the third (429).
-  // Allowed probes reach routing and end as 404.
-  const first = clients[0].send([{}, {}, {}]);
-  assert.deepEqual(first.statuses, [404, 404, 429], JSON.stringify(first));
+  const first = clients[0].send(Array(limit + 1).fill({}));
+  assert.deepEqual(first.statuses, [...allowed, 429], JSON.stringify(first));
   const spoofed = {
     "x-forwarded-for": first.address,
     forwarded: `for=${first.address}`,
     "x-real-ip": first.address,
   };
   // A second client naming the exhausted address gets its own fresh budget ...
-  const second = clients[1].send([spoofed, spoofed, spoofed]);
+  const second = clients[1].send(Array(limit + 1).fill(spoofed));
   assert.notEqual(second.address, first.address);
-  assert.deepEqual(second.statuses, [404, 404, 429], JSON.stringify(second));
+  assert.deepEqual(second.statuses, [...allowed, 429], JSON.stringify(second));
   // ... and a third client cannot spend another address's budget either.
   const third = clients[2].send([
     { "x-forwarded-for": "198.51.100.1", forwarded: "for=198.51.100.1" },
-    {},
+    ...Array(limit - 1).fill({}),
   ]);
   assert.notEqual(third.address, first.address);
   assert.notEqual(third.address, second.address);
-  assert.deepEqual(third.statuses, [404, 404], JSON.stringify(third));
+  assert.deepEqual(third.statuses, allowed, JSON.stringify(third));
 });
 
 test("web is reachable only through the proxy's socket, which requires a PROXY v2 header (#473)", () => {

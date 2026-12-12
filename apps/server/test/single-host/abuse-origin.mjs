@@ -1,72 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// #473 helpers for stack.test.mjs: a CI-only HTTPS stand-in for the service's
-// abuse endpoints, and throwaway client containers that reach the proxy from
-// distinct addresses on the stack's public network.
+// #473 helper for stack.test.mjs: throwaway client containers that reach the
+// proxy from distinct addresses on the stack's public network. The abuse
+// policy they run into comes from the service stand-in (checks.compose.yaml).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmod, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-
-export const abuseServiceOrigin = "https://abuse-service:8443";
-const stub = join(import.meta.dirname, "abuse-service-stub.mjs");
-
-/** Writes a self-signed certificate for the stand-in and the Compose override
- * that adds it. Web only gains trust in that certificate; nothing in the
- * production services changes. */
-export async function writeAbuseService(dir) {
-  const key = join(dir, "abuse-service.key.pem");
-  const cert = join(dir, "abuse-service.cert.pem");
-  const tls = spawnSync(
-    "openssl",
-    [
-      "req",
-      "-x509",
-      "-newkey",
-      "ec",
-      "-pkeyopt",
-      "ec_paramgen_curve:prime256v1",
-      "-nodes",
-      "-days",
-      "2",
-      "-subj",
-      "/CN=abuse-service",
-      "-addext",
-      "subjectAltName=DNS:abuse-service",
-      "-keyout",
-      key,
-      "-out",
-      cert,
-    ],
-    { encoding: "utf8" },
-  );
-  assert.equal(tls.status, 0, tls.stderr);
-  // Read by user node in the containers; a throwaway CI key.
-  await chmod(key, 0o644);
-  await writeFile(
-    join(dir, "abuse-service.compose.yaml"),
-    JSON.stringify({
-      services: {
-        "abuse-service": {
-          image: "${SOURCE_TASTER_APP_IMAGE:?}",
-          pull_policy: "never",
-          read_only: true,
-          cap_drop: ["ALL"],
-          command: ["node", "/stub/abuse-service-stub.mjs"],
-          volumes: [
-            `${stub}:/stub/abuse-service-stub.mjs:ro`,
-            `${key}:/stub/tls/key.pem:ro`,
-            `${cert}:/stub/tls/cert.pem:ro`,
-          ],
-          networks: ["egress"],
-        },
-        web: {
-          environment: { NODE_EXTRA_CA_CERTS: "/stub/tls/cert.pem" },
-          volumes: [`${cert}:/stub/tls/cert.pem:ro`],
-        },
-      },
-    }),
-  );
-}
 
 const clientScript = `
   const https = require("node:https");

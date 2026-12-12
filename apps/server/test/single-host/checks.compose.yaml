@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# CI-only override for the operational checks of the single-host stack (#463).
+# Never deploy it: it is not part of deploy/single-host and not covered by the
+# stack digest. apps/server/test/single-host/stack.test.mjs loads it in every
+# run. Relative paths resolve against deploy/single-host, the project
+# directory of the base file.
+#
+# - `service` stands in for the private service at the configured service
+#   origin (https://service.example.invalid): access tokens, the internal
+#   authority, Quota and abuse calls, and the public sign-in API. It sends the
+#   sign-in code over SMTP to `mail`. Its abuse policy lets web count
+#   STAND_IN_ORIGIN_LIMIT entrances per client address and day (#473); the
+#   limit must stay above the /v1 requests the test host sends (#463: 5).
+# - `mail` captures that mail; its read API is published on loopback only.
+# - web and worker trust the stand-in's self-signed certificate through
+#   NODE_EXTRA_CA_CERTS. This is the one change to production services, and it
+#   only adds trust for a host name that does not exist outside this override.
+services:
+  service:
+    image: ${SOURCE_TASTER_APP_IMAGE:?}
+    pull_policy: never
+    # Writes its certificate into a fresh volume and binds 443.
+    user: root
+    command: ["node", "/opt/stand-in/service-stand-in.mjs"]
+    environment:
+      SERVICE_ISSUER: https://service.example.invalid
+      VERIFICATION_AUDIENCE: https://${SOURCE_TASTER_SITE:?}
+      SMTP_RELAY: mail:1025
+      STAND_IN_CERTIFICATE: /run/stand-in/service.crt
+      STAND_IN_ORIGIN_LIMIT: "10"
+    volumes:
+      - ../../apps/server/test/single-host/service-stand-in.mjs:/opt/stand-in/service-stand-in.mjs:ro
+      - stand-in-ca:/run/stand-in
+    ports:
+      - "127.0.0.1:8443:443"
+    networks:
+      egress:
+        aliases:
+          - service.example.invalid
+      capture: {}
+    healthcheck:
+      test: ["CMD", "test", "-s", "/run/stand-in/service.crt"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+    depends_on:
+      mail:
+        condition: service_healthy
+
+  mail:
+    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks:
+      - capture
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  web:
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/stand-in/service.crt
+    volumes:
+      - stand-in-ca:/run/stand-in:ro
+    depends_on:
+      service:
+        condition: service_healthy
+
+  worker:
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/stand-in/service.crt
+    volumes:
+      - stand-in-ca:/run/stand-in:ro
+    depends_on:
+      service:
+        condition: service_healthy
+
+networks:
+  # Stand-in to mail capture; not internal so the capture API can be published.
+  capture: {}
+
+volumes:
+  stand-in-ca: {}
