@@ -6,8 +6,10 @@
 //   SOURCE_TASTER_DOCUMENT_IMAGE=$(node apps/server/scripts/extractor-image.ts) \
 //   node --test apps/server/test/single-host/stack.test.mjs
 // The stack, its volumes and the generated secrets are removed afterwards.
-// Later checks (backup export/restore #464, synthetic Check #463) extend this
-// file or add services through an override passed in SOURCE_TASTER_STACK_OVERRIDES.
+// Later checks (backup export/restore #464) extend this file or add services
+// through an override passed in SOURCE_TASTER_STACK_OVERRIDES. The synthetic
+// Check and the sign-in (#463) live in operational-checks.mjs and need
+// checks.compose.yaml in that variable.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
@@ -17,6 +19,7 @@ import { request } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pdf } from "../support/documents.ts";
+import { registerOperationalChecks } from "./operational-checks.mjs";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
 const stackDir = join(root, "deploy", "single-host");
@@ -211,6 +214,15 @@ test("the web container has no Docker socket and reaches no other Docker API sec
     "test ! -e /var/run/docker.sock && ! docker image ls >/dev/null 2>&1 && ! docker network ls >/dev/null 2>&1 && echo closed",
   ]);
   assert.equal(must(probe, "Docker API probe").trim(), "closed");
+});
+
+// #463: synthetic Check and sign-in with captured mail (checks.compose.yaml).
+registerOperationalChecks({
+  compose,
+  must,
+  dir: () => dir,
+  ca: () => ca,
+  site,
 });
 
 test("the preview refuses to start with a Deferred route enabled", () => {

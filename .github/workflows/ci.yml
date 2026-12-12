@@ -754,9 +754,11 @@ jobs:
           echo "SOURCE_TASTER_APP_IMAGE=$(cat .tmp/app-image-id)" >> "$GITHUB_ENV"
       - name: Stack digest
         run: node deploy/single-host/stack-digest.mjs
-      - name: Boot the stack; readiness, extraction and refusals through the proxy
+      - name: Boot the stack; readiness, extraction, refusals, synthetic Check and sign-in through the proxy
         env:
           SOURCE_TASTER_STACK_KEEP: "1"
+          # #463: service stand-in and mail capture, CI only (never deployed).
+          SOURCE_TASTER_STACK_OVERRIDES: apps/server/test/single-host/checks.compose.yaml
         run: node --test apps/server/test/single-host/stack.test.mjs
       - name: Stack logs
         if: failure()
