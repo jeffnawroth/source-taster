@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Deterministic entry starts in a block of adjacent lines with no blank line
+// between entries (#418): pasted bibliographies that are numbered, set in a
+// hanging indent, or hard-wrapped. Shared by bibliography detection and entry
+// splitting so both read the layout the same way.
+import {
+  entryStart,
+  strongEvidence,
+  unfinished,
+  weakEvidence,
+} from "./entry-evidence.ts";
+
+const listLabel = /^(?:\[(\d+)\]|\((\d+)\)|(\d+)[.)])\s+\S/u;
+
+/** The number of a leading list label ("[3] ", "(3) ", "3. ", "3) "). */
+export function labelNumber(line: string): number | undefined {
+  const m = listLabel.exec(line.trim());
+  const digits = m?.[1] ?? m?.[2] ?? m?.[3];
+  return digits === undefined ? undefined : Number(digits);
+}
+
+/**
+ * Numbered list: the block opens on a label and later lines carry the next
+ * numbers in sequence. Only the next expected number opens an entry, so a
+ * wrapped "1286." or "12." inside an entry is never read as a label.
+ */
+function labelStarts(lines: string[]): boolean[] | undefined {
+  let expected = labelNumber(lines[0] ?? "");
+  if (expected === undefined) return undefined;
+  const starts = lines.map((line) => {
+    if (labelNumber(line) !== expected) return false;
+    expected++;
+    return true;
+  });
+  return starts.filter(Boolean).length >= 2 ? starts : undefined;
+}
+
+const indented = (line: string) => /^(?: {2,}|\t)\S/u.test(line);
+
+/**
+ * Hanging indent: the block opens flush left and its wrapped tails are
+ * indented, so every flush line opens an entry, including one-line entries
+ * that have no indented tail.
+ */
+function hangingStarts(lines: string[]): boolean[] | undefined {
+  if (!lines.length || indented(lines[0]!) || /^\s/u.test(lines[0]!))
+    return undefined;
+  const starts = lines.map((line) => !/^\s/u.test(line));
+  const tails = lines.filter(indented).length;
+  return tails >= 1 && starts.filter(Boolean).length >= 2 ? starts : undefined;
+}
+
+const firstWord = (line: string) => line.trim().split(/\s/u)[0]!.length;
+
+/**
+ * Hard wrapping: lines were broken because the next word did not fit, so the
+ * wrap width is the longest line, and several full lines stop mid-sentence
+ * before a line that has no entry form. A line the next word would still
+ * have fitted on was ended on purpose: the next line opens an entry, unless
+ * the line stops mid-sentence and the next one has no entry form. A full line
+ * is followed by its wrapped tail, unless it finishes an entry that already
+ * carries its evidence and the next line has an entry form that is not a
+ * yearless last line.
+ */
+function wrapStarts(lines: string[]): boolean[] | undefined {
+  if (lines.length < 3) return undefined;
+  const width = Math.max(...lines.map((line) => line.length));
+  const full = lines.map(
+    (line, i) =>
+      i + 1 < lines.length &&
+      line.length + 1 + firstWord(lines[i + 1]!) > width,
+  );
+  // Wrapped, not one entry per line: several full lines of a bibliographic
+  // block stop mid-sentence before a line with no entry form.
+  const cut = full.filter(
+    (f, i) =>
+      f &&
+      !entryStart(lines[i + 1]!.trim()) &&
+      (unfinished(lines[i]!.trim()) || /^[a-z\d(]/u.test(lines[i + 1]!.trim())),
+  ).length;
+  if (
+    cut < Math.max(2, 0.25 * (lines.length - 1)) ||
+    !weakEvidence(lines.join(" "))
+  )
+    return undefined;
+  let entry = "";
+  return lines.map((raw, i) => {
+    const line = raw.trim();
+    const previous = lines[i - 1]?.trim();
+    const opens =
+      previous === undefined ||
+      (!/[–—-]$/u.test(previous) &&
+        (full[i - 1]
+          ? !unfinished(previous) &&
+            entryStart(line) &&
+            strongEvidence(entry) &&
+            // A short last line with no year of its own is the tail of the
+            // entry before ("Ravensworth Books, Bergen, pp 221–230").
+            (full[i] || weakEvidence(line))
+          : !unfinished(previous) || entryStart(line)));
+    entry = opens ? line : `${entry} ${line}`;
+    return opens;
+  });
+}
+
+/**
+ * Entry starts for adjacent lines (raw, including leading indentation), or
+ * undefined when the block shows none of these layouts.
+ */
+export function layoutStarts(lines: string[]): boolean[] | undefined {
+  return labelStarts(lines) ?? hangingStarts(lines) ?? wrapStarts(lines);
+}

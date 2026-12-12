@@ -15,6 +15,27 @@ export const weakEvidence = (text: string) =>
 export const strongEvidence = (text: string) =>
   identifier.test(text) || (year.test(text) && secondMarker.test(text));
 
+/** A line that opens an entry by its author, label or corporate-author form. */
+export function entryStart(line: string) {
+  // "Annals of Invented Studies, vol. 6, ..." is a journal line, not an author.
+  if (/^[^,]+,\s*(?:vol|no|pp)\./iu.test(line)) return false;
+  return (
+    /^(?:\[\d+\]|\(\d+\)|\d+[.)])\s+\S/u.test(line) ||
+    /^[\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.|[\p{L}\p{M}’' -]+[,.])/u.test(line) ||
+    // IEEE-like: "A. B. Family," / "A. B. Family et al.," / "A. Family and B. Other,"
+    /^(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+?(?:,|\s+et al\.|\s+(?:and|&|und)\s+\p{Lu}\.)/u.test(
+      line,
+    ) ||
+    // Vancouver-like: "Family AB," / "Family AB."
+    /^[\p{L}\p{M}’' -]+ \p{Lu}{1,4}[.,]/u.test(line) ||
+    // Author-year without punctuation after the initials: "Family AB (2019)".
+    /^[\p{L}\p{M}’' -]+ \p{Lu}{1,4}(?:,\s*[\p{L}\p{M}’' -]+ \p{Lu}{1,4})*\s+\((?:[12]\d{3}|n\.d\.)/u.test(
+      line,
+    ) ||
+    // Corporate author in capitals followed by the year.
+    /^\p{Lu}[\p{Lu}\p{M}’' &.-]{3,},\s*\(?[12]\d{3}/u.test(line)
+  );
+}
 /** True when the text ends mid-sentence, so the next line is a wrapped tail. */
 export function unfinished(text: string) {
   // A link that ends on a hyphen was cut there by a line break.

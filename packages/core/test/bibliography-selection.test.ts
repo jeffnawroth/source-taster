@@ -448,3 +448,88 @@ test("an issue and page tail after a break stays with its entry", () => {
   assert.equal(emitted(text).length, 2);
   assert.match(emitted(text)[0]!, /Acoustics 8 \(8\):1404/u);
 });
+
+// #418: pasted bibliographies hard-wrapped with no blank line between entries.
+// Each entry is broken where a wrapped tail looks like a new entry: a journal
+// line with its own year and link, an author-like word before a comma, a
+// title sentence that ends at the line end.
+const wrappedEntries = [
+  [
+    "Marlowe, Q., Oduya, R. and zu Falk, E. (1995) 'Measuring invented harbours', Journal of Invented Signal",
+    "Studies, 44(9), pp. 861-878. doi:10.1000/abc.1995.41434.",
+  ],
+  [
+    'Thornbury, Yusuf B., et al. 2002. "Notes on invented lamp glass."',
+    "Archive Portal North. December 10, 2002. https://archive.example.net/page23.",
+  ],
+  [
+    "Falk N, Thornbury Q. An invented study of lamp glass. Ann Test. 2010;28(2):49-68.",
+    "doi:10.1000/abc.19",
+  ],
+  [
+    'Q. Marrow and E. C. zur Falk, "Notes on invented bridges," Invented Review, vol. 7, no. 2,',
+    "pp. 15–21, 2019.",
+  ],
+  [
+    "Oduya, R. (2021) Third invented title on quiet harbours. Testville: Press of Nowhere.",
+  ],
+];
+const pasted = (block: string[]) =>
+  [
+    "Some invented prose before the list.",
+    "",
+    "References",
+    "",
+    ...block,
+    "",
+    "Appendix A",
+    "",
+    "More prose.",
+  ].join("\n");
+const joined = (entry: string[]) => entry.join(" ");
+
+test("a numbered list wrapped without blank lines opens an entry only at the next label", () => {
+  for (const label of [(n: number) => `[${n}] `, (n: number) => `${n}. `]) {
+    const text = pasted(
+      wrappedEntries.flatMap(([head, ...tail], i) => [
+        `${label(i + 1)}${head}`,
+        ...tail,
+      ]),
+    );
+    assert.deepEqual(
+      emitted(text).map((e) => e.replace(/^(?:\[\d+\]|\d+\.) /u, "")),
+      wrappedEntries.map(joined),
+    );
+  }
+});
+
+test("a hanging indent without blank lines opens an entry at every flush line", () => {
+  const text = pasted(
+    wrappedEntries.flatMap(([head, ...tail]) => [
+      head!,
+      ...tail.map((line) => `    ${line}`),
+    ]),
+  );
+  assert.deepEqual(emitted(text), wrappedEntries.map(joined));
+});
+
+const fill = (entry: string, width: number) => {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of entry.split(" ")) {
+    if (line && line.length + 1 + word.length > width) {
+      lines.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  return [...lines, line];
+};
+
+test("a flush list hard-wrapped without blank lines breaks where the next word would have fitted", () => {
+  for (const width of [56, 64, 72]) {
+    const text = pasted(
+      wrappedEntries.flatMap((entry) => fill(joined(entry), width)),
+    );
+    assert.deepEqual(emitted(text), wrappedEntries.map(joined), `width ${width}`);
+  }
+});

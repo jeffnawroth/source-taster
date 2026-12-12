@@ -6,6 +6,7 @@ import {
   unfinished,
   weakEvidence,
 } from "./entry-evidence.ts";
+import { layoutStarts } from "./entry-layout.ts";
 export interface Span {
   start: number;
   end: number;
@@ -285,6 +286,16 @@ function split(text: string): Span[] {
     const next = blankLine.exec(text);
     return text.slice(start, next ? next.index : text.length);
   };
+  // With no blank line at all, a numbered, hanging-indent or hard-wrapped
+  // layout decides where entries start (#418).
+  const layout = /\r?\n[ \t]*\r?\n/u.test(text)
+    ? undefined
+    : layoutStarts(
+        [...text.matchAll(/[^\r\n]+/gu)]
+          .map((m) => m[0].trimEnd())
+          .filter((line) => line.trim()),
+      );
+  let lineIndex = -1;
   for (const match of text.matchAll(/[^\r\n]+/gu)) {
     const raw = match[0];
     const trimmed = raw.trim();
@@ -292,8 +303,14 @@ function split(text: string): Span[] {
       current = undefined;
       continue;
     }
+    lineIndex++;
     const start = match.index + raw.indexOf(trimmed);
     const end = start + trimmed.length;
+    if (layout) {
+      if (current && !layout[lineIndex]) current.end = end;
+      else spans.push((current = { start, end }));
+      continue;
+    }
     const adjacent =
       current && !/\r?\n\s*\r?\n/u.test(text.slice(current.end, start));
     const lineDate = date.exec(trimmed);
