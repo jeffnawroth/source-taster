@@ -148,11 +148,11 @@ The provider CLI has no default download/version/hash: `SCALINGO_CLI_URL` must b
 
 ### Single-host SSH release
 
-The Owner provisions the Hetzner account and preview host through [#258](https://github.com/jeffnawroth/source-taster/issues/258). Follow the host hardening and emergency recovery runbook tracked in [#468](https://github.com/jeffnawroth/source-taster/issues/468). These steps use the existing preview services within the €20 gross monthly ceiling.
+The Owner provisions the Hetzner account and preview host through [#258](https://github.com/jeffnawroth/source-taster/issues/258). Follow the [host hardening and emergency recovery runbook](468-single-operator-runbook.md). These steps use the existing preview services within the €20 gross monthly ceiling.
 
 #### Protected GitHub environment
 
-Create the `single-host-preview` environment for verification. Restrict deployments to the protected release workflow branch, require approval by the Operator, and disable bypass of environment protection. In the single-Operator preview, allow the configured reviewer to approve their own dispatch. Dispatch both jobs from the same protected branch and choose the reviewed 40-character source commit as the `commit` input.
+Create the `single-host-preview` environment for verification. Restrict deployments to protected `main`, require approval by the Operator, and disable bypass of environment protection. In the single-Operator preview, allow the configured reviewer to approve their own dispatch. Dispatch both jobs from `main` and choose the reviewed 40-character source commit as the `commit` input. The workflow accepts CI evidence only from `main` in this repository.
 
 Set these environment secrets.
 
@@ -191,7 +191,7 @@ Record the first command's output in the protected host-key secret and the secon
 2. Review the identities and exact qualification evidence. Set `extraction.image` to the prepared extractor ID and `stackDigest` to the reported digest. Record the pinned host fingerprint and actual EU location. Compute the lowercase SHA-256 of the exact config bytes, sign the packet, and update the protected secrets. Keep the preparation artifact available while obtaining approval.
 3. Dispatch again with the same `commit`, the preparation run ID as `prepared_run`, and `config_sha256`. After environment approval the job checks that the latest exact-commit CI run passed within 24 hours, then runs the deploy guard. It compares the protected SSH key's fingerprint to the signed fingerprint and uses strict host-key checking against that key for the SSH connection.
 4. The host loads the saved images, reads their actual local IDs and recomputes the signed stack digest from the staged files. It applies the stack only after verification, then requests `/health/ready` over HTTPS through the local proxy for the configured public site name. It verifies the public TLS certificate. The successful workflow retains the guard's unmodified release publication JSON for one day for offline signing.
-5. If Compose or readiness fails after activation starts, use the [Operator runbook](https://github.com/jeffnawroth/source-taster/issues/468) to inspect the failed release. Retain any directory that supplies an active bind mount. The `current` link advances only after readiness, so compare it with the running Compose containers after a failure.
+5. If Compose or readiness fails after activation starts, keep traffic fenced and inspect the failed release. Retain any directory that supplies an active bind mount. The `current` link advances only after readiness, so compare it with the running Compose containers after a failure. Follow the [Operator runbook](468-single-operator-runbook.md) if recovery needs a replacement host.
 
 ## Encrypted export operation
 
@@ -253,6 +253,8 @@ Before any human-reviewed release, recover **newer-than-backup** deletion/tombst
 6. Retain the independent path report in the pre-launch Q06/Q09 issue packet and repeat export recovery at least annually. Before moving to managed hosting, also run the Scalingo PITR path and prove daily-key absence there. Managed WAL/PITR, replicas and disk snapshot behavior require separate evidence. Disable scheduled platform logical backups per ADR-0012. Destroy only explicitly owned drill targets after human review, retain receipts, and return the fallback to cold.
 
 ## Content-free external status and maintenance
+
+During the free preview, configure the [single-Operator notice](468-single-operator-runbook.md#publish-status-independently-of-the-preview-host) on the independent public status page. The external status process serves the notice at `/status` when `launchProfile` is `public-preview`.
 
 Run `node apps/server/ops/status.mjs serve` with a private `OPS_STATUS_CONFIG` on an independent monitor, outside Scalingo/Scaleway failure domains. `deploy/status.example.json` shows the schema. `/status.json` exposes fixed component health, time and validated DE/EN maintenance only; `/health` is 503 for outage/unknown, and `/metrics` has one unlabelled availability gauge for the qualified Cockpit scrape path. There are no reference/input/account/IP/credential labels, bodies or log records. Target response bodies are discarded. API liveness is `/health/live`; `/health/ready` requires live DB and a fresh real worker pulse and does not claim complete product availability. The mandatory independent synthetic and sign-in probes remain separate. Do not replace them with a constant 200, readiness alone, fake recorded success or real mail during local regression.
 

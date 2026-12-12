@@ -40,6 +40,7 @@ test(
         host: "127.0.0.1",
         intervalMs: 100,
         timeZone: "Europe/Berlin",
+        launchProfile: "public-preview",
         probes: {
           verification: base + "/verification",
           service: base + "/service",
@@ -97,6 +98,21 @@ test(
       assert.ok(!feed.includes("DO-NOT-PUBLISH"));
       assert.ok(!feed.includes("SECRET-OWNER"));
       assert.equal(JSON.parse(feed).status, "outage");
+      const page = await fetch("http://127.0.0.1:5502/status");
+      assert.equal(page.status, 200);
+      assert.equal(
+        page.headers.get("content-type"),
+        "text/html; charset=utf-8",
+      );
+      const html = await page.text();
+      assert.match(html, /Service outage/);
+      assert.match(html, /One Operator runs this free public preview\./);
+      assert.match(
+        html,
+        /eight-hour recovery target applies only while the Operator is reachable/,
+      );
+      assert.match(html, /lang="de".*Wiederherstellungsziel von acht Stunden/);
+      assert.doesNotMatch(html, /DO-NOT-PUBLISH|SECRET-OWNER/);
       const count = alerts.filter((x) => x === "/heartbeat/fail").length;
       await new Promise((r) => setTimeout(r, 300));
       assert.equal(alerts.filter((x) => x === "/heartbeat/fail").length, count);

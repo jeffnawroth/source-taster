@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from "@playwright/test";
 import { openDocumentationSearch } from "./search.ts";
+import publication from "../publication.json";
 const websiteOrigin = `http://127.0.0.1:${process.env.SOURCE_TASTER_WEBSITE_E2E_PORT ?? "53115"}`;
 import { informationLinks } from "@source-taster/ui/information";
 
@@ -144,7 +145,7 @@ test("every information page has a translated counterpart and versioned legal dr
   page,
   request,
 }) => {
-  for (const language of ["en", "de"]) {
+  for (const language of ["en", "de"] as const) {
     for (const route of [
       "",
       "faq/",
@@ -158,14 +159,21 @@ test("every information page has a translated counterpart and versioned legal dr
       await page.goto(`/${language}/${route}`);
       await expect(page.locator("html")).toHaveAttribute("lang", language);
       await expect(page.getByRole("heading", { level: 1 })).not.toBeEmpty();
-      for (const legal of ["legal-notice", "terms", "privacy", "withdrawal"]) {
+      for (const legal of [
+        "legal-notice",
+        "terms",
+        "privacy",
+        "withdrawal",
+      ] as const) {
         const link = page.locator(`footer a[href='/${language}/${legal}/']`);
         await expect(link).toHaveCount(1);
         const response = await request.get(
           (await link.getAttribute("href")) ?? "",
         );
         expect(response.status()).toBe(200);
-        expect(await response.text()).toContain("draft-2026-11-20.1");
+        expect(await response.text()).toContain(
+          publication.legalVersions[language][legal],
+        );
       }
       const other = language === "en" ? "de" : "en";
       await expect(

@@ -293,7 +293,7 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
   );
 });
 
-test("CI must be green and fresh when the protected deploy job starts", async (t) => {
+test("CI must be green and fresh on main in this repository when the protected deploy job starts", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "st-deploy-ci-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   await writeFile(
@@ -306,11 +306,7 @@ test("CI must be green and fresh when the protected deploy job starts", async (t
     (step) =>
       step.name === "Exact current CI, including dependency gates, must pass",
   );
-  assert.ok(
-    ci &&
-      steps.indexOf(ci) <
-        steps.findIndex((step) => step.run?.includes("ops/deployment.mjs")),
-  );
+  assert.equal(ci, steps[0]);
   const commit = "1".repeat(40);
   async function check(runs, candidate = commit) {
     await writeFile(
@@ -331,6 +327,8 @@ test("CI must be green and fresh when the protected deploy job starts", async (t
   }
   const green = {
     head_sha: commit,
+    head_branch: "main",
+    head_repository: { full_name: "test/repo" },
     conclusion: "success",
     updated_at: new Date().toISOString(),
   };
@@ -341,6 +339,8 @@ test("CI must be green and fresh when the protected deploy job starts", async (t
   for (const runs of [
     [],
     [{ ...green, head_sha: "2".repeat(40) }],
+    [{ ...green, head_branch: "feature" }],
+    [{ ...green, head_repository: { full_name: "fork/repo" } }],
     [{ ...green, conclusion: "failure" }, green],
     [{ ...green, updated_at: new Date(Date.now() - 86_401_000).toISOString() }],
     [{ ...green, updated_at: "invalid" }],
@@ -352,6 +352,6 @@ test("CI must be green and fresh when the protected deploy job starts", async (t
   assert.equal((await check([green])).status, 0);
   assert.match(
     await readFile(join(dir, "gh-args"), "utf8"),
-    /repos\/test\/repo\/actions\/workflows\/ci\.yml\/runs\?head_sha=1{40}&per_page=1/,
+    /repos\/test\/repo\/actions\/workflows\/ci\.yml\/runs\?head_sha=1{40}&branch=main&per_page=1/,
   );
 });

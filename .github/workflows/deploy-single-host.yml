@@ -32,12 +32,13 @@ jobs:
             echo '{"code":"deployment-refused","reason":"commit"}' >&2
             exit 78
           fi
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$OPS_COMMIT&per_page=1" > "$RUNNER_TEMP/ci.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$OPS_COMMIT&branch=main&per_page=1" > "$RUNNER_TEMP/ci.json"
           node --input-type=module <<'JS'
           import fs from "node:fs";
           const run = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/ci.json")).workflow_runs[0];
           const age = Date.now() - Date.parse(run?.updated_at);
           if (run?.head_sha !== process.env.OPS_COMMIT || run.conclusion !== "success" ||
+              run.head_branch !== "main" || run.head_repository?.full_name !== process.env.GITHUB_REPOSITORY ||
               !Number.isFinite(age) || age < 0 || age > 86_400_000) {
             console.error(JSON.stringify({code: "deployment-refused", reason: "ci"}));
             process.exit(78);
@@ -93,6 +94,7 @@ jobs:
     env:
       OPS_CONFIG_SHA256: ${{ inputs.config_sha256 }}
     steps:
+      - *exact-ci
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.commit }}
@@ -167,7 +169,6 @@ jobs:
           echo "OPS_APPROVAL_SIGNATURE=$RUNNER_TEMP/approval.sig" >> "$GITHUB_ENV"
           echo "OPS_APPROVAL_PUBLIC_KEY=$RUNNER_TEMP/approval.pem" >> "$GITHUB_ENV"
           echo "SOURCE_TASTER_LOAD_REPORT=$LOAD_REPORT" >> "$GITHUB_ENV"
-      - *exact-ci
       - name: Recompute exact release and all approval fences
         run: node apps/server/ops/deployment.mjs > "$RUNNER_TEMP/deployment-receipt.json"
       - name: Download the saved images for this exact commit
