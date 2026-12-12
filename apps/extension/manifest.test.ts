@@ -33,6 +33,13 @@ async function built(target: Target) {
           ),
       ),
     );
+    // The Google Books attribution image the outcome shows (#483); the
+    // Books API terms require it wherever Google Books results appear.
+    const attribution = await Promise.all(
+      packaged
+        .filter((path) => googleBooksAttribution.test(path))
+        .map((path) => readFile(join(build.outDir, path))),
+    );
     const brandNotice = await readFile(
       join(build.outDir, "notices/brand/NOTICE.md"),
       "utf8",
@@ -85,6 +92,7 @@ async function built(target: Target) {
       adobe,
       packaged,
       icons,
+      attribution,
       brandNotice,
     };
   } finally {
@@ -92,6 +100,7 @@ async function built(target: Target) {
   }
 }
 
+const googleBooksAttribution = /^assets\/google-books-powered-by-[\w-]+\.png$/;
 const brandExport = (file: string) =>
   readFile(new URL(`../../packages/brand/exports/${file}`, import.meta.url));
 const sizes = (prefix: string, list: number[]) =>
@@ -216,7 +225,7 @@ await test("both packaged targets contain local original fonts and complete appl
 
 await test("both packages carry exactly the referenced icons, byte-equal to the brand exports", async () => {
   for (const target of ["chromium", "firefox"] as const) {
-    const { manifest, icons, packaged } = await built(target);
+    const { manifest, icons, attribution, packaged } = await built(target);
     const action = manifest.action as {
       default_icon: Record<string, string>;
       theme_icons?: { dark: string; light: string }[];
@@ -233,8 +242,25 @@ await test("both packages carry exactly the referenced icons, byte-equal to the 
     // and Chromium carries no Firefox-only theme cuts.
     assert.deepEqual(Object.keys(icons).sort(), [...referenced].sort(), target);
     assert.deepEqual(
-      packaged.filter((path) => /\.(png|ico|svg)$/.test(path)),
+      packaged.filter(
+        (path) =>
+          /\.(png|ico|svg)$/.test(path) && !googleBooksAttribution.test(path),
+      ),
       [...referenced].sort(),
+      target,
+    );
+    // Besides the referenced icons, only the Google Books attribution image,
+    // byte-equal to the brand package's third-party copy.
+    assert.deepEqual(
+      attribution,
+      [
+        await readFile(
+          new URL(
+            "../../packages/brand/third-party/google-books-powered-by.png",
+            import.meta.url,
+          ),
+        ),
+      ],
       target,
     );
     for (const [path, bytes] of Object.entries(icons))
