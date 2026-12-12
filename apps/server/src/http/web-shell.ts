@@ -96,7 +96,11 @@ export async function readNotices(
   return files;
 }
 
-export async function mountWebShell(app: Routes, directory: string) {
+export async function mountWebShell(
+  app: Routes,
+  directory: string,
+  websiteHost?: string,
+) {
   const root = resolve(directory);
   const html = await readFile(resolve(root, "index.html"), "utf8");
   const policy = shellPolicy(html);
@@ -124,7 +128,9 @@ export async function mountWebShell(app: Routes, directory: string) {
     response.headers.set("Cache-Control", assetCacheControl);
     return response;
   });
-  app.get("/", async (c) => {
+  app.get("/", async (c, next) => {
+    if (websiteHost && new URL(c.req.url).hostname === websiteHost)
+      return next();
     c.header("Content-Security-Policy", policy);
     // Revalidated on every load, so a new build's asset names take effect.
     c.header("Cache-Control", "no-cache");

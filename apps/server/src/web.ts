@@ -123,7 +123,12 @@ await runMain(async (config) => {
     mountConfigurations(app, db, config.hosted);
   }
   const webDirectory = process.env.SOURCE_TASTER_WEB_DIRECTORY;
-  if (webDirectory) await mountWebShell(app, webDirectory);
+  if (webDirectory)
+    await mountWebShell(
+      app,
+      webDirectory,
+      website ? process.env.SOURCE_TASTER_WEBSITE_HOST : undefined,
+    );
   if (website) {
     // The website only answers what the API does not own (ADR-0020).
     const serveWebsite = website;

@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { openWebsite } from "../../website/hosting.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const outputs = [
@@ -30,6 +31,13 @@ function git(...args: string[]) {
 
 if (git("status", "--porcelain") !== "")
   throw new Error("The application image is built from a clean commit only");
+if (process.argv.slice(2).some((arg) => arg !== "--publication"))
+  throw new Error("The application image only accepts --publication");
+if (process.argv.includes("--publication")) {
+  const website = "apps/website/dist";
+  await openWebsite(join(repository, website), "publication");
+  outputs.push(website);
+}
 const commit = git("rev-parse", "HEAD");
 const context = await mkdtemp(join(tmpdir(), "source-taster-app-build-"));
 try {

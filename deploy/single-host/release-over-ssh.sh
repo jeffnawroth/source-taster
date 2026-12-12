@@ -39,6 +39,13 @@ if (!imageId.test(images.app) || config.stackDigest !== images.stackDigest) refu
 
 const web = config.processes.web.environment;
 const worker = config.processes.worker.environment;
+const publication = JSON.parse(readFileSync("apps/website/publication.json"));
+const websiteHost = publication.domain ? new URL(publication.domain).hostname : null;
+if (web.SOURCE_TASTER_WEBSITE_MODE !== "publication" ||
+    web.SOURCE_TASTER_WEBSITE_DIRECTORY !== "/app/apps/website/dist" ||
+    web.SOURCE_TASTER_WEBSITE_HOST !== websiteHost ||
+    (publication.paidPlansActive === true) !== (config.paidPlansActive === true))
+  refuse("website-publication");
 const keys = Object.keys(web).sort();
 if (keys.length !== Object.keys(worker).length ||
     keys.some((key) => !Object.hasOwn(worker, key) || web[key] !== worker[key]))

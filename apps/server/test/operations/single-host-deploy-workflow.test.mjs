@@ -8,6 +8,7 @@ import {
   readFile,
   rm,
   stat,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -33,6 +34,14 @@ test("only a manual exact-commit release can use the protected single-host envir
   assert.equal(workflow.jobs.deploy.needs, "verify");
   assert.equal(workflow.jobs.prepare.needs, "verify");
   assert.equal(workflow.jobs.prepare.environment, undefined);
+  const preparation = workflow.jobs.prepare.steps;
+  const publication = preparation.findIndex((step) =>
+    step.run?.includes("build:publication"),
+  );
+  const image = preparation.findIndex((step) =>
+    step.run?.includes("app-image.ts --publication"),
+  );
+  assert.ok(publication >= 0 && image > publication);
 
   for (const job of [workflow.jobs.prepare, workflow.jobs.deploy]) {
     const checkout = job.steps.find((step) =>
@@ -104,13 +113,28 @@ test("the SSH release checks the approved fingerprint before connecting", async 
     ],
     { cwd: root, encoding: "utf8" },
   ).stdout.trim();
-  const environment = { SOURCE_TASTER_LAUNCH_PROFILE: "public-preview" };
+  const environment = {
+    SOURCE_TASTER_LAUNCH_PROFILE: "public-preview",
+    SOURCE_TASTER_WEBSITE_MODE: "publication",
+    SOURCE_TASTER_WEBSITE_DIRECTORY: "/app/apps/website/dist",
+    SOURCE_TASTER_WEBSITE_HOST: "preview.example.org",
+  };
   const config = {
     hostingTarget: "single-host",
+    paidPlansActive: false,
     extraction: { image },
     stackDigest,
     processes: { web: { environment }, worker: { environment } },
   };
+  await symlink(join(root, "deploy"), join(dir, "deploy"));
+  await mkdir(join(dir, "apps", "website"), { recursive: true });
+  await writeFile(
+    join(dir, "apps", "website", "publication.json"),
+    JSON.stringify({
+      domain: "https://preview.example.org",
+      paidPlansActive: false,
+    }),
+  );
   const configFile = join(dir, "deploy.json");
   const env = {
     ...process.env,
@@ -130,7 +154,7 @@ test("the SSH release checks the approved fingerprint before connecting", async 
   await writeFile(join(dir, "prepared/images.tar"), "fixture");
   function release() {
     return spawnSync("bash", [sshRelease], {
-      cwd: root,
+      cwd: dir,
       env,
       encoding: "utf8",
     });
@@ -168,6 +192,42 @@ test("the SSH release checks the approved fingerprint before connecting", async 
     join(dir, "prepared/stack.json"),
     JSON.stringify({ app: image, extractor: image, stackDigest }),
   );
+  await writeFile(
+    configFile,
+    JSON.stringify({
+      ...config,
+      sshHostKeyFingerprint: fingerprint,
+      processes: {
+        web: {
+          environment: {
+            ...environment,
+            SOURCE_TASTER_WEBSITE_MODE: "preview",
+          },
+        },
+        worker: { environment },
+      },
+    }),
+  );
+  const draftWebsite = release();
+  assert.equal(draftWebsite.status, 78, draftWebsite.stderr);
+  assert.match(draftWebsite.stderr, /"reason":"website-publication"/);
+  await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
+  await writeFile(
+    configFile,
+    JSON.stringify({
+      ...config,
+      sshHostKeyFingerprint: fingerprint,
+      paidPlansActive: !config.paidPlansActive,
+    }),
+  );
+  const mismatchedPlans = release();
+  assert.equal(mismatchedPlans.status, 78, mismatchedPlans.stderr);
+  assert.match(mismatchedPlans.stderr, /"reason":"website-publication"/);
+  await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
+  await writeFile(
+    configFile,
+    JSON.stringify({ ...config, sshHostKeyFingerprint: fingerprint }),
+  );
   const disconnected = release();
   assert.equal(disconnected.status, 255, disconnected.stderr);
   const args = (await readFile(join(dir, "ssh-args"), "utf8")).split("\n");
@@ -188,7 +248,7 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
   await writeFile(join(release, "images.tar"), "fixture");
   await writeFile(
     join(release, "program.env"),
-    "SOURCE_TASTER_LAUNCH_PROFILE='public-preview'\nFIXTURE_LITERAL='a $b $$ # c = d'\n",
+    "SOURCE_TASTER_LAUNCH_PROFILE='public-preview'\nSOURCE_TASTER_WEBSITE_HOST='preview.example.org'\nFIXTURE_LITERAL='a $b $$ # c = d'\n",
   );
   const files = [
     "Caddyfile",
@@ -212,11 +272,16 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
   await writeFile(join(bin, "flock"), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
   const programEnvironment = {
     SOURCE_TASTER_LAUNCH_PROFILE: "public-preview",
+    SOURCE_TASTER_WEBSITE_HOST: "preview.example.org",
     FIXTURE_LITERAL: "a $$b $$$$ # c = d",
   };
   const rendered = JSON.stringify({
     services: {
-      proxy: { environment: { SOURCE_TASTER_SITE: "preview.example.org" } },
+      proxy: {
+        environment: {
+          SOURCE_TASTER_SITE: "app.preview.example.org, preview.example.org",
+        },
+      },
       web: { environment: programEnvironment },
       worker: { environment: programEnvironment },
     },
@@ -241,7 +306,15 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
   );
   await writeFile(
     join(bin, "curl"),
-    '#!/bin/sh\ncd "$(dirname "$0")/.."\necho "ready $*" >> events\necho 200\n',
+    [
+      "#!/bin/sh",
+      'cd "$(dirname "$0")/.."',
+      'for arg in "$@"; do :; done',
+      'echo "$arg" >> events',
+      'if [ "$arg" = "https://preview.example.org/" ]; then echo 302;',
+      'elif [ -f fail-legal ] && [ "$arg" = "https://preview.example.org/de/terms/" ]; then echo 404;',
+      "else echo 200; fi",
+    ].join("\n"),
     { mode: 0o700 },
   );
   function activate() {
@@ -279,6 +352,13 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
   assert.match(refused.stderr, /"reason":"stack-digest"/);
   assert.equal(await readFile(eventLog, "utf8"), "load\n");
   await writeFile(caddy, original);
+  await writeFile(join(dir, "fail-legal"), "");
+  const missingLegal = activate();
+  assert.equal(missingLegal.status, 78, missingLegal.stderr);
+  assert.match(missingLegal.stderr, /"reason":"website-publication"/);
+  await assert.rejects(stat(join(dir, "current")), { code: "ENOENT" });
+  await rm(join(dir, "fail-legal"));
+  await writeFile(eventLog, "");
   const deployed = activate();
   assert.equal(deployed.status, 0, deployed.stderr);
   for (const [file, mode] of [
@@ -287,10 +367,21 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
     ["program.env", 0o600],
   ])
     assert.equal((await stat(join(dir, "current", file))).mode & 0o777, mode);
-  assert.match(
-    await readFile(eventLog, "utf8"),
-    /^load\nload\nup\nready .*--resolve preview\.example\.org:443:127\.0\.0\.1 .*https:\/\/preview\.example\.org\/health\/ready\n$/,
-  );
+  assert.deepEqual((await readFile(eventLog, "utf8")).trim().split("\n"), [
+    "load",
+    "up",
+    "https://app.preview.example.org/health/ready",
+    "https://app.preview.example.org/",
+    "https://preview.example.org/",
+    "https://preview.example.org/en/legal-notice/",
+    "https://preview.example.org/en/privacy/",
+    "https://preview.example.org/en/terms/",
+    "https://preview.example.org/en/withdrawal/",
+    "https://preview.example.org/de/legal-notice/",
+    "https://preview.example.org/de/privacy/",
+    "https://preview.example.org/de/terms/",
+    "https://preview.example.org/de/withdrawal/",
+  ]);
 });
 
 test("CI must be green and fresh on main in this repository when the protected deploy job starts", async (t) => {

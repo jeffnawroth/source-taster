@@ -15,10 +15,20 @@
   },
   "processes": {
     "web": {
-      "environment": { "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview" }
+      "environment": {
+        "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview",
+        "SOURCE_TASTER_WEBSITE_MODE": "publication",
+        "SOURCE_TASTER_WEBSITE_DIRECTORY": "/app/apps/website/dist",
+        "SOURCE_TASTER_WEBSITE_HOST": "sourcetaster.com"
+      }
     },
     "worker": {
-      "environment": { "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview" }
+      "environment": {
+        "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview",
+        "SOURCE_TASTER_WEBSITE_MODE": "publication",
+        "SOURCE_TASTER_WEBSITE_DIRECTORY": "/app/apps/website/dist",
+        "SOURCE_TASTER_WEBSITE_HOST": "sourcetaster.com"
+      }
     }
   }
 }

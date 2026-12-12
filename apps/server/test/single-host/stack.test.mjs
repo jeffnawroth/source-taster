@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { request } from "node:https";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -174,7 +174,9 @@ before(async () => {
     ]),
     "copy the local CA root",
   );
-  ca = await readFile(join(dir, "root.crt"));
+  const certificate = join(dir, "root.crt");
+  await chmod(certificate, 0o644);
+  ca = await readFile(certificate);
 });
 
 if (backupDrill)

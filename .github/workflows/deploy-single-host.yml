@@ -64,11 +64,17 @@ jobs:
         run: |
           pnpm --filter @source-taster/server generate
           pnpm --filter "@source-taster/server..." --filter "@source-taster/web..." --filter "!@source-taster/website" build
+      - name: Build the reviewed public website
+        run: |
+          pnpm --filter @source-taster/website publication:check
+          pnpm pagefind:fetch
+          pnpm pagefind:build
+          pnpm --filter @source-taster/website build:publication
       - name: Save the exact images and report their identities for approval
         shell: bash
         run: |
           set -euo pipefail
-          app=$(node apps/server/scripts/app-image.ts)
+          app=$(node apps/server/scripts/app-image.ts --publication)
           extractor=$(node apps/server/scripts/extractor-image.ts)
           digest=$(node deploy/single-host/stack-digest.mjs --app "$app" --extractor "$extractor")
           mkdir "$RUNNER_TEMP/prepared"
