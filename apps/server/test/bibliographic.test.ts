@@ -806,9 +806,10 @@ it("does not call a known existent DOI Not found when both metadata indexes lack
   });
   expect(outcome.verdict).toBe("not-verifiable");
   expect(outcome.reasons).toContain("identity-unresolved");
-  expect(openalex.requests.map((request) => request.path)).toEqual([
-    `/works/doi:${doi}`,
-  ]);
+  // The lookup found no record, so the independent searches still run.
+  expect(
+    openalex.requests.map((request) => request.path.split("?")[0]),
+  ).toEqual([`/works/doi:${doi}`, "/works", "/works", "/works"]);
 });
 it("allocates the remaining OpenAlex search slots after a PMID lookup", async () => {
   openalex.respond("/works/pmid:77002", 200, {
@@ -1089,6 +1090,45 @@ it("establishes an intended different Source independently before reporting a fo
   expect(outcome.verdict).toBe("doi-conflict");
   expect(outcome.reasons).toEqual(["foreign-doi"]);
   expect(outcome.bestMatchId).toBe("crossref:10.5555/intended");
+});
+// DOI first (#390) skips the OpenAlex search only once the DOI lookup has
+// identified the cited work. A foreign or unresolvable DOI still needs the
+// independent search (ADR-0007 identifier-first precedence, ADR-0008 rule 2).
+it("searches OpenAlex for the intended Source when the DOI lookup does not identify the cited work", async () => {
+  const doi = "10.5555/foreign-openalex";
+  crossref.respond(`/api/handles/${doi}`, 200, {
+    responseCode: 1,
+    handle: doi,
+  });
+  openalex.respond(`/works/doi:${doi}`, 404, {});
+  crossref.respond(`/works/${doi}`, 404, {});
+  openalex.respond("/works", 200, {
+    results: [
+      { ...oa(204, "Synthetic article", "Alpha"), doi: "10.5555/intended" },
+    ],
+  });
+  crossref.respond("/works", 200, { message: { items: [] } });
+  const { outcome } = await run({ ...article, DOI: doi });
+  expect(outcome.verdict).toBe("doi-conflict");
+  expect(outcome.reasons).toEqual(["foreign-doi"]);
+  expect(outcome.bestMatchId).toBe("https://openalex.org/W204");
+  expect(outcome.identity).toMatchObject({ kind: "independent-bibliography" });
+});
+it("sends no OpenAlex search once the DOI lookup identifies the cited work", async () => {
+  const doi = "10.5555/identified-by-doi";
+  crossref.respond(`/api/handles/${doi}`, 200, {
+    responseCode: 1,
+    handle: doi,
+  });
+  openalex.respond(`/works/doi:${doi}`, 200, {
+    ...oa(205, "Synthetic article", "Alpha"),
+    doi: `https://doi.org/${doi}`,
+  });
+  const { outcome } = await run({ ...article, DOI: doi });
+  expect(outcome.verdict).toBe("correct");
+  expect(openalex.requests.map((request) => request.path)).toEqual([
+    `/works/doi:${doi}`,
+  ]);
 });
 it("continues to Crossref after an OpenAlex failure and distinguishes that failure from authority loss", async () => {
   openalex.respond("/works", 503, {});

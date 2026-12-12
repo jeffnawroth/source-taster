@@ -228,52 +228,70 @@ for (const language of ["en", "de"] as const)
           .violations,
       ).toEqual([]);
     });
-for (const language of ["en", "de"] as const)
-  test(`names a failed Data source instead of reporting Not found in ${language}`, async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await choosePreferences(page, { language: language });
-    await page
-      .getByRole("textbox")
-      .fill(
-        "Zed, Z. (2021). Synthetic unavailable article. Synthetic Journal, 1, 1–2.",
-      );
-    await page
-      .getByRole("button", {
-        name: language === "en" ? "Check reference" : "Referenz prüfen",
+// ADR-0007 (#394 amendment): an outage of a source required for absence keeps
+// the Verdict at Not verifiable; an optional outage still permits Not found.
+// Either way the failed Data source stays named.
+const outages = [
+  {
+    name: "required",
+    title: "Synthetic required outage article",
+    verdict: { en: "Not verifiable", de: "Nicht verifizierbar" },
+    absent: { en: "Not found", de: "Nicht gefunden" },
+    failure: {
+      en: "OpenAlex: returned an error or could not be reached",
+      de: "OpenAlex: hat einen Fehler gemeldet oder war nicht erreichbar",
+    },
+  },
+  {
+    name: "optional",
+    title: "Synthetic unavailable article",
+    verdict: { en: "Not found", de: "Nicht gefunden" },
+    absent: { en: "Not verifiable", de: "Nicht verifizierbar" },
+    failure: {
+      en: "Europe PMC: returned an error or could not be reached",
+      de: "Europe PMC: hat einen Fehler gemeldet oder war nicht erreichbar",
+    },
+  },
+] as const;
+for (const outage of outages)
+  for (const language of ["en", "de"] as const)
+    test(`names a failed ${outage.name} Data source in ${language}`, async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await choosePreferences(page, { language: language });
+      await page
+        .getByRole("textbox")
+        .fill(`Zed, Z. (2021). ${outage.title}. Synthetic Journal, 1, 1–2.`);
+      await page
+        .getByRole("button", {
+          name: language === "en" ? "Check reference" : "Referenz prüfen",
+          exact: true,
+        })
+        .click();
+      await openReference(page, 1);
+      const result = page.getByRole("region", {
+        name: /^(Reference detail|Referenzdetails)$/,
         exact: true,
-      })
-      .click();
-    await openReference(page, 1);
-    const result = page.getByRole("region", {
-      name: /^(Reference detail|Referenzdetails)$/,
-      exact: true,
-    });
-    await expect(
-      result.getByText(
-        language === "en" ? "Not verifiable" : "Nicht verifizierbar",
-        { exact: true },
-      ),
-    ).toBeVisible({ timeout: 15000 });
-    await expect(
-      result.getByText(language === "en" ? "Not found" : "Nicht gefunden", {
+      });
+      await expect(
+        result.getByText(outage.verdict[language], { exact: true }),
+      ).toBeVisible({ timeout: 15000 });
+      await expect(
+        result.getByText(outage.absent[language], { exact: true }),
+      ).toHaveCount(0);
+      const failed = result.getByRole("region", {
+        name:
+          language === "en"
+            ? "Data sources that failed"
+            : "Ausgefallene Datenquellen",
         exact: true,
-      }),
-    ).toHaveCount(0);
-    const failed = result.getByRole("region", {
-      name:
-        language === "en"
-          ? "Data sources that failed"
-          : "Ausgefallene Datenquellen",
-      exact: true,
+      });
+      await expect(failed.getByRole("listitem")).toHaveText([
+        outage.failure[language],
+      ]);
+      expect(
+        (await new AxeBuilder({ page }).withTags(wcagTags).analyze())
+          .violations,
+      ).toEqual([]);
     });
-    await expect(failed.getByRole("listitem")).toHaveText([
-      language === "en"
-        ? "Europe PMC: returned an error or could not be reached"
-        : "Europe PMC: hat einen Fehler gemeldet oder war nicht erreichbar",
-    ]);
-    expect(
-      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
-    ).toEqual([]);
-  });

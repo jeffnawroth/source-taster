@@ -78,7 +78,6 @@ const evidenceReasons = {
   "after-source-failure": "limitation_after_source_failure",
   "rate-budget": "limitation_rate_budget",
   "daily-search-cap-reached": "limitation_daily_search_cap",
-  "doi-lookup-only": "limitation_doi_lookup_only",
   "response-size": "limitation_response_size",
   "request-unavailable": "limitation_request_unavailable",
   "http-error": "limitation_request_unavailable",
