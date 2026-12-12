@@ -20,9 +20,9 @@ export interface SourceTarget {
   url: URL;
   json?: unknown;
 }
-export interface SourceDispatch {
-  pending: Promise<Response>;
-}
+type DailyCapReached = "daily-search-cap-reached";
+export type SourceDispatch =
+  { pending: Promise<Response> } | { blocked: DailyCapReached };
 export interface SourcePermit {
   dispatch(
     send: (timeoutMs: number) => Promise<Response>,
@@ -32,9 +32,10 @@ export interface SourcePermit {
 /**
  * Which bound ended a permit wait without a grant (#356): the source's own
  * wait budget (`maxWaitMs`, reported as `rate-budget`) or the Reference
- * deadline (reported as `deadline` with the bibliographic preview).
+ * deadline (reported as `deadline` with the bibliographic preview). The daily
+ * search cap can refuse a permit before the caller enters the queue.
  */
-export type PermitWaitEnd = "wait-budget" | "deadline";
+export type PermitWaitEnd = "wait-budget" | "deadline" | DailyCapReached;
 export type PermitWait =
   { permit: SourcePermit } | { permit: null; ended: PermitWaitEnd };
 export interface SourceBudget {
@@ -150,6 +151,7 @@ export function createDoiAdapters(options: {
     let attempts = 0,
       status: number | undefined,
       body: unknown,
+      reasonDetail: DailyCapReached | undefined,
       reason = "deadline";
     for (let attempt = 0; attempt <= settings.maxRetries; attempt++) {
       options.signal?.throwIfAborted();
@@ -164,6 +166,8 @@ export function createDoiAdapters(options: {
         target === undefined ? handover : undefined,
       );
       if (!wait.permit) {
+        if (wait.ended === "daily-search-cap-reached")
+          reasonDetail = wait.ended;
         reason =
           wait.ended === "deadline"
             ? (options.permitDeadlineReason ?? "rate-budget")
@@ -249,6 +253,11 @@ export function createDoiAdapters(options: {
           // outside the Owner guard; no HTTP attempt has been consumed.
           attempt--;
           continue;
+        }
+        if ("blocked" in dispatched) {
+          reason = "rate-budget";
+          reasonDetail = dispatched.blocked;
+          break;
         }
         const response = await dispatched.pending;
         status = response.status;
@@ -349,6 +358,7 @@ export function createDoiAdapters(options: {
         operation,
         outcome: "unavailable",
         reason,
+        ...(reasonDetail ? { reasonDetail } : {}),
         ...(status === undefined ? {} : { status }),
         durationMs: clock.now() - began,
         attempts,

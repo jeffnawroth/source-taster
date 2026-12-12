@@ -3,6 +3,11 @@
 import { readFile } from "node:fs/promises";
 import { createHash, verify } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import {
+  enabledRoutes,
+  googleBooksRefused,
+  routesWithoutRights,
+} from "./route-rights.mjs";
 // Every refusal names the first failing check (D4, spec #458). Anything else
 // that throws (a missing file, bytes that are not JSON, an unusable key)
 // is reported as `unreadable`.
@@ -39,8 +44,12 @@ const required = [
   "recovery",
   "active-configuration",
 ];
-// ADR-0030 public preview (#421): explicit `profile: "public-preview"` only.
-// The literal is repeated here so this script imports nothing on that path.
+// ADR-0030 preview profile (#421): explicit `profile: "public-preview"` only.
+// Since #480 it is a non-public pre-launch mode (#278's live fifty-Check run,
+// the restore drill): the config must declare `audience: "non-public"`, and
+// a public release needs the normal profile with a passed Measured
+// configuration (#114). The literal is repeated here so this script imports
+// no TypeScript on that path.
 const previewProfile = "public-preview";
 const waivedForPreview = ["quality", "calibration", "active-configuration"];
 const previewRequired = required.filter(
@@ -58,22 +67,25 @@ const measuredEnvironment = [
   "SOURCE_TASTER_MEASURED_CONFIGURATIONS",
   "SOURCE_TASTER_QUALITY_EXTRACTION",
 ];
-// Mirrors `deferredRoutes` in apps/server/src/quality/public-preview.ts
-// (ADR-0030): the reviewed runtime environment enables none of them.
-const deferredSourceRoutes = [
-  "semanticscholar",
-  "openlibrary",
-  "googlebooks",
-  "url",
-  "internetarchive",
-  "openalex",
-];
-const enablesDeferredRoute = (environment) =>
-  environment.SOURCE_TASTER_AI_EXTRACTION !== undefined ||
-  deferredSourceRoutes.some(
-    (route) =>
-      environment[`SOURCE_TASTER_${route.toUpperCase()}_ENABLED`] === "true",
-  );
+// Every enabled Data source or AI route needs a rights record in
+// ./route-rights.mjs, the list the release check and runtime read too
+// (ADR-0030 as amended by #480). Google Books needs paid Plans to be
+// explicitly inactive in the config and in the runtime environment that
+// the host receives. Applies to both profiles.
+function checkRoutes(c, environments) {
+  for (const environment of environments) {
+    const routes = enabledRoutes(environment);
+    if (
+      googleBooksRefused(routes, c.paidPlansActive) ||
+      googleBooksRefused(
+        routes,
+        environment.SOURCE_TASTER_PAID_PLANS_ACTIVE === "false" ? false : true,
+      )
+    )
+      refuse("googlebooks-paid-plans");
+    if (routesWithoutRights(routes).length) refuse("route-without-rights");
+  }
+}
 // Hosting targets (#460, spec #458). Each target owns only the checks and
 // publication fields that differ between platforms; every shared check below
 // applies unchanged to all of them. An absent `hostingTarget` means Scalingo,
@@ -222,6 +234,7 @@ async function publishPreview(c, sha, target) {
     (name) => c.processes?.[name]?.environment,
   );
   if (
+    c.audience !== "non-public" ||
     measuredFields.some((field) => c[field] !== undefined) ||
     !environments.every(
       (environment) =>
@@ -230,7 +243,7 @@ async function publishPreview(c, sha, target) {
     )
   )
     refuse("launch-profile");
-  if (environments.some(enablesDeferredRoute)) refuse("deferred-route");
+  checkRoutes(c, environments);
   const packet = await readSignedPacket(c, sha);
   // A packet with Measured evidence was signed for the wrong profile.
   if (waivedForPreview.some((name) => packet.gates?.[name] !== undefined))
@@ -267,6 +280,7 @@ async function publishPreview(c, sha, target) {
       activationEvidenceSha256: null,
       configurationDigest: null,
       evidenceDigest: null,
+      audience: "non-public",
       complete: true,
     }),
   );
@@ -283,9 +297,16 @@ try {
       !/^sha256:[a-f0-9]{64}$/.test(c.measuredConfiguration) ||
       !/^sha256:[a-f0-9]{64}$/.test(c.configurationDigest) ||
       !/^sha256:[a-f0-9]{64}$/.test(c.measuredConfigurationEvidence) ||
-      !/^[a-f0-9]{64}$/.test(c.registrySha256)
+      !/^[a-f0-9]{64}$/.test(c.registrySha256) ||
+      (Object.hasOwn(c, "audience") && c.audience !== "public")
     )
       refuse("configuration");
+    // Normal configs name process environments only when they set any.
+    if (c.processes !== undefined)
+      checkRoutes(
+        c,
+        ["web", "worker"].map((name) => c.processes?.[name]?.environment ?? {}),
+      );
     // Approval packet is signed outside the repository by the Operator/deputy.
     // It does not replace recomputation of release/quality/load/CI checks.
     const packet = await readSignedPacket(c, sha);
@@ -357,6 +378,7 @@ try {
           packet.gates["active-configuration"].evidenceSha256,
         configurationDigest: c.configurationDigest,
         evidenceDigest: c.measuredConfigurationEvidence,
+        audience: "public",
         complete: true,
       }),
     );

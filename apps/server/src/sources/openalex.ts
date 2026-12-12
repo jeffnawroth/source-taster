@@ -14,6 +14,7 @@ import {
   searchResult,
   type SourceRequest,
 } from "./shared.ts";
+export const openalexOrigin = "https://api.openalex.org";
 const record = z.object({
   id: z.string().regex(/^https:\/\/openalex\.org\/W\d+$/u),
   title: z.string().nullable().optional(),
@@ -121,7 +122,14 @@ export function openalexAdapter(
   request: SourceRequest,
   base: string,
   bookMetadata = false,
+  apiKey?: string,
 ): BibliographicSource {
+  const endpoint = (path: string) => {
+    const url = new URL(path, base);
+    if (apiKey && url.origin === openalexOrigin)
+      url.searchParams.set("api_key", apiKey);
+    return url;
+  };
   return {
     name: "openalex",
     identifiers: ["doi", "pmid"],
@@ -140,7 +148,7 @@ export function openalexAdapter(
         };
       const { body, evidence } = await request(
         "openalex",
-        new URL(`/works/${encodeURIComponent(`${kind}:${value}`)}`, base),
+        endpoint(`/works/${encodeURIComponent(`${kind}:${value}`)}`),
         deadline,
         kind,
       );
@@ -154,7 +162,20 @@ export function openalexAdapter(
       );
     },
     async search(reference: Csl, kind, deadline) {
-      const url = new URL("/works", base);
+      if (reference.DOI)
+        return {
+          candidates: [],
+          evidence: {
+            source: "openalex",
+            operation: kind,
+            outcome: "skipped",
+            reason: "doi-lookup-only",
+            durationMs: 0,
+            attempts: 0,
+            observedAt: new Date().toISOString(),
+          },
+        };
+      const url = endpoint("/works");
       // Filter values cannot inject OpenAlex's comma/pipe/colon operators.
       const filters = [];
       if (kind !== "authors-year" && reference.title)

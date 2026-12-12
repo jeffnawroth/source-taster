@@ -327,7 +327,7 @@ it("scores a journal abbreviation attested only by Semantic Scholar search publi
   );
   expect(arxiv.requests).toHaveLength(0);
   expect(outcome.scoringRules.version).toContain("journal-76-2-");
-  expect(outcome.searchStrategyVersion).toContain("article-search-78-5-");
+  expect(outcome.searchStrategyVersion).toContain("article-search-394-1-");
 });
 
 it("identifies an arXiv identifier through the Semantic Scholar index before arXiv itself", async () => {
@@ -694,17 +694,24 @@ it("continues past a failing, a timed-out and a rate-limited source and names ea
   }
 });
 
-it("blocks Not found while one responsible source has failed", async () => {
+it("reports an optional source outage with Not found", async () => {
   openalex.respond("/works", 200, { meta: { count: 0 }, results: [] });
   crossref.respond("/works", 200, { message: { items: [] } });
   europepmc.respond(epmcSearch, 503, {});
   semanticscholar.respond("/graph/v1/paper/search", 200, { total: 0 });
   const { outcome } = await run(stateOfOa);
   expect(outcome).toMatchObject({
-    verdict: "not-verifiable",
-    reasons: ["insufficient-search"],
+    verdict: "not-found",
+    reasons: ["search-completed"],
     failedSources: ["europepmc"],
   });
+  expect(outcome.evidence).toContainEqual(
+    expect.objectContaining({
+      source: "europepmc",
+      outcome: "unavailable",
+      reason: "http-error",
+    }),
+  );
 });
 
 it("is Not verifiable naming every source when all responsible sources fail", async () => {
@@ -772,7 +779,7 @@ it("does not name a source as failed for an identifier mismatch", async () => {
   );
 });
 
-it("reaches Not found only when every enabled search source completed", async () => {
+it("records no-match evidence from each completed search source", async () => {
   openalex.respond("/works", 200, { meta: { count: 0 }, results: [] });
   crossref.respond("/works", 200, { message: { items: [] } });
   europepmc.respond(epmcSearch, 200, {

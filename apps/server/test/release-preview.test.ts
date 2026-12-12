@@ -12,10 +12,10 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   checkPreviewRelease,
-  deferredRoutes,
   type PreviewReleaseInput,
 } from "../src/quality/preview-release.ts";
 import { checkRelease } from "../src/quality/release.ts";
+import { completeRights, routeRights } from "../ops/route-rights.mjs";
 import { passingReport, syntheticSha } from "./support/load-reports.ts";
 
 const repository = fileURLToPath(new URL("../../..", import.meta.url));
@@ -133,6 +133,41 @@ describe("public-preview profile", () => {
       ]),
     );
     expect((await preview()).releasable).toBe(true);
+  });
+
+  it("leaves the normal profile refusing without a passed Measured configuration, even with only rights-recorded routes", async () => {
+    const normal = await checkRelease({
+      root: undefined,
+      loadReport,
+      code,
+      runtimeCalibration: "uncalibrated",
+      env: {
+        SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
+        SOURCE_TASTER_ARXIV_ENABLED: "true",
+      },
+    });
+    expect(normal.releasable).toBe(false);
+    expect(normal.reasons).toContain("no-measured-configuration");
+    expect(normal.reasons.join()).not.toMatch(/route-without-rights/);
+  });
+
+  it("refuses a normal release with a route that has no rights record, or Google Books while paid Plans may be active", async () => {
+    const normal = await checkRelease({
+      root: undefined,
+      loadReport,
+      code,
+      runtimeCalibration: "uncalibrated",
+      env: {
+        SOURCE_TASTER_OPENALEX_ENABLED: "true",
+        SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
+      },
+    });
+    expect(normal.reasons).toEqual(
+      expect.arrayContaining([
+        "route-without-rights:openalex:environment",
+        "googlebooks-with-paid-plans",
+      ]),
+    );
   });
 
   it("keeps the replay requirement exactly as the normal profile has it", async () => {
@@ -297,57 +332,103 @@ describe("public-preview profile", () => {
     });
   });
 
-  describe("deferred routes (ADR-0030)", () => {
-    it("names each deferred Data source and the AI route once, with its issue", () => {
-      expect(deferredRoutes.map((r) => r.route).sort()).toEqual([
-        "ai-extraction",
-        "googlebooks",
-        "internetarchive",
-        "openalex",
-        "openlibrary",
-        "semanticscholar",
-        "url",
-      ]);
+  describe("route rights (ADR-0030, #480)", () => {
+    it("names every optional Data source and the AI route once, with the issue it joins through", () => {
       expect(
-        Object.fromEntries(deferredRoutes.map((r) => [r.route, r.issue])),
+        Object.fromEntries(routeRights.map((r) => [r.route, r.issue])),
       ).toEqual({
+        europepmc: 481,
+        arxiv: 481,
         semanticscholar: 136,
-        openlibrary: 138,
-        googlebooks: 138,
+        openlibrary: 483,
+        googlebooks: 483,
         url: 140,
         internetarchive: 140,
         openalex: 390,
-        "ai-extraction": 159,
+        "ai-extraction": 482,
       });
+    });
+
+    it("keeps Semantic Scholar without a rights record until AI2 answers (#136)", () => {
+      expect(
+        routeRights.find((r) => r.route === "semanticscholar")?.rights,
+      ).toBeNull();
+    });
+
+    it("counts only a complete record with an https terms link and a date read", () => {
+      const record = routeRights.find((r) => r.route === "europepmc")!.rights;
+      expect(completeRights(record)).toBe(true);
+      for (const change of [
+        { terms: "http://www.ebi.ac.uk/about/terms-of-use/" },
+        { terms: "not a link" },
+        { read: "12.12.2026" },
+        { read: "2026-13-45" },
+        { scope: " " },
+        { attribution: "" },
+        { rateLimit: undefined },
+        { recordingPermission: null },
+      ])
+        expect(completeRights({ ...record, ...change })).toBe(false);
+      expect(completeRights(null)).toBe(false);
     });
 
     for (const [name, route] of [
       ["SEMANTICSCHOLAR", "semanticscholar"],
       ["OPENLIBRARY", "openlibrary"],
-      ["GOOGLEBOOKS", "googlebooks"],
       ["URL", "url"],
       ["INTERNETARCHIVE", "internetarchive"],
       ["OPENALEX", "openalex"],
     ] as const) {
-      it(`refuses ${route} enabled in the environment`, async () => {
+      it(`refuses ${route} enabled in the environment without a rights record`, async () => {
         const result = await preview({
           env: { [`SOURCE_TASTER_${name}_ENABLED`]: "true" },
         });
         expect(result.reasons).toEqual([
-          `deferred-route-enabled:${route}:environment`,
+          `route-without-rights:${route}:environment`,
         ]);
       });
     }
 
-    it("accepts explicit false and the sources that need no contract", async () => {
+    it("accepts Europe PMC and arXiv, which have rights records, and explicit false", async () => {
+      await writeFile(
+        loadReport,
+        JSON.stringify(
+          passingReport({ enabledSources: ["europepmc", "arxiv"] }),
+        ),
+      );
       const result = await preview({
         env: {
           SOURCE_TASTER_OPENALEX_ENABLED: "false",
           SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
           SOURCE_TASTER_ARXIV_ENABLED: "true",
         },
+        expected: {
+          enabledSources: ["europepmc", "arxiv"],
+          searchSettings: null,
+        },
       });
-      expect(result.releasable).toBe(true);
+      expect(result).toMatchObject({ releasable: true, reasons: [] });
+    });
+
+    it("refuses Google Books unless paid Plans are explicitly inactive", async () => {
+      for (const paid of [undefined, "true"]) {
+        const result = await preview({
+          env: {
+            SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
+            ...(paid ? { SOURCE_TASTER_PAID_PLANS_ACTIVE: paid } : {}),
+          },
+        });
+        expect(result.reasons).toContain("googlebooks-with-paid-plans");
+      }
+      const free = await preview({
+        env: {
+          SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
+          SOURCE_TASTER_PAID_PLANS_ACTIVE: "false",
+        },
+      });
+      expect(free.reasons).toEqual([
+        "route-without-rights:googlebooks:environment",
+      ]);
     });
 
     it("refuses AI extraction configured in the environment", async () => {
@@ -357,12 +438,12 @@ describe("public-preview profile", () => {
       ]) {
         const result = await preview({ env: { [name]: "/some/adapter.ts" } });
         expect(result.reasons).toEqual([
-          "deferred-route-enabled:ai-extraction:environment",
+          "route-without-rights:ai-extraction:environment",
         ]);
       }
     });
 
-    it("refuses a deferred source in the reviewed configuration", async () => {
+    it("refuses a source without rights in the reviewed configuration", async () => {
       const result = await preview({
         expected: {
           enabledSources: ["openalex", "europepmc"],
@@ -370,18 +451,21 @@ describe("public-preview profile", () => {
         },
       });
       expect(result.reasons).toContain(
-        "deferred-route-enabled:openalex:configuration",
+        "route-without-rights:openalex:configuration",
+      );
+      expect(result.reasons).not.toContain(
+        "route-without-rights:europepmc:configuration",
       );
     });
 
-    it("refuses a deferred source recorded in the replay report, whatever the environment says", async () => {
+    it("refuses a source without rights recorded in the replay report, whatever the environment says", async () => {
       await writeFile(
         loadReport,
         JSON.stringify(passingReport({ enabledSources: ["semanticscholar"] })),
       );
       const result = await preview();
       expect(result.reasons).toEqual([
-        "deferred-route-enabled:semanticscholar:load-report",
+        "route-without-rights:semanticscholar:load-report",
       ]);
     });
 
@@ -397,7 +481,7 @@ describe("public-preview profile", () => {
           "no-load-report",
           "code-version-dirty",
           "notice-not-rendered:skeleton_notice",
-          "deferred-route-enabled:openalex:environment",
+          "route-without-rights:openalex:environment",
         ]),
       );
     });
@@ -493,6 +577,9 @@ describe("release-check command", () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toMatch(/profile public-preview/);
     expect(result.stdout).toMatch(/no quality claim/i);
+    // #480: the profile survives only as a non-public pre-launch mode.
+    expect(result.stdout).toMatch(/non-public/);
+    expect(result.stdout).toMatch(/passed Measured configuration/);
     expect(await readFile(file, "utf8")).toContain(head);
   });
 });

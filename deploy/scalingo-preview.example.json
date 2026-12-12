@@ -1,5 +1,6 @@
 {
   "profile": "public-preview",
+  "audience": "non-public",
   "hostingTarget": "scalingo",
   "program": "verification",
   "commit": "REQUIRES_REVIEWED_EXACT_COMMIT",
@@ -15,10 +16,14 @@
   },
   "processes": {
     "web": {
-      "environment": { "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview" }
+      "environment": {
+        "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview"
+      }
     },
     "worker": {
-      "environment": { "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview" }
+      "environment": {
+        "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview"
+      }
     }
   }
 }

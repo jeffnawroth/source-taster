@@ -66,6 +66,7 @@ export interface Evidence {
     | "skipped"
     | "unsupported";
   reason?: string;
+  reasonDetail?: "daily-search-cap-reached";
   status?: number;
   durationMs: number;
   attempts: number;
