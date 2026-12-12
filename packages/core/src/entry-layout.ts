@@ -5,6 +5,7 @@
 // splitting so both read the layout the same way.
 import {
   entryStart,
+  knownTail,
   strongEvidence,
   unfinished,
   weakEvidence,
@@ -50,6 +51,23 @@ function hangingStarts(lines: string[]): boolean[] | undefined {
   return tails >= 1 && starts.filter(Boolean).length >= 2 ? starts : undefined;
 }
 
+/**
+ * An entry that ends the way entries end: a page range, a DOI or link, or a
+ * closing year after a comma or a day ("Accessed: September 10, 2021).") in an
+ * entry that already carries its evidence. "Family, A., 2006." alone is only
+ * the head of its entry.
+ */
+const closed = (entry: string) =>
+  (weakEvidence(entry) &&
+    /(?:\d\s*[–-]\s*\d+|10\.\d{4,9}\/\S+|https?:\/\/\S+)[.>]?$/u.test(entry)) ||
+  (strongEvidence(entry) &&
+    /[,\d]\s(?:1[5-9]|20)\d{2}[a-z]?[)\]]?\.?$/u.test(entry));
+
+/** A tail that only ever follows its entry, also after a closing line. */
+const tail = (line: string) =>
+  knownTail(line) ||
+  /^(?:Available|Retrieved|Abgerufen|Accessed|DOI\b|URL\b|ISBN\b)/iu.test(line);
+
 const firstWord = (line: string) => line.trim().split(/\s/u)[0]!.length;
 
 /**
@@ -92,8 +110,8 @@ function wrapStarts(lines: string[]): boolean[] | undefined {
       (!/[–—-]$/u.test(previous) &&
         (full[i - 1]
           ? !unfinished(previous) &&
-            entryStart(line) &&
-            strongEvidence(entry) &&
+            ((entryStart(line) && strongEvidence(entry)) ||
+              (closed(entry) && /^\p{Lu}/u.test(line) && !tail(line))) &&
             // A short last line with no year of its own is the tail of the
             // entry before ("Ravensworth Books, Bergen, pp 221–230").
             (full[i] || weakEvidence(line))

@@ -530,6 +530,35 @@ test("a flush list hard-wrapped without blank lines breaks where the next word w
     const text = pasted(
       wrappedEntries.flatMap((entry) => fill(joined(entry), width)),
     );
-    assert.deepEqual(emitted(text), wrappedEntries.map(joined), `width ${width}`);
+    assert.deepEqual(
+      emitted(text),
+      wrappedEntries.map(joined),
+      `width ${width}`,
+    );
   }
+});
+
+test("in a hard-wrapped list a corporate author opens an entry after a full line that closes its entry", () => {
+  const entries = [
+    [
+      "Marlowe, Q. and Oduya, R. (1995) 'Measuring invented harbours', Journal",
+      "of Invented Signal Studies on the Quiet Coast, 44(9), pp. 861-878.",
+    ],
+    [
+      "Office of Invented Harbour Records (2004) Lamp glass in practice on the",
+      "harbour coast: methods. Testville: Press of Nowhere North, pp. 12-19.",
+    ],
+    [
+      "Guild of Imaginary Lighthouse Keepers (2010) Notes on lamp glass and",
+      "wicks. https://guild.example.org/page4 (Accessed: September 10, 2010).",
+    ],
+    ["Council of Fictional Archivists. 2012. Notes on harbours. Testville."],
+  ];
+  const width = Math.max(...entries.flat().map((line) => line.length));
+  for (const [i, entry] of entries.slice(0, -1).entries())
+    assert.ok(
+      entry.at(-1)!.length + 1 + entries[i + 1]![0]!.split(" ")[0]!.length >
+        width,
+    );
+  assert.deepEqual(emitted(pasted(entries.flat())), entries.map(joined));
 });
