@@ -4,6 +4,7 @@
 // notices are shipped in both clients, no imagery claim is qualified, no
 // deferred Data source or AI route is enabled, and the fifty-Check replay
 // passes. Synthetic fixtures only; the repository files are built in a tmp dir.
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -374,7 +375,6 @@ describe("public-preview profile", () => {
 
     for (const [name, route] of [
       ["SEMANTICSCHOLAR", "semanticscholar"],
-      ["OPENLIBRARY", "openlibrary"],
       ["URL", "url"],
       ["INTERNETARCHIVE", "internetarchive"],
       ["OPENALEX", "openalex"],
@@ -426,9 +426,48 @@ describe("public-preview profile", () => {
           SOURCE_TASTER_PAID_PLANS_ACTIVE: "false",
         },
       });
-      expect(free.reasons).toEqual([
-        "route-without-rights:googlebooks:environment",
-      ]);
+      expect(free.reasons).toEqual(["googlebooks-with-paid-plans"]);
+    });
+
+    it("uses reviewed paid Plans status and refuses a disagreeing preflight flag", async () => {
+      const env = { SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true" };
+      expect((await preview({ env, paidPlansActive: false })).reasons).toEqual(
+        [],
+      );
+      expect((await preview({ env, paidPlansActive: true })).reasons).toContain(
+        "googlebooks-with-paid-plans",
+      );
+      expect(
+        (
+          await preview({
+            env: { ...env, SOURCE_TASTER_PAID_PLANS_ACTIVE: "true" },
+            paidPlansActive: false,
+          })
+        ).reasons,
+      ).toContain("paid-plans-status-mismatch");
+    });
+
+    it("refuses public catalog releases while Owner evidence is outstanding", async () => {
+      const result = await checkRelease({
+        root: undefined,
+        loadReport,
+        code,
+        runtimeCalibration: "uncalibrated",
+        paidPlansActive: false,
+        env: {
+          SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
+          SOURCE_TASTER_OPENLIBRARY_ENABLED: "true",
+          SOURCE_TASTER_OPENLIBRARY_CONTACT: "contact@example.invalid",
+        },
+      });
+      expect(result.reasons).toEqual(
+        expect.arrayContaining([
+          "openlibrary-contact-unconfirmed",
+          "openlibrary-use-unconfirmed",
+          "recording-permission-unconfirmed:openlibrary",
+          "recording-permission-unconfirmed:googlebooks",
+        ]),
+      );
     });
 
     it("refuses AI extraction configured in the environment", async () => {
@@ -547,6 +586,27 @@ describe("release-check command", () => {
     expect(normal.status).toBe(78);
     expect(normal.stderr).toMatch(
       /^Release refused: no eligible Measured configuration/m,
+    );
+  });
+
+  it("takes Google Books paid Plans status from the SHA-bound deployment file", async () => {
+    const file = join(root, "deployment.json");
+    const reviewed = JSON.stringify({ paidPlansActive: false });
+    await writeFile(file, reviewed);
+    const env = {
+      OPS_DEPLOY_CONFIG: file,
+      OPS_CONFIG_SHA256: createHash("sha256").update(reviewed).digest("hex"),
+      SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
+      SOURCE_TASTER_LOAD_REPORT: loadReport,
+    };
+    const args = ["--profile", "public-preview"];
+    expect(run(args, env).stderr).not.toContain("googlebooks-with-paid-plans");
+    expect(
+      run(args, { ...env, SOURCE_TASTER_PAID_PLANS_ACTIVE: "true" }).stderr,
+    ).toContain("paid-plans-status-mismatch");
+    await writeFile(file, JSON.stringify({ paidPlansActive: true }));
+    expect(run(args, env).stderr).toContain(
+      "invalid reviewed deployment configuration",
     );
   });
 

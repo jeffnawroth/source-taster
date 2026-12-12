@@ -8,6 +8,7 @@ import type {
 } from "@source-taster/contract-verification";
 import type { ReportLanguage } from "@source-taster/contract-verification/report";
 import type { CitationStyle } from "@source-taster/contract-common";
+import { googleBooksVolumeUrl } from "@source-taster/brand/google-books";
 import { m } from "@source-taster/i18n";
 import { render } from "../citations/renderer.ts";
 import { suggestionFields } from "../citations/suggestion.ts";
@@ -45,7 +46,7 @@ export type Block =
       label: string;
       items: { text: string; verdict?: ReportVerdict }[];
     }
-  | { kind: "link"; label: string; url: string };
+  | { kind: "link"; label: string; url: string; googleBooksCredit?: string };
 export interface Section {
   heading: string;
   blocks: Block[];
@@ -487,6 +488,16 @@ function explanation(
     text: best.id,
     face: "Mono",
   });
+  if (best.source === "googlebooks") {
+    const url = googleBooksVolumeUrl(best.id);
+    if (url)
+      blocks.push({
+        kind: "link",
+        label: m.google_books_link({}, locale),
+        googleBooksCredit: m.google_books_credit({}, locale),
+        url,
+      });
+  }
   const differing = best.fields.filter(
     (field) =>
       (field.score && !field.score.fullAgreement) || field.agreement === false,

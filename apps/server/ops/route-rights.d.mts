@@ -30,3 +30,9 @@ export function googleBooksRefused(
 export function paidPlansFromEnvironment(
   environment: Record<string, string | undefined>,
 ): boolean;
+export const openLibraryPlaceholder: string;
+export function openLibraryContactValid(contact: unknown): boolean;
+export function catalogRecordingUnconfirmed(
+  routes: readonly string[],
+): string[];
+export function openLibraryUseUnconfirmed(routes: readonly string[]): boolean;

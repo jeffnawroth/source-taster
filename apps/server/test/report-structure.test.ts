@@ -97,6 +97,38 @@ describe("report PDF structure", () => {
     expect(text).not.toContain("HISTORICAL ONLY");
     expect(text).not.toContain("COMMITTED BUT STILL RUNNING");
   });
+  it.each([
+    ["en", "Powered by Google"],
+    ["de", "Unterstützt von Google"],
+  ] as const)(
+    "credits and links the Google Books Best match in %s",
+    async (language, credit) => {
+      const check = finalSample();
+      const outcome = check.references[0]!.outcome;
+      if (outcome.kind !== "verdict") throw new Error("Expected Verdict");
+      const best = outcome.candidates[0]!;
+      best.source = "googlebooks";
+      best.id = "googlebooks:synthetic-volume";
+      outcome.bestMatchId = best.id;
+      delete best.csl.DOI;
+      const pdf = await generateReport({
+        check,
+        language,
+        style: "apa",
+        capturedAt: "2026-11-05T08:00:00.000Z",
+      });
+      const inspected = await inspectPdf(pdf);
+      expect(inspected.pages.flatMap((page) => roles(page.tree))).toContain(
+        "Figure",
+      );
+      expect(
+        JSON.stringify(inspected.pages.map((page) => page.tree)),
+      ).toContain(credit);
+      expect(rawLinks(pdf).uris).toContain(
+        "https://books.google.com/books?id=synthetic-volume",
+      );
+    },
+  );
   it("preserves a multi-page Reference and long DOI without clipping text or losing continuation content", async () => {
     const original = longSample().references[0]!.originalText.replace(
       /\s/gu,

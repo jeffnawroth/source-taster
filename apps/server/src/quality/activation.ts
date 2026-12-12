@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Verification owns executable configurations and measurement truth. The
 // deployment-owned registry contains paths, never Operator-editable JSON.
+import { paidPlansFromEnvironment } from "../../ops/route-rights.mjs";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
@@ -94,6 +95,11 @@ export function measuredConfigurations(
       configurationDigest: file.digest,
       now: clock.now(),
       runtimeCalibration: scoringRulesCalibration,
+      paidPlansActive: paidPlansFromEnvironment(process.env),
+      env: {
+        SOURCE_TASTER_OPENLIBRARY_CONTACT:
+          process.env.SOURCE_TASTER_OPENLIBRARY_CONTACT,
+      },
       expected,
     });
     const reasons = [...release.reasons];
