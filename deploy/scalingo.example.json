@@ -6,6 +6,7 @@
   "appId": "REQUIRES_PROVISIONED_SCALINGO_UUID",
   "runtime": "node24-pg18",
   "mode": "hosted",
+  "paidPlansActive": false,
   "measuredConfiguration": "REQUIRES_REAL_MEASURED_CONFIGURATION_ID",
   "providerRegisterSha256": "REQUIRES_REVIEWED_PROVIDER_REGISTER_DIGEST",
   "extraction": {

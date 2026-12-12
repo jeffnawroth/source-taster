@@ -20,6 +20,12 @@ The deployment configuration and the signed packet each name a hosting target wi
 - Each target owns only its platform checks and its publication fields. For Scalingo these are region `osc-fr1`, the app UUID and runtime `node24-pg18`, published as `region` and `appId`; the publication shapes below are unchanged. Every other check is shared by all targets and both profiles: the packet signature, commit, configuration SHA and time window, program, mode, OS-enforced extraction and image, provider register digest, the launch profile and Deferred routes of the preview, the Measured bindings of the normal profile, and the gate lists.
 - `deploy-scalingo.yml` deploys only the Scalingo target. It refuses configuration bytes that name any other target before it loads further inputs.
 
+### Legal and tax gate
+
+The top-level deployment configuration field `paidPlansActive` mirrors the website publication setting. An omitted field or `false` means the free preview. Set it to `true` when paid Plans are active. The guard refuses non-boolean values, and the signed packet's `configSha256` binds the setting.
+
+The signed packet's `gates["legal-tax"].approvalKind` records the approval alongside the required `status: "passed"` and `evidenceSha256`. During the free preview, the guard accepts `operator-approved` (Operator approval cross-checked against a named generator) or `lawyer-reviewed`. When paid Plans are active, it requires `lawyer-reviewed`. A missing or unrecognized kind is refused. Both deployment profiles and all hosting targets use this rule. The publication carries the signed gate entry, including its approval kind.
+
 ### Publication shapes by profile
 
 The signed deployment configuration selects the profile with its `profile` field. Only the exact string `"public-preview"` selects the public preview ([ADR-0030](../adr/0030-public-preview-launch.md), #421). A missing, misspelled or other value follows the normal path unchanged.
