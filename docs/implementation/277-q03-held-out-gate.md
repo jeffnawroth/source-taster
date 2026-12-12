@@ -299,3 +299,62 @@ variants of both development corpora (132 documents) scored
 document that the older rules pass, so #411 is not a regression on paste. In
 both states, entries hard-wrapped with no blank line between them fail
 (5 / 132); this is tracked in #418.
+
+## Rules state `bibliography-rules/4` (#418, #410): development only
+
+No held-out set was run for this state. The single `fa-erf-05-v3` run (#429)
+comes after this state is merged. All rules are deterministic, without AI.
+
+- **Pasted lists without blank lines (#418).** Entry starts are found from
+  list labels (`[n]`, `n.`), a hanging indent, or hard wrapping: a line that
+  the next word would still have fitted on ends its entry. The width a line
+  must reach to count as full is the longest line, less the slack that the
+  certain wraps of the block show (lines stopping mid-sentence or followed by
+  a lower-case line). That slack is zero for fixed-width text and covers
+  proportional or ragged wrapping. The gate compares entries with their
+  `[n]` / `n.` labels stripped.
+- **Single-column footnotes (#410).** On a single-column page, a note in
+  smaller type that starts with a note mark leaves the body as furniture.
+  So does a note whose number matches a note call on the page, after a clear
+  gap, unless the line above is heading-shaped or an earlier line opens with
+  the previous number (a numbered list).
+- **Links cut at the column edge (#410).** A line ending at the right edge
+  inside a link runs on into the next line when that line continues the link
+  and does not open an entry (a list label or an author form).
+
+### Development corpora
+
+Both development corpora (132 documents), scored with the gate's pass
+criterion. Plain-text variants are re-renderings of each document's plain
+text. The `tune-*` variants were added for this work. The `unseen-*` variants
+were checked only at the end and never used to tune.
+
+| Rendering                               | `bibliography-rules/3` | `bibliography-rules/4` |
+| --------------------------------------- | ---------------------- | ---------------------- |
+| PDF                                     | 127 / 132              | 132 / 132              |
+| DOCX                                    | 132 / 132              | 132 / 132              |
+| Plain text, as exported (also CRLF, BOM, single newlines) | 132 / 132 | 132 / 132     |
+| Wrapped at 76, blank lines kept         | 125 / 132              | 130 / 132              |
+| Hanging indent, blank lines kept        | 130 / 132              | 130 / 132              |
+| Wrapped at 76, no blank lines           | 2 / 132                | 122 / 132              |
+| Hanging indent, no blank lines          | 14 / 132               | 132 / 132              |
+| `[n]` labels, wrapped at 72, no blank lines | 14 / 132           | 132 / 132              |
+| `n.` labels, wrapped at 72, no blank lines  | 16 / 132           | 132 / 132              |
+| Proportional font, 62 / 75, no blank lines (tuning) | 5 / 132, 2 / 132 | 79 / 132, 95 / 132 |
+| Ragged wrap, no blank lines (tuning)    | 4 / 132                | 98 / 132               |
+| Unseen: wrapped at 60 / 90 / 100, no blank lines | 1, 1, 0 / 132 | 118, 118, 122 / 132 |
+| Unseen: ragged, no blank lines          | 5 / 132                | 95 / 132               |
+| Unseen: wrapped at 90, blank lines kept | 129 / 132              | 131 / 132              |
+
+No document and rendering that passes under `bibliography-rules/3` fails under
+`bibliography-rules/4`. The gate itself (`q03-gate.ts documents`) passes
+132 / 132 for PDF, DOCX and plain text on the development corpora.
+
+Still unsolved in blank-free plain text, because a rule for it would also
+join real separate entries:
+
+- an entry whose last line carries no closing period or year, followed by an
+  entry with a corporate author ("Council of …", "Office of …");
+- a book entry with only a year as evidence, followed by an author line;
+- an author list wrapped mid-list, where the second line looks like a new
+  author head.
