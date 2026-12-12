@@ -94,6 +94,11 @@ export function measuredConfigurations(
       configurationDigest: file.digest,
       now: clock.now(),
       runtimeCalibration: scoringRulesCalibration,
+      // The activated runtime is public: its sources need the real contact.
+      env: {
+        SOURCE_TASTER_USER_AGENT_CONTACT:
+          process.env.SOURCE_TASTER_USER_AGENT_CONTACT,
+      },
       expected,
     });
     const reasons = [...release.reasons];

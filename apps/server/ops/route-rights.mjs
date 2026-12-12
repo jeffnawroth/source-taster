@@ -18,6 +18,7 @@
  * @property {string} attribution  What the terms require us to credit.
  * @property {string} rateLimit What the terms or provider documentation limit.
  * @property {string} recordingPermission  Whether recordings for the Quality gate (ADR-0006) are permitted.
+ * @property {true} [userAgentContact]  Requests must carry the Operator's contact in the User-Agent.
  */
 
 /**
@@ -38,6 +39,7 @@ export const routeRights = Object.freeze([
       attribution: "Name Europe PMC as the Data source of its evidence.",
       rateLimit:
         "At most 10 requests per second (ADR-0007 cap); no bulk harvesting.",
+      userAgentContact: true,
       recordingPermission:
         "Unconfirmed: #481 records whether private recordings for the Quality gate are permitted before a Measured configuration uses them.",
     },
@@ -54,6 +56,7 @@ export const routeRights = Object.freeze([
       attribution:
         "Credit arXiv as the Data source; never imply endorsement by arXiv.",
       rateLimit: "One request every 3 seconds, on a single connection.",
+      userAgentContact: true,
       recordingPermission:
         "Metadata is CC0; #481 confirms recordings for the Quality gate before a Measured configuration uses them.",
     },
@@ -143,3 +146,28 @@ export const googleBooksRefused = (routes, paidPlansActive) =>
 /** Reads the runtime paid Plans signal: only the literal "false" means inactive. */
 export const paidPlansFromEnvironment = (environment) =>
   environment.SOURCE_TASTER_PAID_PLANS_ACTIVE === "false" ? false : true;
+
+// The Operator's contact in the User-Agent (#481, #486). Until the Owner
+// chooses it, configurations carry this placeholder: non-public runs accept
+// it and send no contact; a public release refuses it.
+export const contactPlaceholder = "contact@example.invalid";
+/** True only for a real contact address, never a reserved example domain. */
+export const contactValid = (contact) =>
+  typeof contact === "string" &&
+  /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)+$/iu.test(
+    contact,
+  ) &&
+  !/@(?:example\.(?:com|net|org)|.+\.invalid)$/iu.test(contact);
+
+/** The routes among `routes` whose rights record asks for the contact. */
+export const routesNeedingContact = (routes) =>
+  routeRights
+    .filter(
+      ({ route, rights }) => rights?.userAgentContact && routes.includes(route),
+    )
+    .map(({ route }) => route);
+
+/** A public release enabling such a route needs a real contact. */
+export const contactRefused = (routes, environment) =>
+  routesNeedingContact(routes).length > 0 &&
+  !contactValid(environment.SOURCE_TASTER_USER_AGENT_CONTACT);

@@ -20,6 +20,8 @@ import {
 import { z } from "zod";
 import { previewProfile } from "./quality/public-preview.ts";
 import {
+  contactPlaceholder,
+  contactValid,
   enabledRoutes,
   googleBooksRefused,
   paidPlansFromEnvironment,
@@ -67,6 +69,8 @@ export interface Config {
   semanticscholarBase?: string;
   arxivEnabled?: boolean;
   arxivBase?: string;
+  /** Operator contact for the User-Agent of the routes that ask for it (#481). */
+  userAgentContact?: string;
   openlibraryEnabled?: boolean;
   openlibraryBase?: string;
   googlebooksEnabled?: boolean;
@@ -345,8 +349,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         "Web fixture replacement is loopback-only in the bibliographic development preview.",
       );
   }
+  // The placeholder stands for the contact the Owner has not chosen (#486):
+  // no contact is sent, and a public release refuses it.
+  const contact = env.SOURCE_TASTER_USER_AGENT_CONTACT?.trim() || undefined;
+  if (contact && contact !== contactPlaceholder && !contactValid(contact))
+    throw new ConfigError(
+      "SOURCE_TASTER_USER_AGENT_CONTACT must be a contact email address.",
+    );
   return {
     launchProfile: publicPreview ? previewProfile : undefined,
+    userAgentContact: contact === contactPlaceholder ? undefined : contact,
     hosted,
     documentImage: env.SOURCE_TASTER_DOCUMENT_IMAGE,
     documentSeccomp: env.SOURCE_TASTER_DOCUMENT_SECCOMP,
@@ -446,7 +458,8 @@ const sourceSettings = z.strictObject({
   concurrency: z.number().int().min(1).max(100).optional(),
   maxWaitMs: z.number().int().min(0).max(referenceDeadlineMs).optional(),
 });
-// Identifier batching only exists for the sources that batch (ADR-0007).
+// Identifier batching only exists for the sources that batch (ADR-0007);
+// providers' terms set floors on some sources' rate settings.
 const batchedSettings = {
   semanticscholar: sourceSettings.extend({
     // API bound: 500 identifiers; ADR-0007: collect for at most 200 ms.
@@ -454,9 +467,16 @@ const batchedSettings = {
     batchWindowMs: z.number().int().min(0).max(200).optional(),
   }),
   arxiv: sourceSettings.extend({
+    // #481 arXiv API terms: one request every 3 s, on a single connection.
+    intervalMs: z.number().int().min(3000).max(60000).optional(),
+    concurrency: z.number().int().min(1).max(1).optional(),
     // API bound: at most 2000 results per request.
     batchSize: z.number().int().min(1).max(2000).optional(),
     batchWindowMs: z.number().int().min(0).max(3000).optional(),
+  }),
+  // #481 Europe PMC terms (ADR-0007 cap): at most 10 requests per second.
+  europepmc: sourceSettings.extend({
+    intervalMs: z.number().int().min(100).max(60000).optional(),
   }),
 } as Record<string, typeof sourceSettings>;
 const searchSettingsPatch = z.strictObject({

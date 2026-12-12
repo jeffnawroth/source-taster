@@ -103,6 +103,7 @@ export function referenceExecution(
             permitDeadlineReason: "deadline",
           }
         : {}),
+      userAgentContact: config.userAgentContact,
       beforeRequest: context.beforeSource,
       dispatch: context.dispatchSource,
       clock,

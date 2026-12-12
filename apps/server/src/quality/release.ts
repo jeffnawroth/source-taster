@@ -160,6 +160,7 @@ export async function checkRelease(
     ...routeRightsReasons({
       env: input.env ?? {},
       configured: input.expected?.configuration.enabledSources ?? [],
+      publicRelease: true,
     }),
     ...(input.runtimeCalibration === "uncalibrated" ? ["uncalibrated"] : []),
     ...(input.code.dirty ? ["code-version-dirty"] : []),

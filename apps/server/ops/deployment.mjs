@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createHash, verify } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
+  contactRefused,
   enabledRoutes,
   googleBooksRefused,
   routesWithoutRights,
@@ -71,8 +72,9 @@ const measuredEnvironment = [
 // ./route-rights.mjs, the list the release check and runtime read too
 // (ADR-0030 as amended by #480). Google Books needs paid Plans to be
 // explicitly inactive in the config and in the runtime environment that
-// the host receives. Applies to both profiles.
-function checkRoutes(c, environments) {
+// the host receives. Applies to both profiles. A public release also needs
+// the real User-Agent contact for the routes that ask for it (#481, #486).
+function checkRoutes(c, environments, publicRelease = false) {
   for (const environment of environments) {
     const routes = enabledRoutes(environment);
     if (
@@ -84,6 +86,8 @@ function checkRoutes(c, environments) {
     )
       refuse("googlebooks-paid-plans");
     if (routesWithoutRights(routes).length) refuse("route-without-rights");
+    if (publicRelease && contactRefused(routes, environment))
+      refuse("user-agent-contact-unconfirmed");
   }
 }
 // Hosting targets (#460, spec #458). Each target owns only the checks and
@@ -306,6 +310,7 @@ try {
       checkRoutes(
         c,
         ["web", "worker"].map((name) => c.processes?.[name]?.environment ?? {}),
+        true,
       );
     // Approval packet is signed outside the repository by the Operator/deputy.
     // It does not replace recomputation of release/quality/load/CI checks.

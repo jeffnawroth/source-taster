@@ -111,6 +111,29 @@ it("admits Europe PMC and arXiv, whose rights records exist", () => {
   ).toMatchObject({ europepmcEnabled: true, arxivEnabled: true });
 });
 
+// #481/#486: the non-public preview runs with the placeholder contact and
+// sends none; a real address identifies the Operator; anything else is a typo.
+it("reads the User-Agent contact: placeholder sends none, an address is used, malformed is refused", () => {
+  const load = (contact?: string) =>
+    loadConfig({
+      ...base,
+      ...preview,
+      SOURCE_TASTER_AUTH_CONFIG: auth,
+      ...(contact === undefined
+        ? {}
+        : { SOURCE_TASTER_USER_AGENT_CONTACT: contact }),
+    });
+  expect(load().userAgentContact).toBeUndefined();
+  expect(load("contact@example.invalid").userAgentContact).toBeUndefined();
+  expect(load("operator@source-taster.test").userAgentContact).toBe(
+    "operator@source-taster.test",
+  );
+  for (const malformed of ["operator", "a@b", "someone@example.com"])
+    expect(() => load(malformed)).toThrow(
+      "SOURCE_TASTER_USER_AGENT_CONTACT must be a contact email address.",
+    );
+});
+
 it.each([undefined, "true", "yes"])(
   "refuses hosted Google Books unless paid Plans are explicitly inactive (%j)",
   (paidPlansActive) => {

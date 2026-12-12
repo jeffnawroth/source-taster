@@ -5,6 +5,7 @@ export interface RightsRecord {
   attribution: string;
   rateLimit: string;
   recordingPermission: string;
+  userAgentContact?: true;
 }
 export interface RouteRights {
   route: string;
@@ -28,5 +29,12 @@ export function googleBooksRefused(
   paidPlansActive: boolean | undefined,
 ): boolean;
 export function paidPlansFromEnvironment(
+  environment: Record<string, string | undefined>,
+): boolean;
+export const contactPlaceholder: string;
+export function contactValid(contact: unknown): boolean;
+export function routesNeedingContact(routes: readonly string[]): string[];
+export function contactRefused(
+  routes: readonly string[],
   environment: Record<string, string | undefined>,
 ): boolean;
