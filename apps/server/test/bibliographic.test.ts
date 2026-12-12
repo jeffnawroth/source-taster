@@ -155,49 +155,6 @@ const oa = (n: number, title = `Unrelated ${n}`, author = "Beta") => ({
   authorships: [{ author: { display_name: author } }],
   publication_year: 2021,
 });
-it("returns a Verdict when a Data source permit row stays locked past the database transaction timeout", async () => {
-  openalex.respond("/works", 200, {
-    results: [oa(395, "Synthetic article", "Alpha")],
-  });
-  const blocker = new pg.Client({ connectionString: service.appUrl });
-  const observer = new pg.Client({ connectionString: service.appUrl });
-  try {
-    await Promise.all([blocker.connect(), observer.connect()]);
-    await blocker.query(
-      "INSERT INTO verification.source_rates(source) VALUES ('openalex') ON CONFLICT DO NOTHING",
-    );
-    await blocker.query("BEGIN");
-    await blocker.query(
-      "SELECT source FROM verification.source_rates WHERE source='openalex' FOR UPDATE",
-    );
-    const release = async () => {
-      try {
-        await expect
-          .poll(
-            async () => {
-              const result = await observer.query(
-                "SELECT 1 FROM verification.source_waiters WHERE source='openalex'",
-              );
-              return result.rowCount;
-            },
-            { timeout: 3_000, interval: 25 },
-          )
-          .toBe(1);
-        // Hold longer than Prisma's default 5 s, within the 10 s permit wait.
-        await blocker.query("SELECT pg_sleep(6)");
-      } finally {
-        await blocker.query("ROLLBACK");
-      }
-    };
-    const [{ outcome }] = await Promise.all([run(article), release()]);
-    expect(outcome).toMatchObject({
-      verdict: "correct",
-      failedSources: [],
-    });
-  } finally {
-    await Promise.all([observer.end(), blocker.end()]);
-  }
-});
 it.each([
   ["PMC999", "exists-with-deviations"],
   ["https://pmc.ncbi.nlm.nih.gov/articles/PMC123/", "correct"],
@@ -975,6 +932,56 @@ const cr = (doi: string, title = "Synthetic article", author = "Alpha") => ({
   title: [title],
   author: [{ family: author }],
   published: { "date-parts": [[2021]] },
+});
+it("returns a Verdict when the Crossref rate row stays locked past the database transaction timeout", async () => {
+  openalex.respond("/works", 200, { results: [] });
+  crossref.respond("/works", 200, {
+    message: { items: [cr("10.5555/crossref-395")] },
+  });
+  const blocker = new pg.Client({ connectionString: service.appUrl });
+  const observer = new pg.Client({ connectionString: service.appUrl });
+  try {
+    await Promise.all([blocker.connect(), observer.connect()]);
+    await blocker.query(
+      "INSERT INTO verification.source_rates(source) VALUES ('crossref') ON CONFLICT DO NOTHING",
+    );
+    await blocker.query("BEGIN");
+    await blocker.query(
+      "SELECT source FROM verification.source_rates WHERE source='crossref' FOR UPDATE",
+    );
+    const release = async () => {
+      try {
+        await expect
+          .poll(
+            async () => {
+              const result = await observer.query(
+                "SELECT 1 FROM verification.source_waiters WHERE source='crossref'",
+              );
+              return result.rowCount;
+            },
+            { timeout: 8_000, interval: 25 },
+          )
+          .toBe(1);
+        // Hold longer than Prisma's default 5 s, within the 10 s permit wait.
+        await blocker.query("SELECT pg_sleep(6)");
+      } finally {
+        await blocker.query("ROLLBACK");
+      }
+    };
+    const [result, released] = await Promise.allSettled([
+      run(article),
+      release(),
+    ]);
+    if (released.status === "rejected") throw released.reason;
+    if (result.status === "rejected") throw result.reason;
+    const { outcome } = result.value;
+    expect(outcome).toMatchObject({
+      verdict: "correct",
+      failedSources: [],
+    });
+  } finally {
+    await Promise.all([observer.end(), blocker.end()]);
+  }
 });
 it("reaches Mixed citation from independently opposing title and author components", async () => {
   openalex.respondSequence("/works", [

@@ -714,20 +714,20 @@ it("reports an optional source outage with Not found", async () => {
   );
 });
 
-// Real source pacing and retries can exceed Vitest's 20 s default before
-// the worker reaches the 30 s Reference deadline.
+// These cases test Verdict and failure classification. A non-retryable
+// Semantic Scholar error avoids three extra paced sends in each case.
 it("is Not verifiable naming every source when all responsible sources fail", async () => {
   openalex.respond("/works", 500, {});
   crossref.respond("/works", 502, {});
   europepmc.respond(epmcSearch, 503, {});
-  semanticscholar.respond("/graph/v1/paper/search", 500, {});
+  semanticscholar.respond("/graph/v1/paper/search", 403, {});
   const { outcome } = await run(stateOfOa);
   expect(outcome).toMatchObject({
     verdict: "not-verifiable",
     reasons: ["sources-unavailable"],
     failedSources: ["openalex", "crossref", "europepmc", "semanticscholar"],
   });
-}, 40_000);
+});
 
 it("does not count malformed metadata as a failed source", async () => {
   openalex.respond("/works", 500, {});
@@ -736,7 +736,7 @@ it("does not count malformed metadata as a failed source", async () => {
     message: { items: [{ title: ["Malformed"] }] },
   });
   europepmc.respond(epmcSearch, 503, {});
-  semanticscholar.respond("/graph/v1/paper/search", 500, {});
+  semanticscholar.respond("/graph/v1/paper/search", 403, {});
   const { outcome } = await run(stateOfOa);
   expect(outcome).toMatchObject({
     verdict: "not-verifiable",
@@ -750,7 +750,7 @@ it("does not count malformed metadata as a failed source", async () => {
       reason: "invalid-metadata",
     }),
   );
-}, 40_000);
+});
 
 it("does not name a source as failed for an identifier mismatch", async () => {
   const record = await fixture("europepmc-pmid29456894.json");
