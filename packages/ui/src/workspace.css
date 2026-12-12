@@ -2314,6 +2314,15 @@ body {
   display: grid;
   gap: 4px;
 }
+.detail-google-books-credit {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+.detail-google-books-credit img {
+  background: white;
+}
 .detail-cand-meta {
   font: 400 var(--st-text-sm) / 1.5 var(--st-font-mono);
   color: var(--st-text-secondary);

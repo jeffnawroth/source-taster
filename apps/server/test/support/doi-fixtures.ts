@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // External HTTP edge only. Never connects to a live provider during tests.
-import { createServer } from "node:http";
+import { createServer, type IncomingHttpHeaders } from "node:http";
 import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 
@@ -33,7 +33,7 @@ export async function startDoiFixtures() {
     completedAt?: number;
     method?: string;
     body?: unknown;
-    userAgent?: string;
+    headers: IncomingHttpHeaders;
   }[] = [];
   const holds = new Map<
     string,
@@ -47,7 +47,7 @@ export async function startDoiFixtures() {
         completedAt: undefined as number | undefined,
         method: req.method,
         body: undefined as unknown,
-        userAgent: req.headers["user-agent"],
+        headers: req.headers,
       };
       // No source adapter requests the root; a bare "/" is an outside port
       // probe (such as an editor's port detection), not a source request.

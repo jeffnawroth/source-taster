@@ -74,8 +74,6 @@ it("admits hosted public preview with valid authority configuration", () => {
 
 it.each([
   ["semanticscholar", "SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED", "true"],
-  ["openlibrary", "SOURCE_TASTER_OPENLIBRARY_ENABLED", "true"],
-  ["googlebooks", "SOURCE_TASTER_GOOGLEBOOKS_ENABLED", "true"],
   ["url", "SOURCE_TASTER_URL_ENABLED", "true"],
   ["internetarchive", "SOURCE_TASTER_INTERNETARCHIVE_ENABLED", "true"],
   ["openalex", "SOURCE_TASTER_OPENALEX_ENABLED", "true"],

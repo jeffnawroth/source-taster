@@ -471,6 +471,12 @@
                         },
                         "version": {
                           "type": "string"
+                        },
+                        "fallbackReason": {
+                          "type": "string",
+                          "enum": [
+                            "monthly-cap-reached"
+                          ]
                         }
                       },
                       "required": [
@@ -565,6 +571,12 @@
                       "type": "string",
                       "enum": [
                         "no-reference-features"
+                      ]
+                    },
+                    "aiFallbackReason": {
+                      "type": "string",
+                      "enum": [
+                        "monthly-cap-reached"
                       ]
                     }
                   },
@@ -1581,6 +1593,12 @@
               },
               "version": {
                 "type": "string"
+              },
+              "fallbackReason": {
+                "type": "string",
+                "enum": [
+                  "monthly-cap-reached"
+                ]
               }
             },
             "required": [
@@ -2424,6 +2442,12 @@
                                 },
                                 "version": {
                                   "type": "string"
+                                },
+                                "fallbackReason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "monthly-cap-reached"
+                                  ]
                                 }
                               },
                               "required": [
@@ -2518,6 +2542,12 @@
                               "type": "string",
                               "enum": [
                                 "no-reference-features"
+                              ]
+                            },
+                            "aiFallbackReason": {
+                              "type": "string",
+                              "enum": [
+                                "monthly-cap-reached"
                               ]
                             }
                           },
@@ -3491,6 +3521,12 @@
                                       },
                                       "version": {
                                         "type": "string"
+                                      },
+                                      "fallbackReason": {
+                                        "type": "string",
+                                        "enum": [
+                                          "monthly-cap-reached"
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -3585,6 +3621,12 @@
                                     "type": "string",
                                     "enum": [
                                       "no-reference-features"
+                                    ]
+                                  },
+                                  "aiFallbackReason": {
+                                    "type": "string",
+                                    "enum": [
+                                      "monthly-cap-reached"
                                     ]
                                   }
                                 },
@@ -6244,6 +6286,12 @@
                                       },
                                       "version": {
                                         "type": "string"
+                                      },
+                                      "fallbackReason": {
+                                        "type": "string",
+                                        "enum": [
+                                          "monthly-cap-reached"
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -6338,6 +6386,12 @@
                                     "type": "string",
                                     "enum": [
                                       "no-reference-features"
+                                    ]
+                                  },
+                                  "aiFallbackReason": {
+                                    "type": "string",
+                                    "enum": [
+                                      "monthly-cap-reached"
                                     ]
                                   }
                                 },
@@ -6816,6 +6870,12 @@
                                       },
                                       "version": {
                                         "type": "string"
+                                      },
+                                      "fallbackReason": {
+                                        "type": "string",
+                                        "enum": [
+                                          "monthly-cap-reached"
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -6910,6 +6970,12 @@
                                     "type": "string",
                                     "enum": [
                                       "no-reference-features"
+                                    ]
+                                  },
+                                  "aiFallbackReason": {
+                                    "type": "string",
+                                    "enum": [
+                                      "monthly-cap-reached"
                                     ]
                                   }
                                 },
@@ -7265,6 +7331,12 @@
                                             },
                                             "version": {
                                               "type": "string"
+                                            },
+                                            "fallbackReason": {
+                                              "type": "string",
+                                              "enum": [
+                                                "monthly-cap-reached"
+                                              ]
                                             }
                                           },
                                           "required": [
@@ -7359,6 +7431,12 @@
                                           "type": "string",
                                           "enum": [
                                             "no-reference-features"
+                                          ]
+                                        },
+                                        "aiFallbackReason": {
+                                          "type": "string",
+                                          "enum": [
+                                            "monthly-cap-reached"
                                           ]
                                         }
                                       },

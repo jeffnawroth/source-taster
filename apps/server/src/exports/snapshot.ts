@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  googleBooksGraphic,
+  googleBooksVolumeUrl,
+} from "@source-taster/brand/google-books";
+import { ReferenceOutcome } from "@source-taster/contract-verification";
+import { m } from "@source-taster/i18n";
 import { createHash, randomUUID } from "node:crypto";
 import { Prisma } from "../generated/prisma/client.ts";
 import { contentTransaction } from "../checks/content.ts";
@@ -56,6 +62,27 @@ const tables = {
     "r.owner_id=k.key->>'ownerId'",
   ],
 } as const;
+function sourceAttribution(content: Prisma.JsonValue) {
+  const result = ReferenceOutcome.safeParse(content);
+  if (!result.success || result.data.kind !== "verdict") return undefined;
+  const candidates = Object.fromEntries(
+    result.data.candidates.flatMap(({ id, source }) => {
+      const url = source === "googlebooks" && googleBooksVolumeUrl(id);
+      return url ? [[id, url]] : [];
+    }),
+  );
+  if (Object.keys(candidates).length)
+    return {
+      googlebooks: {
+        credit: {
+          en: m.google_books_credit({}, { locale: "en" }),
+          de: m.google_books_credit({}, { locale: "de" }),
+        },
+        graphic: googleBooksGraphic,
+        candidates,
+      },
+    };
+}
 export async function verificationSnapshot(
   db: Db,
   requestId: string,
@@ -194,7 +221,12 @@ export async function verificationSnapshot(
             where: { resultId: String(override.resultId) },
           }),
         );
-      yield { ...row, manualOverride };
+      const attribution = sourceAttribution(row.content);
+      yield {
+        ...row,
+        manualOverride,
+        ...(attribution ? { sourceAttribution: attribution } : {}),
+      };
     }
   }
   async function* revisions(checkId: string, position: number) {

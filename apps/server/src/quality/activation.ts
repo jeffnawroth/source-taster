@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Verification owns executable configurations and measurement truth. The
 // deployment-owned registry contains paths, never Operator-editable JSON.
+import { paidPlansFromEnvironment } from "../../ops/route-rights.mjs";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
@@ -94,8 +95,11 @@ export function measuredConfigurations(
       configurationDigest: file.digest,
       now: clock.now(),
       runtimeCalibration: scoringRulesCalibration,
-      // The activated runtime is public: its sources need the real contact.
+      paidPlansActive: paidPlansFromEnvironment(process.env),
       env: {
+        SOURCE_TASTER_OPENLIBRARY_CONTACT:
+          process.env.SOURCE_TASTER_OPENLIBRARY_CONTACT,
+        // The activated runtime is public: its sources need the real contact.
         SOURCE_TASTER_USER_AGENT_CONTACT:
           process.env.SOURCE_TASTER_USER_AGENT_CONTACT,
       },
@@ -110,6 +114,8 @@ export function measuredConfigurations(
       reasons.push("runtime-route-unavailable");
     if (!qualifiedAi(port?.model ?? null, port?.configuration))
       reasons.push("provider-not-qualified");
+    if (port && (!port.extractSpans || !port.monthlyBudgeted))
+      reasons.push("ai-monthly-budget-unavailable");
     const evidence = await evidenceDigest(evidenceInput);
     if (
       evidence !== before ||

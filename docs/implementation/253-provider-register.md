@@ -99,9 +99,11 @@ services ask polite clients to identify a contact address, and rate limits
 carry the contact from `SOURCE_TASTER_USER_AGENT_CONTACT`. Until the Owner
 names the real mailbox (#486), the configs hold the placeholder
 `contact@example.invalid`: no contact is sent, and the deploy guard and the
-release check refuse a public release of those sources. Other requests carry
-no contact address. Choosing the mailbox needs the real domain, so it is part
-of #258 and the rights requests #136 and #138.
+release check refuse a public release of those sources. Open Library requests
+carry `SOURCE_TASTER_OPENLIBRARY_CONTACT` (#483) under the same placeholder and
+validation. Other requests carry no contact address. Choosing the mailbox
+needs the real domain, so it is part of #258 and the rights requests #136 and
+#138.
 
 Rows 19 and 21: the rights records live in `apps/server/ops/route-rights.mjs`
 and are read by the deploy guard, the release check and the runtime.

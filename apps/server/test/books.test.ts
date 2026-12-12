@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Public /v1 seam: real processes/PostgreSQL, external HTTP fixtures only.
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { createPrisma } from "../src/db/prisma.ts";
+import { verificationSnapshot } from "../src/exports/snapshot.ts";
 import { readFile } from "node:fs/promises";
 import {
   CheckResponse,
@@ -17,6 +20,7 @@ type Csl = Extract<
 >["references"][number]["fields"];
 let ol: Awaited<ReturnType<typeof startDoiFixtures>>;
 let gb: typeof ol;
+let commerce: typeof ol;
 let oa: typeof ol;
 let cr: typeof ol;
 let service: Awaited<ReturnType<typeof startTestService>>;
@@ -25,7 +29,8 @@ let service: Awaited<ReturnType<typeof startTestService>>;
 guardWorkIsolation({ appUrl: () => service.appUrl, mode: "serve" });
 let isbnFixture: unknown;
 beforeAll(async () => {
-  [ol, gb, oa, cr] = await Promise.all([
+  [ol, gb, oa, cr, commerce] = await Promise.all([
+    startDoiFixtures(),
     startDoiFixtures(),
     startDoiFixtures(),
     startDoiFixtures(),
@@ -49,9 +54,13 @@ beforeAll(async () => {
       SOURCE_TASTER_OPENALEX_ENABLED: "true",
       SOURCE_TASTER_OPENALEX_BASE_URL: oa.env.SOURCE_TASTER_CROSSREF_BASE_URL,
       SOURCE_TASTER_OPENLIBRARY_ENABLED: "true",
+      SOURCE_TASTER_OPENLIBRARY_CONTACT: "catalog-tests@source-taster.test",
       SOURCE_TASTER_OPENLIBRARY_BASE_URL:
         ol.env.SOURCE_TASTER_CROSSREF_BASE_URL,
       SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
+      SOURCE_TASTER_GOOGLEBOOKS_API_KEY: "synthetic-books-key",
+      SOURCE_TASTER_COMMERCE_ORIGIN:
+        commerce.env.SOURCE_TASTER_CROSSREF_BASE_URL,
       SOURCE_TASTER_GOOGLEBOOKS_BASE_URL:
         gb.env.SOURCE_TASTER_CROSSREF_BASE_URL,
     },
@@ -59,18 +68,27 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await service?.stop();
-  await Promise.all([ol, gb, oa, cr].map((s) => s?.stop()));
+  await Promise.all([ol, gb, oa, cr, commerce].map((s) => s?.stop()));
 });
 beforeEach(() => {
-  for (const source of [ol, gb, oa, cr]) {
+  for (const source of [ol, gb, oa, cr, commerce]) {
     source.reset();
     source.requests.length = 0;
   }
+  commerce.respond("/v1/commerce/catalog", 200, catalog());
   ol.respond("/api/books", 200, {});
   ol.respond("/search.json", 200, { docs: [] });
   gb.respond("/books/v1/volumes", 200, { totalItems: 0 });
   oa.respond("/works", 200, { results: [] });
   cr.respond("/works", 200, { message: { items: [] } });
+});
+const catalog = (packs: unknown[] = [], pro: unknown[] = []) => ({
+  quota: null,
+  data: {
+    packs,
+    pro,
+    legal: { version: "", terms: "", consent: "", withdrawal: "" },
+  },
 });
 const book: Csl = {
   type: "book",
@@ -130,6 +148,23 @@ const googleVolume = {
     industryIdentifiers: [{ type: "ISBN_13", identifier: "9780000000019" }],
   },
 };
+it("identifies Open Library requests and sends the Google Books key only in the server request header", async () => {
+  gb.respond("/books/v1/volumes", 200, {
+    totalItems: 1,
+    items: [googleVolume],
+  });
+  const result = await run(book);
+  expect(ol.requests[0]?.headers["user-agent"]).toBe(
+    "Source-Taster/0.0.0 (catalog-tests@source-taster.test)",
+  );
+  expect(gb.requests[0]?.headers["x-goog-api-key"]).toBe("synthetic-books-key");
+  expect(gb.requests[0]?.path).not.toContain("synthetic-books-key");
+  expect(JSON.stringify(result)).not.toContain("synthetic-books-key");
+  expect(result.candidates[0]?.raw).toBeNull();
+  expect(
+    result.evidence.find((e) => e.source === "googlebooks")?.raw,
+  ).toBeUndefined();
+});
 it("falls back from an absent Open Library ISBN to Google Books and explains differing fields", async () => {
   gb.respond("/books/v1/volumes", 200, {
     totalItems: 1,
@@ -163,6 +198,153 @@ it("falls back from an absent Open Library ISBN to Google Books and explains dif
   expect(oa.requests).toHaveLength(0);
   expect(cr.requests).toHaveLength(0);
 });
+it("stops and resumes Google Books without restarting when live commerce changes", async () => {
+  gb.respond("/books/v1/volumes", 200, {
+    totalItems: 1,
+    items: [googleVolume],
+  });
+  expect((await run(book)).candidates[0]?.source).toBe("googlebooks");
+  expect(gb.requests).not.toHaveLength(0);
+  gb.requests.length = 0;
+  commerce.respond(
+    "/v1/commerce/catalog",
+    200,
+    catalog([
+      {
+        version: "1",
+        quota: 10,
+        validityDays: 30,
+        grossCents: 500,
+        currency: "EUR",
+        vatBps: 1900,
+      },
+    ]),
+  );
+  expect(
+    (await run(book)).candidates.some((c) => c.source === "googlebooks"),
+  ).toBe(false);
+  expect(gb.requests).toHaveLength(0);
+  commerce.respond(
+    "/v1/commerce/catalog",
+    200,
+    catalog(
+      [],
+      [
+        {
+          version: "2",
+          period: "month",
+          quota: 10,
+          grossCents: 500,
+          currency: "EUR",
+          vatBps: 1900,
+        },
+      ],
+    ),
+  );
+  await run(book);
+  expect(gb.requests).toHaveLength(0);
+  commerce.respond("/v1/commerce/catalog", 503, {});
+  await run(book);
+  expect(gb.requests).toHaveLength(0);
+  commerce.respond("/v1/commerce/catalog", 200, { data: { packs: [] } });
+  await run(book);
+  expect(gb.requests).toHaveLength(0);
+  commerce.respond("/v1/commerce/catalog", 200, catalog());
+  expect((await run(book)).candidates[0]?.source).toBe("googlebooks");
+  expect(gb.requests).not.toHaveLength(0);
+}, 60_000);
+
+it("reuses a positive ISBN result only within the response max-age", async () => {
+  const maxAge = 3;
+  gb.respond(
+    "/books/v1/volumes",
+    200,
+    { totalItems: 1, items: [googleVolume] },
+    {
+      "cache-control": `public, max-age=${maxAge}`,
+    },
+  );
+  const first = await run(book);
+  expect(first.candidates[0]?.source).toBe("googlebooks");
+  expect((await run(book)).candidates[0]?.source).toBe("googlebooks");
+  expect(gb.requests).toHaveLength(1);
+  await new Promise((resolve) =>
+    setTimeout(
+      resolve,
+      Math.max(0, gb.requests[0]!.at + maxAge * 1000 - Date.now()),
+    ),
+  );
+  expect((await run(book)).candidates[0]?.source).toBe("googlebooks");
+  expect(gb.requests).toHaveLength(2);
+  commerce.respond("/v1/commerce/catalog", 503, {});
+  const unavailable = await run(book);
+  expect(unavailable.candidates.some((c) => c.source === "googlebooks")).toBe(
+    false,
+  );
+  expect(gb.requests).toHaveLength(2);
+});
+
+it.each([
+  { "cache-control": "max-age=300, no-store" },
+  { "cache-control": "max-age=10", age: "10" },
+  {},
+])(
+  "does not reuse Google Books responses without remaining cache permission (%j)",
+  async (headers) => {
+    gb.respond(
+      "/books/v1/volumes",
+      200,
+      { totalItems: 1, items: [googleVolume] },
+      headers as Record<string, string>,
+    );
+    for (let i = 0; i < 2; i++)
+      expect((await run(book)).candidates[0]?.source).toBe("googlebooks");
+    expect(gb.requests).toHaveLength(2);
+  },
+);
+
+it("attributes the Google Books Candidates named in the portable data-subject export", async () => {
+  gb.respond("/books/v1/volumes", 200, {
+    totalItems: 1,
+    items: [{ ...googleVolume, id: "source-attribution-volume" }],
+  });
+  const result = await run(book);
+  expect(result.bestMatchId).toBe("googlebooks:source-attribution-volume");
+  const db = createPrisma(service.appUrl);
+  try {
+    const snapshot = await verificationSnapshot(
+      db,
+      randomUUID(),
+      "local",
+      "local",
+      "synthetic-export-credential",
+      new Date(Date.now() + 60_000).toISOString(),
+      { now: Date.now },
+    );
+    let attribution: unknown;
+    for await (const check of snapshot.document.checks)
+      for await (const reference of check.references)
+        for await (const record of reference.results)
+          if (
+            JSON.stringify(record.content).includes(
+              "googlebooks:source-attribution-volume",
+            )
+          )
+            attribution = Reflect.get(record, "sourceAttribution");
+    expect(attribution).toMatchObject({
+      googlebooks: {
+        credit: { en: "Powered by Google", de: "Unterstützt von Google" },
+        candidates: {
+          "googlebooks:source-attribution-volume":
+            "https://books.google.com/books?id=source-attribution-volume",
+        },
+      },
+    });
+  } finally {
+    await db.$disconnect();
+  }
+});
+
 it("verifies a chapter bibliographically after ISBN catalogs return only its containing book", async () => {
   ol.respond("/api/books", 200, isbnFixture);
   const title = "Synthetic chapter identity";

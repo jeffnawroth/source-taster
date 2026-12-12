@@ -5,7 +5,11 @@ import { createHash, verify } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
   contactRefused,
+  catalogRecordingUnconfirmed,
   enabledRoutes,
+  contactValid,
+  openLibraryUseUnconfirmed,
+  paidPlansFromEnvironment,
   googleBooksRefused,
   routesWithoutRights,
 } from "./route-rights.mjs";
@@ -79,15 +83,23 @@ function checkRoutes(c, environments, publicRelease = false) {
     const routes = enabledRoutes(environment);
     if (
       googleBooksRefused(routes, c.paidPlansActive) ||
-      googleBooksRefused(
-        routes,
-        environment.SOURCE_TASTER_PAID_PLANS_ACTIVE === "false" ? false : true,
-      )
+      googleBooksRefused(routes, paidPlansFromEnvironment(environment))
     )
       refuse("googlebooks-paid-plans");
     if (routesWithoutRights(routes).length) refuse("route-without-rights");
-    if (publicRelease && contactRefused(routes, environment))
-      refuse("user-agent-contact-unconfirmed");
+    if (publicRelease) {
+      if (
+        routes.includes("openlibrary") &&
+        !contactValid(environment.SOURCE_TASTER_OPENLIBRARY_CONTACT)
+      )
+        refuse("openlibrary-contact-unconfirmed");
+      if (contactRefused(routes, environment))
+        refuse("user-agent-contact-unconfirmed");
+      if (catalogRecordingUnconfirmed(routes).length)
+        refuse("recording-permission-unconfirmed");
+      if (openLibraryUseUnconfirmed(routes))
+        refuse("openlibrary-use-unconfirmed");
+    }
   }
 }
 // Hosting targets (#460, spec #458). Each target owns only the checks and

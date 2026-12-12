@@ -179,7 +179,7 @@ it("identifies a PMCID through Europe PMC, the responsible identifier source", a
   // Early termination: no bibliographic search anywhere after identification.
   expect(europepmc.requests).toHaveLength(1);
   // #481: Europe PMC is asked with the Operator's contact.
-  expect(europepmc.requests[0]!.userAgent).toBe(identified);
+  expect(europepmc.requests[0]!.headers["user-agent"]).toBe(identified);
   for (const other of [openalex, crossref, semanticscholar, arxiv])
     expect(other.requests).toHaveLength(0);
 });
@@ -518,8 +518,10 @@ it("falls back to the arXiv API, identifier only, when the index has no record",
   expect(arxiv.requests).toHaveLength(1);
   // #481: arXiv is asked with the Operator's contact; Semantic Scholar's
   // rights record asks for none, so it keeps the anonymous User-Agent.
-  expect(arxiv.requests[0]!.userAgent).toBe(identified);
-  expect(semanticscholar.requests[0]!.userAgent).not.toContain(contact);
+  expect(arxiv.requests[0]!.headers["user-agent"]).toBe(identified);
+  expect(semanticscholar.requests[0]!.headers["user-agent"]).not.toContain(
+    contact,
+  );
   for (const other of [openalex, crossref, europepmc])
     expect(other.requests).toHaveLength(0);
 });

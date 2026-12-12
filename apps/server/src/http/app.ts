@@ -209,7 +209,8 @@ export function createApp({
   }
   async function aiEligibility(principal: Principal) {
     await guarded(principal, "structuring:create", async () => {});
-    if (principal.guestContextId) return "guest" as const;
+    if (principal.guestContextId)
+      return extractionReady() ? null : ("configuration-unavailable" as const);
     if (entitlements.quota) {
       const quota = await entitlements.quota.snapshot({
         ownerId: principal.ownerId,

@@ -55,8 +55,7 @@ export async function startTestService(
   port: number,
   delayMs = 50,
   extraEnv: Record<string, string> = {},
-  /** Test-only composition replacing `src/web.ts`, e.g. one with a fake Quota. */
-  options: { webScript?: string } = {},
+  options: { webScript?: string; quiet?: boolean } = {},
 ) {
   const { adminUrl, appUrl } = testDatabase();
   const owned = new URL(appUrl);
@@ -75,7 +74,7 @@ export async function startTestService(
     }
   };
   try {
-    await setupDatabase(adminUrl, appUrl);
+    await setupDatabase(adminUrl, appUrl, { quiet: options.quiet });
   } catch (error) {
     await cleanDatabase();
     throw error;
@@ -120,7 +119,7 @@ export async function startTestService(
     }
   } catch (error) {
     await stop();
-    console.error(String(error));
+    if (!options.quiet) console.error(String(error));
     throw error;
   }
   return {

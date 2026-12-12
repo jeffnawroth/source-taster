@@ -10,6 +10,7 @@ export interface RightsRecord {
 export interface RouteRights {
   route: string;
   kind: "source" | "ai";
+  provider?: string;
   issue: number;
   rights: RightsRecord | null;
 }
@@ -31,6 +32,10 @@ export function googleBooksRefused(
 export function paidPlansFromEnvironment(
   environment: Record<string, string | undefined>,
 ): boolean;
+export function catalogRecordingUnconfirmed(
+  routes: readonly string[],
+): string[];
+export function openLibraryUseUnconfirmed(routes: readonly string[]): boolean;
 export const contactPlaceholder: string;
 export function contactValid(contact: unknown): boolean;
 export function routesNeedingContact(routes: readonly string[]): string[];

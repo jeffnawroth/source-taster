@@ -146,3 +146,35 @@ it("skips a waiter left behind by a lost process once it expires", async () => {
   await permit.release();
   expect(await waiters()).toBe(0);
 });
+
+it("paces Open Library ISBN and search sends through one PostgreSQL budget even with a faster configured interval", async () => {
+  const limits = settings(10_000);
+  limits.sources.openlibrary = {
+    ...limits.sources.openlibrary,
+    intervalMs: 1,
+  };
+  const deadlines = Date.now() + 10_000;
+  const times = await Promise.all(
+    (["isbn", "combined", "title", "authors-year"] as const).map(
+      async (operation) => {
+        const budget = sourceBudget(db, undefined, undefined, limits);
+        const permit = await granted(
+          budget.acquire("openlibrary", operation, deadlines),
+        );
+        let sent = 0;
+        try {
+          const dispatched = await permit.dispatch(() => {
+            sent = performance.now();
+            return Promise.resolve(new Response());
+          });
+          expect(dispatched).toHaveProperty("pending");
+          return sent;
+        } finally {
+          await permit.release();
+        }
+      },
+    ),
+  );
+  times.sort((a, b) => a - b);
+  expect(times[3]! - times[0]!).toBeGreaterThanOrEqual(1000);
+});

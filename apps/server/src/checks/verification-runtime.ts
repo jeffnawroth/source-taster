@@ -14,6 +14,7 @@ import {
   type StructuredReference,
   isBookReference,
 } from "@source-taster/core";
+import { readCommerceCatalog } from "@source-taster/contract-service/client";
 import { createHash } from "node:crypto";
 import { scoringRules } from "./scoring-rules.ts";
 import type { Db } from "../db/prisma.ts";
@@ -84,6 +85,23 @@ export function referenceExecution(
   const budget = () =>
     context.budget?.(settings) ??
     sourceBudget(db, context.signal, clock, settings);
+  const googleBooksAllowed = async (deadline: number) => {
+    const remaining = deadline - clock.now();
+    if (!config.googlebooksApiKey || !config.commerceOrigin || remaining <= 0)
+      return false;
+    const timeout = AbortSignal.timeout(Math.min(1000, remaining));
+    try {
+      const catalog = await readCommerceCatalog({
+        baseUrl: config.commerceOrigin,
+        signal: context.signal
+          ? AbortSignal.any([timeout, context.signal])
+          : timeout,
+      });
+      return catalog.packs.length === 0 && catalog.pro.length === 0;
+    } catch {
+      return false;
+    }
+  };
   return async (
     reference: StructuredReference,
     execution?: { startedAt: number },
@@ -96,6 +114,9 @@ export function referenceExecution(
       resolverBase: config.resolverBase,
       crossrefBase: config.crossrefBase,
       budget: budget(),
+      googleBooksAllowed,
+      googlebooksApiKey: config.googlebooksApiKey,
+      openlibraryContact: config.openlibraryContact,
       ...(bibliographic
         ? {
             settings,
@@ -163,7 +184,14 @@ export function referenceExecution(
               ? [openlibraryAdapter(adapters.request, config.openlibraryBase!)]
               : []),
             ...(config.googlebooksEnabled
-              ? [googlebooksAdapter(adapters.request, config.googlebooksBase!)]
+              ? [
+                  googlebooksAdapter(
+                    adapters.request,
+                    config.googlebooksBase!,
+                    googleBooksAllowed,
+                    clock.now,
+                  ),
+                ]
               : []),
           ],
         })

@@ -80,6 +80,8 @@ const MeasurementLog = z.object({
 });
 
 export interface ReleaseInput {
+  paidPlansActive?: boolean;
+  deploymentEnvironments?: readonly Record<string, string | undefined>[];
   /** Private measurement location; undefined when not configured. */
   root: string | undefined;
   configurationDigest?: string;
@@ -158,9 +160,14 @@ export async function checkRelease(
     })),
     ...replay.reasons,
     ...routeRightsReasons({
-      env: input.env ?? {},
-      configured: input.expected?.configuration.enabledSources ?? [],
+      paidPlansActive: input.paidPlansActive,
+      deploymentEnvironments: input.deploymentEnvironments,
       publicRelease: true,
+      env: input.env ?? {},
+      configured: [
+        ...(input.expected?.configuration.enabledSources ?? []),
+        ...(input.expected?.aiModel ? ["ai-extraction"] : []),
+      ],
     }),
     ...(input.runtimeCalibration === "uncalibrated" ? ["uncalibrated"] : []),
     ...(input.code.dirty ? ["code-version-dirty"] : []),
