@@ -55,7 +55,7 @@ export async function checkBackupRestore(dir, run) {
     "source_taster",
     `CREATE TABLE verification.ops_ci_retained (value text);
      INSERT INTO verification.ops_ci_retained VALUES ('stack-backup-fixture');
-     INSERT INTO verification.transient_keys VALUES (0, decode(repeat('00', 32), 'hex'));`,
+     INSERT INTO verification.transient_keys VALUES (1000000, decode(repeat('00', 32), 'hex'));`,
   );
   assert.match(
     run(["exec", "-T", "backup", "pg_dump", "--version"]),
@@ -74,6 +74,14 @@ export async function checkBackupRestore(dir, run) {
   const receipt = JSON.parse(exported);
   assert.equal(receipt.complete, true);
   assert.ok(receipt.version && receipt.manifestVersion);
+  assert.equal(
+    sql(
+      "source_taster",
+      "source_taster",
+      "SELECT count(*) FROM verification.transient_keys WHERE day = 1000000;",
+    ),
+    "1",
+  );
   await writeFile(join(dir, "receipt.json"), exported);
 
   const target = `st_restore_${randomBytes(12).toString("hex")}`;

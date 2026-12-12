@@ -154,7 +154,7 @@ After provisioning, supply a mode-0600 file through `OPS_CONFIG` using `deploy/b
 
 The Owner provisions the existing [Scaleway Paris Object Storage target](253-provider-register.md) in a separate account or credential boundary from the host, with a dedicated bucket for each program. Enable versioning and Object Lock, set 13-day current and 1-day noncurrent expiration, and provision a restricted writer able to read bucket policy and write and verify locked object versions. Keep read-only restore credentials in the offline vault. Confirm actual retention and the cleanup tail with the provider before launch. The total running cost stays within €20 gross per month.
 
-On the host, point `SOURCE_TASTER_BACKUP_DIR` at a restricted directory outside the checkout, such as `/etc/source-taster/backup`. Put only the following files there:
+On the host, point `SOURCE_TASTER_BACKUP_DIR` at a restricted directory outside the checkout, such as `/etc/source-taster/backup`. The directory contains three files.
 
 - `config.json` from `deploy/backup.example.json`, with the actual bucket, `"hostingTarget": "single-host"` and `"publicKey": "/run/source-taster/backup/public.pem"`.
 - `public.pem`, the RSA public key. The config and public key must be readable by the app container's `node` user (UID 1000).
