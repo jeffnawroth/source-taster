@@ -55,7 +55,7 @@ Requirements: a Linux host with Docker Engine and the Compose plugin, ports 80 a
    ```
 
 2. Write the host settings, outside the repository, mode 0600, from [`deploy/single-host/stack.example.env`](../../deploy/single-host/stack.example.env): both image IDs, `SOURCE_TASTER_SITE`, `SOURCE_TASTER_TLS` (the ACME account email in production, `internal` for a trial with Caddy's local CA), two hex database passwords, and the paths of the hosted authority file (`SOURCE_TASTER_AUTH_CONFIG`, #96) and the origin key file (`SOURCE_TASTER_ABUSE_ORIGIN_CONFIG`, #100). Both files are mounted as Compose secrets.
-3. Optional program settings for web, worker and backup go into the file named by `SOURCE_TASTER_PROGRAM_ENV` (default `deploy/single-host/program.env`, ignored by Git). #465 writes it from the signed deployment configuration. Set `SOURCE_TASTER_BACKUP_DIR` to the separate [backup settings directory](116-deployment-backup-status.md#single-host-preview) and disable provider disk backups and snapshots.
+3. Optional program settings for web, worker and backup go into the file named by `SOURCE_TASTER_PROGRAM_ENV` (default `deploy/single-host/program.env`, ignored by Git). The [SSH release workflow](116-deployment-backup-status.md#single-host-ssh-release) writes a release-specific copy from the signed deployment configuration. Set `SOURCE_TASTER_BACKUP_DIR` to the separate [backup settings directory](116-deployment-backup-status.md#single-host-preview) and disable provider disk backups and snapshots.
 4. Start and wait for health:
 
    ```sh
