@@ -99,6 +99,9 @@ export function measuredConfigurations(
       env: {
         SOURCE_TASTER_OPENLIBRARY_CONTACT:
           process.env.SOURCE_TASTER_OPENLIBRARY_CONTACT,
+        // The activated runtime is public: its sources need the real contact.
+        SOURCE_TASTER_USER_AGENT_CONTACT:
+          process.env.SOURCE_TASTER_USER_AGENT_CONTACT,
       },
       expected,
     });

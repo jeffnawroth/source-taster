@@ -42,7 +42,11 @@ const sourceEnv = () => ({
     semanticscholar.env.SOURCE_TASTER_CROSSREF_BASE_URL,
   SOURCE_TASTER_ARXIV_ENABLED: "true",
   SOURCE_TASTER_ARXIV_BASE_URL: arxiv.env.SOURCE_TASTER_CROSSREF_BASE_URL,
+  SOURCE_TASTER_USER_AGENT_CONTACT: contact,
 });
+// Synthetic; the Owner chooses the real contact (#486).
+const contact = "operator@source-taster.test";
+const identified = `Source-Taster/0.0.0 (${contact})`;
 beforeAll(async () => {
   [openalex, crossref, europepmc, semanticscholar, arxiv] = await Promise.all([
     startDoiFixtures(),
@@ -174,6 +178,8 @@ it("identifies a PMCID through Europe PMC, the responsible identifier source", a
   expect(progress).toContain("europepmc");
   // Early termination: no bibliographic search anywhere after identification.
   expect(europepmc.requests).toHaveLength(1);
+  // #481: Europe PMC is asked with the Operator's contact.
+  expect(europepmc.requests[0]!.headers["user-agent"]).toBe(identified);
   for (const other of [openalex, crossref, semanticscholar, arxiv])
     expect(other.requests).toHaveLength(0);
 });
@@ -510,6 +516,12 @@ it("falls back to the arXiv API, identifier only, when the index has no record",
     expect.arrayContaining(["semanticscholar", "arxiv"]),
   );
   expect(arxiv.requests).toHaveLength(1);
+  // #481: arXiv is asked with the Operator's contact; Semantic Scholar's
+  // rights record asks for none, so it keeps the anonymous User-Agent.
+  expect(arxiv.requests[0]!.headers["user-agent"]).toBe(identified);
+  expect(semanticscholar.requests[0]!.headers["user-agent"]).not.toContain(
+    contact,
+  );
   for (const other of [openalex, crossref, europepmc])
     expect(other.requests).toHaveLength(0);
 });
@@ -938,6 +950,11 @@ it.each([
   { maxRetries: 2 },
   { retryAfterMaxMs: 2001 },
   { sources: { arxiv: { concurrency: 0 } } },
+  // #481: the providers' terms are floors an Operator patch cannot undercut
+  // (arXiv one request every 3 s on one connection; Europe PMC <= 10/s).
+  { sources: { arxiv: { intervalMs: 2999 } } },
+  { sources: { arxiv: { concurrency: 2 } } },
+  { sources: { europepmc: { intervalMs: 99 } } },
   { sources: { unknown: { intervalMs: 1 } } },
   // ADR-0007: Semantic Scholar collects for at most 200 ms, 500 identifiers;
   // only the batching sources have batch settings.

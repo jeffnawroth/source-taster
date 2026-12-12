@@ -4,9 +4,10 @@ import { readFile } from "node:fs/promises";
 import { createHash, verify } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
+  contactRefused,
   catalogRecordingUnconfirmed,
   enabledRoutes,
-  openLibraryContactValid,
+  contactValid,
   openLibraryUseUnconfirmed,
   paidPlansFromEnvironment,
   googleBooksRefused,
@@ -75,7 +76,8 @@ const measuredEnvironment = [
 // ./route-rights.mjs, the list the release check and runtime read too
 // (ADR-0030 as amended by #480). Google Books needs paid Plans to be
 // explicitly inactive in the config and in the runtime environment that
-// the host receives. Applies to both profiles.
+// the host receives. Applies to both profiles. A public release also needs
+// the real User-Agent contact for the routes that ask for it (#481, #486).
 function checkRoutes(c, environments, publicRelease = false) {
   for (const environment of environments) {
     const routes = enabledRoutes(environment);
@@ -88,9 +90,11 @@ function checkRoutes(c, environments, publicRelease = false) {
     if (publicRelease) {
       if (
         routes.includes("openlibrary") &&
-        !openLibraryContactValid(environment.SOURCE_TASTER_OPENLIBRARY_CONTACT)
+        !contactValid(environment.SOURCE_TASTER_OPENLIBRARY_CONTACT)
       )
         refuse("openlibrary-contact-unconfirmed");
+      if (contactRefused(routes, environment))
+        refuse("user-agent-contact-unconfirmed");
       if (catalogRecordingUnconfirmed(routes).length)
         refuse("recording-permission-unconfirmed");
       if (openLibraryUseUnconfirmed(routes))
