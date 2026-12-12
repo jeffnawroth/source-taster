@@ -87,6 +87,10 @@ export function createWebSources(options: {
           attempt--;
           continue;
         }
+        if ("blocked" in dispatched) {
+          reason = "rate-budget";
+          break;
+        }
         response = await dispatched.pending;
         status = response.status;
         if (status !== 429 && status < 500) {

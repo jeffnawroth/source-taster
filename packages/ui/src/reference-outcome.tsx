@@ -77,6 +77,8 @@ const evidenceReasons = {
   timeout: "limitation_timeout",
   "after-source-failure": "limitation_after_source_failure",
   "rate-budget": "limitation_rate_budget",
+  "daily-search-cap-reached": "limitation_daily_search_cap",
+  "doi-lookup-only": "limitation_doi_lookup_only",
   "response-size": "limitation_response_size",
   "request-unavailable": "limitation_request_unavailable",
   "http-error": "limitation_request_unavailable",
@@ -209,6 +211,7 @@ function sourceLink(candidate: Candidate) {
 const failureCauses: Partial<Record<string, () => string>> = {
   timeout: m.failure_timeout,
   "rate-budget": m.failure_rate_limit,
+  "daily-search-cap-reached": m.failure_daily_search_cap,
   deadline: m.failure_deadline,
   "http-error": m.failure_error,
   "request-unavailable": m.failure_error,
@@ -219,7 +222,7 @@ function failureCause(
 ) {
   const cause = outcome.evidence
     .filter((e) => e.source === source && e.outcome === "unavailable")
-    .map((e) => failureCauses[e.reason ?? ""])
+    .map((e) => failureCauses[e.reasonDetail ?? e.reason ?? ""])
     .find(Boolean);
   return (cause ?? m.failure_error)();
 }
@@ -659,9 +662,11 @@ export function EvidenceDetails({
                     </dl>
                   )}
                   {e.reason &&
-                    limitation(e.reason) !== evidenceLabel(e.outcome) && (
+                    limitation(e.reasonDetail ?? e.reason) !==
+                      evidenceLabel(e.outcome) && (
                       <p className="detail-note">
-                        {m.evidence_limitation()}: {limitation(e.reason)}
+                        {m.evidence_limitation()}:{" "}
+                        {limitation(e.reasonDetail ?? e.reason)}
                       </p>
                     )}
                 </div>

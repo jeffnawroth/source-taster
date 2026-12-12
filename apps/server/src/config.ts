@@ -19,6 +19,7 @@ import {
 } from "@source-taster/core";
 import { z } from "zod";
 import { deferredRoutes, previewProfile } from "./quality/public-preview.ts";
+import { openalexOrigin } from "./sources/openalex.ts";
 import { isAbsolute, resolve } from "node:path";
 import {
   assertPreviewAllowed,
@@ -53,6 +54,7 @@ export interface Config {
   webFixtureBase?: string;
   openalexEnabled?: boolean;
   openalexBase?: string;
+  openalexApiKey?: string;
   europepmcEnabled?: boolean;
   europepmcBase?: string;
   semanticscholarEnabled?: boolean;
@@ -345,10 +347,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     bibliographicPreview,
     openalexEnabled:
       bibliographicPreview && env.SOURCE_TASTER_OPENALEX_ENABLED === "true",
-    openalexBase: endpoint(
-      "SOURCE_TASTER_OPENALEX_BASE_URL",
-      "https://api.openalex.org",
-    ),
+    openalexBase: endpoint("SOURCE_TASTER_OPENALEX_BASE_URL", openalexOrigin),
+    openalexApiKey: env.SOURCE_TASTER_OPENALEX_API_KEY?.trim() || undefined,
     europepmcEnabled:
       bibliographicPreview && env.SOURCE_TASTER_EUROPEPMC_ENABLED === "true",
     europepmcBase: endpoint(
@@ -448,6 +448,7 @@ const searchSettingsPatch = z.strictObject({
   retryAfterMaxMs: z.number().int().min(0).max(2000).optional(),
   activeReferencesPerCheck: z.number().int().min(1).max(1000).optional(),
   workerConcurrency: z.number().int().min(1).max(1000).optional(),
+  openalexDailySearchCap: z.number().int().min(0).max(1000).optional(),
   sources: z
     .strictObject(
       Object.fromEntries(
