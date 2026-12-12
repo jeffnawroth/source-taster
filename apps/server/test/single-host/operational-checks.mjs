@@ -43,7 +43,8 @@ export const standIn = {
 
 /**
  * One HTTPS endpoint with a pinned trust root. `stream` returns the body as a
- * web stream for SSE; otherwise the body is read to a string.
+ * web stream for SSE, plus the Node response to abort it; otherwise the body
+ * is read to a string.
  */
 export function endpoint({ host, port, servername, ca }) {
   return (method, path, { headers = {}, body, stream = false } = {}) =>
@@ -75,6 +76,7 @@ export function endpoint({ host, port, servername, ca }) {
               status: res.statusCode,
               headers: res.headers,
               body: Readable.toWeb(res),
+              response: res,
             });
             return;
           }
@@ -148,7 +150,15 @@ export async function syntheticCheck({ api, token }) {
   });
   assert.equal(events.status, 200);
   let streamed;
-  const deadline = setTimeout(() => events.body.cancel(), 60000);
+  // Heartbeats keep the socket busy, so only destroying it ends a stream
+  // whose Check never finishes; the read then rejects and the test fails.
+  const deadline = setTimeout(
+    () =>
+      events.response.destroy(
+        new Error("The synthetic Check did not end within 60 s"),
+      ),
+    60000,
+  );
   try {
     for await (const frame of readSseFrames(events.body)) {
       const event = CheckEvent.parse(JSON.parse(frame.data));
@@ -179,11 +189,16 @@ export async function capturedMail(capture, email, timeoutMs = 20000) {
     const list = await (
       await fetch(
         `${capture}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`,
+        { signal: AbortSignal.timeout(5000) },
       )
     ).json();
     const id = list.messages?.[0]?.ID;
     if (id)
-      return await (await fetch(`${capture}/api/v1/message/${id}`)).json();
+      return await (
+        await fetch(`${capture}/api/v1/message/${id}`, {
+          signal: AbortSignal.timeout(5000),
+        })
+      ).json();
     if (Date.now() > until) throw new Error(`No mail to ${email} captured`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
@@ -248,7 +263,7 @@ export function registerOperationalChecks({ compose, must, dir, ca, site }) {
 
   test(
     "a synthetic Check through the proxy is picked up by the worker and ends with the expected Verdict",
-    { skip },
+    { skip, timeout: 120000 },
     async () => {
       const token = await guestToken(await standInService());
       const { check, streamed, stored } = await syntheticCheck({
@@ -279,7 +294,7 @@ export function registerOperationalChecks({ compose, must, dir, ca, site }) {
 
   test(
     "a sign-in sends its code to the mail capture, and the confirmed session is accepted through the proxy",
-    { skip },
+    { skip, timeout: 120000 },
     async () => {
       const email = `synthetic-${randomUUID()}@example.invalid`;
       const { mail, session, token } = await signIn({
