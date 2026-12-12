@@ -2047,6 +2047,12 @@
           "reason": {
             "type": "string"
           },
+          "reasonDetail": {
+            "type": "string",
+            "enum": [
+              "daily-search-cap-reached"
+            ]
+          },
           "status": {
             "type": "integer"
           },

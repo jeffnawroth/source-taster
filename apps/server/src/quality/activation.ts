@@ -21,7 +21,10 @@ import { qualifiedAi } from "./extraction.ts";
 import { scoringRules } from "../checks/scoring-rules.ts";
 import { scoringRulesCalibration } from "../checks/scoring-calibration.ts";
 import { parseSearchSettings, type Config } from "../config.ts";
-import { createDevelopmentProfile } from "@source-taster/core";
+import {
+  createDevelopmentProfile,
+  defaultOpenAlexDailySearchCap,
+} from "@source-taster/core";
 const Registry = z
   .array(
     z.strictObject({
@@ -116,7 +119,11 @@ export function measuredConfigurations(
     if (
       searchSettings.workerConcurrency !== deployed.workerConcurrency ||
       searchSettings.activeReferencesPerCheck !==
-        deployed.activeReferencesPerCheck
+        deployed.activeReferencesPerCheck ||
+      (configuration.enabledSources.includes("openalex") &&
+        (searchSettings.openalexDailySearchCap ??
+          defaultOpenAlexDailySearchCap) !==
+          (deployed.openalexDailySearchCap ?? defaultOpenAlexDailySearchCap))
     )
       reasons.push("worker-settings-mismatch");
     const ai = port?.configuration;
