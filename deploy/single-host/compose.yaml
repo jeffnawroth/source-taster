@@ -125,9 +125,14 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_URL: postgres://source_taster:${SOURCE_TASTER_DB_PASSWORD:?}@postgres:5432/source_taster
+      OPS_CONFIG: /run/source-taster/backup/config.json
     env_file:
       - path: ${SOURCE_TASTER_PROGRAM_ENV:-./program.env}
         required: false
+      - path: ${SOURCE_TASTER_BACKUP_DIR:-./backup}/writer.env
+        required: false
+    volumes:
+      - ${SOURCE_TASTER_BACKUP_DIR:-./backup}:/run/source-taster/backup:ro
     networks:
       - backend
       - egress
