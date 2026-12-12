@@ -14,28 +14,34 @@ import {
 
 const listLabel = /^(?:\[(\d+)\]|\((\d+)\)|(\d+)[.)])\s+\S/u;
 
-/** The number of a leading list label ("[3] ", "(3) ", "3. ", "3) "). */
-export function labelNumber(line: string): number | undefined {
+/** The number and form of a leading list label ("[3] ", "(3) ", "3. ", "3) "). */
+function label(line: string) {
   const m = listLabel.exec(line.trim());
-  const digits = m?.[1] ?? m?.[2] ?? m?.[3];
-  return digits === undefined ? undefined : Number(digits);
+  if (!m) return undefined;
+  const form = m[1] ? "[]" : m[2] ? "()" : "n";
+  return { number: Number(m[1] ?? m[2] ?? m[3]), form };
 }
 
 /**
  * Numbered list: the block opens on a label and later lines carry the next
- * numbers in sequence. Only the next expected number opens an entry, so a
- * wrapped "1286." or "12." inside an entry is never read as a label.
+ * numbers in sequence, all in the same form. Only the next expected number
+ * opens an entry, so a wrapped "1286." or "12." inside an entry is never read
+ * as a label. A list that mixes label forms or unnumbered entries ("[1] ...",
+ * "2. ...", "Doe, J.: ...") is left to the entry forms.
  */
 function labelStarts(lines: string[]): boolean[] | undefined {
-  const first = labelNumber(lines[0] ?? "");
-  if (first === undefined) return undefined;
-  let expected = first;
+  const first = label(lines[0] ?? "");
+  if (!first) return undefined;
+  let expected = first.number;
+  let mixed = false;
   const starts = lines.map((line) => {
-    if (labelNumber(line) !== expected) return false;
+    const current = label(line);
+    if (current?.number !== expected) return false;
+    if (current.form !== first.form) mixed = true;
     expected++;
     return true;
   });
-  return starts.filter(Boolean).length >= 2 ? starts : undefined;
+  return !mixed && starts.filter(Boolean).length >= 2 ? starts : undefined;
 }
 
 const indented = (line: string) => /^(?: {2,}|\t)\S/u.test(line);
