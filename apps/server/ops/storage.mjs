@@ -15,9 +15,11 @@ export function storage(config) {
   const endpoint = new URL(config.endpoint);
   const local =
     process.env.NODE_ENV !== "production" &&
-    process.env.OPS_LOOPBACK_FIXTURES === "1" &&
-    endpoint.hostname === "127.0.0.1" &&
-    endpoint.protocol === "http:";
+    ((process.env.OPS_LOOPBACK_FIXTURES === "1" &&
+      endpoint.hostname === "127.0.0.1" &&
+      endpoint.protocol === "http:") ||
+      (process.env.OPS_STACK_BACKUP_FIXTURE === "1" &&
+        endpoint.origin === "http://backup-storage:9000"));
   if (
     (!local && endpoint.origin !== "https://s3.fr-par.scw.cloud") ||
     endpoint.pathname !== "/" ||

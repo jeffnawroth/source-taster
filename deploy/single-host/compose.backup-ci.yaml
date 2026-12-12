@@ -30,7 +30,7 @@ services:
   backup:
     environment:
       NODE_ENV: test
-      OPS_LOOPBACK_FIXTURES: "1"
+      OPS_STACK_BACKUP_FIXTURE: "1"
     depends_on:
       backup-storage-init:
         condition: service_completed_successfully

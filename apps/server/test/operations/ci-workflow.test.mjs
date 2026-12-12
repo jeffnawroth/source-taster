@@ -553,6 +553,13 @@ test("the single-host stack boots from the built images and passes readiness thr
   assert.ok(!/continue-on-error|\|\| true/.test(JSON.stringify(job)));
 });
 
+test("the single-host stack job enables the locked export and restore drill", () => {
+  const step = workflow.jobs["single-host-stack"].steps.find((s) =>
+    s.run?.includes("node --test apps/server/test/single-host/stack.test.mjs"),
+  );
+  assert.equal(step?.env?.SOURCE_TASTER_STACK_BACKUP, "1");
+});
+
 test("the stable checks job is the aggregate gate over every other job", () => {
   const gate = workflow.jobs.checks;
   assert.ok(gate, "checks job");
