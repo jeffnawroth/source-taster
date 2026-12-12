@@ -24,7 +24,7 @@
     "@playwright/test": "1.65.2",
     "@source-taster/i18n": "workspace:*",
     "@source-taster/ui": "workspace:*",
-    "astro": "7.4.7",
+    "astro": "7.4.14",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwindcss": "4.3.4"
