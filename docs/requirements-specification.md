@@ -6,6 +6,8 @@
 
 > This English document is authoritative. The client explicitly approved the consolidated version 3.4 on 26 October 2026, including the bounded acceptance criterion of FA-ERF-03. Version 3.4 supersedes version 3.3 as the approved working baseline. Prior versions are preserved in Git history. The superseded German document does not govern this work.
 
+The [free public preview change requests](#free-public-preview-change-requests) record the launch scope approved in #458 against this commercial baseline.
+
 **Document information**
 
 | Attribute | Value |
@@ -720,3 +722,13 @@ Every deferred requirement is implemented only when its trigger occurs; the clie
 | FA-ABG-18 matching in-text citations | 10 user requests or competitors offer it as standard | – |
 | FA-ERF-13, FA-KTO-07, FA-ABG-19 | 10 user requests each | – |
 | FA-ORG-21, FA-ORG-22 reference managers, add-ins | 10 user requests or a request from an organization | FA-ERW-04 |
+
+
+## Free public preview change requests
+
+[Decision #458](https://github.com/jeffnawroth/source-taster/issues/458) sets the scope of the free public preview. The v3.4 commercial requirements above remain the baseline for reassessment under FA-EIN-02.
+
+| Change request | Free public preview obligation and evidence | Trigger and subsequent obligation |
+| --- | --- | --- |
+| FA-UEB-45 — single-Operator recovery | Replace the named deputy with a written emergency guide, offline password vault, paper export key and single-Operator status-page notice. Restore from six-hourly encrypted exports in a pre-launch drill and annually thereafter. The eight-hour RTO starts at disruption and applies only while the Operator is reachable. [ADR-0012](adr/0012-hosting-operations.md#amendment-458-free-public-preview) | A named deputy becomes mandatory before paid Plans are offered or with an organisation customer. |
+| FA-KTO-20–28 (including FA-KTO-24) and FA-ERW-06 — paid commerce | The payment musts are Deferred. Guests and Free Accounts can run Checks. No paid Plans, Check packs, payments or commercial invoicing are offered. FA-KTO-25 remains Deferred under its existing organisation Trigger. | **Activate paid Plans** — when the Owner decides to offer paid Plans or Check packs, reassess these requirements and complete the applicable commerce qualification, lawyer-reviewed texts, tax-adviser review, trade registration and deputy before activation. [ADR-0030](adr/0030-public-preview-launch.md#decision) |
