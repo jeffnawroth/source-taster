@@ -70,6 +70,26 @@ const targets = {
       c.runtime === "node24-pg18",
     publication: (c) => ({ region: c.region, appId: c.appId }),
   },
+  // One EU virtual server (#461). The guard cannot reach the host: it checks
+  // the pinned OpenSSH SHA256 fingerprint of the Ed25519 host key, a Hetzner
+  // EU location and the stack digest (computed by #462), all bound through
+  // `configSha256`. The deploy workflow enforces the key at SSH connect and
+  // recomputes the stack digest on the host.
+  "single-host": {
+    accepts: (c) =>
+      typeof c.sshHostKeyFingerprint === "string" &&
+      /^SHA256:[A-Za-z0-9+/]{43}$/.test(c.sshHostKeyFingerprint) &&
+      ["fsn1", "nbg1", "hel1"].includes(c.location) &&
+      typeof c.stackDigest === "string" &&
+      /^sha256:[a-f0-9]{64}$/.test(c.stackDigest) &&
+      ["region", "appId", "runtime"].every((key) => !Object.hasOwn(c, key)),
+    publication: (c) => ({
+      hostingTarget: "single-host",
+      location: c.location,
+      sshHostKeyFingerprint: c.sshHostKeyFingerprint,
+      stackDigest: c.stackDigest,
+    }),
+  },
 };
 const targetName = (record) =>
   Object.hasOwn(record, "hostingTarget") ? record.hostingTarget : "scalingo";

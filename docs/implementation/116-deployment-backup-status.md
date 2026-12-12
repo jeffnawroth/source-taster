@@ -12,13 +12,40 @@ Under the normal profile, public `deployment.mjs` recomputes the ordinary releas
 
 ### Hosting target
 
-The deployment configuration and the signed packet each name a hosting target with `hostingTarget` (#460, spec #458). `"scalingo"` is the only target so far; the single-host target follows in #461.
+The deployment configuration and the signed packet each name a hosting target with `hostingTarget` (#460, spec #458). There are two targets: `"scalingo"`, the managed platform and upgrade path, and `"single-host"`, one EU virtual server for the free preview (#461).
 
 - A missing `hostingTarget` is treated as `"scalingo"`, in the configuration and in the packet. Configurations and packets signed before #460 therefore keep working unchanged. New configurations name the target explicitly, as both `deploy/scalingo*.example.json` do.
 - Any other value is refused, including `null`, `""`, a different spelling, and a target the guard does not know yet.
 - The configuration and the packet must name the same target; a packet signed for one target never deploys to another. The configuration's target is also bound by `configSha256`.
 - Each target owns only its platform checks and its publication fields. For Scalingo these are region `osc-fr1`, the app UUID and runtime `node24-pg18`, published as `region` and `appId`; the publication shapes below are unchanged. Every other check is shared by all targets and both profiles: the packet signature, commit, configuration SHA and time window, program, mode, OS-enforced extraction and image, provider register digest, the launch profile and Deferred routes of the preview, the Measured bindings of the normal profile, and the gate lists.
 - `deploy-scalingo.yml` deploys only the Scalingo target. It refuses configuration bytes that name any other target before it loads further inputs.
+
+#### Single-host target
+
+`deploy/single-host-preview.example.json` shows a single-host preview configuration. It names `"hostingTarget": "single-host"` and has no `region`, `appId` or `runtime`; the guard refuses a single-host configuration that carries any of them, so a relabelled Scalingo configuration never passes. In their place:
+
+- `sshHostKeyFingerprint`: the pinned fingerprint of the host's Ed25519 SSH host key, in OpenSSH form `SHA256:<43 base64 characters, no padding>`, as printed by `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. MD5 forms, padding, other lengths and non-strings are refused.
+- `location`: a Hetzner EU location code from the allow-list `fsn1` (Falkenstein), `nbg1` (Nuremberg) or `hel1` (Helsinki). Datacenter codes such as `fsn1-dc14`, other spellings and every non-EU location are refused.
+- `stackDigest`: the digest of the deployed container stack, `sha256:<64 lowercase hex>`. #462 defines which bytes it hashes and ships the script that prints it.
+
+The guard cannot reach the host. It checks the format of these three fields and binds their values through `configSha256` and the signed packet, so a different host key or stack than the signed one is refused. The single-host deploy workflow (#465) enforces the pinned key at SSH connect and recomputes the stack digest on the host before switching.
+
+A single-host packet must name `"hostingTarget": "single-host"`. A packet without the key counts as Scalingo and is refused for a single-host configuration.
+
+In both publication shapes below, a single-host publication replaces `region` and `appId` with these fields, in this order:
+
+```json
+{
+  "hostingTarget": "single-host",
+  "location": "fsn1",
+  "sshHostKeyFingerprint": "SHA256:<43 base64>",
+  "stackDigest": "sha256:<64-hex>"
+}
+```
+
+The Scalingo publication stays unchanged and carries no `hostingTarget`.
+
+All guard refusals still print the single code `deployment-refused`. The regression tests show each reason by changing one input of a passing packet per case.
 
 ### Publication shapes by profile
 
