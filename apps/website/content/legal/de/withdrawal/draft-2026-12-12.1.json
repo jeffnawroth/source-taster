@@ -1,0 +1,13 @@
+{
+  "language": "de",
+  "id": "withdrawal",
+  "version": "draft-2026-12-12.1",
+  "status": "draft",
+  "approval": null,
+  "title": "Widerrufsbelehrung",
+  "summary": "Informationen zum Widerruf in der kostenlosen öffentlichen Vorschau.",
+  "paragraphs": [
+    "Die öffentliche Vorschau ist kostenlos. Während der Vorschau wird nichts verkauft.",
+    "Bei Fragen zum Widerruf oder zur Beendigung der Nutzung wenden Sie sich über die Kontaktseite an uns."
+  ]
+}

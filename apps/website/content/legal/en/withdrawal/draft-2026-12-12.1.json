@@ -1,0 +1,13 @@
+{
+  "language": "en",
+  "id": "withdrawal",
+  "version": "draft-2026-12-12.1",
+  "status": "draft",
+  "approval": null,
+  "title": "Withdrawal instructions",
+  "summary": "Withdrawal information for the free public preview.",
+  "paragraphs": [
+    "The public preview is free. Nothing is sold during the preview.",
+    "If you have questions about withdrawal or ending your use of the service, contact us through the Contact page."
+  ]
+}

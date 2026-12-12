@@ -8,6 +8,26 @@ export interface Review {
   evidence: string;
   sha256: string;
 }
+export type LegalApproval = Review &
+  (
+    | { kind: "lawyer-reviewed" }
+    | {
+        kind: "operator-approved";
+        generator: string;
+        crossCheckDate: string;
+      }
+  );
+export function legalApprovalLabel(
+  language: Language,
+  kind: LegalApproval["kind"] | undefined,
+): string | undefined {
+  if (kind === "operator-approved")
+    return language === "de"
+      ? "Betreiberfreigabe, mit einem Generator abgeglichen"
+      : "Operator approval, generator cross-checked";
+  if (kind === "lawyer-reviewed")
+    return language === "de" ? "Anwaltlich geprüft" : "Lawyer reviewed";
+}
 export type WebsiteMode = "preview" | "publication";
 export function assertPreviewAllowed(
   mode: WebsiteMode,

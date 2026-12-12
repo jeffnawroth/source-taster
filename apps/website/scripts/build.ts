@@ -235,6 +235,9 @@ await writeFile(
   JSON.stringify(
     {
       mode: preview ? "preview" : "publication",
+      paidPlansActive: review
+        ? review.config.paidPlansActive === true
+        : undefined,
       controlledBuild: {
         receiptSha256: digest(
           await readFile(resolve(project, ".tmp/pagefind/receipt.json")),
