@@ -141,7 +141,6 @@
   "limitation_deadline": "The time limit for this reference was reached before the data source could finish.",
   "limitation_rate_budget": "The data source is busy or its request limit was reached. Try this reference again later.",
   "limitation_daily_search_cap": "OpenAlex reached its daily search cap. Searches resume at midnight UTC.",
-  "limitation_doi_lookup_only": "OpenAlex uses DOI lookup for references that supply a DOI.",
   "limitation_response_size": "The data source response was too large to process safely.",
   "limitation_request_unavailable": "The data source could not be reached. Try this reference again later.",
   "limitation_invalid_resolver_response": "The DOI resolver did not return usable confirmation for this DOI.",
