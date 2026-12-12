@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   defaultSearchSettings,
+  defaultOpenAlexDailySearchCap,
   permitDispatchMarginMs,
   referenceDeadlineMs,
   type SearchSettings,
@@ -63,6 +64,13 @@ export function sourceBudget(
   clock: { now(): number } = { now: Date.now },
   settings: SearchSettings = defaultSearchSettings,
 ): SourceBudget {
+  const searchCapReached = async (cap: number) => {
+    if (cap === 0) return true;
+    const [day] = await db.$queryRaw<{ searches: number }[]>`
+      SELECT searches FROM verification.openalex_search_days
+      WHERE utc_day = (clock_timestamp() AT TIME ZONE 'UTC')::date`;
+    return (day?.searches ?? 0) >= cap;
+  };
   return {
     defer: async (source, delayMs) => {
       await db.$executeRaw`UPDATE verification.source_rates SET next_at=GREATEST(next_at,clock_timestamp()+${delayMs}*interval '1 millisecond') WHERE source=${source}`;
@@ -71,6 +79,15 @@ export function sourceBudget(
       const stop = handover
         ? AbortSignal.any(signal ? [signal, handover] : [handover])
         : signal;
+      const dailyCap =
+        source === "openalex" &&
+        (operation === "combined" ||
+          operation === "title" ||
+          operation === "authors-year")
+          ? (settings.openalexDailySearchCap ?? defaultOpenAlexDailySearchCap)
+          : undefined;
+      if (dailyCap !== undefined && (await searchCapReached(dailyCap)))
+        return { permit: null, ended: "daily-search-cap-reached" };
       const key =
         source === "doi.org" || source === "crossref"
           ? `${source}:${operation === "doi" ? "doi" : "combined"}`
@@ -197,6 +214,24 @@ export function sourceBudget(
                   )
                     return null;
                   signal?.throwIfAborted();
+                  if (dailyCap !== undefined) {
+                    // The dispatch window must fit within the UTC day from
+                    // the database. A committed slot covers one attempt, even
+                    // if the process stops between commit and the HTTP send.
+                    const utcDayMs = 86_400_000;
+                    if (
+                      utcDayMs - (now.getTime() % utcDayMs) <=
+                      permitDispatchMarginMs
+                    )
+                      return null;
+                    const updated = await tx.$executeRaw`
+                      INSERT INTO verification.openalex_search_days (utc_day, searches)
+                      VALUES (${now.toISOString().slice(0, 10)}::date, 1)
+                      ON CONFLICT (utc_day) DO UPDATE
+                        SET searches = openalex_search_days.searches + 1
+                        WHERE openalex_search_days.searches < ${dailyCap}`;
+                    if (updated === 0) return "daily-search-cap-reached";
+                  }
                   const timeoutMs = Math.min(
                     limits.requestTimeoutMs,
                     remaining,
@@ -219,6 +254,8 @@ export function sourceBudget(
                   await tx.$executeRaw`DELETE FROM verification.source_waiters WHERE id=${waiter}::uuid`;
                   return timeoutMs;
                 });
+                if (prepared === "daily-search-cap-reached")
+                  return { blocked: prepared };
                 if (
                   prepared === null ||
                   performance.now() - began >= 100 ||
@@ -239,7 +276,13 @@ export function sourceBudget(
             { signal: stop },
           );
         }
-        return { permit: null, ended: permitWaitEnded(waitUntil, deadline) };
+        return {
+          permit: null,
+          ended:
+            dailyCap !== undefined && (await searchCapReached(dailyCap))
+              ? "daily-search-cap-reached"
+              : permitWaitEnded(waitUntil, deadline),
+        };
       } finally {
         // Not granted (wait budget spent, aborted or failed): leave the queue.
         if (!granted) await leave();
