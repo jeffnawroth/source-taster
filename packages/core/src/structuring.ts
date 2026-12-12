@@ -105,12 +105,25 @@ const date =
   /(?<![\d./])\b(?:[12]\d{3}[a-z]?(?!\d)(?:,?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Januar|Februar|März|Mai|Juni|Juli|Oktober|Dezember)(?:\s+\d{1,2})?)?|n\.d\.|o\.\s*J\.)/u;
 const month =
   "(?:Jan(?:uary|uar)?|Feb(?:ruary|ruar)?|Mar(?:ch)?|März|Apr(?:il)?|May|Mai|Jun(?:e|i)?|Jul(?:y|i)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Dez(?:ember)?)\\.?";
+const calendarDate =
+  `(?:\\d{1,2}\\.?\\s+${month}\\s+[12]\\d{3}|${month}\\s+\\d{1,2},?\\s+[12]\\d{3}|` +
+  "\\d{1,2}[./]\\d{1,2}[./][12]\\d{3}|[12]\\d{3}-\\d{2}-\\d{2})";
 const accessDate = new RegExp(
-  `\\b(?:accessed|retrieved|abgerufen(?:\\s+am)?|zuletzt\\s+aufgerufen(?:\\s+am)?|zugriff(?:\\s+am)?)\\s*:?\\s*(?:` +
-    `\\d{1,2}\\.?\\s+${month}\\s+[12]\\d{3}|${month}\\s+\\d{1,2},?\\s+[12]\\d{3}|` +
-    "\\d{1,2}[./]\\d{1,2}[./][12]\\d{3}|[12]\\d{3}-\\d{2}-\\d{2})\\b",
+  `\\b(?:accessed|retrieved|abgerufen(?:\\s+am)?|zuletzt\\s+aufgerufen(?:\\s+am)?|zugriff(?:\\s+am)?)\\s*:?\\s*${calendarDate}\\b`,
   "iu",
 );
+// APA "Retrieved [date, from] <link>": the retrieval phrase leads straight to the link.
+const retrievedLink = new RegExp(
+  `\\b(?:retrieved|abgerufen)(?:\\s+(?:am|on))?(?:\\s+${calendarDate},?)?(?:\\s+(?:from|von|unter):?)?\\s+(?=https?:\\/\\/|www\\.)`,
+  "iu",
+);
+// A report names its genre next to its report number ("Tech. Rep. RI-19-04", "Report No.: 14").
+const reportLabel =
+  /\b(?:Techn?\.\s*(?:Rep\.|Bericht)|Technical\s+report|Report\s+No\.:?|(?:Arbeitspapier|Working\s+paper)\s+(?:Nr\.|No\.)|Werkstattbericht|Arbeitsbericht)\s+[\p{L}\d][\p{L}\d/.-]*\d/iu;
+// A conference paper: a proceedings container after "In", a presentation note or a German
+// proceedings volume. Journals named "Proceedings of ..." are never introduced by "In".
+const conferenceCue =
+  /\bin:?\s+(?:Proc\.|Proceedings\b)|\[(?:Paper|Poster|Conference)\s+presentation\]|\b(?:paper|abstract|poster)\s+presented\s+at\b|\bTagungsband\b/iu;
 const entryMarker =
   /^(?:(?:\[\d+\]|\(\d+\)|\d+[.)])\s+|[¹²³⁴⁵⁶⁷⁸⁹⁰]+\s*|[*†‡]+\s*)/u;
 const ieeeAuthors =
@@ -611,7 +624,11 @@ function parse(text: string, span: Span): StructuredReference | null {
     /https?:\/\/[^\s]+|10\.\d{4,9}\/[^\s]+/gu,
     mask,
   );
-  const accessed = accessDate.exec(yearText);
+  // Web page cues: an access date, an APA retrieval phrase or the NLM medium.
+  const webCue =
+    accessDate.exec(yearText) ??
+    retrievedLink.exec(originalText) ??
+    /\[Internet\]/u.exec(originalText);
   const year = date.exec(yearText.replace(accessDate, mask));
   if (year) {
     csl.issued = { literal: year[0] };
@@ -884,13 +901,28 @@ function parse(text: string, span: Span): StructuredReference | null {
   }
   if (!year && !doi && !url && !isbn && !issn && !pmid && !pmcid && !csl.author)
     return null;
+  const conference = conferenceCue.exec(originalText);
+  if (conference && (!csl.type || csl.type === "chapter")) {
+    csl.type = "paper-conference";
+    evidence("type", conference[0], conference.index, csl.type);
+  }
   if (!csl.type) {
-    if (csl.URL && accessed) {
+    // A web page has a link it was retrieved from and no container or imprint.
+    const imprint =
+      csl["container-title"] ||
+      csl["container-title-short"] ||
+      csl.publisher ||
+      csl.ISBN;
+    const report = reportLabel.exec(originalText);
+    if (report && !csl["container-title"] && !csl["container-title-short"]) {
+      csl.type = "report";
+      evidence("type", report[0], report.index, csl.type);
+    } else if (csl.URL && webCue && !imprint) {
       csl.type = "webpage";
       evidence(
         "type",
-        originalText.slice(accessed.index, accessed.index + accessed[0].length),
-        accessed.index,
+        webCue[0].trimEnd(),
+        webCue.index,
         csl.type,
       );
     } else if (csl["container-title"] || csl["container-title-short"])
@@ -907,7 +939,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl,
     fieldSources,
     ...(authorsTruncated ? { authorsTruncated } : {}),
-    structuring: { path: "parser", version: "citation-styles/3" },
+    structuring: { path: "parser", version: "citation-styles/4" },
   };
 }
 

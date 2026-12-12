@@ -158,3 +158,87 @@ test("a link introduced by an availability label is not a publisher imprint", ()
   assert.equal(csl.publisher, undefined);
   assert.equal(csl.type, undefined);
 });
+
+test("a link retrieved without a date identifies a web page", () => {
+  assert.equal(
+    parse(
+      "River Agency. (n.d.). Flow over a shallow bed. River Agency. Retrieved https://example.org/river",
+    ).type,
+    "webpage",
+  );
+  assert.equal(
+    parse(
+      "River Agency. (2019). Flow over a shallow bed. Retrieved from https://example.org/river",
+    ).type,
+    "webpage",
+  );
+  assert.equal(
+    parse(
+      "Flussamt. (2019). Strömung über flachem Grund. Abgerufen von https://example.org/fluss",
+    ).type,
+    "webpage",
+  );
+});
+
+test("an access date does not make a journal article or an imprint a web page", () => {
+  assert.equal(
+    parse(
+      "Finn E. Flow over a shallow bed. River Studies. 2019;14(2):6–9. Accessed May 12, 2024. https://example.org/river",
+    ).type,
+    "article",
+  );
+  assert.equal(
+    parse(
+      "River Agency (2019) Flow over a shallow bed. London: River Agency. Available at: https://example.org/river (Accessed: 12 May 2024).",
+    ).type,
+    "book",
+  );
+});
+
+test("the NLM Internet medium marks a web page only without a container", () => {
+  assert.equal(
+    parse(
+      "River Agency. Flow over a shallow bed [Internet]. River guides. Available from: https://example.org/river",
+    ).type,
+    "webpage",
+  );
+  assert.equal(
+    parse(
+      "Finn E. Flow over a shallow bed. River Studies [Internet]. 2019;14(2):6–9. Available from: https://example.org/river",
+    ).type,
+    "article",
+  );
+});
+
+test("a numbered report label identifies a report before its imprint", () => {
+  for (const text of [
+    'E. Finn, "Flow over a shallow bed," River Institute, Leeds, U.K., Tech. Rep. RI-19-04, 2019.',
+    "Finn E. Flow over a shallow bed. Leeds: River Institute; 2019. Report No.: RI-19-04.",
+    "Finn, E. (2019). Flow over a shallow bed (Report No. 14). River Institute.",
+    "FINN, Eve, 2019. Strömung über flachem Grund. Leeds: Flussinstitut. Arbeitsbericht 12.",
+  ])
+    assert.equal(parse(text).type, "report", text);
+  assert.equal(
+    parse(
+      "Finn, E. (2019). A technical report on flow. River Studies, 14(2), 6–9.",
+    ).type,
+    "article",
+  );
+});
+
+test("proceedings and presentation phrases identify a conference paper", () => {
+  for (const text of [
+    "Finn, E. (2019). Flow over a shallow bed. In Proceedings of the 4th Conference on River Studies (pp. 6–9). Field Press.",
+    'E. Finn, "Flow over a shallow bed," in Proc. Int. Conf. River Studies, Leeds, U.K., 2019, pp. 6–9.',
+    "Finn, E. (2019, May 12–14). Flow over a shallow bed [Paper presentation]. River Symposium, Leeds, UK.",
+    "Finn E. Flow over a shallow bed. Abstract presented at: River Congress; May 12-14, 2019; Leeds, UK.",
+    "FINN, Eve, 2019. Strömung über flachem Grund. In: Flüsse und Seen: Tagungsband des Flussforums. Leeds: Field Press, S. 6–9.",
+  ])
+    assert.equal(parse(text).type, "paper-conference", text);
+  assert.equal(
+    parse(
+      "Finn, E. (2019). Flow over a shallow bed. Proceedings of the National Academy of Sciences, 116(2), 6–9.",
+    ).type,
+    "article",
+  );
+});
