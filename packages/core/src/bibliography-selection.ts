@@ -8,12 +8,13 @@ import {
 } from "./structuring.ts";
 import {
   barePublisher,
+  entryStart,
   knownTail,
   strongEvidence,
   unfinished,
   weakEvidence,
 } from "./entry-evidence.ts";
-export const bibliographyRulesVersion = "bibliography-rules/3";
+export const bibliographyRulesVersion = "bibliography-rules/4";
 export interface BibliographySelection {
   version: string;
   regions: Span[];
@@ -26,27 +27,6 @@ const bibliographyHeading =
   /^(?:(?:\d+(?:\.\d+)*[.)]?|[IVX]+[.)]?)\s+)?(?:references|bibliography|works cited|literatur(?:verzeichnis)?|quellen(?:verzeichnis)?|bibliographie)\s*:?$/iu;
 const sectionHeading =
   /^(?:(?:\d+(?:\.\d+)*[.)]?|[IVX]+[.)]?)\s+)?(?:chapter|kapitel|appendix|appendices|anhang|acknowledg(?:e)?ments|danksagung|conclusion|discussion|summary|abstract|introduction|contents|inhaltsverzeichnis|footnotes|endnotes|fußnoten|anmerkungen|notes)\b/iu;
-/** A line that opens an entry by its author, label or corporate-author form. */
-function entryStart(line: string) {
-  // "Annals of Invented Studies, vol. 6, ..." is a journal line, not an author.
-  if (/^[^,]+,\s*(?:vol|no|pp)\./iu.test(line)) return false;
-  return (
-    /^(?:\[\d+\]|\(\d+\)|\d+[.)])\s+\S/u.test(line) ||
-    /^[\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.|[\p{L}\p{M}’' -]+[,.])/u.test(line) ||
-    // IEEE-like: "A. B. Family," / "A. B. Family et al.," / "A. Family and B. Other,"
-    /^(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+?(?:,|\s+et al\.|\s+(?:and|&|und)\s+\p{Lu}\.)/u.test(
-      line,
-    ) ||
-    // Vancouver-like: "Family AB," / "Family AB."
-    /^[\p{L}\p{M}’' -]+ \p{Lu}{1,4}[.,]/u.test(line) ||
-    // Author-year without punctuation after the initials: "Family AB (2019)".
-    /^[\p{L}\p{M}’' -]+ \p{Lu}{1,4}(?:,\s*[\p{L}\p{M}’' -]+ \p{Lu}{1,4})*\s+\((?:[12]\d{3}|n\.d\.)/u.test(
-      line,
-    ) ||
-    // Corporate author in capitals followed by the year.
-    /^\p{Lu}[\p{Lu}\p{M}’' &.-]{3,},\s*\(?[12]\d{3}/u.test(line)
-  );
-}
 type Line = {
   text: string;
   start: number;
@@ -94,6 +74,11 @@ function continues(lines: Line[], index: number, entry: string) {
   // page or column break.
   if (!line.gap && !strongEvidence(entry)) return true;
   if (/\((?:1[5-9]|20)\d{2}[a-z]?\)\.?$/u.test(entry)) return true;
+  // A yearless line right before the next entry closes the entry before it:
+  // its publisher or edition ("Lindenhof.", "3rd edn. Tampere: Press.").
+  const after = lines[index + 1];
+  if (!line.gap && after && entryStart(after.text) && weakEvidence(entry))
+    return true;
   return weakEvidence(blockFrom(lines, index));
 }
 /**
