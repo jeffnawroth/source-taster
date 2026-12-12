@@ -326,8 +326,11 @@ comes after this state is merged. All rules are deterministic, without AI.
 
 Both development corpora (132 documents), scored with the gate's pass
 criterion. Plain-text variants are re-renderings of each document's plain
-text. The `tune-*` variants were added for this work. The `unseen-*` variants
-were checked only at the end and never used to tune.
+text. The `tune-*` variants were added for this work, and the slack rule was
+chosen on them alone. The `unseen-*` variants were scored at a few points
+during the work but were not used to pick rules or parameters. The
+`bibliography-rules/3` column comes from the same probe; its PDF, DOCX and
+plain-text rows match the gate figures recorded above.
 
 | Rendering                               | `bibliography-rules/3` | `bibliography-rules/4` |
 | --------------------------------------- | ---------------------- | ---------------------- |
