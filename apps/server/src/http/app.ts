@@ -505,7 +505,8 @@ export function createApp({
   });
   // Before validation/body parsing and route lookup, including unauthenticated attempts.
   // Only socket peer metadata is trusted. Forwarded/X-Forwarded-For/HTTP Origin
-  // never select a network budget. A qualified ingress must preserve peer identity.
+  // never select a network budget. A qualified ingress must preserve peer identity;
+  // behind the single-host proxy that is the PROXY v2 socket (http/proxy-peer.ts).
   if (entrance)
     app.use("*", async (c, next) => {
       if (/^\/v1(?:\/|$)/.test(c.req.path)) {

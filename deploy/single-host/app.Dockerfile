@@ -32,6 +32,10 @@ RUN set -eux; \
   printf '%s' '{"currentContext":"source-taster"}' > /home/node/.docker/config.json; \
   chown -R node:node /home/node/.docker
 
+# Mount point of the edge-socket volume (#473). A fresh named volume copies this
+# ownership, so web (user node) can create its socket under a read-only rootfs.
+RUN install -d -o node -g node -m 0755 /run/source-taster/edge
+
 RUN npm install --global pnpm@12.15.0
 
 WORKDIR /app
