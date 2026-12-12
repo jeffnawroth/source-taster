@@ -91,9 +91,14 @@ const yearEnd = /(?<![\d./])(?:1[5-9]|20)\d{2}[a-z]?\)?\.$/u;
 
 const firstWord = (line: string) => line.trim().split(/\s/u)[0]!.length;
 
+// A line ending on a separator or a function word stops mid-sentence.
+const midSentence =
+  /[,;:&]$|\b(?:and|und|of|in|the|for|on|der|die|des|zur|zum|von|im|am)$/u;
+
 /**
  * Hard wrapping: lines were broken because the next word did not fit, so the
- * wrap width is the longest line, and several full lines stop mid-sentence
+ * wrap width is the longest line (less the slack that proportional or ragged
+ * wrapping shows), and several full lines stop mid-sentence
  * before a line that has no entry form. A line the next word would still
  * have fitted on was ended on purpose: the next line opens an entry, unless
  * the line stops mid-sentence and the next one has no entry form. A full line
@@ -104,11 +109,25 @@ const firstWord = (line: string) => line.trim().split(/\s/u)[0]!.length;
 function wrapStarts(lines: string[]): boolean[] | undefined {
   if (lines.length < 3) return undefined;
   const width = Math.max(...lines.map((line) => line.length));
-  const full = lines.map(
-    (line, i) =>
-      i + 1 < lines.length &&
-      line.length + 1 + firstWord(lines[i + 1]!) > width,
-  );
+  // How far short of the width the next word may fall and the line still be
+  // full: lines that certainly wrap (they stop mid-sentence, or the next line
+  // goes on in lower case) show how ragged the wrapping is. Fixed-width text
+  // gives no slack; proportional or ragged text gives some.
+  const over = (i: number) =>
+    lines[i]!.length + 1 + firstWord(lines[i + 1]!) - width;
+  const certain = lines
+    .slice(0, -1)
+    .map((_, i) => i)
+    .filter((i) => {
+      const next = lines[i + 1]!.trim();
+      return (
+        !entryStart(next) &&
+        (midSentence.test(lines[i]!.trim()) || /^\p{Ll}/u.test(next))
+      );
+    })
+    .map(over);
+  const slack = certain.length >= 4 ? Math.max(0, -Math.min(...certain)) : 0;
+  const full = lines.map((line, i) => i + 1 < lines.length && over(i) > -slack);
   // Wrapped, not one entry per line: several full lines of a bibliographic
   // block stop mid-sentence before a line with no entry form.
   const cut = full.filter(

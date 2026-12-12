@@ -620,3 +620,42 @@ test("a list without blank lines runs on past a yearless publisher line and a ca
   );
   assert.deepEqual(emitted(pasted(entries.map(joined))), entries.map(joined));
 });
+
+// Wrapped in a proportional font and pasted as plain text: the wrap width is
+// measured in glyph widths, so full lines differ in their character counts.
+const glyphs = (text: string) =>
+  [...text].reduce(
+    (sum, c) =>
+      sum + (/[ijlt.,;:'()| ]/u.test(c) ? 0.5 : /[A-Zmw]/u.test(c) ? 1.4 : 1),
+    0,
+  );
+const fillProportional = (entry: string, width: number) => {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of entry.split(" ")) {
+    if (line && glyphs(`${line} ${word}`) > width) {
+      lines.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  return [...lines, line];
+};
+
+test("a flush list wrapped in a proportional font without blank lines breaks where the next word would have fitted", () => {
+  const entries = [
+    ...wrappedEntries.map(joined),
+    "Marlowe, Q. and Oduya, R. (1995) 'Measuring invented harbours', Journal of Invented Signal Studies on the Quiet Coast, 44(9), pp. 861-878.",
+    "Oduya, R. & Falk, N. (2004). A study of lamp glass on the quiet coast: methods. In Q. Marlowe (ed.), Invented harbours (pp. 232–247). Lindenhof.",
+    "Abendroth, E.; van der Falk, B. P. Notes on lamp glass and wicks on the quiet coast. Invented Signal Studies 2010, 18 (6), 194–213.",
+    "Thornbury, Q. et al. (2017) Measuring invented harbours: results of a long observation. 3rd edn. Testville: Press of Nowhere.",
+    "Falk, N. (2021) Third invented title. Testville: Press of Nowhere.",
+    "Marrow, Q., Oduya, R. and Thornbury, Y. (2008) 'Quiet water in invented ports', Bulletin of Invented Acoustics, 12(3), pp. 101-119. doi:10.1000/abc.2008.3.",
+    'Oduya, Gesa, et al. 2011. "An invented title on harbour lamps." Bulletin of Invented Acoustics 8 (8):1404-1427. https://doi.org/10.1000/abc.7',
+  ];
+  for (const width of [44, 55, 62]) {
+    const text = pasted(
+      entries.flatMap((entry) => fillProportional(entry, width)),
+    );
+    assert.deepEqual(emitted(text), entries, `width ${width}`);
+  }
+});
