@@ -37,3 +37,7 @@ any existing grant.
 
 The bracketed placeholders stay open on purpose. Owner design acceptance does
 not fill them; only the #207 specialist review can.
+
+The third-party Powered by Google graphic is supplied by Google and used under
+the [Google Books branding guidelines](https://developers.google.com/books/branding).
+[Original graphic](https://books.google.com/googlebooks/images/poweredby.png).

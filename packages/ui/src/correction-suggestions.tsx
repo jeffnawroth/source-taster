@@ -491,7 +491,7 @@ export function CorrectionSuggestion({
   unavailableReason: string | null;
   /** A save, re-check or verdict change runs, so there is no current result. */
   operationRunning: boolean;
-  provenance?: string;
+  provenance?: { text: string; attribution: ReactNode };
   /** The server will prove a suggestion for this result (`suggestionExpected`). */
   expected: boolean;
 }) {
@@ -504,7 +504,7 @@ export function CorrectionSuggestion({
       reserve={reserve}
       loading={loading}
       originalText={originalText}
-      provenance={provenance}
+      provenance={provenance?.text}
     >
       {content}
     </SuggestionSlot>
@@ -543,7 +543,12 @@ export function CorrectionSuggestion({
           ),
         )}
       </p>
-      {provenance && <p className="detail-tc-meta">{provenance}</p>}
+      {provenance && (
+        <p className="detail-tc-meta">
+          {provenance.text}
+          {provenance.attribution}
+        </p>
+      )}
       <div className="detail-row">
         <Button
           size="sm"

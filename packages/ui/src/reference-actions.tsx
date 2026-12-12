@@ -28,6 +28,7 @@ import {
   DetailSection,
   fieldLabels,
   ReferenceOutcomeView,
+  type suggestionProvenance,
 } from "./reference-outcome.tsx";
 import {
   committedDraft,
@@ -64,7 +65,7 @@ export function ReferenceActions({
   /** D's Data sources, Candidates and evidence trail, after Manual judgment. */
   evidence?: ReactNode;
   /** The style and source line under the Correction suggestion. */
-  provenance?: string;
+  provenance?: ReturnType<typeof suggestionProvenance>;
   bibliography: Rendered;
   check: Check;
   reference: ReferenceSlot;

@@ -3,6 +3,7 @@ import {
   issuedYear,
   normalizeIsbn,
   type BibliographicSource,
+  type Evidence,
   type RetrievedCandidate,
   type QueryKind,
   type Csl,
@@ -49,7 +50,7 @@ function project(
     source: "googlebooks",
     origin,
     retrievedAt,
-    raw: m,
+    raw: null,
     csl: {
       type: "book",
       title: [v.title, v.subtitle].filter(Boolean).join(": "),
@@ -66,9 +67,25 @@ function project(
 }
 // Quoted Google terms cannot introduce another field/operator into the query.
 const quoted = (value: string) => `"${value.replace(/["\\]/gu, " ")}"`;
+// Keep only exact positive ISBN results, with no Check or Owner association.
+const isbnCache = new Map<
+  string,
+  {
+    items: z.infer<typeof volume>[];
+    evidence: Evidence;
+    until: number;
+    timer: ReturnType<typeof setTimeout>;
+  }
+>();
+function evict(key: string) {
+  clearTimeout(isbnCache.get(key)?.timer);
+  isbnCache.delete(key);
+}
 export function googlebooksAdapter(
   request: SourceRequest,
   base: string,
+  allowed: (deadline: number) => Promise<boolean>,
+  now: () => number,
 ): BibliographicSource {
   async function retrieve(
     query: string,
@@ -79,7 +96,7 @@ export function googlebooksAdapter(
     url.searchParams.set("q", query);
     url.searchParams.set("maxResults", "5");
     url.searchParams.set("printType", "books");
-    const { body, evidence } = await request(
+    const { body, evidence, cacheUntil } = await request(
       "googlebooks",
       url,
       deadline,
@@ -94,6 +111,7 @@ export function googlebooksAdapter(
       return { items: [], evidence: unreadable(evidence) };
     return {
       items: (parsed.data.items ?? []).slice(0, 5),
+      cacheUntil,
       evidence: {
         ...evidence,
         outcome: parsed.data.items?.length
@@ -107,20 +125,50 @@ export function googlebooksAdapter(
     name: "googlebooks",
     identifiers: ["isbn"],
     async lookup(_kind, value, deadline) {
-      const { items, evidence } = await retrieve(
-        `isbn:${value}`,
-        "isbn",
-        deadline,
-      );
-      if (evidence.outcome !== "candidate") return { evidence };
-      const exact = items.filter((m) =>
-        m.volumeInfo.industryIdentifiers?.some(
-          (i) =>
-            ["ISBN_10", "ISBN_13"].includes(i.type) &&
-            normalizeIsbn(i.identifier) === value,
-        ),
-      );
-      if (!exact.length) return mismatch(evidence);
+      const key = `${base}/${value}`;
+      const cached = isbnCache.get(key);
+      let exact: z.infer<typeof volume>[];
+      let evidence: Evidence;
+      if (cached && cached.until > now()) {
+        if (!(await allowed(deadline))) {
+          evict(key);
+          return {
+            evidence: {
+              source: "googlebooks",
+              operation: "isbn",
+              outcome: "unavailable",
+              reason: "request-unavailable",
+              attempts: 0,
+              durationMs: 0,
+              observedAt: new Date(now()).toISOString(),
+            },
+          };
+        }
+      }
+      if (cached && cached.until > now()) {
+        exact = cached.items;
+        evidence = { ...cached.evidence, attempts: 0, durationMs: 0 };
+      } else {
+        const response = await retrieve(`isbn:${value}`, "isbn", deadline);
+        evidence = response.evidence;
+        if (evidence.outcome !== "candidate") return { evidence };
+        exact = response.items.filter((m) =>
+          m.volumeInfo.industryIdentifiers?.some(
+            (i) =>
+              ["ISBN_10", "ISBN_13"].includes(i.type) &&
+              normalizeIsbn(i.identifier) === value,
+          ),
+        );
+        if (!exact.length) return mismatch(evidence);
+        const until = response.cacheUntil;
+        if (until !== undefined && until > now()) {
+          evict(key);
+          if (isbnCache.size >= 32) evict(isbnCache.keys().next().value!);
+
+          const timer = setTimeout(() => evict(key), until - now()).unref();
+          isbnCache.set(key, { items: exact, evidence, until, timer });
+        }
+      }
       const candidate = project(exact[0]!, "isbn", evidence.observedAt, value);
       const alternatives = [...new Set(exact.map((m) => m.id))].slice(1);
       if (alternatives.length) candidate.identityAmbiguous = true;

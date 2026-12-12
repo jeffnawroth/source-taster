@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The only importer of PDFKit (ADR-0017). The owned adapter retains semantic
 // reading order while adapting the accepted record sheet to opaque paper.
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import PDFDocument, { type StructElement } from "pdfkit";
+import { googleBooksGraphicAsset } from "@source-taster/brand/google-books";
 import { opaque, values } from "@source-taster/design-tokens";
 import type { Block, ReportModel, ReportVerdict, Section } from "./model.ts";
 import { verdictMark } from "./verdict-mark.ts";
@@ -386,11 +388,37 @@ export async function renderPdf(model: ReportModel): Promise<Uint8Array> {
         if (block.items.length) bulletList(block.items);
         break;
       case "link":
-        ensureRoom(22);
+        ensureRoom(block.googleBooksCredit ? 58 : 22);
+        if (block.googleBooksCredit) {
+          const y = doc.y;
+          root.add(
+            doc.struct(
+              "Figure",
+              { alt: block.googleBooksCredit, lang: model.language },
+              () => {
+                doc.image(
+                  fileURLToPath(googleBooksGraphicAsset),
+                  PAGE.left,
+                  y,
+                  { width: 62 },
+                );
+              },
+            ),
+          );
+          doc.y = y + 32;
+        }
         linkDescription = block.label;
         root.add(
           doc.struct("Link", { alt: block.label, lang: model.language }, () =>
-            write(block.url, "Mono", PAGE.left, doc.y, width, 9.4, block.url),
+            write(
+              block.googleBooksCredit ? block.label : block.url,
+              "Mono",
+              PAGE.left,
+              doc.y,
+              width,
+              9.4,
+              block.url,
+            ),
           ),
         );
         break;
@@ -423,7 +451,8 @@ export async function renderPdf(model: ReportModel): Promise<Uint8Array> {
               width - column,
             ),
           ) + 9;
-      else if (block.kind === "metadata" || block.kind === "link") height += 15;
+      else if (block.kind === "metadata" || block.kind === "link")
+        height += block.kind === "link" && block.googleBooksCredit ? 47 : 15;
       else if (block.kind === "paragraph") {
         if (block.appearance === "manual" || block.appearance === "timestamp")
           height += 21.5;
