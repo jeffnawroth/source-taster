@@ -11,7 +11,11 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { BOSS_SCHEMA, PRISMA_SCHEMA } from "../src/db/schemas.ts";
 
-export async function setupDatabase(adminUrl: string, appUrl: string) {
+export async function setupDatabase(
+  adminUrl: string,
+  appUrl: string,
+  { quiet = false } = {},
+) {
   const app = new URL(appUrl);
   const role = decodeURIComponent(app.username);
   const password = decodeURIComponent(app.password);
@@ -65,7 +69,7 @@ export async function setupDatabase(adminUrl: string, appUrl: string) {
   const migrate = spawnSync("pnpm", ["exec", "prisma", "migrate", "deploy"], {
     cwd: fileURLToPath(new URL("..", import.meta.url)),
     env: { ...process.env, DATABASE_URL: migrateUrl.toString() },
-    stdio: "inherit",
+    stdio: quiet ? "ignore" : "inherit",
   });
   if (migrate.status !== 0) throw new Error("prisma migrate deploy failed");
 }

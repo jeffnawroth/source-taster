@@ -4,7 +4,7 @@
 // replayed Data source responses, the parser path runs once and AI extraction
 // runs live three times, and a write-once measurement log is kept in the
 // private location. Nothing is published.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -22,7 +22,14 @@ import {
   selectPoint,
   type CalibrationGrid,
 } from "./calibration.ts";
-import { loadDataset, privateLocation, type Dataset } from "./dataset.ts";
+import {
+  diagnosticRoot,
+  loadDataset,
+  privateLocation,
+  type Dataset,
+} from "./dataset.ts";
+import { resolveConfiguration } from "./configuration.ts";
+import { verdictPatterns } from "./diagnostics.ts";
 import { startReplay, type ReplayMiss } from "./replay.ts";
 import { measureStructuring } from "./structuring.ts";
 import { qualifiedAi } from "./extraction.ts";
@@ -31,6 +38,7 @@ import {
   decideRelease,
   evaluatePath,
   invalidOutcome,
+  isFalseAlarm,
   normalizeIdentifier,
   regressionChecks,
   strata,
@@ -238,6 +246,7 @@ async function withSession<T>(
   configuration: GateConfiguration,
   port: number,
   work: (session: Session) => Promise<T>,
+  quiet = false,
 ) {
   const replay = await startReplay(dataset.fixtures);
   try {
@@ -245,6 +254,7 @@ async function withSession<T>(
       port,
       0,
       serviceEnvironment(configuration, replay.env),
+      { quiet },
     );
     try {
       return await work({
@@ -385,6 +395,131 @@ async function refuseExisting(directory: string, name: string) {
 }
 const digest = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
+
+/** One parser pass over Development recordings, retaining only labels and counts. */
+export async function diagnoseDevelopment(options: {
+  root: string;
+  configurationFile: string;
+  port: number;
+}) {
+  const root = await diagnosticRoot(options.root);
+  const dataset = await loadDataset(root, "development-set");
+  const configuration = await resolveConfiguration(
+    options.configurationFile,
+    null,
+  );
+  const { outcomes, verified, replayMisses } = await withSession(
+    dataset,
+    configuration,
+    options.port,
+    async (session) => {
+      const { submissions, unstructured } = await structure(
+        session.apiUrl,
+        "parser",
+        dataset.records,
+      );
+      const verified = await verify(session.apiUrl, submissions);
+      const outcomes = new Map(unstructured);
+      for (const [id, outcome] of verified)
+        outcomes.set(id, toRecordOutcome(outcome));
+      return {
+        outcomes,
+        verified,
+        replayMisses: session.replay.misses().length,
+      };
+    },
+    true,
+  );
+  const counts = {
+    invented: { total: 0, notFound: 0, red: 0 },
+    realCorrect: { total: 0, falseAlarms: 0 },
+    falsified: { total: 0, correct: 0 },
+  };
+  const references = [];
+  type Bucket = ReturnType<typeof verdictPatterns>[number] & {
+    class: GateRecord["class"];
+    verdict: string;
+    count: number;
+  };
+  const buckets = new Map<string, Bucket>();
+  const inventedDetection = evaluatePath(
+    dataset.records,
+    outcomes,
+    "parser",
+  ).targets.find((value) => value.target === "invented-detection");
+  counts.invented.red = inventedDetection?.hits ?? 0;
+  let invalidRecords = 0;
+  for (const record of dataset.records) {
+    const outcome = outcomes.get(record.id);
+    if (invalidOutcome(outcome)) invalidRecords++;
+    const verdict =
+      outcome?.kind === "verdict"
+        ? outcome.verdict
+        : (outcome?.kind ?? "missing-outcome");
+    if (record.class === "invented") {
+      counts.invented.total++;
+      if (verdict === "not-found") {
+        counts.invented.notFound++;
+        continue;
+      }
+    } else if (record.class === "real-correct") {
+      counts.realCorrect.total++;
+      if (!isFalseAlarm(outcome)) continue;
+      counts.realCorrect.falseAlarms++;
+    } else if (record.class === "falsified") {
+      counts.falsified.total++;
+      if (verdict !== "correct") continue;
+      counts.falsified.correct++;
+    } else continue;
+
+    const evidence = verified.get(record.id);
+    const patterns =
+      evidence?.kind === "verdict"
+        ? verdictPatterns(evidence)
+        : [{ source: null, pattern: verdict }];
+    const unique = new Map(
+      patterns.map((pattern) => [JSON.stringify(pattern), pattern]),
+    );
+    for (const entry of unique.values()) {
+      const key = JSON.stringify([
+        record.class,
+        verdict,
+        entry.source,
+        entry.pattern,
+      ]);
+      const bucket = buckets.get(key);
+      if (bucket) bucket.count++;
+      else
+        buckets.set(key, { class: record.class, verdict, ...entry, count: 1 });
+    }
+    references.push({
+      id: record.id,
+      class: record.class,
+      verdict,
+      patterns: [...unique.values()],
+    });
+  }
+  const bySourceAndPattern = [...buckets.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, bucket]) => bucket);
+  await writeFile(
+    join(root, `lookalike-diagnostics-${randomUUID()}.json`),
+    `${JSON.stringify(
+      {
+        format: "source-taster-lookalike-diagnostics/1",
+        codeVersion: codeVersion(),
+        datasetState: dataset.datasetState,
+        fixtureState: dataset.fixtureState,
+        configurationDigest: digest(configuration),
+        references,
+      },
+      null,
+      2,
+    )}\n`,
+    { flag: "wx", mode: 0o600 },
+  );
+  return { counts, bySourceAndPattern, replayMisses, invalidRecords };
+}
 
 export interface MeasureOptions {
   /** Private dataset location (ADR-0006); refused inside this repository. */

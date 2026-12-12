@@ -108,6 +108,9 @@ const red = new Set<Verdict>(["mixed-citation", "doi-conflict", "not-found"]);
 const verdictOf = (outcome: RecordOutcome | undefined) =>
   outcome?.kind === "verdict" ? outcome.verdict : undefined;
 
+export const isFalseAlarm = (outcome?: RecordOutcome) =>
+  outcome?.kind === "unstructured" || red.has(verdictOf(outcome)!);
+
 export function normalizeIdentifier(
   type: AcceptedIdentifier["type"],
   value: string,
@@ -157,7 +160,7 @@ const definitions: Record<
   },
   "false-alarms": {
     counts: (r) => r.class === "real-correct",
-    hit: (_, o) => o?.kind === "unstructured" || red.has(verdictOf(o)!),
+    hit: (_, o) => isFalseAlarm(o),
   },
   detection: {
     counts: (r) => r.class === "falsified" || r.class === "invented",

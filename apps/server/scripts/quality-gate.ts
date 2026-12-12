@@ -5,12 +5,14 @@
 //
 //   pnpm quality:gate measure --root <private> --configuration <file.json> [--extraction <module>] [--port 4202]
 //   pnpm quality:gate calibrate --root <private> --grid <file.json> [--configuration <file.json>] [--extraction <module>] [--port 4202]
+//   pnpm quality:gate diagnose --root <private> --configuration <file.json> [--port 4202]
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 
 const usage = [
   "Usage: pnpm quality:gate measure --root <private-location> --configuration <file.json> [--extraction <module>] [--port <port>]",
   "       pnpm quality:gate calibrate --root <private-location> --grid <file.json> [--configuration <file.json>] [--extraction <module>] [--port <port>]",
+  "       pnpm quality:gate diagnose --root <private-location> --configuration <file.json> [--port <port>]",
 ].join("\n");
 
 function refuse(message?: string): never {
@@ -37,23 +39,31 @@ const { positionals, values } = parsed;
 const [command] = positionals;
 if (
   positionals.length !== 1 ||
-  (command !== "measure" && command !== "calibrate")
+  (command !== "measure" && command !== "calibrate" && command !== "diagnose")
 )
   refuse();
 if (!values.root) refuse("--root is required.");
-if (command === "measure" && !values.configuration)
+if (command !== "calibrate" && !values.configuration)
   refuse("--configuration is required.");
 if (command === "calibrate" && !values.grid) refuse("--grid is required.");
 const port = Number(values.port);
 if (!Number.isInteger(port) || port <= 0 || port > 65535)
   refuse("--port must be a TCP port.");
 
+if (
+  command === "diagnose" &&
+  (values.extraction !== undefined || values.grid !== undefined)
+)
+  refuse("Development diagnostics use the parser and one configuration.");
+
 const { loadExtraction, resolveConfiguration } =
   await import("./quality/configuration.ts");
-const { calibrate, measureConfiguration } = await import("./quality/runner.ts");
-const extraction = values.extraction
-  ? await loadExtraction(values.extraction)
-  : undefined;
+const { calibrate, diagnoseDevelopment, measureConfiguration } =
+  await import("./quality/runner.ts");
+const extraction =
+  command !== "diagnose" && values.extraction
+    ? await loadExtraction(values.extraction)
+    : undefined;
 
 if (command === "measure") {
   const configuration = await resolveConfiguration(
@@ -69,7 +79,7 @@ if (command === "measure") {
   });
   console.log(JSON.stringify(result, null, 2));
   if (!result.decision.releasable) process.exitCode = 78;
-} else {
+} else if (command === "calibrate") {
   const grid = JSON.parse(await readFile(values.grid!, "utf8")) as {
     axes: Record<string, number[]>;
   };
@@ -91,4 +101,21 @@ if (command === "measure") {
   });
   console.log(JSON.stringify(result, null, 2));
   if (!result.selected) process.exitCode = 78;
+} else {
+  const { HeldOutDiagnosticError } = await import("./quality/dataset.ts");
+  try {
+    const result = await diagnoseDevelopment({
+      root: values.root,
+      configurationFile: values.configuration!,
+      port,
+    });
+    console.log(JSON.stringify(result, null, 2));
+    if (result.replayMisses || result.invalidRecords) process.exitCode = 78;
+  } catch (error) {
+    refuse(
+      error instanceof HeldOutDiagnosticError
+        ? error.message
+        : "Development diagnostics failed. Check the private Development set, configuration and local replay service.",
+    );
+  }
 }
