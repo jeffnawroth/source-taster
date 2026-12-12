@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# TLS termination for the single-host stack (#462). The proxy only forwards:
+# security headers, HSTS included, stay with the web process.
+{
+	admin off
+}
+
+{$SOURCE_TASTER_SITE} {
+	tls {$SOURCE_TASTER_TLS}
+	reverse_proxy web:3100
+}

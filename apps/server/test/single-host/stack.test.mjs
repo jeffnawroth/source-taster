@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// #462: boots the single-host stack from deploy/single-host with the built app
+// and extractor images, then checks it from outside through the TLS proxy.
+// Needs Docker, free ports 80/443 and the two image IDs:
+//   SOURCE_TASTER_APP_IMAGE=$(node apps/server/scripts/app-image.ts) \
+//   SOURCE_TASTER_DOCUMENT_IMAGE=$(node apps/server/scripts/extractor-image.ts) \
+//   node --test apps/server/test/single-host/stack.test.mjs
+// The stack, its volumes and the generated secrets are removed afterwards.
+// Later checks (backup export/restore #464, synthetic Check #463) extend this
+// file or add services through an override passed in SOURCE_TASTER_STACK_OVERRIDES.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { request } from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pdf } from "../support/documents.ts";
+
+const root = join(import.meta.dirname, "..", "..", "..", "..");
+const stackDir = join(root, "deploy", "single-host");
+const site = "localhost";
+let dir;
+let ca;
+
+function compose(args, options = {}) {
+  const overrides = (process.env.SOURCE_TASTER_STACK_OVERRIDES ?? "")
+    .split(":")
+    .filter(Boolean)
+    .flatMap((file) => ["-f", file]);
+  const result = spawnSync(
+    "docker",
+    [
+      "compose",
+      "--env-file",
+      join(dir, "stack.env"),
+      "-f",
+      join(stackDir, "compose.yaml"),
+      ...overrides,
+      ...args,
+    ],
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...options },
+  );
+  return result;
+}
+function must(result, what) {
+  assert.equal(
+    result.status,
+    0,
+    `${what} failed:\n${result.stdout ?? ""}\n${result.stderr ?? ""}`,
+  );
+  return result.stdout;
+}
+function get(path) {
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        host: "127.0.0.1",
+        servername: site,
+        port: 443,
+        path,
+        ca,
+        headers: { host: site },
+        timeout: 10000,
+      },
+      (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => (body += chunk));
+        res.on("end", () =>
+          resolve({ status: res.statusCode, headers: res.headers, body }),
+        );
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+before(async () => {
+  for (const name of [
+    "SOURCE_TASTER_APP_IMAGE",
+    "SOURCE_TASTER_DOCUMENT_IMAGE",
+  ])
+    assert.match(process.env[name] ?? "", /^sha256:[a-f0-9]{64}$/, name);
+  dir = await mkdtemp(join(tmpdir(), "st462-stack-"));
+  const own = generateKeyPairSync("ed25519");
+  const peer = generateKeyPairSync("ed25519");
+  // Synthetic hosted authority: the service origin is never contacted by
+  // readiness. Real values come from the Operator's signed config (#465).
+  await writeFile(
+    join(dir, "auth.json"),
+    JSON.stringify({
+      serviceOrigin: "https://service.example.invalid",
+      serviceIssuer: "https://service.example.invalid",
+      verificationAudience: `https://${site}`,
+      assertionIssuer: `https://${site}`,
+      internalKey: {
+        kid: "verification",
+        pem: own.privateKey.export({ format: "pem", type: "pkcs8" }).toString(),
+      },
+      serviceInternalJwks: {
+        keys: [
+          {
+            ...peer.publicKey.export({ format: "jwk" }),
+            kid: "service",
+            alg: "EdDSA",
+            use: "sig",
+          },
+        ],
+      },
+    }),
+    { mode: 0o644 },
+  );
+  await writeFile(
+    join(dir, "origin.json"),
+    JSON.stringify({
+      ipv4Prefix: 24,
+      ipv6Prefix: 48,
+      keys: [
+        {
+          id: "ci",
+          secret: randomBytes(32).toString("hex"),
+          from: 0,
+          until: 9000000000000,
+        },
+      ],
+    }),
+    { mode: 0o644 },
+  );
+  await writeFile(
+    join(dir, "stack.env"),
+    [
+      `SOURCE_TASTER_APP_IMAGE=${process.env.SOURCE_TASTER_APP_IMAGE}`,
+      `SOURCE_TASTER_DOCUMENT_IMAGE=${process.env.SOURCE_TASTER_DOCUMENT_IMAGE}`,
+      `SOURCE_TASTER_SITE=${site}`,
+      "SOURCE_TASTER_TLS=internal",
+      `SOURCE_TASTER_DB_PASSWORD=${randomBytes(24).toString("hex")}`,
+      `SOURCE_TASTER_DB_ADMIN_PASSWORD=${randomBytes(24).toString("hex")}`,
+      `SOURCE_TASTER_AUTH_CONFIG_FILE=${join(dir, "auth.json")}`,
+      `SOURCE_TASTER_ABUSE_ORIGIN_CONFIG_FILE=${join(dir, "origin.json")}`,
+      `SOURCE_TASTER_PROGRAM_ENV=${join(dir, "program.env")}`,
+      "",
+    ].join("\n"),
+  );
+  const up = compose(["up", "--detach", "--wait", "--wait-timeout", "300"]);
+  if (up.status !== 0) console.error(compose(["logs", "--no-color"]).stdout);
+  must(up, "docker compose up");
+  must(
+    compose([
+      "cp",
+      "proxy:/data/caddy/pki/authorities/local/root.crt",
+      join(dir, "root.crt"),
+    ]),
+    "copy the local CA root",
+  );
+  ca = await readFile(join(dir, "root.crt"));
+});
+
+after(async () => {
+  if (!dir) return;
+  if (process.env.SOURCE_TASTER_STACK_KEEP !== "1")
+    compose(["down", "--volumes", "--remove-orphans", "--timeout", "10"]);
+  await rm(dir, { recursive: true, force: true });
+});
+
+test("readiness passes through the TLS proxy, and HSTS comes from the web process", async () => {
+  const response = await get("/health/ready");
+  assert.equal(response.status, 200, response.body);
+  assert.deepEqual(JSON.parse(response.body), { status: "ready" });
+  assert.equal(
+    response.headers["strict-transport-security"],
+    "max-age=31536000",
+  );
+});
+
+test("the web process extracts a document through the restricted Docker API under the pinned seccomp profile", () => {
+  const script = `
+    import { isolatedExtractor } from "/app/apps/server/dist/documents/supervisor.js";
+    const chunks = [];
+    for await (const chunk of process.stdin) chunks.push(chunk);
+    const extractor = isolatedExtractor(process.env.SOURCE_TASTER_DOCUMENT_IMAGE, undefined, {
+      seccompProfile: process.env.SOURCE_TASTER_DOCUMENT_SECCOMP,
+    });
+    try {
+      const result = await extractor.extract("pdf", new Uint8Array(Buffer.concat(chunks)), new AbortController().signal);
+      process.stdout.write(JSON.stringify(result));
+    } catch (error) {
+      process.stdout.write(JSON.stringify({ failed: error.code ?? String(error) }));
+    } finally {
+      await extractor.close?.();
+    }`;
+  const result = compose(
+    ["exec", "-T", "web", "node", "--input-type=module", "-e", script],
+    { input: Buffer.from(pdf([["Single-host stack extraction"]])) },
+  );
+  const output = JSON.parse(must(result, "extraction in web"));
+  assert.equal(output.format, "pdf", JSON.stringify(output));
+  assert.match(output.text, /Single-host stack extraction/);
+});
+
+test("the web container has no Docker socket and reaches no other Docker API section", () => {
+  const probe = compose([
+    "exec",
+    "-T",
+    "web",
+    "sh",
+    "-c",
+    "test ! -e /var/run/docker.sock && ! docker image ls >/dev/null 2>&1 && ! docker network ls >/dev/null 2>&1 && echo closed",
+  ]);
+  assert.equal(must(probe, "Docker API probe").trim(), "closed");
+});
+
+test("the preview refuses to start with a Deferred route enabled", () => {
+  const refused = compose([
+    "run",
+    "--rm",
+    "--no-deps",
+    "-e",
+    "SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED=true",
+    "worker",
+  ]);
+  assert.notEqual(refused.status, 0);
+  assert.match(
+    refused.stdout + refused.stderr,
+    /semanticscholar|Deferred|preview/i,
+  );
+});

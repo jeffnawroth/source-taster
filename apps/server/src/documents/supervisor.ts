@@ -35,6 +35,7 @@ const answer = z.discriminatedUnion("ok", [
 export function isolatedExtractor(
   image: string | undefined,
   limits: ExtractionLimits = defaultExtractionLimits,
+  boundary: { seccompProfile?: string } = {},
 ): DocumentExtractor {
   if (image && !/^sha256:[a-f0-9]{64}$/.test(image))
     throw new Error("Extraction requires an immutable local image ID");
@@ -73,6 +74,11 @@ export function isolatedExtractor(
           "--read-only",
           "--cap-drop=ALL",
           "--security-opt=no-new-privileges",
+          // The Docker CLI reads the profile client-side, so a pinned profile
+          // replaces the daemon's version-dependent default.
+          ...(boundary.seccompProfile
+            ? [`--security-opt=seccomp=${boundary.seccompProfile}`]
+            : []),
           "--user=65534:65534",
           "--ipc=none",
           "--pids-limit=32",
