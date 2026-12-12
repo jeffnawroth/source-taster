@@ -362,3 +362,112 @@ test("a missing or misspelled profile follows the normal path", () => {
       }),
     );
 });
+
+// Hosting target (#460, spec #458). A missing `hostingTarget` means Scalingo;
+// config and packet must name the same target.
+const invalidTargets = [
+  "single-host",
+  "Scalingo",
+  "",
+  null,
+  true,
+  ["scalingo"],
+  { hostingTarget: "scalingo" },
+];
+
+test("public-preview profile accepts an explicit Scalingo target with the same publication", () => {
+  const implicit = JSON.parse(run().stdout);
+  for (const [config, packet] of [
+    [true, true],
+    [true, false],
+    [false, true],
+  ]) {
+    const r = run({
+      config: (c) => config && (c.hostingTarget = "scalingo"),
+      packet: (p) => packet && (p.hostingTarget = "scalingo"),
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const publication = JSON.parse(r.stdout);
+    assert.deepEqual(Object.keys(publication), Object.keys(implicit));
+    assert.equal(publication.region, "osc-fr1");
+    assert.equal(publication.appId, r.config.appId);
+  }
+});
+
+test("public-preview profile refuses an unknown target or a config/packet target mismatch", () => {
+  for (const target of invalidTargets) {
+    assertRefused(run({ config: (c) => (c.hostingTarget = target) }));
+    assertRefused(run({ packet: (p) => (p.hostingTarget = target) }));
+    assertRefused(
+      run({
+        config: (c) => (c.hostingTarget = target),
+        packet: (p) => (p.hostingTarget = target),
+      }),
+    );
+  }
+});
+
+/**
+ * A normal-profile run that gets as far as the release check. The stub then
+ * passes, and the guard refuses afterwards because the synthetic registry is
+ * not the signed one; `releaseArgs` shows whether the target checks let it in.
+ */
+function runNormal({ config = () => {}, packet = () => {} } = {}) {
+  return run({
+    config: (c) => {
+      delete c.profile;
+      delete c.processes;
+      c.measuredConfiguration = `sha256:${digest("measured")}`;
+      c.configurationDigest = `sha256:${digest("configuration")}`;
+      c.measuredConfigurationEvidence = `sha256:${digest("evidence")}`;
+      c.registrySha256 = digest("registry");
+      config(c);
+    },
+    packet: (p) => {
+      for (const name of ["quality", "calibration", "active-configuration"])
+        p.gates[name] = {
+          status: "passed",
+          evidenceSha256: digest(`evidence:${name}`),
+        };
+      packet(p);
+    },
+    env: (e) => {
+      e.SOURCE_TASTER_MEASURED_CONFIGURATIONS = e.STUB_MARKER + ".missing";
+      e.SOURCE_TASTER_QUALITY_CONFIGURATION = "/reviewed/configuration";
+      e.SOURCE_TASTER_QUALITY_ROOT = "/reviewed/root";
+    },
+  });
+}
+
+test("normal profile reaches the release check with an implicit or explicit Scalingo target", () => {
+  for (const [config, packet] of [
+    [false, false],
+    [true, true],
+    [true, false],
+    [false, true],
+  ]) {
+    const r = runNormal({
+      config: (c) => config && (c.hostingTarget = "scalingo"),
+      packet: (p) => packet && (p.hostingTarget = "scalingo"),
+    });
+    assert.equal(r.status, 78, r.stderr);
+    assert.deepEqual(r.releaseArgs, []);
+  }
+});
+
+test("normal profile refuses an unknown target or a mismatch before the release check", () => {
+  for (const target of invalidTargets)
+    for (const mutate of [
+      { config: (c) => (c.hostingTarget = target) },
+      { packet: (p) => (p.hostingTarget = target) },
+      {
+        config: (c) => (c.hostingTarget = target),
+        packet: (p) => (p.hostingTarget = target),
+      },
+    ]) {
+      const r = runNormal(mutate);
+      assert.equal(r.status, 78, r.stderr);
+      assert.deepEqual(JSON.parse(r.stderr), { code: "deployment-refused" });
+      assert.equal(r.releaseArgs, undefined);
+    }
+});
