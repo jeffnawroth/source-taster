@@ -11,7 +11,7 @@ export type SourceRequest = (
   deadline: number,
   operation?: Evidence["operation"],
   format?: "json" | "atom",
-) => Promise<{ body?: unknown; evidence: Evidence }>;
+) => Promise<{ body?: unknown; evidence: Evidence; cacheUntil?: number }>;
 /** An identifier lookup sent in a shared batch (sources/batch.ts). */
 export type SourceBatch = (
   source: Evidence["source"],

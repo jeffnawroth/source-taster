@@ -115,6 +115,8 @@
   "reference_label": "Reference",
   "score_label": "Score",
   "best_match_label": "Best match by score; identity is assessed separately.",
+  "google_books_credit": "Powered by Google",
+  "google_books_link": "View on Google Books",
   "source_open": "Open source",
   "field_agrees": "Agrees",
   "field_differs": "Differs",

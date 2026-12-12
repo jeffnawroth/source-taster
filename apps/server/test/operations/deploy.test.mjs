@@ -420,7 +420,6 @@ test("public-preview profile requires the launch profile on both runtime process
       );
     for (const [key, value] of [
       ["SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED", "true"],
-      ["SOURCE_TASTER_OPENLIBRARY_ENABLED", "true"],
       // Google Books is refused for paid Plans first; see its own test.
       ["SOURCE_TASTER_URL_ENABLED", "true"],
       ["SOURCE_TASTER_INTERNETARCHIVE_ENABLED", "true"],
@@ -493,7 +492,8 @@ test("Google Books is refused while paid Plans are active or not stated inactive
     "googlebooks-paid-plans",
   );
   // Free launch: the paid Plans rule holds, so the rights rule decides.
-  assertRefused(run({ config: books(false, "false") }), "route-without-rights");
+  const free = run({ config: books(false, "false") });
+  assert.equal(free.status, 0, free.stderr);
 });
 
 test("public-preview preflight refuses Measured inputs and needs the load report", () => {
@@ -676,6 +676,41 @@ test("the normal profile refuses a non-public audience and an enabled route with
       },
     }),
     "googlebooks-paid-plans",
+  );
+});
+
+test("public deploy refuses placeholder contact and unconfirmed recording permission", () => {
+  const withCatalog = (environment) => (c) => {
+    c.paidPlansActive = false;
+    c.audience = "public";
+    c.processes = { web: { environment }, worker: { environment } };
+  };
+  assertRefused(
+    runNormal({
+      config: withCatalog({
+        SOURCE_TASTER_OPENLIBRARY_ENABLED: "true",
+        SOURCE_TASTER_OPENLIBRARY_CONTACT: "contact@example.invalid",
+      }),
+    }),
+    "openlibrary-contact-unconfirmed",
+  );
+  assertRefused(
+    runNormal({
+      config: withCatalog({
+        SOURCE_TASTER_OPENLIBRARY_ENABLED: "true",
+        SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@catalog-operator.test",
+      }),
+    }),
+    "recording-permission-unconfirmed",
+  );
+  assertRefused(
+    runNormal({
+      config: withCatalog({
+        SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
+        SOURCE_TASTER_PAID_PLANS_ACTIVE: "false",
+      }),
+    }),
+    "recording-permission-unconfirmed",
   );
 });
 

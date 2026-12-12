@@ -28,6 +28,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@source-taster/brand": "workspace:*",
     "@source-taster/contract-service": "workspace:*",
     "@source-taster/contract-verification": "workspace:*",
     "@source-taster/core": "workspace:*",

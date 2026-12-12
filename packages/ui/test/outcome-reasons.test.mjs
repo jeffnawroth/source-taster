@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { rolldown } from "rolldown";
 
 // SU-RE-13: every Verdict reason the service can send is explained in plain
@@ -31,7 +33,7 @@ const keys = {
   "sources-unavailable": "reason_sources_unavailable",
 };
 
-test("the reasons list explains each Verdict reason in English and German", async () => {
+test("the result details explain Verdict reasons and credit Google Books in English and German", async () => {
   const ui = new URL("../", import.meta.url);
   const i18n = new URL("../../i18n/", import.meta.url).pathname;
   const work = await mkdtemp(join(tmpdir(), "st-reasons-"));
@@ -55,7 +57,7 @@ test("the reasons list explains each Verdict reason in English and German", asyn
   const entry = join(work, "entry.tsx");
   await writeFile(
     entry,
-    `export { outcomeReasons } from ${JSON.stringify(new URL("src/reference-outcome.tsx", ui).pathname)};
+    `export { BestMatchComparison, EvidenceDetails, outcomeReasons } from ${JSON.stringify(new URL("src/reference-outcome.tsx", ui).pathname)};
      export { setLocale } from "@source-taster/i18n/runtime";`,
   );
   const bundle = await rolldown({
@@ -78,14 +80,56 @@ test("the reasons list explains each Verdict reason in English and German", asyn
     );
     await writeFile(file, output[0].code);
     try {
-      const { outcomeReasons, setLocale } = await import(
-        pathToFileURL(file).href
-      );
+      const {
+        BestMatchComparison,
+        EvidenceDetails,
+        outcomeReasons,
+        setLocale,
+      } = await import(pathToFileURL(file).href);
       const catalogs = {};
       for (const locale of ["en", "de"])
         catalogs[locale] = JSON.parse(
           await readFile(join(i18n, "messages", `${locale}.json`), "utf8"),
         );
+      const outcome = {
+        kind: "verdict",
+        verdict: "correct",
+        identity: { kind: "supplied-identifier" },
+        candidates: [
+          {
+            id: "googlebooks:synthetic-volume",
+            source: "googlebooks",
+            origin: "isbn",
+            csl: { title: "Synthetic volume" },
+            fields: [],
+            slot: 1,
+          },
+        ],
+        bestMatchId: "googlebooks:synthetic-volume",
+        reference: { csl: {}, originalText: "Synthetic volume" },
+        reasons: [],
+        evidence: [],
+        failedSources: [],
+        scoringRules: { version: "test", calibration: "uncalibrated" },
+      };
+      for (const [locale, credit, link] of [
+        ["en", "Powered by Google", "View on Google Books"],
+        ["de", "Unterstützt von Google", "In Google Buchsuche ansehen"],
+      ]) {
+        setLocale(locale, { reload: false });
+        for (const component of [BestMatchComparison, EvidenceDetails]) {
+          const html = renderToStaticMarkup(
+            createElement(component, { outcome }),
+          );
+          assert.ok(
+            html.includes(
+              'href="https://books.google.com/books?id=synthetic-volume"',
+            ),
+          );
+          assert.ok(html.includes(link));
+          assert.ok(html.includes(`alt="${credit}"`));
+        }
+      }
       const seen = new Set();
       for (const locale of ["en", "de"]) {
         setLocale(locale, { reload: false });

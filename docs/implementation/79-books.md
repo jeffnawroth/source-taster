@@ -61,6 +61,23 @@ startup. Enablement and settings are recorded in the Search strategy
 version/configuration. Existing request/body limits, retries, deadlines,
 lease/cancellation and authority checks apply. Provider limits remain binding.
 
+Under #483, set `SOURCE_TASTER_OPENLIBRARY_CONTACT` to the Owner's chosen
+email for the Open Library User-Agent. Public release and deploy checks
+require a confirmed contact and the rights evidence on #138. The PostgreSQL
+budget spaces all Open Library operations at least 334 ms apart, even if a
+faster interval is configured.
+
+Set `SOURCE_TASTER_GOOGLEBOOKS_API_KEY` through the server host's secret store.
+Hosted mode checks the live commerce catalog at the configured authority
+origin. Standalone operators provide `SOURCE_TASTER_COMMERCE_ORIGIN`; use a
+synthetic empty catalog for local fixtures. An empty successful catalog
+authorizes Google Books. A paid Plan or Check pack, unavailable authority, or
+missing key closes the route. Release preflight reads `paidPlansActive` from
+`OPS_DEPLOY_CONFIG`, bound by `OPS_CONFIG_SHA256`, as the deploy guard does.
+Positive exact ISBN matches can be reused in memory within the response's
+cache header. Google Books search responses and negative results are never
+cached. These cache rules do not provide durable recording permission.
+
 Version 1 stays frozen. Version 2 adds the catalog sources, ISBN origin/progress,
 ambiguity evidence, unavailable-source reason and optional field agreement;
 its Candidate ceiling grows from 10 to 20 (four sources × five); the merge with

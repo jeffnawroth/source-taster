@@ -22,6 +22,8 @@ import { previewProfile } from "./quality/public-preview.ts";
 import {
   enabledRoutes,
   googleBooksRefused,
+  openLibraryContactValid,
+  openLibraryPlaceholder,
   paidPlansFromEnvironment,
   routesWithoutRights,
 } from "../ops/route-rights.mjs";
@@ -69,8 +71,11 @@ export interface Config {
   arxivBase?: string;
   openlibraryEnabled?: boolean;
   openlibraryBase?: string;
+  openlibraryContact?: string;
   googlebooksEnabled?: boolean;
   googlebooksBase?: string;
+  googlebooksApiKey?: string;
+  commerceOrigin?: string;
   /** Operator-changeable search operating settings (spec #70, ADR-0007). */
   searchSettings: SearchSettings;
   comparisonProfile: ComparisonProfile;
@@ -345,9 +350,42 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         "Web fixture replacement is loopback-only in the bibliographic development preview.",
       );
   }
+  const openlibraryContact = env.SOURCE_TASTER_OPENLIBRARY_CONTACT?.trim();
+  if (
+    openlibraryContact &&
+    openlibraryContact !== openLibraryPlaceholder &&
+    !openLibraryContactValid(openlibraryContact)
+  )
+    throw new ConfigError(
+      "SOURCE_TASTER_OPENLIBRARY_CONTACT must be a contact email.",
+    );
+  let commerceOrigin = hosted && new URL(hosted.serviceOrigin).origin;
+  if (mode === "standalone" && env.SOURCE_TASTER_COMMERCE_ORIGIN) {
+    const origin = z
+      .url()
+      .transform((value) => new URL(value))
+      .safeParse(env.SOURCE_TASTER_COMMERCE_ORIGIN);
+    if (
+      !origin.success ||
+      ![origin.data.origin, origin.data.origin + "/"].includes(
+        env.SOURCE_TASTER_COMMERCE_ORIGIN,
+      ) ||
+      (origin.data.protocol !== "https:" &&
+        !(
+          env.NODE_ENV !== "production" &&
+          origin.data.protocol === "http:" &&
+          ["localhost", "127.0.0.1", "[::1]"].includes(origin.data.hostname)
+        ))
+    )
+      throw new ConfigError(
+        "Commerce requires a trusted HTTPS origin (loopback only in development).",
+      );
+    commerceOrigin = origin.data.origin;
+  }
   return {
     launchProfile: publicPreview ? previewProfile : undefined,
     hosted,
+    commerceOrigin,
     documentImage: env.SOURCE_TASTER_DOCUMENT_IMAGE,
     documentSeccomp: env.SOURCE_TASTER_DOCUMENT_SECCOMP,
     proxySocket: env.SOURCE_TASTER_PROXY_SOCKET,
@@ -387,12 +425,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ),
     openlibraryEnabled:
       bibliographicPreview && env.SOURCE_TASTER_OPENLIBRARY_ENABLED === "true",
+    openlibraryContact: openlibraryContact || openLibraryPlaceholder,
     openlibraryBase: endpoint(
       "SOURCE_TASTER_OPENLIBRARY_BASE_URL",
       "https://openlibrary.org",
     ),
     googlebooksEnabled:
       bibliographicPreview && env.SOURCE_TASTER_GOOGLEBOOKS_ENABLED === "true",
+    googlebooksApiKey:
+      env.SOURCE_TASTER_GOOGLEBOOKS_API_KEY?.trim() || undefined,
     googlebooksBase: endpoint(
       "SOURCE_TASTER_GOOGLEBOOKS_BASE_URL",
       "https://www.googleapis.com",

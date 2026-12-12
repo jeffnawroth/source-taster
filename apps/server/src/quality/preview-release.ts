@@ -44,6 +44,8 @@ const clients = [
 const sharedWorkspace = "@source-taster/ui/check-workspace";
 
 export interface PreviewReleaseInput {
+  paidPlansActive?: boolean;
+  deploymentEnvironments?: readonly Record<string, string | undefined>[];
   /** Root of the checked-out repository (notices, clients, imagery). */
   repositoryRoot: string;
   /** Private fifty-Check replay report; undefined refuses, as in the normal profile. */
@@ -183,6 +185,8 @@ export async function checkPreviewRelease(
     ...(await noticeReasons(input.repositoryRoot)),
     ...(await imageryReasons(input.repositoryRoot)),
     ...routeRightsReasons({
+      paidPlansActive: input.paidPlansActive,
+      deploymentEnvironments: input.deploymentEnvironments,
       env: input.env,
       configured: input.expected?.enabledSources ?? [],
       replayed: await replayedSources(input.loadReport),

@@ -96,7 +96,12 @@ export function sourceBudget(
       const interval =
         source === "crossref" && operation !== "doi"
           ? (limits.searchIntervalMs ?? limits.intervalMs)
-          : limits.intervalMs;
+          : source === "openlibrary" || source === "googlebooks"
+            ? Math.max(
+                limits.intervalMs,
+                defaultSearchSettings.sources[source].intervalMs,
+              )
+            : limits.intervalMs;
       // A source whose permit is not granted within its wait budget becomes
       // unavailable (rate-budget); the search continues with other sources.
       // A wait the Reference deadline ends first is reported as such (#356).

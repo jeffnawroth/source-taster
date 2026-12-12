@@ -4,6 +4,9 @@
   "private": true,
   "license": "SEE LICENSE IN NOTICE.md",
   "type": "module",
+  "exports": {
+    "./google-books": "./src/google-books.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
