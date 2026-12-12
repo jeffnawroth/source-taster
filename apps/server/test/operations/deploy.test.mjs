@@ -83,6 +83,7 @@ function previewConfig() {
   const environment = { SOURCE_TASTER_LAUNCH_PROFILE: "public-preview" };
   return {
     profile: "public-preview",
+    audience: "non-public",
     program: "verification",
     commit: fixture.commit,
     region: "osc-fr1",
@@ -219,6 +220,7 @@ test("public-preview profile emits the publication without a Measured configurat
     activationEvidenceSha256: null,
     configurationDigest: null,
     evidenceDigest: null,
+    audience: "non-public",
     complete: true,
   });
   assert.deepEqual(Object.keys(JSON.parse(r.stdout).gates), previewGates);
@@ -419,7 +421,7 @@ test("public-preview profile requires the launch profile on both runtime process
     for (const [key, value] of [
       ["SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED", "true"],
       ["SOURCE_TASTER_OPENLIBRARY_ENABLED", "true"],
-      ["SOURCE_TASTER_GOOGLEBOOKS_ENABLED", "true"],
+      // Google Books is refused for paid Plans first; see its own test.
       ["SOURCE_TASTER_URL_ENABLED", "true"],
       ["SOURCE_TASTER_INTERNETARCHIVE_ENABLED", "true"],
       ["SOURCE_TASTER_OPENALEX_ENABLED", "true"],
@@ -429,9 +431,69 @@ test("public-preview profile requires the launch profile on both runtime process
         run({
           config: (c) => (c.processes[name].environment[key] = value),
         }),
-        "deferred-route",
+        "route-without-rights",
       );
   }
+});
+
+// #480: the profile survives only as a non-public pre-launch mode, and every
+// enabled route needs a rights record in apps/server/ops/route-rights.mjs.
+test("public-preview profile requires the config to declare the non-public audience", () => {
+  for (const audience of [undefined, "public", "Non-Public", "", null, true])
+    assertRefused(
+      run({
+        config: (c) => {
+          if (audience === undefined) delete c.audience;
+          else c.audience = audience;
+        },
+      }),
+      "launch-profile",
+    );
+});
+
+test("Europe PMC and arXiv with rights records are accepted on both processes and both targets", () => {
+  const enable = (c) => {
+    for (const name of ["web", "worker"]) {
+      c.processes[name].environment.SOURCE_TASTER_EUROPEPMC_ENABLED = "true";
+      c.processes[name].environment.SOURCE_TASTER_ARXIV_ENABLED = "true";
+    }
+  };
+  for (const r of [run({ config: enable }), runSingleHost({ config: enable })])
+    assert.equal(r.status, 0, r.stderr);
+});
+
+test("Google Books is refused while paid Plans are active or not stated inactive to the runtime", () => {
+  const books = (paidPlansActive, runtime) => (c) => {
+    c.paidPlansActive = paidPlansActive;
+    for (const name of ["web", "worker"]) {
+      const environment = c.processes[name].environment;
+      environment.SOURCE_TASTER_GOOGLEBOOKS_ENABLED = "true";
+      if (runtime !== undefined)
+        environment.SOURCE_TASTER_PAID_PLANS_ACTIVE = runtime;
+    }
+  };
+  for (const [paid, runtime] of [
+    [true, "false"],
+    [true, "true"],
+    [false, undefined],
+    [false, "true"],
+  ])
+    assertRefused(
+      run({ config: books(paid, runtime) }),
+      "googlebooks-paid-plans",
+    );
+  assertRefused(
+    run({
+      config: (c) => {
+        delete c.paidPlansActive;
+        books(false, "false")(c);
+        delete c.paidPlansActive;
+      },
+    }),
+    "googlebooks-paid-plans",
+  );
+  // Free launch: the paid Plans rule holds, so the rights rule decides.
+  assertRefused(run({ config: books(false, "false") }), "route-without-rights");
 });
 
 test("public-preview preflight refuses Measured inputs and needs the load report", () => {
@@ -536,6 +598,7 @@ function runNormal({ config = () => {}, packet = () => {} } = {}) {
   return run({
     config: (c) => {
       delete c.profile;
+      delete c.audience;
       delete c.processes;
       c.measuredConfiguration = `sha256:${digest("measured")}`;
       c.configurationDigest = `sha256:${digest("configuration")}`;
@@ -584,6 +647,54 @@ test("the normal profile requires lawyer review before release checks when paid 
       }),
     );
   }
+});
+
+test("the normal profile refuses a non-public audience and an enabled route without rights", () => {
+  assertRefused(
+    runNormal({ config: (c) => (c.audience = "non-public") }),
+    "configuration",
+  );
+  const environment = { SOURCE_TASTER_OPENALEX_ENABLED: "true" };
+  assertRefused(
+    runNormal({
+      config: (c) =>
+        (c.processes = {
+          web: { environment: { ...environment } },
+          worker: { environment: { ...environment } },
+        }),
+    }),
+    "route-without-rights",
+  );
+  assertRefused(
+    runNormal({
+      config: (c) => {
+        c.paidPlansActive = true;
+        c.processes = {
+          web: { environment: { SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true" } },
+          worker: { environment: {} },
+        };
+      },
+    }),
+    "googlebooks-paid-plans",
+  );
+});
+
+test("the normal profile reaches the release check with Europe PMC and arXiv enabled and an explicit public audience", () => {
+  const environment = {
+    SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
+    SOURCE_TASTER_ARXIV_ENABLED: "true",
+  };
+  assertReachedReleaseCheck(
+    runNormal({
+      config: (c) => {
+        c.audience = "public";
+        c.processes = {
+          web: { environment: { ...environment } },
+          worker: { environment: { ...environment } },
+        };
+      },
+    }),
+  );
 });
 
 test("normal profile reaches the release check with an implicit or explicit Scalingo target", () => {
@@ -688,6 +799,7 @@ test("single-host public preview emits the publication with host, location and s
     activationEvidenceSha256: null,
     configurationDigest: null,
     evidenceDigest: null,
+    audience: "non-public",
     complete: true,
   });
   assert.deepEqual(Object.keys(publication).slice(5, 9), [
@@ -844,14 +956,14 @@ test("single-host public preview keeps the shared checks", () => {
         config: (c) =>
           (c.processes.web.environment.SOURCE_TASTER_OPENALEX_ENABLED = "true"),
       },
-      "deferred-route",
+      "route-without-rights",
     ],
     [
       {
         config: (c) =>
           (c.processes.worker.environment.SOURCE_TASTER_AI_EXTRACTION = ""),
       },
-      "deferred-route",
+      "route-without-rights",
     ],
     [{ config: (c) => delete c.extraction.image }, "isolation"],
     [{ config: (c) => delete c.extraction }, "isolation"],
@@ -880,4 +992,44 @@ test("normal profile reaches the release check only with a valid single-host tar
     }),
     "location",
   );
+});
+
+// #480: the examples show the two modes. The preview examples are the
+// non-public pre-launch mode; the single-host example is the launch shape,
+// with a Measured configuration and only routes that have rights records.
+test("the deploy examples declare their audience and enable only routes with rights records", async () => {
+  const { enabledRoutes, routesWithoutRights } =
+    await import("../../ops/route-rights.mjs");
+  const example = (name) =>
+    JSON.parse(readFileSync(resolve("deploy", name), "utf8"));
+  for (const name of [
+    "single-host-preview.example.json",
+    "scalingo-preview.example.json",
+  ]) {
+    const c = example(name);
+    assert.equal(c.profile, "public-preview", name);
+    assert.equal(c.audience, "non-public", name);
+  }
+  const launch = example("single-host.example.json");
+  assert.equal(launch.profile, undefined);
+  assert.equal(launch.audience, "public");
+  assert.equal(launch.hostingTarget, "single-host");
+  assert.equal(launch.paidPlansActive, false);
+  for (const field of [
+    "measuredConfiguration",
+    "configurationDigest",
+    "measuredConfigurationEvidence",
+    "registrySha256",
+  ])
+    assert.equal(typeof launch[field], "string", field);
+  for (const name of ["web", "worker"]) {
+    const environment = launch.processes[name].environment;
+    assert.equal(environment.SOURCE_TASTER_LAUNCH_PROFILE, undefined);
+    assert.deepEqual(
+      enabledRoutes(environment).sort(),
+      ["arxiv", "europepmc"],
+      name,
+    );
+    assert.deepEqual(routesWithoutRights(enabledRoutes(environment)), []);
+  }
 });

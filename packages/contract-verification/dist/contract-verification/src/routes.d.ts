@@ -586,6 +586,7 @@ export declare const createCheck: {
                                             unsupported: "unsupported";
                                         }>;
                                         reason: z.ZodOptional<z.ZodString>;
+                                        reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                         status: z.ZodOptional<z.ZodNumber>;
                                         durationMs: z.ZodNumber;
                                         attempts: z.ZodNumber;
@@ -1121,6 +1122,7 @@ export declare const createCheck: {
                                                 unsupported: "unsupported";
                                             }>;
                                             reason: z.ZodOptional<z.ZodString>;
+                                            reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                             status: z.ZodOptional<z.ZodNumber>;
                                             durationMs: z.ZodNumber;
                                             attempts: z.ZodNumber;
@@ -1894,6 +1896,7 @@ export declare const getCheck: {
                                             unsupported: "unsupported";
                                         }>;
                                         reason: z.ZodOptional<z.ZodString>;
+                                        reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                         status: z.ZodOptional<z.ZodNumber>;
                                         durationMs: z.ZodNumber;
                                         attempts: z.ZodNumber;
@@ -2429,6 +2432,7 @@ export declare const getCheck: {
                                                 unsupported: "unsupported";
                                             }>;
                                             reason: z.ZodOptional<z.ZodString>;
+                                            reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                             status: z.ZodOptional<z.ZodNumber>;
                                             durationMs: z.ZodNumber;
                                             attempts: z.ZodNumber;
@@ -3014,6 +3018,7 @@ export declare const cancelCheck: {
                                             unsupported: "unsupported";
                                         }>;
                                         reason: z.ZodOptional<z.ZodString>;
+                                        reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                         status: z.ZodOptional<z.ZodNumber>;
                                         durationMs: z.ZodNumber;
                                         attempts: z.ZodNumber;
@@ -3549,6 +3554,7 @@ export declare const cancelCheck: {
                                                 unsupported: "unsupported";
                                             }>;
                                             reason: z.ZodOptional<z.ZodString>;
+                                            reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                             status: z.ZodOptional<z.ZodNumber>;
                                             durationMs: z.ZodNumber;
                                             attempts: z.ZodNumber;
@@ -4172,6 +4178,7 @@ export declare const renewCheckLease: {
                                             unsupported: "unsupported";
                                         }>;
                                         reason: z.ZodOptional<z.ZodString>;
+                                        reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                         status: z.ZodOptional<z.ZodNumber>;
                                         durationMs: z.ZodNumber;
                                         attempts: z.ZodNumber;
@@ -4707,6 +4714,7 @@ export declare const renewCheckLease: {
                                                 unsupported: "unsupported";
                                             }>;
                                             reason: z.ZodOptional<z.ZodString>;
+                                            reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                             status: z.ZodOptional<z.ZodNumber>;
                                             durationMs: z.ZodNumber;
                                             attempts: z.ZodNumber;
@@ -5572,6 +5580,7 @@ export declare const saveFields: {
                                             unsupported: "unsupported";
                                         }>;
                                         reason: z.ZodOptional<z.ZodString>;
+                                        reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                         status: z.ZodOptional<z.ZodNumber>;
                                         durationMs: z.ZodNumber;
                                         attempts: z.ZodNumber;
@@ -6107,6 +6116,7 @@ export declare const saveFields: {
                                                 unsupported: "unsupported";
                                             }>;
                                             reason: z.ZodOptional<z.ZodString>;
+                                            reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                             status: z.ZodOptional<z.ZodNumber>;
                                             durationMs: z.ZodNumber;
                                             attempts: z.ZodNumber;
@@ -6779,6 +6789,7 @@ export declare const recheckReference: {
                                             unsupported: "unsupported";
                                         }>;
                                         reason: z.ZodOptional<z.ZodString>;
+                                        reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                         status: z.ZodOptional<z.ZodNumber>;
                                         durationMs: z.ZodNumber;
                                         attempts: z.ZodNumber;
@@ -7314,6 +7325,7 @@ export declare const recheckReference: {
                                                 unsupported: "unsupported";
                                             }>;
                                             reason: z.ZodOptional<z.ZodString>;
+                                            reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                             status: z.ZodOptional<z.ZodNumber>;
                                             durationMs: z.ZodNumber;
                                             attempts: z.ZodNumber;
@@ -8019,6 +8031,7 @@ export declare const editReferenceList: {
                                             unsupported: "unsupported";
                                         }>;
                                         reason: z.ZodOptional<z.ZodString>;
+                                        reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                         status: z.ZodOptional<z.ZodNumber>;
                                         durationMs: z.ZodNumber;
                                         attempts: z.ZodNumber;
@@ -8554,6 +8567,7 @@ export declare const editReferenceList: {
                                                 unsupported: "unsupported";
                                             }>;
                                             reason: z.ZodOptional<z.ZodString>;
+                                            reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                             status: z.ZodOptional<z.ZodNumber>;
                                             durationMs: z.ZodNumber;
                                             attempts: z.ZodNumber;
@@ -9237,6 +9251,7 @@ export declare const setManualOverride: {
                                             unsupported: "unsupported";
                                         }>;
                                         reason: z.ZodOptional<z.ZodString>;
+                                        reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                         status: z.ZodOptional<z.ZodNumber>;
                                         durationMs: z.ZodNumber;
                                         attempts: z.ZodNumber;
@@ -9772,6 +9787,7 @@ export declare const setManualOverride: {
                                                 unsupported: "unsupported";
                                             }>;
                                             reason: z.ZodOptional<z.ZodString>;
+                                            reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                             status: z.ZodOptional<z.ZodNumber>;
                                             durationMs: z.ZodNumber;
                                             attempts: z.ZodNumber;
@@ -10822,6 +10838,7 @@ export declare const editSelection: {
                                             unsupported: "unsupported";
                                         }>;
                                         reason: z.ZodOptional<z.ZodString>;
+                                        reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                         status: z.ZodOptional<z.ZodNumber>;
                                         durationMs: z.ZodNumber;
                                         attempts: z.ZodNumber;
@@ -11357,6 +11374,7 @@ export declare const editSelection: {
                                                 unsupported: "unsupported";
                                             }>;
                                             reason: z.ZodOptional<z.ZodString>;
+                                            reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                             status: z.ZodOptional<z.ZodNumber>;
                                             durationMs: z.ZodNumber;
                                             attempts: z.ZodNumber;
@@ -13550,6 +13568,7 @@ export declare const restartHistory: {
                                             unsupported: "unsupported";
                                         }>;
                                         reason: z.ZodOptional<z.ZodString>;
+                                        reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                         status: z.ZodOptional<z.ZodNumber>;
                                         durationMs: z.ZodNumber;
                                         attempts: z.ZodNumber;
@@ -14085,6 +14104,7 @@ export declare const restartHistory: {
                                                 unsupported: "unsupported";
                                             }>;
                                             reason: z.ZodOptional<z.ZodString>;
+                                            reasonDetail: z.ZodOptional<z.ZodLiteral<"daily-search-cap-reached">>;
                                             status: z.ZodOptional<z.ZodNumber>;
                                             durationMs: z.ZodNumber;
                                             attempts: z.ZodNumber;

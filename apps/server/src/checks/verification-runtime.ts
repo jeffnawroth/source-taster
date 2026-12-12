@@ -7,6 +7,7 @@ import {
   isWebReference,
   createBibliographicVerification,
   defaultSearchSettings,
+  defaultOpenAlexDailySearchCap,
   referenceDeadlineMs,
   type SearchSettings,
   type SourceName,
@@ -66,9 +67,17 @@ export function referenceExecution(
           ]),
         ) as SearchSettings["sources"],
       };
+  const openalexSettings = config.openalexEnabled
+    ? {
+        openalexDoiStrategy: "lookup-only",
+        openalexDailySearchCap:
+          settings.openalexDailySearchCap ?? defaultOpenAlexDailySearchCap,
+        openalexPool: "daily-free-allowance",
+      }
+    : undefined;
   // Exact settings enter the Search strategy version (spec #70).
   const settingsVersion = createHash("sha256")
-    .update(JSON.stringify(canonical(settings)))
+    .update(JSON.stringify(canonical({ ...settings, ...openalexSettings })))
     .digest("hex")
     .slice(0, 16);
   const rules = scoringRules(config.comparisonProfile);
@@ -118,6 +127,7 @@ export function referenceExecution(
                     adapters.request,
                     config.openalexBase!,
                     bookMetadata,
+                    config.openalexApiKey,
                   ),
                 ]
               : []),
@@ -161,6 +171,8 @@ export function referenceExecution(
       bibliographic && isWebReference(reference.csl.type) && !reference.csl.DOI
         ? undefined
         : await verify(reference, execution);
+    if (outcome?.kind === "verdict" && openalexSettings)
+      Object.assign(outcome.searchConfiguration, openalexSettings);
     if (
       bibliographic &&
       isWebReference(reference.csl.type) &&

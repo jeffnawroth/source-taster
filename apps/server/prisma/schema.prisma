@@ -112,6 +112,13 @@ model SourceRate {
   @@map("source_rates")
 }
 
+model OpenAlexSearchDay {
+  utcDay   DateTime @id @map("utc_day") @db.Date
+  searches Int
+
+  @@map("openalex_search_days")
+}
+
 model SourceRequest {
   id        String   @id @db.Uuid
   source    String

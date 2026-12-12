@@ -1,18 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ADR-0030 boundary shared by release and runtime guards.
+//
+// Since #480 the `public-preview` profile is a non-public pre-launch mode: it
+// runs the uncalibrated configuration on the real host for pre-launch work
+// (#278's live fifty-Check run, the restore drill) and may not serve the
+// public. A public release and a hosted public runtime require a passed
+// Measured configuration (#114). The name is kept so that the stack, the
+// workflows and the signed configurations need no rename.
 export const previewProfile = "public-preview" as const;
-
-/**
- * The one place that names the routes ADR-0030 defers until their own issue
- * records the rights, key or contract. A route joins the preview by removing
- * its entry here in that issue's change, never by an environment setting.
- */
-export const deferredRoutes = [
-  { route: "semanticscholar", kind: "source", issue: 136 },
-  { route: "openlibrary", kind: "source", issue: 138 },
-  { route: "googlebooks", kind: "source", issue: 138 },
-  { route: "url", kind: "source", issue: 140 },
-  { route: "internetarchive", kind: "source", issue: 140 },
-  { route: "openalex", kind: "source", issue: 390 },
-  { route: "ai-extraction", kind: "ai", issue: 159 },
-] as const;

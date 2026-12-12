@@ -208,6 +208,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -568,6 +569,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -826,6 +828,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -1186,6 +1189,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -1444,6 +1448,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -1804,6 +1809,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -2101,6 +2107,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -2461,6 +2468,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -2722,6 +2730,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -3082,6 +3091,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -3367,6 +3377,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -3727,6 +3738,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -4093,6 +4105,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -4453,6 +4466,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -4918,6 +4932,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -5278,6 +5293,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -5536,6 +5552,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -5896,6 +5913,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -6154,6 +6172,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -6514,6 +6533,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
