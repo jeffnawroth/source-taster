@@ -135,7 +135,10 @@ test("web and worker run the hosted public preview and enable no Deferred route;
 
 test("the proxy terminates TLS with the configured issuer and only forwards to web", () => {
   assert.match(caddyfile, /tls \{\$SOURCE_TASTER_TLS\}/);
-  assert.match(caddyfile, /reverse_proxy web:3100/);
+  assert.match(
+    caddyfile,
+    /reverse_proxy unix\/\/run\/source-taster\/edge\/web\.sock/,
+  );
   // HSTS stays with the web process (#264); the proxy sets no headers.
   assert.ok(!/Strict-Transport-Security/i.test(caddyfile));
   assert.ok(!/^\s*header\b/m.test(caddyfile));
@@ -178,4 +181,38 @@ test("application containers run read-only without capabilities", () => {
     assert.deepEqual(services[name].depends_on.migrate, {
       condition: "service_completed_successfully",
     });
+});
+
+test("the proxy reaches web only through the PROXY v2 socket, which no other service can open (#473)", () => {
+  const socketDir = "/run/source-taster/edge";
+  // Caddy writes the client address it accepted into a PROXY v2 header; it
+  // trusts no forwarding header, so that address is the TCP peer it saw.
+  assert.match(
+    caddyfile,
+    /reverse_proxy unix\/\/run\/source-taster\/edge\/web\.sock \{\s*transport http \{\s*proxy_protocol v2\s*\}\s*\}/,
+  );
+  assert.ok(!/trusted_proxies|client_ip_headers/.test(caddyfile));
+  assert.equal(
+    env(services.web).SOURCE_TASTER_PROXY_SOCKET,
+    `${socketDir}/web.sock`,
+  );
+  const mounts = (name) =>
+    (services[name].volumes ?? []).filter((v) =>
+      String(v).startsWith("edge-socket:"),
+    );
+  assert.deepEqual(mounts("web"), [`edge-socket:${socketDir}`]);
+  assert.deepEqual(mounts("proxy"), [`edge-socket:${socketDir}:ro`]);
+  for (const name of Object.keys(services))
+    if (!["web", "proxy"].includes(name))
+      assert.deepEqual(mounts(name), [], `${name} cannot open the socket`);
+  assert.deepEqual(compose.volumes["edge-socket"], {});
+  // No network path from the proxy to web is left to bypass the socket.
+  const proxyNetworks = networksOf(services.proxy);
+  assert.deepEqual(proxyNetworks, ["public"]);
+  assert.ok(!networksOf(services.web).some((n) => proxyNetworks.includes(n)));
+  // The health check keeps the loopback TCP port, which needs no header.
+  assert.match(
+    services.web.healthcheck.test.join(" "),
+    /http:\/\/127\.0\.0\.1:3100\/health\/ready/,
+  );
 });

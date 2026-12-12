@@ -31,6 +31,10 @@ export interface Config {
   documentImage?: string;
   /** Absolute path of the seccomp profile every extraction task runs under. */
   documentSeccomp?: string;
+  /** Absolute path of the Unix socket on which web accepts proxied connections
+   * (#473). Each must open with a PROXY v2 header; the TCP port then listens on
+   * loopback only. */
+  proxySocket?: string;
   documentLimits: ExtractionLimits;
   website?: { mode: WebsiteMode; directory: string };
   mode: "standalone" | "hosted";
@@ -299,6 +303,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new ConfigError(
       "Document extraction seccomp profile must be an absolute path.",
     );
+  if (
+    env.SOURCE_TASTER_PROXY_SOCKET !== undefined &&
+    !isAbsolute(env.SOURCE_TASTER_PROXY_SOCKET)
+  )
+    throw new ConfigError("Proxied ingress socket must be an absolute path.");
 
   let webFixtureBase: string | undefined;
   if (env.SOURCE_TASTER_WEB_FIXTURE_BASE_URL) {
@@ -322,6 +331,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     hosted,
     documentImage: env.SOURCE_TASTER_DOCUMENT_IMAGE,
     documentSeccomp: env.SOURCE_TASTER_DOCUMENT_SECCOMP,
+    proxySocket: env.SOURCE_TASTER_PROXY_SOCKET,
     documentLimits,
     mode,
     hsts,

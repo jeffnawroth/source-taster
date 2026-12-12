@@ -17,6 +17,11 @@ import { request } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pdf } from "../support/documents.ts";
+import {
+  abuseServiceOrigin,
+  startClient,
+  writeAbuseService,
+} from "./abuse-origin.mjs";
 import { checkBackupRestore, prepareBackup } from "./backup-drill.mjs";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
@@ -27,8 +32,10 @@ let dir;
 let ca;
 
 function compose(args, options = {}) {
-  const overrides = (process.env.SOURCE_TASTER_STACK_OVERRIDES ?? "")
-    .split(":")
+  const overrides = [
+    ...(process.env.SOURCE_TASTER_STACK_OVERRIDES ?? "").split(":"),
+    join(dir, "abuse-service.compose.yaml"),
+  ]
     .filter(Boolean)
     .flatMap((file) => ["-f", file]);
   const result = spawnSync(
@@ -91,12 +98,14 @@ before(async () => {
   dir = await mkdtemp(join(tmpdir(), "st462-stack-"));
   const own = generateKeyPairSync("ed25519");
   const peer = generateKeyPairSync("ed25519");
-  // Synthetic hosted authority: the service origin is never contacted by
-  // readiness. Real values come from the Operator's signed config (#465).
+  // Synthetic hosted authority: readiness never contacts the service origin;
+  // the abuse entrance reaches the CI stand-in (#473). Real values come from
+  // the Operator's signed config (#465).
+  await writeAbuseService(dir);
   await writeFile(
     join(dir, "auth.json"),
     JSON.stringify({
-      serviceOrigin: "https://service.example.invalid",
+      serviceOrigin: abuseServiceOrigin,
       serviceIssuer: "https://service.example.invalid",
       verificationAudience: `https://${site}`,
       assertionIssuer: `https://${site}`,
@@ -120,7 +129,8 @@ before(async () => {
   await writeFile(
     join(dir, "origin.json"),
     JSON.stringify({
-      ipv4Prefix: 24,
+      // Full addresses, so two client containers on one bridge get two budgets.
+      ipv4Prefix: 32,
       ipv6Prefix: 48,
       keys: [
         {
@@ -239,4 +249,61 @@ test("the preview refuses to start with a Deferred route enabled", () => {
     refused.stdout + refused.stderr,
     /Public preview cannot enable deferred route semanticscholar \(ADR-0030\)\./,
   );
+});
+
+test("behind the proxy each client address has its own origin abuse budget, and forwarding headers select none (#473)", (t) => {
+  const clients = [startClient(dir), startClient(dir), startClient(dir)];
+  t.after(() => clients.forEach((client) => client.stop()));
+  // The stand-in allows two entrances per origin; web refuses the third (429).
+  // Allowed probes reach routing and end as 404.
+  const first = clients[0].send([{}, {}, {}]);
+  assert.deepEqual(first.statuses, [404, 404, 429], JSON.stringify(first));
+  const spoofed = {
+    "x-forwarded-for": first.address,
+    forwarded: `for=${first.address}`,
+    "x-real-ip": first.address,
+  };
+  // A second client naming the exhausted address gets its own fresh budget ...
+  const second = clients[1].send([spoofed, spoofed, spoofed]);
+  assert.notEqual(second.address, first.address);
+  assert.deepEqual(second.statuses, [404, 404, 429], JSON.stringify(second));
+  // ... and a third client cannot spend another address's budget either.
+  const third = clients[2].send([
+    { "x-forwarded-for": "198.51.100.1", forwarded: "for=198.51.100.1" },
+    {},
+  ]);
+  assert.notEqual(third.address, first.address);
+  assert.notEqual(third.address, second.address);
+  assert.deepEqual(third.statuses, [404, 404], JSON.stringify(third));
+});
+
+test("web is reachable only through the proxy's socket, which requires a PROXY v2 header (#473)", () => {
+  // Another container on web's networks finds no TCP listener and no socket.
+  const bypass = compose([
+    "exec",
+    "-T",
+    "worker",
+    "node",
+    "-e",
+    `const net = require("node:net");
+    const fs = require("node:fs");
+    const s = net.connect(3100, "web");
+    s.on("connect", () => { console.log("open"); s.destroy(); });
+    s.on("error", (e) => console.log(e.code + " " + fs.existsSync("/run/source-taster/edge/web.sock")));`,
+  ]);
+  assert.equal(must(bypass, "TCP bypass probe").trim(), "ECONNREFUSED false");
+  // On the socket itself a request without the header gets no response.
+  const headerless = compose([
+    "exec",
+    "-T",
+    "web",
+    "node",
+    "-e",
+    `const s = require("node:net").connect("/run/source-taster/edge/web.sock");
+    let got = "";
+    s.on("connect", () => s.write("GET /health/ready HTTP/1.1\\r\\nhost: localhost\\r\\nx-forwarded-for: 198.51.100.1\\r\\n\\r\\n"));
+    s.on("data", (d) => (got += d));
+    s.on("close", () => console.log(got === "" ? "closed" : got));`,
+  ]);
+  assert.equal(must(headerless, "headerless socket probe").trim(), "closed");
 });

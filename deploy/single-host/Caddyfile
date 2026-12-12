@@ -1,11 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # TLS termination for the single-host stack (#462). The proxy only forwards:
 # security headers, HSTS included, stay with the web process.
+# Web is reached over a Unix socket that only the proxy mounts. Every upstream
+# connection starts with a PROXY v2 header carrying the client address of the
+# TCP connection the proxy accepted, which selects the origin abuse budget
+# (#473). No forwarding header is trusted, so no client can choose it.
 {
 	admin off
 }
 
 {$SOURCE_TASTER_SITE} {
 	tls {$SOURCE_TASTER_TLS}
-	reverse_proxy web:3100
+	reverse_proxy unix//run/source-taster/edge/web.sock {
+		transport http {
+			proxy_protocol v2
+		}
+	}
 }

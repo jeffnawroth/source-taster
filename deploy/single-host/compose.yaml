@@ -53,9 +53,9 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+      - edge-socket:/run/source-taster/edge:ro
     networks:
       - public
-      - edge
     depends_on:
       web:
         condition: service_healthy
@@ -71,6 +71,10 @@ services:
       SOURCE_TASTER_ABUSE_ORIGIN_CONFIG: /run/secrets/abuse-origin-config
       SOURCE_TASTER_DOCUMENT_IMAGE: ${SOURCE_TASTER_DOCUMENT_IMAGE:?}
       SOURCE_TASTER_DOCUMENT_SECCOMP: /run/source-taster/extractor-seccomp.json
+      # The proxy's only way in (#473): each connection must open with a PROXY
+      # v2 header, whose source address selects the origin abuse budget. The
+      # TCP port then listens on loopback, for the health check below.
+      SOURCE_TASTER_PROXY_SOCKET: /run/source-taster/edge/web.sock
     env_file:
       - path: ${SOURCE_TASTER_PROGRAM_ENV:-./program.env}
         required: false
@@ -79,8 +83,8 @@ services:
       - abuse-origin-config
     volumes:
       - ./extractor-seccomp.json:/run/source-taster/extractor-seccomp.json:ro
+      - edge-socket:/run/source-taster/edge
     networks:
-      - edge
       - backend
       - egress
       - docker-api
@@ -198,11 +202,9 @@ services:
       - docker-api
 
 networks:
-  # Published ports and certificate issuance only.
+  # Published ports and certificate issuance only. The proxy reaches web over
+  # the socket in the edge-socket volume, not over a network.
   public: {}
-  # Proxy to web.
-  edge:
-    internal: true
   # Database traffic.
   backend:
     internal: true
@@ -214,6 +216,8 @@ networks:
 
 volumes:
   pgdata: {}
+  # Holds web's PROXY v2 socket; mounted by web and the proxy only.
+  edge-socket: {}
   caddy-data: {}
   caddy-config: {}
 
