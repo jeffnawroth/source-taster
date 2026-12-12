@@ -129,6 +129,7 @@ function run({
   const configBytes = JSON.stringify(config);
   const configSha256 = digest(configBytes);
   const packet = previewPacket(configSha256);
+  packet.gates["legal-tax"].approvalKind = "operator-approved";
   mutatePacket(packet);
   const packetBytes = JSON.stringify(packet);
   const files = {
@@ -219,6 +220,37 @@ test("public-preview profile refuses a non-zero preview release check", () => {
   assertRefused(run({ releaseExit: 78 }), { releaseCheckRan: true });
 });
 
+test("the public-preview profile refuses Operator approval when paid Plans are active", () => {
+  assertRefused(run({ config: (c) => (c.paidPlansActive = true) }));
+});
+
+test("the public-preview profile accepts Operator approval in the free preview and lawyer review in either state", () => {
+  for (const [paidPlansActive, approvalKind] of [
+    [false, "operator-approved"],
+    [false, "lawyer-reviewed"],
+    [true, "lawyer-reviewed"],
+  ]) {
+    const r = run({
+      config: (c) => (c.paidPlansActive = paidPlansActive),
+      packet: (p) => (p.gates["legal-tax"].approvalKind = approvalKind),
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(
+      JSON.parse(r.stdout).gates["legal-tax"].approvalKind,
+      approvalKind,
+    );
+  }
+});
+
+test("the public-preview profile requires a recognized legal approval kind", () => {
+  assertRefused(
+    run({ packet: (p) => delete p.gates["legal-tax"].approvalKind }),
+  );
+  assertRefused(
+    run({ packet: (p) => (p.gates["legal-tax"].approvalKind = "reviewed") }),
+  );
+});
+
 test("public-preview profile refuses a missing or failed remaining gate", () => {
   for (const name of previewGates) {
     assertRefused(run({ packet: (p) => delete p.gates[name] }));
@@ -273,6 +305,8 @@ test("public-preview profile refuses each wrong deployment field", () => {
     (c) => (c.extraction.enforcement = "advisory"),
     (c) => (c.extraction.image = "latest"),
     (c) => (c.providerRegisterSha256 = "unreviewed"),
+    (c) => (c.paidPlansActive = "false"),
+    (c) => (c.paidPlansActive = null),
   ])
     assertRefused(run({ config: mutate }));
 });
@@ -440,6 +474,16 @@ function runNormal({ config = () => {}, packet = () => {} } = {}) {
     },
   });
 }
+
+test("the normal profile requires lawyer review before release checks when paid Plans are active", () => {
+  const config = (c) => (c.paidPlansActive = true);
+  assertRefused(runNormal({ config }));
+  const reviewed = runNormal({
+    config,
+    packet: (p) => (p.gates["legal-tax"].approvalKind = "lawyer-reviewed"),
+  });
+  assert.deepEqual(reviewed.releaseArgs, []);
+});
 
 test("normal profile reaches the release check with an implicit or explicit Scalingo target", () => {
   for (const [config, packet] of [
@@ -661,7 +705,10 @@ test("single-host and Scalingo targets refuse each other's configuration and pac
   );
   // A relabelled configuration of the other target.
   assertRefused(
-    run({ config: (c) => (c.hostingTarget = "single-host"), packet: singleHostPacket }),
+    run({
+      config: (c) => (c.hostingTarget = "single-host"),
+      packet: singleHostPacket,
+    }),
   );
   for (const [key, value] of [
     ["region", "osc-fr1"],
@@ -688,7 +735,8 @@ test("single-host public preview keeps the shared checks", () => {
   );
   assertRefused(
     runSingleHost({
-      config: (c) => (c.processes.worker.environment.SOURCE_TASTER_AI_EXTRACTION = ""),
+      config: (c) =>
+        (c.processes.worker.environment.SOURCE_TASTER_AI_EXTRACTION = ""),
     }),
   );
   assertRefused(runSingleHost({ config: (c) => delete c.extraction.image }));

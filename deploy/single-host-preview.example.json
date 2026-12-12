@@ -7,6 +7,7 @@
   "sshHostKeyFingerprint": "REQUIRES_PINNED_ED25519_HOST_KEY_SHA256_FINGERPRINT",
   "stackDigest": "REQUIRES_REVIEWED_SINGLE_HOST_STACK_DIGEST",
   "mode": "hosted",
+  "paidPlansActive": false,
   "providerRegisterSha256": "REQUIRES_REVIEWED_PROVIDER_REGISTER_DIGEST",
   "extraction": {
     "enforcement": "os-enforced",

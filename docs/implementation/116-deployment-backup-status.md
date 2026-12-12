@@ -47,6 +47,12 @@ The Scalingo publication stays unchanged and carries no `hostingTarget`.
 
 All guard refusals still print the single code `deployment-refused`. The regression tests show each reason by changing one input of a passing packet per case.
 
+### Legal and tax gate
+
+The top-level deployment configuration field `paidPlansActive` mirrors the website publication setting. An omitted field or `false` means the free preview. Set it to `true` when paid Plans are active. The guard refuses non-boolean values, and the signed packet's `configSha256` binds the setting.
+
+The signed packet's `gates["legal-tax"].approvalKind` records the approval alongside the required `status: "passed"` and `evidenceSha256`. During the free preview, the guard accepts `operator-approved` (Operator approval cross-checked against a named generator) or `lawyer-reviewed`. When paid Plans are active, it requires `lawyer-reviewed`. A missing or unrecognized kind is refused. Both deployment profiles and all hosting targets use this rule. The publication carries the signed gate entry, including its approval kind.
+
 ### Publication shapes by profile
 
 The signed deployment configuration selects the profile with its `profile` field. Only the exact string `"public-preview"` selects the public preview ([ADR-0030](../adr/0030-public-preview-launch.md), #421). A missing, misspelled or other value follows the normal path unchanged.
