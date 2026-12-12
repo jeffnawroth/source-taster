@@ -19,6 +19,7 @@ export const AiReference = StructuredReference.extend({
   structuring: z.object({
     path: z.enum(["parser", "user", "ai"]),
     version: z.string(),
+    fallbackReason: z.literal("monthly-cap-reached").optional(),
   }),
   ai: z
     .object({
@@ -43,6 +44,11 @@ export const AiStructuringResult = StructuringResult.extend({
     })
     .optional(),
   references: z.array(AiReference),
+  rejected: z.array(
+    StructuringResult.shape.rejected.element.extend({
+      aiFallbackReason: z.literal("monthly-cap-reached").optional(),
+    }),
+  ),
   ai: z
     .object({
       reason: z

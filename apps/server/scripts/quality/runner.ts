@@ -5,6 +5,8 @@
 // runs live three times, and a write-once measurement log is kept in the
 // private location. Nothing is published.
 import { createHash } from "node:crypto";
+import { createParser } from "@source-taster/core";
+import { extractText } from "../../src/ai/structuring.ts";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -171,10 +173,17 @@ async function structure(
   records: GateRecord[],
   extraction?: ExtractionPort,
 ) {
+  if (
+    path === "ai" &&
+    extraction?.configuration?.mode === "live" &&
+    !extraction.monthlyBudgeted
+  )
+    throw new Error("ai-monthly-budget-unavailable");
   const structureText = textStructuringClient({
     baseUrl: apiUrl,
     client: "quality-gate",
   });
+  const parser = createParser();
   const submissions: Submission[] = [];
   const unstructured = new Map<string, RecordOutcome>();
   const structuredFields: Record<string, StructuredCsl[]> = {};
@@ -187,7 +196,18 @@ async function structure(
             ? (
                 await structureText({ text: record.input })
               ).structuring.references.map((r) => r.csl)
-            : await extraction!.extract(record.input);
+            : extraction!.monthlyBudgeted
+              ? (
+                  await extractText({
+                    text: record.input,
+                    parser,
+                    limit: 1000,
+                    port: extraction!,
+                    authorize: async () => {},
+                    signal: AbortSignal.timeout(60_000),
+                  })
+                ).references.map((r) => r.csl)
+              : await extraction!.extract(record.input);
         break;
       } catch {
         // A technical extraction failure must not erase a record or pass as

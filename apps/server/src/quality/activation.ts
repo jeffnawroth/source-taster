@@ -105,6 +105,8 @@ export function measuredConfigurations(
       reasons.push("runtime-route-unavailable");
     if (!qualifiedAi(port?.model ?? null, port?.configuration))
       reasons.push("provider-not-qualified");
+    if (port && (!port.extractSpans || !port.monthlyBudgeted))
+      reasons.push("ai-monthly-budget-unavailable");
     const evidence = await evidenceDigest(evidenceInput);
     if (
       evidence !== before ||

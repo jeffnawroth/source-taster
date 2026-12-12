@@ -19,14 +19,6 @@ export declare const createCheck: {
                                 end: z.ZodNumber;
                             }, z.core.$strip>>>;
                             result: z.ZodObject<{
-                                rejected: z.ZodArray<z.ZodObject<{
-                                    originalText: z.ZodString;
-                                    span: z.ZodObject<{
-                                        start: z.ZodNumber;
-                                        end: z.ZodNumber;
-                                    }, z.core.$strip>;
-                                    reason: z.ZodLiteral<"no-reference-features">;
-                                }, z.core.$strip>>;
                                 guidance: z.ZodNullable<z.ZodLiteral<"no-references">>;
                                 quotaConsumed: z.ZodLiteral<0>;
                                 referenceLimit: z.ZodNumber;
@@ -90,6 +82,7 @@ export declare const createCheck: {
                                             user: "user";
                                         }>;
                                         version: z.ZodString;
+                                        fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                     }, z.core.$strip>;
                                     ai: z.ZodOptional<z.ZodObject<{
                                         configuration: z.ZodString;
@@ -101,6 +94,15 @@ export declare const createCheck: {
                                         }, z.core.$strip>>;
                                         changedFields: z.ZodArray<z.ZodString>;
                                     }, z.core.$strip>>;
+                                }, z.core.$strip>>;
+                                rejected: z.ZodArray<z.ZodObject<{
+                                    originalText: z.ZodString;
+                                    span: z.ZodObject<{
+                                        start: z.ZodNumber;
+                                        end: z.ZodNumber;
+                                    }, z.core.$strip>;
+                                    reason: z.ZodLiteral<"no-reference-features">;
+                                    aiFallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                 }, z.core.$strip>>;
                                 ai: z.ZodOptional<z.ZodObject<{
                                     reason: z.ZodNullable<z.ZodEnum<{
@@ -329,6 +331,7 @@ export declare const createCheck: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -725,6 +728,7 @@ export declare const createCheck: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -865,6 +869,7 @@ export declare const createCheck: {
                                                     user: "user";
                                                 }>;
                                                 version: z.ZodString;
+                                                fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                             }, z.core.$strip>;
                                             ai: z.ZodOptional<z.ZodObject<{
                                                 configuration: z.ZodString;
@@ -1639,6 +1644,7 @@ export declare const getCheck: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -2035,6 +2041,7 @@ export declare const getCheck: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -2175,6 +2182,7 @@ export declare const getCheck: {
                                                     user: "user";
                                                 }>;
                                                 version: z.ZodString;
+                                                fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                             }, z.core.$strip>;
                                             ai: z.ZodOptional<z.ZodObject<{
                                                 configuration: z.ZodString;
@@ -2761,6 +2769,7 @@ export declare const cancelCheck: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -3157,6 +3166,7 @@ export declare const cancelCheck: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -3297,6 +3307,7 @@ export declare const cancelCheck: {
                                                     user: "user";
                                                 }>;
                                                 version: z.ZodString;
+                                                fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                             }, z.core.$strip>;
                                             ai: z.ZodOptional<z.ZodObject<{
                                                 configuration: z.ZodString;
@@ -3921,6 +3932,7 @@ export declare const renewCheckLease: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -4317,6 +4329,7 @@ export declare const renewCheckLease: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -4457,6 +4470,7 @@ export declare const renewCheckLease: {
                                                     user: "user";
                                                 }>;
                                                 version: z.ZodString;
+                                                fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                             }, z.core.$strip>;
                                             ai: z.ZodOptional<z.ZodObject<{
                                                 configuration: z.ZodString;
@@ -5323,6 +5337,7 @@ export declare const saveFields: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -5719,6 +5734,7 @@ export declare const saveFields: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -5859,6 +5875,7 @@ export declare const saveFields: {
                                                     user: "user";
                                                 }>;
                                                 version: z.ZodString;
+                                                fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                             }, z.core.$strip>;
                                             ai: z.ZodOptional<z.ZodObject<{
                                                 configuration: z.ZodString;
@@ -6532,6 +6549,7 @@ export declare const recheckReference: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -6928,6 +6946,7 @@ export declare const recheckReference: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -7068,6 +7087,7 @@ export declare const recheckReference: {
                                                     user: "user";
                                                 }>;
                                                 version: z.ZodString;
+                                                fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                             }, z.core.$strip>;
                                             ai: z.ZodOptional<z.ZodObject<{
                                                 configuration: z.ZodString;
@@ -7774,6 +7794,7 @@ export declare const editReferenceList: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -8170,6 +8191,7 @@ export declare const editReferenceList: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -8310,6 +8332,7 @@ export declare const editReferenceList: {
                                                     user: "user";
                                                 }>;
                                                 version: z.ZodString;
+                                                fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                             }, z.core.$strip>;
                                             ai: z.ZodOptional<z.ZodObject<{
                                                 configuration: z.ZodString;
@@ -8994,6 +9017,7 @@ export declare const setManualOverride: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -9390,6 +9414,7 @@ export declare const setManualOverride: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -9530,6 +9555,7 @@ export declare const setManualOverride: {
                                                     user: "user";
                                                 }>;
                                                 version: z.ZodString;
+                                                fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                             }, z.core.$strip>;
                                             ai: z.ZodOptional<z.ZodObject<{
                                                 configuration: z.ZodString;
@@ -10110,6 +10136,7 @@ export declare const importReferences: {
                                         user: "user";
                                     }>;
                                     version: z.ZodString;
+                                    fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                 }, z.core.$strip>;
                                 ai: z.ZodOptional<z.ZodObject<{
                                     configuration: z.ZodString;
@@ -10318,14 +10345,6 @@ export declare const editSelection: {
                         prepared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                             text: z.ZodString;
                             result: z.ZodObject<{
-                                rejected: z.ZodArray<z.ZodObject<{
-                                    originalText: z.ZodString;
-                                    span: z.ZodObject<{
-                                        start: z.ZodNumber;
-                                        end: z.ZodNumber;
-                                    }, z.core.$strip>;
-                                    reason: z.ZodLiteral<"no-reference-features">;
-                                }, z.core.$strip>>;
                                 guidance: z.ZodNullable<z.ZodLiteral<"no-references">>;
                                 quotaConsumed: z.ZodLiteral<0>;
                                 referenceLimit: z.ZodNumber;
@@ -10389,6 +10408,7 @@ export declare const editSelection: {
                                             user: "user";
                                         }>;
                                         version: z.ZodString;
+                                        fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                     }, z.core.$strip>;
                                     ai: z.ZodOptional<z.ZodObject<{
                                         configuration: z.ZodString;
@@ -10400,6 +10420,15 @@ export declare const editSelection: {
                                         }, z.core.$strip>>;
                                         changedFields: z.ZodArray<z.ZodString>;
                                     }, z.core.$strip>>;
+                                }, z.core.$strip>>;
+                                rejected: z.ZodArray<z.ZodObject<{
+                                    originalText: z.ZodString;
+                                    span: z.ZodObject<{
+                                        start: z.ZodNumber;
+                                        end: z.ZodNumber;
+                                    }, z.core.$strip>;
+                                    reason: z.ZodLiteral<"no-reference-features">;
+                                    aiFallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                 }, z.core.$strip>>;
                                 ai: z.ZodOptional<z.ZodObject<{
                                     reason: z.ZodNullable<z.ZodEnum<{
@@ -10581,6 +10610,7 @@ export declare const editSelection: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -10977,6 +11007,7 @@ export declare const editSelection: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -11117,6 +11148,7 @@ export declare const editSelection: {
                                                     user: "user";
                                                 }>;
                                                 version: z.ZodString;
+                                                fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                             }, z.core.$strip>;
                                             ai: z.ZodOptional<z.ZodObject<{
                                                 configuration: z.ZodString;
@@ -11636,14 +11668,6 @@ export declare const previewSelection: {
                         prepared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                             text: z.ZodString;
                             result: z.ZodObject<{
-                                rejected: z.ZodArray<z.ZodObject<{
-                                    originalText: z.ZodString;
-                                    span: z.ZodObject<{
-                                        start: z.ZodNumber;
-                                        end: z.ZodNumber;
-                                    }, z.core.$strip>;
-                                    reason: z.ZodLiteral<"no-reference-features">;
-                                }, z.core.$strip>>;
                                 guidance: z.ZodNullable<z.ZodLiteral<"no-references">>;
                                 quotaConsumed: z.ZodLiteral<0>;
                                 referenceLimit: z.ZodNumber;
@@ -11707,6 +11731,7 @@ export declare const previewSelection: {
                                             user: "user";
                                         }>;
                                         version: z.ZodString;
+                                        fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                     }, z.core.$strip>;
                                     ai: z.ZodOptional<z.ZodObject<{
                                         configuration: z.ZodString;
@@ -11718,6 +11743,15 @@ export declare const previewSelection: {
                                         }, z.core.$strip>>;
                                         changedFields: z.ZodArray<z.ZodString>;
                                     }, z.core.$strip>>;
+                                }, z.core.$strip>>;
+                                rejected: z.ZodArray<z.ZodObject<{
+                                    originalText: z.ZodString;
+                                    span: z.ZodObject<{
+                                        start: z.ZodNumber;
+                                        end: z.ZodNumber;
+                                    }, z.core.$strip>;
+                                    reason: z.ZodLiteral<"no-reference-features">;
+                                    aiFallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                 }, z.core.$strip>>;
                                 ai: z.ZodOptional<z.ZodObject<{
                                     reason: z.ZodNullable<z.ZodEnum<{
@@ -11936,14 +11970,6 @@ export declare const previewSelection: {
                             prepared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                                 text: z.ZodString;
                                 result: z.ZodObject<{
-                                    rejected: z.ZodArray<z.ZodObject<{
-                                        originalText: z.ZodString;
-                                        span: z.ZodObject<{
-                                            start: z.ZodNumber;
-                                            end: z.ZodNumber;
-                                        }, z.core.$strip>;
-                                        reason: z.ZodLiteral<"no-reference-features">;
-                                    }, z.core.$strip>>;
                                     guidance: z.ZodNullable<z.ZodLiteral<"no-references">>;
                                     quotaConsumed: z.ZodLiteral<0>;
                                     referenceLimit: z.ZodNumber;
@@ -12007,6 +12033,7 @@ export declare const previewSelection: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -12018,6 +12045,15 @@ export declare const previewSelection: {
                                             }, z.core.$strip>>;
                                             changedFields: z.ZodArray<z.ZodString>;
                                         }, z.core.$strip>>;
+                                    }, z.core.$strip>>;
+                                    rejected: z.ZodArray<z.ZodObject<{
+                                        originalText: z.ZodString;
+                                        span: z.ZodObject<{
+                                            start: z.ZodNumber;
+                                            end: z.ZodNumber;
+                                        }, z.core.$strip>;
+                                        reason: z.ZodLiteral<"no-reference-features">;
+                                        aiFallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                     }, z.core.$strip>>;
                                     ai: z.ZodOptional<z.ZodObject<{
                                         reason: z.ZodNullable<z.ZodEnum<{
@@ -12075,6 +12111,7 @@ export declare const previewSelection: {
                                         user: "user";
                                     }>;
                                     version: z.ZodString;
+                                    fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                 }, z.core.$strip>;
                                 ai: z.ZodOptional<z.ZodObject<{
                                     configuration: z.ZodString;
@@ -13311,6 +13348,7 @@ export declare const restartHistory: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -13707,6 +13745,7 @@ export declare const restartHistory: {
                                                 user: "user";
                                             }>;
                                             version: z.ZodString;
+                                            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                         }, z.core.$strip>;
                                         ai: z.ZodOptional<z.ZodObject<{
                                             configuration: z.ZodString;
@@ -13847,6 +13886,7 @@ export declare const restartHistory: {
                                                     user: "user";
                                                 }>;
                                                 version: z.ZodString;
+                                                fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
                                             }, z.core.$strip>;
                                             ai: z.ZodOptional<z.ZodObject<{
                                                 configuration: z.ZodString;

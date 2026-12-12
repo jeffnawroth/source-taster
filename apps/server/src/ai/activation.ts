@@ -12,12 +12,17 @@ import { checkRelease } from "../quality/release.ts";
 import { qualifiedAi } from "../quality/extraction.ts";
 import { scoringRulesCalibration } from "../checks/scoring-calibration.ts";
 import type { ExtractionPort } from "./port.ts";
+import { MonthlyAiCapReached } from "./budget.ts";
 export async function activeExtraction(): Promise<ExtractionPort | undefined> {
   const module = process.env.SOURCE_TASTER_AI_EXTRACTION;
   if (!module) return undefined;
   try {
     const port = await loadExtraction(module);
-    if (!port.extractSpans || !qualifiedAi(port.model, port.configuration))
+    if (
+      !port.extractSpans ||
+      !port.monthlyBudgeted ||
+      !qualifiedAi(port.model, port.configuration)
+    )
       return undefined;
     const file = process.env.SOURCE_TASTER_QUALITY_CONFIGURATION;
     const measuredModule = process.env.SOURCE_TASTER_QUALITY_EXTRACTION;
@@ -47,7 +52,12 @@ export async function activeExtraction(): Promise<ExtractionPort | undefined> {
       },
     });
     if (!release.releasable) return undefined;
-    await port.warmup?.();
+    try {
+      await port.warmup?.();
+    } catch (error) {
+      // Keep the approved port available to explain cap fallbacks and resume at rollover.
+      if (!(error instanceof MonthlyAiCapReached)) throw error;
+    }
     return port;
   } catch {
     // Fixed diagnostic only; private paths and adapter/provider errors can

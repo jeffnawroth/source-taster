@@ -23,7 +23,7 @@
 /**
  * Every optional route, the issue through which it joins, and its rights
  * record, or `null` while it has none.
- * @type {readonly {route: string, kind: "source" | "ai", issue: number, rights: RightsRecord | null}[]}
+ * @type {readonly {route: string, kind: "source" | "ai", provider?: string, issue: number, rights: RightsRecord | null}[]}
  */
 export const routeRights = Object.freeze([
   {
@@ -66,7 +66,15 @@ export const routeRights = Object.freeze([
   { route: "url", kind: "source", issue: 140, rights: null },
   { route: "internetarchive", kind: "source", issue: 140, rights: null },
   { route: "openalex", kind: "source", issue: 390, rights: null },
-  { route: "ai-extraction", kind: "ai", issue: 482, rights: null },
+  // IONOS AI Model Hub is unconfirmed until the contract and provider
+  // answers are recorded through #159 and #486.
+  {
+    route: "ai-extraction",
+    kind: "ai",
+    provider: "IONOS AI Model Hub",
+    issue: 482,
+    rights: null,
+  },
 ]);
 
 /** Environment settings that switch the AI route on (activation, release check). */

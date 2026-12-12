@@ -12,8 +12,14 @@ import {
   type StructuringResult,
 } from "@source-taster/core";
 import type { ExtractionPort } from "./port.ts";
+import { MonthlyAiCapReached } from "./budget.ts";
 
 export class InvalidAiOutput extends Error {}
+export const aiRoutingVersion = "parser-first-482-1";
+const monthlyCapReason = "monthly-cap-reached" as const;
+type FailureReason = NonNullable<
+  StructuringResult["ai"]
+>["fallbacks"][number]["reason"];
 export function configurationId(port: ExtractionPort) {
   return `ai-sha256:${createHash("sha256").update(JSON.stringify(port.configuration)).digest("hex")}`;
 }
@@ -147,166 +153,133 @@ export async function extractText(options: {
   const size = port.configuration?.chunkSize ?? 0;
   if (!port.extractSpans || size < 64 || size > 65_536)
     throw new InvalidAiOutput();
-  if (text.length > 20_971_520) {
-    const fallback = regions
-      ? structureSelection(parser, text, regions, limit)
-      : parser.structure(text);
-    return {
-      ...fallback,
-      ai: {
-        reason: null,
-        upgrade: false,
-        fallbacks: (regions ?? [{ start: 0, end: text.length }]).map(
-          (span) => ({ span, reason: "invalid-output" as const }),
-        ),
-      },
-    };
-  }
-  const chunks: Span[] = [];
-  for (const region of regions ?? [{ start: 0, end: text.length }]) {
-    // Documents retain deterministic reference boundaries; pasted text breaks
-    // only at paragraph boundaries. Oversized indivisible units fall back whole.
-    const detected = regions
-      ? parser.structure(text.slice(region.start, region.end))
-      : undefined;
-    const units = detected
-      ? [...detected.references, ...detected.rejected]
-          .map((r) => ({
-            start: r.span.start + region.start,
-            end: r.span.end + region.start,
-          }))
-          .sort((a, b) => a.start - b.start)
-      : [
-          ...text
-            .slice(region.start, region.end)
-            .matchAll(/[^\r\n]+(?:\r?\n(?!\s*\r?\n)[^\r\n]+)*/gu),
-        ].map((m) => ({
-          start: region.start + m.index,
-          end: region.start + m.index + m[0].length,
-        }));
-    let current: Span | undefined;
-    let previous: Span | undefined;
-    for (const unit of units) {
-      if (current && unit.end - current.start <= size) current.end = unit.end;
-      else {
-        const overlap =
-          previous &&
-          previous.end - previous.start <= Math.floor(size / 8) &&
-          unit.end - previous.start <= size;
-        current = {
-          start: overlap ? previous!.start : unit.start,
-          end: unit.end,
-        };
-        chunks.push(current);
-      }
-      previous = unit;
-    }
-  }
-  const chunkOverflow = chunks.length > 2048;
-  if (chunkOverflow)
-    chunks.splice(
-      0,
-      chunks.length,
-      ...(regions ?? [{ start: 0, end: text.length }]),
-    );
-  let outputBytes = 0;
-  const seen = new Set<string>();
+  const baseline = regions
+    ? structureSelection(parser, text, regions, limit)
+    : parser.structure(text);
+  if (baseline.references.length > limit)
+    throw new ReferenceLimitExceeded(limit);
+
+  const references = baseline.references.map((reference) => ({
+    ...reference,
+    structuring: {
+      ...reference.structuring,
+      version: `${reference.structuring.version}/${aiRoutingVersion}`,
+    },
+  }));
+  const needsExtraction = ({ csl }: StructuredReference) =>
+    !csl.title?.trim() ||
+    (!csl.author?.some((name) => name.family?.trim()) &&
+      !csl["container-title"]?.trim() &&
+      !csl["container-title-short"]?.trim());
+  const candidates = [
+    ...references.filter(needsExtraction).map((reference) => ({
+      span: reference.span,
+      reference,
+    })),
+    ...baseline.rejected.map(({ span }) => ({ span, reference: undefined })),
+  ].sort((a, b) => a.span.start - b.span.start);
+  const patches = new Map<Span, StructuredReference[]>();
+  const capped = new Set<Span>();
+  const failures = new Map<Span, FailureReason>();
+  const oversized = text.length > 20_971_520 || candidates.length > 2048;
   const stop = new AbortController();
-  const result: StructuringResult = {
-    references: [],
-    rejected: [],
-    guidance: null,
-    quotaConsumed: 0,
-    referenceLimit: limit,
-    ai: { reason: null, upgrade: false, fallbacks: [] },
-  };
-  const outcomes = new Array<{
-    references: StructuredReference[];
-    rejected: StructuringResult["rejected"];
-    fallback?: NonNullable<StructuringResult["ai"]>["fallbacks"][number];
-  }>(chunks.length);
   const requestTimeout = AbortSignal.timeout(60_000);
   const deadline = AbortSignal.any([signal, stop.signal, requestTimeout]);
+  const version = `${configurationId(port)}/${aiRoutingVersion}`;
   let cursor = 0;
+  let count = references.length;
+  let outputBytes = 0;
+  async function extractCandidate({
+    span,
+    reference,
+  }: (typeof candidates)[number]) {
+    const input = text.slice(span.start, span.end);
+    let reason: FailureReason = "invalid-output";
+    for (
+      let attempt = 0;
+      attempt < 2 && !oversized && input.length <= size;
+      attempt++
+    ) {
+      signal.throwIfAborted();
+      stop.signal.throwIfAborted();
+      await authorize();
+      if (requestTimeout.aborted) {
+        reason = "timeout";
+        break;
+      }
+      const abort = AbortSignal.any([deadline, AbortSignal.timeout(15_000)]);
+      let remove = () => {};
+      try {
+        const stopped = new Promise<never>((_, reject) => {
+          const onAbort = () => reject(new Error("ai-request-aborted"));
+          abort.addEventListener("abort", onAbort, { once: true });
+          remove = () => abort.removeEventListener("abort", onAbort);
+        });
+        const output = await Promise.race([
+          port.extractSpans!(input, abort),
+          stopped,
+        ]);
+        outputBytes += Buffer.byteLength(JSON.stringify(output) ?? "");
+        if (outputBytes > 16_777_216) throw new InvalidAiOutput();
+        const grounded = ground(input, output, parser, version).map((r) =>
+          shift(r, span.start),
+        );
+        if (reference) {
+          // A parser Reference keeps its passage and original boundaries.
+          if (grounded.length !== 1) throw new InvalidAiOutput();
+          const extracted = grounded[0]!;
+          const { authorsTruncated, ...accepted } = reference;
+          const replacedFields = Object.keys(extracted.csl);
+          const retainedSources = Object.fromEntries(
+            Object.entries(reference.fieldSources).filter(
+              ([path]) => !replacedFields.includes(path.split(".")[0]!),
+            ),
+          );
+          patches.set(span, [
+            {
+              ...accepted,
+              ...(authorsTruncated && !replacedFields.includes("author")
+                ? { authorsTruncated }
+                : {}),
+              csl: { ...reference.csl, ...extracted.csl },
+              fieldSources: { ...retainedSources, ...extracted.fieldSources },
+              structuring: extracted.structuring,
+              ai: extracted.ai,
+            },
+          ]);
+        } else if (grounded.length) {
+          count += grounded.length;
+          if (count > limit) throw new ReferenceLimitExceeded(limit);
+          patches.set(span, grounded);
+        }
+        return;
+      } catch (error) {
+        signal.throwIfAborted();
+        stop.signal.throwIfAborted();
+        if (error instanceof ReferenceLimitExceeded) throw error;
+        if (error instanceof MonthlyAiCapReached) {
+          capped.add(span);
+          return;
+        }
+        reason =
+          abort.aborted ||
+          (error instanceof Error && error.name === "TimeoutError")
+            ? "timeout"
+            : error instanceof InvalidAiOutput
+              ? "invalid-output"
+              : "provider-unavailable";
+      } finally {
+        remove();
+      }
+    }
+    failures.set(span, reason);
+  }
   await Promise.all(
-    Array.from({ length: Math.min(3, chunks.length) }, async () => {
+    Array.from({ length: Math.min(3, candidates.length) }, async () => {
       for (;;) {
-        const index = cursor++;
-        const chunk = chunks[index];
-        if (!chunk) return;
-        const input = text.slice(chunk.start, chunk.end);
-        let reason: "invalid-output" | "timeout" | "provider-unavailable" =
-          "invalid-output";
-        let references: StructuredReference[] | undefined;
-        for (
-          let attempt = 0;
-          attempt < 2 && input.length <= size && !chunkOverflow;
-          attempt++
-        ) {
-          signal.throwIfAborted();
-          stop.signal.throwIfAborted();
-          if (requestTimeout.aborted) {
-            reason = "timeout";
-            break;
-          }
-          // Authority failures propagate: never disguise revocation as fallback.
-          await authorize();
-          const timeout = AbortSignal.timeout(15_000);
-          const abort = AbortSignal.any([deadline, timeout]);
-          let remove = () => {};
-          try {
-            const stopped = new Promise<never>((_, reject) => {
-              const onAbort = () => reject(new Error("ai-request-aborted"));
-              abort.addEventListener("abort", onAbort, { once: true });
-              remove = () => abort.removeEventListener("abort", onAbort);
-              if (abort.aborted) onAbort();
-            });
-            const output = await Promise.race([
-              port.extractSpans!(input, abort),
-              stopped,
-            ]);
-            outputBytes += Buffer.byteLength(JSON.stringify(output) ?? "");
-            if (outputBytes > 16_777_216) throw new InvalidAiOutput();
-            references = ground(
-              input,
-              output,
-              parser,
-              configurationId(port),
-            ).map((r) => shift(r, chunk.start));
-            break;
-          } catch (error) {
-            signal.throwIfAborted();
-            stop.signal.throwIfAborted();
-            reason =
-              timeout.aborted ||
-              requestTimeout.aborted ||
-              (error instanceof Error && error.name === "TimeoutError")
-                ? "timeout"
-                : error instanceof InvalidAiOutput
-                  ? "invalid-output"
-                  : "provider-unavailable";
-          } finally {
-            remove();
-          }
-        }
-        if (references) outcomes[index] = { references, rejected: [] };
-        else {
-          const fallback = parser.structure(input);
-          outcomes[index] = {
-            references: fallback.references.map((r) => shift(r, chunk.start)),
-            rejected: fallback.rejected.map((r) => ({
-              ...r,
-              span: {
-                start: r.span.start + chunk.start,
-                end: r.span.end + chunk.start,
-              },
-            })),
-            fallback: { span: chunk, reason },
-          };
-        }
-        for (const r of outcomes[index].references)
-          seen.add(`${r.span.start}:${r.span.end}`);
-        if (seen.size > limit) throw new ReferenceLimitExceeded(limit);
+        const candidate = candidates[cursor++];
+        if (!candidate) return;
+        await extractCandidate(candidate);
       }
     }),
   ).catch((error: unknown) => {
@@ -316,19 +289,37 @@ export async function extractText(options: {
   signal.throwIfAborted();
   stop.signal.throwIfAborted();
   await authorize();
-  for (const outcome of outcomes) {
-    result.references.push(...outcome.references);
-    result.rejected.push(...outcome.rejected);
-    if (outcome.fallback) result.ai!.fallbacks.push(outcome.fallback);
-  }
-  result.references = result.references.filter(
-    (r, i, all) =>
-      all.findIndex(
-        (other) =>
-          other.span.start === r.span.start && other.span.end === r.span.end,
-      ) === i,
-  );
-  if (result.references.length > limit) throw new ReferenceLimitExceeded(limit);
-  result.guidance = result.references.length ? null : "no-references";
-  return result;
+  const accepted = [
+    ...references.flatMap((reference) => {
+      if (capped.has(reference.span)) {
+        const structuring = {
+          ...reference.structuring,
+          fallbackReason: monthlyCapReason,
+        };
+        return [{ ...reference, structuring }];
+      }
+      return patches.get(reference.span) ?? [reference];
+    }),
+    ...baseline.rejected.flatMap(({ span }) => patches.get(span) ?? []),
+  ].sort((a, b) => a.span.start - b.span.start);
+  return {
+    ...baseline,
+    references: accepted,
+    rejected: baseline.rejected
+      .filter(({ span }) => !patches.has(span))
+      .map((item) =>
+        capped.has(item.span)
+          ? { ...item, aiFallbackReason: monthlyCapReason }
+          : item,
+      ),
+    guidance: accepted.length ? null : "no-references",
+    ai: {
+      reason: null,
+      upgrade: false,
+      fallbacks: candidates.flatMap(({ span }) => {
+        const reason = failures.get(span);
+        return reason ? [{ span, reason }] : [];
+      }),
+    },
+  };
 }

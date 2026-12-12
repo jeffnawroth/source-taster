@@ -159,7 +159,10 @@ export async function checkRelease(
     ...replay.reasons,
     ...routeRightsReasons({
       env: input.env ?? {},
-      configured: input.expected?.configuration.enabledSources ?? [],
+      configured: [
+        ...(input.expected?.configuration.enabledSources ?? []),
+        ...(input.expected?.aiModel ? ["ai-extraction"] : []),
+      ],
     }),
     ...(input.runtimeCalibration === "uncalibrated" ? ["uncalibrated"] : []),
     ...(input.code.dirty ? ["code-version-dirty"] : []),
