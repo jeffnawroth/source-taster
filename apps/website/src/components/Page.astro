@@ -10,7 +10,6 @@ import Search from './Search.astro';
 import { m } from '@source-taster/i18n';
 import { legalApprovalLabel, socialImageTags } from '../metadata';
 import type { LegalDocument } from '../legal';
-import publication from '../../publication.json';
 import imagery from '../../../../packages/release-imagery/exports/manifest.json';
 import 'virtual:website-recipes.css';
 import '../style.css';
@@ -28,7 +27,9 @@ if (cancellationService) {
   const origin = new URL(cancellationService);
   if (origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash || (origin.protocol !== 'https:' && !(preview && origin.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(origin.hostname)))) throw new Error('Cancellation service must be an HTTPS origin (loopback HTTP in preview)');
 }
-if (!preview && publication.paidPlansActive && !cancellationService) throw new Error('Publication with paid Plans requires the statutory cancellation service origin');
+// Kept in the free preview too: § 312(1a) BGB may make consumer-contract rules
+// apply without a price (docs/implementation/466-free-preview-withdrawal.md, #471).
+if (!preview && !cancellationService) throw new Error('Publication requires the statutory cancellation service origin');
 // #223: absolute image URLs need the gate-checked domain; a draft has none.
 const domain = preview ? null : process.env.SOURCE_TASTER_WEBSITE_DOMAIN || null;
 if (!preview && !domain) throw new Error('Publication requires the website domain');
