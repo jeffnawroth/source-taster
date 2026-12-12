@@ -84,6 +84,7 @@ await runMain(async (config) => {
   const documentExtractor = isolatedExtractor(
     config.documentImage,
     config.documentLimits,
+    { seccompProfile: config.documentSeccomp },
   );
   const app = createApp({
     hsts: config.hsts,

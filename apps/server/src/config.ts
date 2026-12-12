@@ -19,7 +19,7 @@ import {
 } from "@source-taster/core";
 import { z } from "zod";
 import { deferredRoutes, previewProfile } from "./quality/public-preview.ts";
-import { resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import {
   assertPreviewAllowed,
   type WebsiteMode,
@@ -29,6 +29,8 @@ export interface Config {
   /** ADR-0030 runtime opt-in; absence retains all Measured activation guards. */
   launchProfile?: typeof previewProfile;
   documentImage?: string;
+  /** Absolute path of the seccomp profile every extraction task runs under. */
+  documentSeccomp?: string;
   documentLimits: ExtractionLimits;
   website?: { mode: WebsiteMode; directory: string };
   mode: "standalone" | "hosted";
@@ -290,6 +292,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new ConfigError(
       "Document extraction requires an immutable local image ID.",
     );
+  if (
+    env.SOURCE_TASTER_DOCUMENT_SECCOMP !== undefined &&
+    !isAbsolute(env.SOURCE_TASTER_DOCUMENT_SECCOMP)
+  )
+    throw new ConfigError(
+      "Document extraction seccomp profile must be an absolute path.",
+    );
 
   let webFixtureBase: string | undefined;
   if (env.SOURCE_TASTER_WEB_FIXTURE_BASE_URL) {
@@ -312,6 +321,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     launchProfile: publicPreview ? previewProfile : undefined,
     hosted,
     documentImage: env.SOURCE_TASTER_DOCUMENT_IMAGE,
+    documentSeccomp: env.SOURCE_TASTER_DOCUMENT_SECCOMP,
     documentLimits,
     mode,
     hsts,
