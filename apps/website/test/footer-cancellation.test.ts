@@ -161,3 +161,22 @@ for (const language of ["en", "de"] as const)
       assert.deepEqual(metaTags(html), []);
     });
   }
+
+void test("the free withdrawal page says that the preview sells nothing", async () => {
+  const english = await render("/en/withdrawal/", {
+    [variable]: "",
+    SOURCE_TASTER_WEBSITE_PREVIEW: "1",
+  });
+  assert.match(
+    english,
+    /The public preview is free\. Nothing is sold during the preview\./u,
+  );
+  const german = await render("/de/withdrawal/", {
+    [variable]: "",
+    SOURCE_TASTER_WEBSITE_PREVIEW: "1",
+  });
+  assert.match(
+    german,
+    /Die öffentliche Vorschau ist kostenlos\. Während der Vorschau wird nichts verkauft\./u,
+  );
+});

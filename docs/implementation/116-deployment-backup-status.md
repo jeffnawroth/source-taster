@@ -6,9 +6,64 @@ This is CODE / WORKFLOWS / LOCAL TESTS / HUMAN HANDOFF preparation. It is not an
 
 `Procfile` declares independent `web`, `worker`, and optional `backup` processes. The public and service repositories have separate manual `deploy-scalingo.yml` workflows, protected environments `scalingo-paris-verification` and `scalingo-paris-service`, independent artifacts, DB roles and credentials. No private implementation or data is included in the public artifact; the service imports only published dual-licensed transports. Existing CI, security, dependency, source, license, Selected, load and release gates remain. Under the normal profile, no approval packet can make uncalibrated code releasable; the ADR-0030 public preview releases the uncalibrated configuration only through its own profile (see [Publication shapes by profile](#publication-shapes-by-profile)). Current release exits 78; the known minimatch/Selected blocker remains a blocker, including Better Auth 1.7.14's reviewed graph.
 
-The workflow accepts an exact source SHA and configuration SHA256, requires the latest exact-commit CI run to have succeeded within 24 hours, and consumes a short-lived Ed25519-signed Operator/deputy packet from a protected environment. The packet binds `commit`, `configSha256`, `issuedAt`, `expiresAt`, and per-gate `status`/`evidenceSha256`. Every required gate must have real reviewed evidence. Do not construct a passing packet from local fixtures. Normal-profile gates: ci, security, licenses, source-publication, quality, calibration, load-replay, live-load, sources, providers, isolation, browser, legal-tax, selected-dependencies, hosting, recovery, active-configuration. The public preview requires all of them except quality, calibration and active-configuration. After a real successful normal-profile preflight, the public guard emits the content-free publication (exact commit/configuration/registry/evidence identities, recomputed release exit, reviewed gate hashes, activation evidence, issue/expiry times); the preview publication has the same fields with every Measured identity `null`. The manual workflow retains that exact JSON for one day only after deployment succeeds. The Operator/deputy signs those exact bytes offline with Ed25519 and supplies `VERIFICATION_RELEASE_JSON`/`VERIFICATION_RELEASE_SIGNATURE` to the private protected environment; never manufacture an equivalent-looking passing JSON. Under the normal profile, private additionally requires en16931 and this signed public release publication bound to the exact verification commit, Measured configuration, successful recomputed release, approval/artifact identities, and #114 activation evidence. For the public preview, the private requirements are defined in [service #88](https://github.com/jeffnawroth/source-taster-service/issues/88). The private pipeline never imports the public release implementation.
+The workflow accepts an exact source SHA and configuration SHA256, requires the latest exact-commit CI run to have succeeded within 24 hours, and consumes a short-lived Ed25519-signed Operator/deputy packet from a protected environment. The packet binds `commit`, `configSha256`, `hostingTarget`, `issuedAt`, `expiresAt`, and per-gate `status`/`evidenceSha256`. Every required gate must have real reviewed evidence. Do not construct a passing packet from local fixtures. Normal-profile gates: ci, security, licenses, source-publication, quality, calibration, load-replay, live-load, sources, providers, isolation, browser, legal-tax, selected-dependencies, hosting, recovery, active-configuration. The public preview requires all of them except quality, calibration and active-configuration. After a real successful normal-profile preflight, the public guard emits the content-free publication (exact commit/configuration/registry/evidence identities, recomputed release exit, reviewed gate hashes, activation evidence, issue/expiry times); the preview publication has the same fields with every Measured identity `null`. The manual workflow retains that exact JSON for one day only after deployment succeeds. The Operator/deputy signs those exact bytes offline with Ed25519 and supplies `VERIFICATION_RELEASE_JSON`/`VERIFICATION_RELEASE_SIGNATURE` to the private protected environment; never manufacture an equivalent-looking passing JSON. Under the normal profile, private additionally requires en16931 and this signed public release publication bound to the exact verification commit, Measured configuration, successful recomputed release, approval/artifact identities, and #114 activation evidence. For the public preview, the private requirements are defined in [service #88](https://github.com/jeffnawroth/source-taster-service/issues/88). The private pipeline never imports the public release implementation.
 
 Under the normal profile, public `deployment.mjs` recomputes the ordinary release command and resolves the exact #114 configuration/evidence pair with `measuredConfigurations()`. It also binds the immutable registry bytes and reviewed quality-file digest to the signed deployment configuration. `MEASURED_CONFIGURATIONS_JSON` and `QUALITY_EXTRACTION` are required protected workflow inputs; no empty-registry or alternate-config fallback exists. The only path without a registry is the explicit `public-preview` profile, which reads no registry and resolves no Measured configuration. The #114 deployment-owned registry, exact configuration/adapter/code binding, frozen measurement, real scoped load, calibration, EU-only zero-retention provider, #138/#140/#136 rights and content-addressed recorded artifact replay must remain satisfied. `SOURCE_TASTER_MEASURED_CONFIGURATIONS` is an immutable deployment-owned registry, not editable Operator JSON. Approval files live in the exact configuration root documented by #114; missing/expired/withdrawn/mismatched evidence refuses. New Checks snapshot the active configuration; earlier results stay immutable. Neither a restored approval nor an old active pointer grants permission.
+
+### Hosting target
+
+The deployment configuration and the signed packet each name a hosting target with `hostingTarget` (#460, spec #458). There are two targets: `"scalingo"`, the managed platform and upgrade path, and `"single-host"`, one EU virtual server for the free preview (#461).
+
+- A missing `hostingTarget` is treated as `"scalingo"`, in the configuration and in the packet. Configurations and packets signed before #460 therefore keep working unchanged. New configurations name the target explicitly, as both `deploy/scalingo*.example.json` do.
+- Any other value is refused, including `null`, `""`, a different spelling, and a target the guard does not know yet.
+- The configuration and the packet must name the same target; a packet signed for one target never deploys to another. The configuration's target is also bound by `configSha256`.
+- Each target owns only its platform checks and its publication fields. For Scalingo these are region `osc-fr1`, the app UUID and runtime `node24-pg18`, published as `region` and `appId`; the publication shapes below are unchanged. Every other check is shared by all targets and both profiles: the packet signature, commit, configuration SHA and time window, program, mode, OS-enforced extraction and image, provider register digest, the launch profile and Deferred routes of the preview, the Measured bindings of the normal profile, and the gate lists.
+- `deploy-scalingo.yml` deploys only the Scalingo target. It refuses configuration bytes that name any other target before it loads further inputs.
+
+#### Single-host target
+
+`deploy/single-host-preview.example.json` shows a single-host preview configuration. It names `"hostingTarget": "single-host"` and has no `region`, `appId` or `runtime`; the guard refuses a single-host configuration that carries any of them, so a relabelled Scalingo configuration never passes. In their place:
+
+- `sshHostKeyFingerprint`: the pinned fingerprint of the host's Ed25519 SSH host key, in OpenSSH form `SHA256:<43 base64 characters, no padding>`, as printed by `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. MD5 forms, padding, other lengths and non-strings are refused.
+- `location`: a Hetzner EU location code from the allow-list `fsn1` (Falkenstein), `nbg1` (Nuremberg) or `hel1` (Helsinki). Datacenter codes such as `fsn1-dc14`, other spellings and every non-EU location are refused.
+- `stackDigest`: the digest of the deployed container stack, `sha256:<64 lowercase hex>`. #462 defines which bytes it hashes and ships the script that prints it.
+
+The guard cannot reach the host. It checks the format of these three fields and binds their values through `configSha256` and the signed packet, so a different host key or stack than the signed one is refused. The single-host deploy workflow (#465) enforces the pinned key at SSH connect and recomputes the stack digest on the host before switching.
+
+A single-host packet must name `"hostingTarget": "single-host"`. A packet without the key counts as Scalingo and is refused for a single-host configuration.
+
+In both publication shapes below, a single-host publication replaces `region` and `appId` with these fields, in this order:
+
+```json
+{
+  "hostingTarget": "single-host",
+  "location": "fsn1",
+  "sshHostKeyFingerprint": "SHA256:<43 base64>",
+  "stackDigest": "sha256:<64-hex>"
+}
+```
+
+The Scalingo publication stays unchanged and carries no `hostingTarget`.
+
+Every guard refusal exits with code 78, prints nothing on stdout and prints one line on stderr: `{"code":"deployment-refused","reason":"<reason>"}`. The `code` stays the same for every refusal. The `reason` names the first failing check, in this order:
+
+1. `unreadable`: the deployment configuration file is missing or is not JSON.
+2. `hosting-target`: the configuration names an unknown or malformed `hostingTarget`.
+3. `configuration`: a shared configuration check fails. These cover commit, `HEAD`, `OPS_COMMIT`, `OPS_CONFIG_SHA256`, program, mode, provider register and a non-boolean `paidPlansActive`.
+4. `isolation`: extraction is not OS-enforced or the extraction image is not a digest.
+5. The target's own checks. On Scalingo, a wrong region, app ID or runtime gives `target-configuration`. On single-host, Scalingo fields come first and give `target-configuration`, so a relabelled Scalingo configuration reports that. Then come `host-key-fingerprint`, `location` and `stack-digest`.
+6. Profile checks on the configuration. In the public preview, `launch-profile` comes first: Measured fields in the configuration, or a web or worker process without the preview launch profile or with Measured environment. Then comes `deferred-route`. On the normal path, a missing or malformed Measured configuration field gives `configuration`.
+7. The signed packet. A missing packet, signature or public key file, a packet that is not JSON or a key that cannot verify gives `unreadable`. A bad signature gives `packet`. A packet that names the other hosting target gives `hosting-target`. A commit, `configSha256` or time window that does not match gives `packet`.
+8. `gates`: a required gate is missing, not passed or without evidence, or a public-preview packet carries a waived Measured gate. Then `legal-approval`: the legal and tax approval kind does not fit the paid-Plan state.
+9. Then come the existing later checks: `preview-environment`, `measured-configuration`, `release-not-qualified`, `registry-binding`, `configuration-binding` and `selected-configuration-not-qualified`.
+
+A passing run prints the same publication bytes as before. The regression tests change one input of a passing packet per case and assert the exact reason.
+
+### Legal and tax gate
+
+The top-level deployment configuration field `paidPlansActive` mirrors the website publication setting. An omitted field or `false` means the free preview. Set it to `true` when paid Plans are active. The guard refuses non-boolean values, and the signed packet's `configSha256` binds the setting.
+
+The signed packet's `gates["legal-tax"].approvalKind` records the approval alongside the required `status: "passed"` and `evidenceSha256`. During the free preview, the guard accepts `operator-approved` (Operator approval cross-checked against a named generator) or `lawyer-reviewed`. When paid Plans are active, it requires `lawyer-reviewed`. A missing or unrecognized kind is refused. Both deployment profiles and all hosting targets use this rule. The publication carries the signed gate entry, including its approval kind.
 
 ### Publication shapes by profile
 
@@ -39,7 +94,7 @@ The signed deployment configuration selects the profile with its `profile` field
 }
 ```
 
-**Public preview** (`deploy/scalingo-preview.example.json`). The guard never resolves, creates or activates a Measured configuration and imports no quality module. It keeps the commit, configuration SHA, program, region, app, runtime, mode, extraction and provider-register checks, and the packet signature, commit, configuration SHA and time checks. It additionally refuses when:
+**Public preview** (`deploy/scalingo-preview.example.json`). The guard never resolves, creates or activates a Measured configuration and imports no quality module. It keeps the commit, configuration SHA, program, mode, extraction and provider-register checks, the checks of its [hosting target](#hosting-target) (region, app and runtime for Scalingo), and the packet signature, commit, configuration SHA, hosting target and time checks. It additionally refuses when:
 
 - the configuration names `measuredConfiguration`, `configurationDigest`, `measuredConfigurationEvidence` or `registrySha256`, even as `null`;
 - `processes.web.environment` or `processes.worker.environment` lacks `SOURCE_TASTER_LAUNCH_PROFILE=public-preview`, sets `SOURCE_TASTER_MEASURED_CONFIGURATIONS` or `SOURCE_TASTER_QUALITY_EXTRACTION`, or enables a route ADR-0030 defers (`SOURCE_TASTER_<ROUTE>_ENABLED=true` for Semantic Scholar, Open Library, Google Books, URL, Internet Archive or OpenAlex, or any `SOURCE_TASTER_AI_EXTRACTION`). This block is the reviewed runtime configuration of both verification processes; the Operator sets the same values on the Scalingo app, where the preview launch profile (#409, implemented in #414) refuses them at startup. The deploy workflow sets no app environment;

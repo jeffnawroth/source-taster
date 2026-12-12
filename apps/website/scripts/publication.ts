@@ -13,6 +13,7 @@ import {
 } from "../src/metadata.ts";
 export interface Publication {
   schemaVersion: number;
+  paidPlansActive?: boolean;
   domain: string | null;
   supportAddress: string | null;
   seller: Record<
@@ -149,6 +150,12 @@ export async function checkPublication(
   ) as Publication;
   const errors: string[] = [];
   if (config.schemaVersion !== 1) errors.push("schema version");
+  if (
+    "paidPlansActive" in config &&
+    typeof config.paidPlansActive !== "boolean"
+  )
+    errors.push("paidPlansActive must be a boolean");
+  const paidPlansActive = config.paidPlansActive === true;
   let domain: URL | undefined;
   try {
     domain = new URL(config.domain ?? "");
@@ -190,21 +197,11 @@ export async function checkPublication(
             "utf8",
           ),
         ) as LegalDocument;
-        if (
-          doc.language !== language ||
-          doc.id !== id ||
-          doc.version !== version ||
-          doc.status !== "approved" ||
-          !doc.paragraphs?.length ||
-          doc.paragraphs.some((text) => !valid(text)) ||
-          !valid(doc.title) ||
-          !doc.approval ||
-          !valid(doc.approval.reviewer) ||
-          !valid(doc.approval.date) ||
-          doc.approval.sha256 !== legalDigest(doc)
-        )
-          errors.push(`${language}/${id}: approved legal version required`);
-        else await evidence(root, doc.approval.evidence);
+        const issue =
+          doc.language === language && doc.id === id && doc.version === version
+            ? await legalPublicationIssue(doc, paidPlansActive, root)
+            : "approved legal version required";
+        if (issue) errors.push(`${language}/${id}: ${issue}`);
       } catch {
         errors.push(`${language}/${id}: legal document or evidence missing`);
       }
@@ -236,6 +233,50 @@ export async function checkPublication(
   if (errors.length)
     throw new Error(`Publication blocked:\n- ${errors.join("\n- ")}`);
   return { contentSha256, config };
+}
+export async function legalPublicationIssue(
+  doc: LegalDocument,
+  paidPlansActive: boolean,
+  root = process.cwd(),
+): Promise<string | undefined> {
+  const { approval } = doc;
+  if (
+    doc.status !== "approved" ||
+    !Array.isArray(doc.paragraphs) ||
+    !doc.paragraphs.length ||
+    doc.paragraphs.some((text) => !valid(text)) ||
+    !valid(doc.title) ||
+    !approval ||
+    !valid(approval.reviewer) ||
+    !valid(approval.date) ||
+    approval.sha256 !== legalDigest(doc)
+  )
+    return "approved legal version required";
+
+  if (paidPlansActive && approval.kind !== "lawyer-reviewed")
+    return "lawyer-reviewed legal version required";
+
+  if (
+    approval.kind !== "lawyer-reviewed" &&
+    (approval.kind !== "operator-approved" ||
+      !valid(approval.generator) ||
+      !isoDate(approval.crossCheckDate))
+  )
+    return "valid legal approval kind and details required";
+
+  try {
+    await evidence(root, approval.evidence);
+  } catch {
+    return "legal document or evidence missing";
+  }
+}
+function isoDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return false;
+  const date = new Date(value);
+  return (
+    Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
 }
 async function evidence(root: string, path: string) {
   if (

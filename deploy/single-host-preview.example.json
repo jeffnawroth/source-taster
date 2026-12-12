@@ -1,0 +1,24 @@
+{
+  "profile": "public-preview",
+  "hostingTarget": "single-host",
+  "program": "verification",
+  "commit": "REQUIRES_REVIEWED_EXACT_COMMIT",
+  "location": "fsn1",
+  "sshHostKeyFingerprint": "REQUIRES_PINNED_ED25519_HOST_KEY_SHA256_FINGERPRINT",
+  "stackDigest": "REQUIRES_REVIEWED_SINGLE_HOST_STACK_DIGEST",
+  "mode": "hosted",
+  "paidPlansActive": false,
+  "providerRegisterSha256": "REQUIRES_REVIEWED_PROVIDER_REGISTER_DIGEST",
+  "extraction": {
+    "enforcement": "os-enforced",
+    "image": "REQUIRES_QUALIFIED_IMMUTABLE_EXTRACTION_IMAGE"
+  },
+  "processes": {
+    "web": {
+      "environment": { "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview" }
+    },
+    "worker": {
+      "environment": { "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview" }
+    }
+  }
+}

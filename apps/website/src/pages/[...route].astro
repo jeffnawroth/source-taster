@@ -3,6 +3,7 @@
 import Page from '../components/Page.astro';
 import publication from '../../publication.json';
 import { legalDocuments, legalPage } from '../legal';
+import { legalPublicationIssue } from '../../scripts/publication';
 import { languages, pages, pathFor } from '../content';
 import { sourceAccess } from '../source-access';
 import { linkRecipe } from '@source-taster/ui/recipes';
@@ -14,7 +15,11 @@ export async function getStaticPaths() {
     params: { route: pathFor(language, page).replace(/^\//, '').replace(/\/$/, '') },
     props: { language, page },
   })));
-  const legal = (await legalDocuments()).flatMap(doc => {
+  const preview = process.env.SOURCE_TASTER_WEBSITE_PREVIEW !== '0';
+  const legal = [];
+  for (const doc of await legalDocuments()) {
+    if (!preview && await legalPublicationIssue(doc, publication.paidPlansActive))
+      continue;
     const current = publication.legalVersions[doc.language][
       doc.id as keyof typeof publication.legalVersions.en
     ] === doc.version;
@@ -31,8 +36,9 @@ export async function getStaticPaths() {
         legal: doc,
       },
     };
-    return [...(current ? [currentRoute] : []), versionRoute];
-  });
+    if (current) legal.push(currentRoute);
+    legal.push(versionRoute);
+  }
   const sourcePages = languages.flatMap(language => {
     const t = sourceAccess[language];
     const props = {
