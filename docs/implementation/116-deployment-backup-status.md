@@ -146,6 +146,53 @@ The manual workflow reads the profile from the protected `DEPLOY_CONFIGURATION_J
 
 The provider CLI has no default download/version/hash: `SCALINGO_CLI_URL` must be a reviewed Scalingo release URL and `SCALINGO_CLI_SHA256` its independently checked archive hash. `SCALINGO_API_TOKEN` is a protected environment secret. Provision the existing app UUID in `osc-fr1`; the workflow has no app/database creation, DNS, secret-setting or process-scaling command. Pin/qualify the provider Node/pnpm buildpack and archive layout before first use. The supplied postbuild check requires the already built independent artifact and preserves Git identity instead of substituting an environment SHA. The public artifact additionally requires the real website publication build, native Pagefind source/trace/license gates and `website-artifact.json` publication mode; it never deploys the preview as publication. Runtime still refuses hosted unqualified execution. The provider postbuild also refuses missing hosted authority/abuse/registry/document-image/product/publication configuration; the service independently refuses incomplete production auth/commerce/Operator configuration or rehearsal/fixture mode before connecting. Set `SOURCE_TASTER_WEB_DIRECTORY=apps/web/dist` in the reviewed runtime configuration to serve the built product at `/` and its `/assets` alongside the separate documentation/legal website routes; it is never guessed from missing configuration. Set `SOURCE_TASTER_HSTS=enabled` as well: TLS ends at the provider edge, so the web process itself sends `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`, #264) on every response, and the postbuild check refuses a production configuration without it; local and preview runs leave it disabled. The built shell's Content Security Policy is written into `index.html` at build time and repeated as a header by the web process (#265, `docs/implementation/265-security-headers.md`). The local Vite proxy also forwards content-free health/maintenance.
 
+### Single-host SSH release
+
+The Owner provisions the Hetzner account and preview host through [#258](https://github.com/jeffnawroth/source-taster/issues/258). Follow the host hardening and emergency recovery runbook tracked in [#468](https://github.com/jeffnawroth/source-taster/issues/468). These steps use the existing preview services within the €20 gross monthly ceiling.
+
+#### Protected GitHub environment
+
+Create the `single-host-preview` environment for verification. Restrict deployments to the protected release workflow branch, require approval by the Operator, and disable bypass of environment protection. In the single-Operator preview, allow the configured reviewer to approve their own dispatch. Dispatch both jobs from the same protected branch and choose the reviewed 40-character source commit as the `commit` input.
+
+Set these environment secrets.
+
+| Secret | Value |
+| --- | --- |
+| `SINGLE_HOST_SSH_PRIVATE_KEY` | Dedicated deployment client's OpenSSH private key. Install its public half for the host deployment user. |
+| `SINGLE_HOST_SSH_HOST_KEY` | Host Ed25519 public key, exactly `ssh-ed25519 <base64-key>`, with no host name or comment. |
+| `DEPLOY_CONFIGURATION_JSON` | Exact reviewed bytes of the verification configuration, based on `deploy/single-host-preview.example.json`. |
+| `DEPLOY_APPROVAL_JSON`, `DEPLOY_APPROVAL_SIGNATURE` | Exact short-lived Operator packet bytes and its base64 Ed25519 signature. |
+| `QUALIFICATION_READ_TOKEN` | Read-only token scoped to the private qualification repository. |
+
+Set the environment variables `SINGLE_HOST_SSH_HOST` (DNS name or IPv4 address, SSH port 22), `SINGLE_HOST_SSH_USER`, `DEPLOY_APPROVAL_PUBLIC_KEY` (PEM), `QUALIFICATION_REPOSITORY`, `QUALIFICATION_COMMIT` (exact 40-hex commit), and `LOAD_REPORT` (path inside `.qualification/`). Set `QUALITY_CONFIGURATION_FILE` only if a reviewed file is used, also under `.qualification/`. Keep the approval signing key offline.
+
+#### Host deployment files
+
+Use an unprivileged dedicated login with Bash, key-only SSH and access to the local Docker daemon. Docker daemon access confers host administrator privileges. Install Docker Engine with Compose v2, Node.js 24.14.0, GNU tar, `flock`, and curl with the public CA trust store. Use an x86-64 Linux host to match the release runner. Restrict the deployment key in `authorized_keys` with `restrict` to disable forwarding and terminal allocation while allowing the release command.
+
+Allow SSH port 22 only from the Operator and the protected Actions deploy job over the qualified route. GitHub-hosted runner addresses can change between runs. Record the route and confirm that only ports 80 and 443 are publicly reachable during the [live SSH qualification](https://github.com/jeffnawroth/source-taster/issues/477).
+
+Through the provider console or an already authenticated administrative session, read the host's public key and record its SHA-256 fingerprint.
+
+```sh
+awk '{print $1, $2}' /etc/ssh/ssh_host_ed25519_key.pub
+ssh-keygen -l -E sha256 -f /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+Record the first command's output in the protected host-key secret and the second command's `SHA256:…` field as `sshHostKeyFingerprint` in the signed deployment configuration. After a rebuild or host-key rotation, authenticate the replacement key through the console and sign a fresh packet with the replacement fingerprint.
+
+- Create `/srv/source-taster/` and `/srv/source-taster/releases/` for the deployment user with mode 0700. Store `/srv/source-taster/stack.env` with mode 0600, readable by that user. Use `deploy/single-host/stack.example.env` for the site DNS name, ACME email, database credentials and absolute paths to the auth and abuse-origin files. Make the mounted config files readable by container UID 1000 and restrict other access.
+- Point `SOURCE_TASTER_BACKUP_DIR` at the absolute host path, for example `/etc/source-taster/backup`, and provision it as described under [Single-host preview](#single-host-preview). Compose reads `writer.env` as the deployment user. The running backup container needs read access to the mounted config and public key.
+- Each release directory contains the stack files and a mode-0600 `program.env` generated from the signed configuration. Set identical web and worker environment maps. Their values must be single-line strings without single quotes, backslashes or control characters. Keep credentials in the host files. The release supplies the image IDs and absolute `program.env` path to Compose, so the Operator can omit those three keys from `stack.env`. The `/srv/source-taster/current` link points to the last release that passed readiness.
+
+#### Prepare, approve and release
+
+1. Dispatch `deploy-single-host.yml` with `commit` and leave `prepared_run` blank. The preparation job checks CI for that commit, builds the two images on a GitHub runner, and publishes their IDs and the stack digest. It saves those images in the one-day `single-host-stack-<commit>` artifact. Keep the successful run ID.
+2. Review the identities and exact qualification evidence. Set `extraction.image` to the prepared extractor ID and `stackDigest` to the reported digest. Record the pinned host fingerprint and actual EU location. Compute the lowercase SHA-256 of the exact config bytes, sign the packet, and update the protected secrets. Keep the preparation artifact available while obtaining approval.
+3. Dispatch again with the same `commit`, the preparation run ID as `prepared_run`, and `config_sha256`. After environment approval the job checks that the latest exact-commit CI run passed within 24 hours, then runs the deploy guard. It compares the protected SSH key's fingerprint to the signed fingerprint and uses strict host-key checking against that key for the SSH connection.
+4. The host loads the saved images, reads their actual local IDs and recomputes the signed stack digest from the staged files. It applies the stack only after verification, then requests `/health/ready` over HTTPS through the local proxy for the configured public site name. It verifies the public TLS certificate. The successful workflow retains the guard's unmodified release publication JSON for one day for offline signing.
+5. If Compose or readiness fails after activation starts, use the [Operator runbook](https://github.com/jeffnawroth/source-taster/issues/468) to inspect the failed release. Retain any directory that supplies an active bind mount. The `current` link advances only after readiness, so compare it with the running Compose containers after a failure.
+
 ## Encrypted export operation
 
 After provisioning, supply a mode-0600 file through `OPS_CONFIG` using `deploy/backup.example.json`, this program's restricted `DATABASE_URL`, and dedicated `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. The DB role must own only its program schemas, never be a superuser/role creator/bypass-RLS role. Keep the export writer unable to delete objects, change retention, or administer the bucket. It holds only an RSA public key (minimum 3072 bits); the private key is offline, with password-manager/deputy recovery and paper custody. Do not put it in the app, S3, DB, logs, command arguments or backup config.
