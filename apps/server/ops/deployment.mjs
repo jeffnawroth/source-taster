@@ -57,34 +57,48 @@ const enablesDeferredRoute = (environment) =>
     (route) =>
       environment[`SOURCE_TASTER_${route.toUpperCase()}_ENABLED`] === "true",
   );
-// Never resolves, creates or activates a Measured configuration.
-async function publishPreview(c, sha) {
-  const head = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" });
-  if (
-    head.status !== 0 ||
-    !/^[a-f0-9]{40}$/.test(c.commit) ||
-    c.commit !== head.stdout.trim() ||
-    c.commit !== process.env.OPS_COMMIT ||
-    sha !== process.env.OPS_CONFIG_SHA256 ||
-    c.program !== "verification" ||
-    c.region !== "osc-fr1" ||
-    !/^[a-f0-9-]{36}$/.test(c.appId) ||
-    c.runtime !== "node24-pg18" ||
-    c.mode !== "hosted" ||
-    c.extraction?.enforcement !== "os-enforced" ||
-    !/^sha256:[a-f0-9]{64}$/.test(c.extraction?.image) ||
-    !/^[a-f0-9]{64}$/.test(c.providerRegisterSha256) ||
-    measuredFields.some((field) => c[field] !== undefined) ||
-    !["web", "worker"].every((name) => {
-      const environment = c.processes?.[name]?.environment;
-      return (
-        environment?.SOURCE_TASTER_LAUNCH_PROFILE === previewProfile &&
-        measuredEnvironment.every((key) => environment[key] === undefined) &&
-        !enablesDeferredRoute(environment)
-      );
-    })
-  )
+// Hosting targets (#460, spec #458). Each target owns only the checks and
+// publication fields that differ between platforms; every shared check below
+// applies unchanged to all of them. An absent `hostingTarget` means Scalingo,
+// so packets and configs signed before #460 keep working; any other value
+// that names no entry here is refused.
+const targets = {
+  scalingo: {
+    accepts: (c) =>
+      c.region === "osc-fr1" &&
+      /^[a-f0-9-]{36}$/.test(c.appId) &&
+      c.runtime === "node24-pg18",
+    publication: (c) => ({ region: c.region, appId: c.appId }),
+  },
+};
+const targetName = (record) =>
+  Object.hasOwn(record, "hostingTarget") ? record.hostingTarget : "scalingo";
+function hostingTarget(c) {
+  const name = targetName(c);
+  if (typeof name !== "string" || !Object.hasOwn(targets, name))
     throw Error("deployment-configuration");
+  return targets[name];
+}
+// Shared by every target and profile: exact commit and configuration bytes,
+// program, mode, OS-enforced extraction and the provider register.
+function sharedConfigurationHolds(c, sha) {
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" });
+  return (
+    head.status === 0 &&
+    /^[a-f0-9]{40}$/.test(c.commit) &&
+    c.commit === head.stdout.trim() &&
+    c.commit === process.env.OPS_COMMIT &&
+    sha === process.env.OPS_CONFIG_SHA256 &&
+    c.program === "verification" &&
+    c.mode === "hosted" &&
+    c.extraction?.enforcement === "os-enforced" &&
+    /^sha256:[a-f0-9]{64}$/.test(c.extraction?.image) &&
+    /^[a-f0-9]{64}$/.test(c.providerRegisterSha256)
+  );
+}
+// Shared by every target and profile: Ed25519 signature over the packet
+// bytes, commit, configuration SHA, time window and the packet's target.
+async function readSignedPacket(c, sha) {
   const packetBytes = await readFile(process.env.OPS_APPROVAL_PACKET),
     packet = JSON.parse(packetBytes);
   if (
@@ -99,18 +113,43 @@ async function publishPreview(c, sha) {
     ) ||
     packet.commit !== c.commit ||
     packet.configSha256 !== sha ||
+    targetName(packet) !== targetName(c) ||
     Date.parse(packet.expiresAt) <= Date.now() ||
     Date.parse(packet.issuedAt) > Date.now() ||
     Date.now() - Date.parse(packet.issuedAt) > 86400000 ||
     !Number.isFinite(Date.parse(packet.issuedAt)) ||
-    !Number.isFinite(Date.parse(packet.expiresAt)) ||
+    !Number.isFinite(Date.parse(packet.expiresAt))
+  )
+    throw Error("deployment-evidence");
+  return packet;
+}
+const gatesPassed = (packet, names) =>
+  names.every(
+    (name) =>
+      packet.gates?.[name]?.status === "passed" &&
+      /^[a-f0-9]{64}$/.test(packet.gates[name].evidenceSha256),
+  );
+// Never resolves, creates or activates a Measured configuration.
+async function publishPreview(c, sha, target) {
+  if (
+    !sharedConfigurationHolds(c, sha) ||
+    !target.accepts(c) ||
+    measuredFields.some((field) => c[field] !== undefined) ||
+    !["web", "worker"].every((name) => {
+      const environment = c.processes?.[name]?.environment;
+      return (
+        environment?.SOURCE_TASTER_LAUNCH_PROFILE === previewProfile &&
+        measuredEnvironment.every((key) => environment[key] === undefined) &&
+        !enablesDeferredRoute(environment)
+      );
+    })
+  )
+    throw Error("deployment-configuration");
+  const packet = await readSignedPacket(c, sha);
+  if (
     // A packet with Measured evidence was signed for the wrong profile.
     waivedForPreview.some((name) => packet.gates?.[name] !== undefined) ||
-    !previewRequired.every(
-      (name) =>
-        packet.gates?.[name]?.status === "passed" &&
-        /^[a-f0-9]{64}$/.test(packet.gates[name].evidenceSha256),
-    )
+    !gatesPassed(packet, previewRequired)
   )
     throw Error("deployment-evidence");
   if (
@@ -131,8 +170,7 @@ async function publishPreview(c, sha) {
       profile: previewProfile,
       commit: c.commit,
       configSha256: sha,
-      region: c.region,
-      appId: c.appId,
+      ...target.publication(c),
       configuration: null,
       measuredConfiguration: null,
       registrySha256: null,
@@ -153,57 +191,22 @@ try {
   const bytes = await readFile(process.env.OPS_DEPLOY_CONFIG),
     c = JSON.parse(bytes);
   const sha = createHash("sha256").update(bytes).digest("hex");
-  if (c.profile === previewProfile) await publishPreview(c, sha);
+  const target = hostingTarget(c);
+  if (c.profile === previewProfile) await publishPreview(c, sha, target);
   else {
-    const head = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" });
     if (
-      head.status !== 0 ||
-      !/^[a-f0-9]{40}$/.test(c.commit) ||
-      c.commit !== head.stdout.trim() ||
-      c.commit !== process.env.OPS_COMMIT ||
-      sha !== process.env.OPS_CONFIG_SHA256 ||
-      c.program !== "verification" ||
-      c.region !== "osc-fr1" ||
-      !/^[a-f0-9-]{36}$/.test(c.appId) ||
-      c.runtime !== "node24-pg18" ||
-      c.mode !== "hosted" ||
-      c.extraction?.enforcement !== "os-enforced" ||
-      !/^sha256:[a-f0-9]{64}$/.test(c.extraction?.image) ||
+      !sharedConfigurationHolds(c, sha) ||
+      !target.accepts(c) ||
       !/^sha256:[a-f0-9]{64}$/.test(c.measuredConfiguration) ||
       !/^sha256:[a-f0-9]{64}$/.test(c.configurationDigest) ||
       !/^sha256:[a-f0-9]{64}$/.test(c.measuredConfigurationEvidence) ||
-      !/^[a-f0-9]{64}$/.test(c.registrySha256) ||
-      !/^[a-f0-9]{64}$/.test(c.providerRegisterSha256)
+      !/^[a-f0-9]{64}$/.test(c.registrySha256)
     )
       throw Error("deployment-configuration");
     // Approval packet is signed outside the repository by the Operator/deputy.
     // It does not replace recomputation of release/quality/load/CI checks.
-    const packetBytes = await readFile(process.env.OPS_APPROVAL_PACKET),
-      packet = JSON.parse(packetBytes);
-    if (
-      !verify(
-        null,
-        packetBytes,
-        await readFile(process.env.OPS_APPROVAL_PUBLIC_KEY),
-        Buffer.from(
-          await readFile(process.env.OPS_APPROVAL_SIGNATURE, "utf8"),
-          "base64",
-        ),
-      ) ||
-      packet.commit !== c.commit ||
-      packet.configSha256 !== sha ||
-      Date.parse(packet.expiresAt) <= Date.now() ||
-      Date.parse(packet.issuedAt) > Date.now() ||
-      Date.now() - Date.parse(packet.issuedAt) > 86400000 ||
-      !Number.isFinite(Date.parse(packet.issuedAt)) ||
-      !Number.isFinite(Date.parse(packet.expiresAt)) ||
-      !required.every(
-        (name) =>
-          packet.gates?.[name]?.status === "passed" &&
-          /^[a-f0-9]{64}$/.test(packet.gates[name].evidenceSha256),
-      )
-    )
-      throw Error("deployment-evidence");
+    const packet = await readSignedPacket(c, sha);
+    if (!gatesPassed(packet, required)) throw Error("deployment-evidence");
     if (
       !process.env.SOURCE_TASTER_MEASURED_CONFIGURATIONS ||
       !process.env.SOURCE_TASTER_QUALITY_CONFIGURATION ||
@@ -255,8 +258,7 @@ try {
         profile: "normal",
         commit: c.commit,
         configSha256: sha,
-        region: c.region,
-        appId: c.appId,
+        ...target.publication(c),
         configuration: c.measuredConfiguration,
         measuredConfiguration: c.measuredConfiguration,
         registrySha256: c.registrySha256,

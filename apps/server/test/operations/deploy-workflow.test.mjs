@@ -171,3 +171,19 @@ test("the profile is read only from the configuration bytes the input SHA binds"
     !JSON.stringify(workflow.on.workflow_dispatch.inputs).includes("profile"),
   );
 });
+
+test("the Scalingo workflow loads only a Scalingo configuration", async () => {
+  for (const config of [preview, { profile: "normal", appId: "app" }]) {
+    for (const hostingTarget of [undefined, "scalingo"])
+      assert.equal(
+        (await load({ ...config, hostingTarget }, normalInputs)).status,
+        0,
+        `${hostingTarget}`,
+      );
+    for (const hostingTarget of ["single-host", "Scalingo", "", null]) {
+      const run = await load({ ...config, hostingTarget }, normalInputs);
+      assert.notEqual(run.status, 0, `${hostingTarget}`);
+      assert.deepEqual(run.exported, []);
+    }
+  }
+});

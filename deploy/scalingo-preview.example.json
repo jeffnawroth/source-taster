@@ -1,5 +1,6 @@
 {
   "profile": "public-preview",
+  "hostingTarget": "scalingo",
   "program": "verification",
   "commit": "REQUIRES_REVIEWED_EXACT_COMMIT",
   "region": "osc-fr1",
