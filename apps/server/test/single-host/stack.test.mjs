@@ -20,10 +20,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pdf } from "../support/documents.ts";
 import { registerOperationalChecks } from "./operational-checks.mjs";
+import { checkBackupRestore, prepareBackup } from "./backup-drill.mjs";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
 const stackDir = join(root, "deploy", "single-host");
 const site = "localhost";
+const backupDrill = process.env.SOURCE_TASTER_STACK_BACKUP === "1";
 let dir;
 let ca;
 
@@ -40,6 +42,7 @@ function compose(args, options = {}) {
       join(dir, "stack.env"),
       "-f",
       join(stackDir, "compose.yaml"),
+      ...(backupDrill ? ["-f", join(stackDir, "compose.backup-ci.yaml")] : []),
       ...overrides,
       ...args,
     ],
@@ -145,9 +148,11 @@ before(async () => {
       `SOURCE_TASTER_AUTH_CONFIG_FILE=${join(dir, "auth.json")}`,
       `SOURCE_TASTER_ABUSE_ORIGIN_CONFIG_FILE=${join(dir, "origin.json")}`,
       `SOURCE_TASTER_PROGRAM_ENV=${join(dir, "program.env")}`,
+      `SOURCE_TASTER_BACKUP_DIR=${join(dir, "backup")}`,
       "",
     ].join("\n"),
   );
+  if (backupDrill) await prepareBackup(dir);
   const up = compose(["up", "--detach", "--wait", "--wait-timeout", "300"]);
   if (up.status !== 0) console.error(compose(["logs", "--no-color"]).stdout);
   must(up, "docker compose up");
@@ -161,6 +166,13 @@ before(async () => {
   );
   ca = await readFile(join(dir, "root.crt"));
 });
+
+if (backupDrill)
+  test("the single-host scheduler writes an Object Lock export and restores it with a traffic fence and no daily keys", async () => {
+    await checkBackupRestore(dir, (args, options) =>
+      must(compose(args, options), `compose ${args[0]} for backup drill`),
+    );
+  });
 
 after(async () => {
   if (!dir) return;

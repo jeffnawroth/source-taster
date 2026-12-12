@@ -4,7 +4,7 @@ import { postgresEnvironment } from "./postgres.mjs";
 // Restore only to an explicitly named, empty isolated database, under its owner.
 import pg from "pg";
 import { spawn } from "node:child_process";
-export async function isolatedRestore(dump, header) {
+export async function isolatedRestore(dump, header, hostingTarget) {
   const url = new URL(process.env.OPS_RESTORE_TARGET_URL);
   const name = url.pathname.slice(1);
   if (
@@ -90,6 +90,7 @@ export async function isolatedRestore(dump, header) {
       );
       if (result.rowCount) throw Error("restore-transient-material");
     }
+    const rpoTargetMs = (hostingTarget === "single-host" ? 6 : 24) * 3600000;
     console.log(
       JSON.stringify({
         version: 1,
@@ -102,13 +103,13 @@ export async function isolatedRestore(dump, header) {
         sourceBackupAt: header.createdAt,
         measuredRestoreMs: Date.now() - start,
         sourceAgeAtDisruptionMs: disruption - Date.parse(header.createdAt),
-        rpoTargetMs: 86400000,
+        rpoTargetMs,
         rtoTargetMs: 28800000,
         cloudQualified: false,
         timingWithinTargets:
           Date.now() - disruption <= 28800000 &&
           disruption - Date.parse(header.createdAt) >= 0 &&
-          disruption - Date.parse(header.createdAt) <= 86400000,
+          disruption - Date.parse(header.createdAt) <= rpoTargetMs,
         qualificationResult: "not-qualified-local-regression",
         releaseReconciliation: "required-before-traffic",
       }),

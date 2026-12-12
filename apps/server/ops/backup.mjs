@@ -25,7 +25,13 @@ const program = "verification",
 const limit = 1024 ** 3;
 export async function configuration() {
   const c = JSON.parse(await readFile(process.env.OPS_CONFIG, "utf8"));
-  if (c.program !== program || !c.publicKey || c.retentionHours !== 312)
+  if (
+    c.program !== program ||
+    !c.publicKey ||
+    c.retentionHours !== 312 ||
+    (c.hostingTarget !== undefined &&
+      !["single-host", "scalingo"].includes(c.hostingTarget))
+  )
     throw Error("backup-config");
   return c;
 }
@@ -255,7 +261,7 @@ async function main() {
       const dump = join(dir, "restore.dump");
       const header = await decrypt(file, dump);
       const { isolatedRestore } = await import("./restore.mjs");
-      await isolatedRestore(dump, header);
+      await isolatedRestore(dump, header, c.hostingTarget);
     } else throw Error("backup-command");
   } finally {
     await rm(dir, { recursive: true, force: true });

@@ -759,6 +759,7 @@ jobs:
           SOURCE_TASTER_STACK_KEEP: "1"
           # #463: service stand-in and mail capture, CI only (never deployed).
           SOURCE_TASTER_STACK_OVERRIDES: apps/server/test/single-host/checks.compose.yaml
+          SOURCE_TASTER_STACK_BACKUP: "1"
         run: node --test apps/server/test/single-host/stack.test.mjs
       - name: Stack logs
         if: failure()
