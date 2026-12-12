@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { openDocumentationSearch } from "./search.ts";
-import publication from "../publication.json";
+import publication from "../publication.json" with { type: "json" };
 
 test("the source-download landing keeps the public site navigation and appearance", async ({
   page,

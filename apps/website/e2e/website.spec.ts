@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, expect } from "@playwright/test";
 import { openDocumentationSearch } from "./search.ts";
-import publication from "../publication.json";
+import publication from "../publication.json" with { type: "json" };
 const websiteOrigin = `http://127.0.0.1:${process.env.SOURCE_TASTER_WEBSITE_E2E_PORT ?? "53115"}`;
 import { informationLinks } from "@source-taster/ui/information";
 
