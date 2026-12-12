@@ -16,7 +16,10 @@ test("deployment guard refuses missing exact configuration and never starts depl
     encoding: "utf8",
   });
   assert.equal(r.status, 78);
-  assert.deepEqual(JSON.parse(r.stderr), { code: "deployment-refused" });
+  assert.deepEqual(JSON.parse(r.stderr), {
+    code: "deployment-refused",
+    reason: "unreadable",
+  });
 });
 
 // Public-preview publication (#421, ADR-0030). Every key, packet and release
@@ -180,12 +183,17 @@ function run({
   };
 }
 
-function assertRefused(r, { releaseCheckRan = false } = {}) {
+/** Exit 78, no publication and exactly `reason` on stderr (D4, spec #458). */
+function assertRefused(r, reason, { releaseCheckRan = false } = {}) {
   assert.equal(r.status, 78, r.stderr);
   assert.equal(r.stdout, "");
-  assert.deepEqual(JSON.parse(r.stderr), { code: "deployment-refused" });
-  if (releaseCheckRan)
+  assert.equal(
+    r.stderr,
+    `${JSON.stringify({ code: "deployment-refused", reason })}\n`,
+  );
+  if (releaseCheckRan === true)
     assert.deepEqual(r.releaseArgs, ["--profile", "public-preview"]);
+  else if (releaseCheckRan) assert.deepEqual(r.releaseArgs, releaseCheckRan);
   else assert.equal(r.releaseArgs, undefined);
 }
 
@@ -217,46 +225,74 @@ test("public-preview profile emits the publication without a Measured configurat
 });
 
 test("public-preview profile refuses a non-zero preview release check", () => {
-  assertRefused(run({ releaseExit: 78 }), { releaseCheckRan: true });
+  assertRefused(run({ releaseExit: 78 }), "release-not-qualified", {
+    releaseCheckRan: true,
+  });
 });
 
-test("the public-preview profile refuses Operator approval when paid Plans are active", () => {
-  assertRefused(run({ config: (c) => (c.paidPlansActive = true) }));
+// Legal and tax gate (#467): one rule for every hosting target. `run` and
+// `runSingleHost` are hoisted function declarations defined below.
+const legalGateTargets = [
+  ["Scalingo", (options) => run(options)],
+  ["single-host", (options) => runSingleHost(options)],
+];
+
+test("the public-preview profile refuses Operator approval when paid Plans are active on every target", () => {
+  for (const [, runTarget] of legalGateTargets)
+    assertRefused(
+      runTarget({ config: (c) => (c.paidPlansActive = true) }),
+      "legal-approval",
+    );
 });
 
-test("the public-preview profile accepts Operator approval in the free preview and lawyer review in either state", () => {
-  for (const [paidPlansActive, approvalKind] of [
-    [false, "operator-approved"],
-    [false, "lawyer-reviewed"],
-    [true, "lawyer-reviewed"],
-  ]) {
-    const r = run({
-      config: (c) => (c.paidPlansActive = paidPlansActive),
-      packet: (p) => (p.gates["legal-tax"].approvalKind = approvalKind),
-    });
-    assert.equal(r.status, 0, r.stderr);
-    assert.equal(
-      JSON.parse(r.stdout).gates["legal-tax"].approvalKind,
-      approvalKind,
+test("the public-preview profile accepts Operator approval in the free preview and lawyer review in either state on every target", () => {
+  for (const [target, runTarget] of legalGateTargets)
+    for (const [paidPlansActive, approvalKind] of [
+      [undefined, "operator-approved"],
+      [false, "operator-approved"],
+      [false, "lawyer-reviewed"],
+      [true, "lawyer-reviewed"],
+    ]) {
+      const r = runTarget({
+        config: (c) => {
+          if (paidPlansActive !== undefined)
+            c.paidPlansActive = paidPlansActive;
+        },
+        packet: (p) => (p.gates["legal-tax"].approvalKind = approvalKind),
+      });
+      assert.equal(r.status, 0, `${target}: ${r.stderr}`);
+      assert.equal(
+        JSON.parse(r.stdout).gates["legal-tax"].approvalKind,
+        approvalKind,
+      );
+    }
+});
+
+test("the public-preview profile requires a recognized legal approval kind on every target", () => {
+  for (const [, runTarget] of legalGateTargets) {
+    assertRefused(
+      runTarget({ packet: (p) => delete p.gates["legal-tax"].approvalKind }),
+      "legal-approval",
+    );
+    assertRefused(
+      runTarget({
+        packet: (p) => (p.gates["legal-tax"].approvalKind = "reviewed"),
+      }),
+      "legal-approval",
     );
   }
 });
 
-test("the public-preview profile requires a recognized legal approval kind", () => {
-  assertRefused(
-    run({ packet: (p) => delete p.gates["legal-tax"].approvalKind }),
-  );
-  assertRefused(
-    run({ packet: (p) => (p.gates["legal-tax"].approvalKind = "reviewed") }),
-  );
-});
-
 test("public-preview profile refuses a missing or failed remaining gate", () => {
   for (const name of previewGates) {
-    assertRefused(run({ packet: (p) => delete p.gates[name] }));
-    assertRefused(run({ packet: (p) => (p.gates[name].status = "failed") }));
+    assertRefused(run({ packet: (p) => delete p.gates[name] }), "gates");
+    assertRefused(
+      run({ packet: (p) => (p.gates[name].status = "failed") }),
+      "gates",
+    );
     assertRefused(
       run({ packet: (p) => (p.gates[name].evidenceSha256 = "unreviewed") }),
+      "gates",
     );
   }
 });
@@ -271,44 +307,70 @@ test("public-preview profile refuses a packet carrying a waived Measured gate", 
             evidenceSha256: digest(`evidence:${name}`),
           }),
       }),
+      "gates",
     );
 });
 
 test("public-preview profile refuses a packet signature, commit or config mismatch", () => {
-  assertRefused(run({ signWith: fixture.other.privateKey }));
-  assertRefused(run({ signedBytes: "{}" }));
-  assertRefused(run({ packet: (p) => (p.commit = "f".repeat(40)) }));
-  assertRefused(run({ packet: (p) => (p.configSha256 = digest("other")) }));
-  assertRefused(run({ env: (e) => (e.OPS_COMMIT = "f".repeat(40)) }));
-  assertRefused(run({ env: (e) => (e.OPS_CONFIG_SHA256 = digest("other")) }));
-  assertRefused(run({ config: (c) => (c.commit = "f".repeat(40)) }));
+  assertRefused(run({ signWith: fixture.other.privateKey }), "packet");
+  assertRefused(run({ signedBytes: "{}" }), "packet");
+  assertRefused(run({ packet: (p) => (p.commit = "f".repeat(40)) }), "packet");
+  assertRefused(
+    run({ packet: (p) => (p.configSha256 = digest("other")) }),
+    "packet",
+  );
+  assertRefused(
+    run({ env: (e) => (e.OPS_COMMIT = "f".repeat(40)) }),
+    "configuration",
+  );
+  assertRefused(
+    run({ env: (e) => (e.OPS_CONFIG_SHA256 = digest("other")) }),
+    "configuration",
+  );
+  assertRefused(
+    run({ config: (c) => (c.commit = "f".repeat(40)) }),
+    "configuration",
+  );
   assertRefused(
     run({
       packet: (p) => (p.expiresAt = new Date(Date.now() - 1_000).toISOString()),
     }),
+    "packet",
   );
   for (const issuedAt of [
     new Date(Date.now() + 60_000).toISOString(),
     new Date(Date.now() - 86_400_000 - 60_000).toISOString(),
     "not-a-date",
   ])
-    assertRefused(run({ packet: (p) => (p.issuedAt = issuedAt) }));
+    assertRefused(run({ packet: (p) => (p.issuedAt = issuedAt) }), "packet");
+});
+
+test("the guard refuses a missing or non-JSON configuration, packet or key as unreadable", () => {
+  for (const env of [
+    (e) => (e.OPS_DEPLOY_CONFIG += ".missing"),
+    (e) => (e.OPS_APPROVAL_PACKET += ".missing"),
+    (e) => (e.OPS_APPROVAL_SIGNATURE += ".missing"),
+    (e) => (e.OPS_APPROVAL_PUBLIC_KEY += ".missing"),
+    (e) => (e.OPS_APPROVAL_PUBLIC_KEY = e.OPS_APPROVAL_SIGNATURE),
+    (e) => (e.OPS_DEPLOY_CONFIG = e.OPS_APPROVAL_SIGNATURE),
+  ])
+    assertRefused(run({ env }), "unreadable");
 });
 
 test("public-preview profile refuses each wrong deployment field", () => {
-  for (const mutate of [
-    (c) => (c.program = "service"),
-    (c) => (c.region = "osc-secnum-fr1"),
-    (c) => (c.appId = "not-an-app-id"),
-    (c) => (c.runtime = "node22-pg17"),
-    (c) => (c.mode = "standalone"),
-    (c) => (c.extraction.enforcement = "advisory"),
-    (c) => (c.extraction.image = "latest"),
-    (c) => (c.providerRegisterSha256 = "unreviewed"),
-    (c) => (c.paidPlansActive = "false"),
-    (c) => (c.paidPlansActive = null),
+  for (const [mutate, reason] of [
+    [(c) => (c.program = "service"), "configuration"],
+    [(c) => (c.region = "osc-secnum-fr1"), "target-configuration"],
+    [(c) => (c.appId = "not-an-app-id"), "target-configuration"],
+    [(c) => (c.runtime = "node22-pg17"), "target-configuration"],
+    [(c) => (c.mode = "standalone"), "configuration"],
+    [(c) => (c.extraction.enforcement = "advisory"), "isolation"],
+    [(c) => (c.extraction.image = "latest"), "isolation"],
+    [(c) => (c.providerRegisterSha256 = "unreviewed"), "configuration"],
+    [(c) => (c.paidPlansActive = "false"), "configuration"],
+    [(c) => (c.paidPlansActive = null), "configuration"],
   ])
-    assertRefused(run({ config: mutate }));
+    assertRefused(run({ config: mutate }), reason);
 });
 
 test("public-preview profile refuses a Measured configuration in the config", () => {
@@ -319,17 +381,21 @@ test("public-preview profile refuses a Measured configuration in the config", ()
     ["registrySha256", digest("registry")],
     ["measuredConfiguration", null],
   ])
-    assertRefused(run({ config: (c) => (c[field] = value) }));
+    assertRefused(run({ config: (c) => (c[field] = value) }), "launch-profile");
 });
 
 test("public-preview profile requires the launch profile on both runtime processes", () => {
   for (const name of ["web", "worker"]) {
-    assertRefused(run({ config: (c) => delete c.processes[name] }));
+    assertRefused(
+      run({ config: (c) => delete c.processes[name] }),
+      "launch-profile",
+    );
     assertRefused(
       run({
         config: (c) =>
           delete c.processes[name].environment.SOURCE_TASTER_LAUNCH_PROFILE,
       }),
+      "launch-profile",
     );
     assertRefused(
       run({
@@ -337,6 +403,7 @@ test("public-preview profile requires the launch profile on both runtime process
           (c.processes[name].environment.SOURCE_TASTER_LAUNCH_PROFILE =
             "normal"),
       }),
+      "launch-profile",
     );
     for (const key of [
       "SOURCE_TASTER_MEASURED_CONFIGURATIONS",
@@ -347,6 +414,7 @@ test("public-preview profile requires the launch profile on both runtime process
           config: (c) =>
             (c.processes[name].environment[key] = "/reviewed/file"),
         }),
+        "launch-profile",
       );
     for (const [key, value] of [
       ["SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED", "true"],
@@ -361,17 +429,24 @@ test("public-preview profile requires the launch profile on both runtime process
         run({
           config: (c) => (c.processes[name].environment[key] = value),
         }),
+        "deferred-route",
       );
   }
 });
 
 test("public-preview preflight refuses Measured inputs and needs the load report", () => {
-  assertRefused(run({ env: (e) => delete e.SOURCE_TASTER_LOAD_REPORT }));
+  assertRefused(
+    run({ env: (e) => delete e.SOURCE_TASTER_LOAD_REPORT }),
+    "preview-environment",
+  );
   for (const key of [
     "SOURCE_TASTER_MEASURED_CONFIGURATIONS",
     "SOURCE_TASTER_QUALITY_EXTRACTION",
   ])
-    assertRefused(run({ env: (e) => (e[key] = "/reviewed/file") }));
+    assertRefused(
+      run({ env: (e) => (e[key] = "/reviewed/file") }),
+      "preview-environment",
+    );
 });
 
 test("a missing or misspelled profile follows the normal path", () => {
@@ -394,6 +469,7 @@ test("a missing or misspelled profile follows the normal path", () => {
           else c.profile = profile;
         },
       }),
+      "configuration",
     );
 });
 
@@ -432,21 +508,29 @@ test("public-preview profile accepts an explicit Scalingo target with the same p
 
 test("public-preview profile refuses an unknown target or a config/packet target mismatch", () => {
   for (const target of invalidTargets) {
-    assertRefused(run({ config: (c) => (c.hostingTarget = target) }));
-    assertRefused(run({ packet: (p) => (p.hostingTarget = target) }));
+    assertRefused(
+      run({ config: (c) => (c.hostingTarget = target) }),
+      "hosting-target",
+    );
+    assertRefused(
+      run({ packet: (p) => (p.hostingTarget = target) }),
+      "hosting-target",
+    );
     assertRefused(
       run({
         config: (c) => (c.hostingTarget = target),
         packet: (p) => (p.hostingTarget = target),
       }),
+      "hosting-target",
     );
   }
 });
 
 /**
  * A normal-profile run that gets as far as the release check. The stub then
- * passes, and the guard refuses afterwards because the synthetic registry is
- * not the signed one; `releaseArgs` shows whether the target checks let it in.
+ * passes, and the guard refuses afterwards with `registry-binding` because
+ * the synthetic registry file does not exist; `releaseArgs` shows whether the
+ * target checks let it in.
  */
 function runNormal({ config = () => {}, packet = () => {} } = {}) {
   return run({
@@ -475,14 +559,31 @@ function runNormal({ config = () => {}, packet = () => {} } = {}) {
   });
 }
 
-test("the normal profile requires lawyer review before release checks when paid Plans are active", () => {
-  const config = (c) => (c.paidPlansActive = true);
-  assertRefused(runNormal({ config }));
-  const reviewed = runNormal({
-    config,
-    packet: (p) => (p.gates["legal-tax"].approvalKind = "lawyer-reviewed"),
-  });
-  assert.deepEqual(reviewed.releaseArgs, []);
+/** Refused after the stubbed release check passed: every guard check held. */
+function assertReachedReleaseCheck(r) {
+  assertRefused(r, "registry-binding", { releaseCheckRan: [] });
+}
+
+test("the normal profile requires lawyer review before release checks when paid Plans are active on every target", () => {
+  for (const [target, packet] of [
+    [() => {}, () => {}],
+    [singleHostConfig, singleHostPacket],
+  ]) {
+    const config = (c) => {
+      target(c);
+      c.paidPlansActive = true;
+    };
+    assertRefused(runNormal({ config, packet }), "legal-approval");
+    assertReachedReleaseCheck(
+      runNormal({
+        config,
+        packet: (p) => {
+          packet(p);
+          p.gates["legal-tax"].approvalKind = "lawyer-reviewed";
+        },
+      }),
+    );
+  }
 });
 
 test("normal profile reaches the release check with an implicit or explicit Scalingo target", () => {
@@ -496,8 +597,7 @@ test("normal profile reaches the release check with an implicit or explicit Scal
       config: (c) => config && (c.hostingTarget = "scalingo"),
       packet: (p) => packet && (p.hostingTarget = "scalingo"),
     });
-    assert.equal(r.status, 78, r.stderr);
-    assert.deepEqual(r.releaseArgs, []);
+    assertReachedReleaseCheck(r);
   }
 });
 
@@ -511,10 +611,7 @@ test("normal profile refuses an unknown target or a mismatch before the release 
         packet: (p) => (p.hostingTarget = target),
       },
     ]) {
-      const r = runNormal(mutate);
-      assert.equal(r.status, 78, r.stderr);
-      assert.deepEqual(JSON.parse(r.stderr), { code: "deployment-refused" });
-      assert.equal(r.releaseArgs, undefined);
+      assertRefused(runNormal(mutate), "hosting-target");
     }
 });
 
@@ -620,6 +717,7 @@ test("single-host target refuses a malformed host key fingerprint", () => {
           else c.sshHostKeyFingerprint = fingerprint;
         },
       }),
+      "host-key-fingerprint",
     );
 });
 
@@ -643,6 +741,7 @@ test("single-host target refuses a location outside the EU allow-list", () => {
           else c.location = location;
         },
       }),
+      "location",
     );
   for (const location of ["nbg1", "hel1"]) {
     const r = runSingleHost({ config: (c) => (c.location = location) });
@@ -668,6 +767,7 @@ test("single-host target refuses a malformed stack digest", () => {
           else c.stackDigest = value;
         },
       }),
+      "stack-digest",
     );
 });
 
@@ -686,22 +786,28 @@ test("single-host target refuses a host key or stack other than the signed one",
         config: mutate,
         packet: (p) => (p.configSha256 = signedSha),
       }),
+      "packet",
     );
   }
 });
 
 test("single-host and Scalingo targets refuse each other's configuration and packet", () => {
   // A packet without `hostingTarget` was signed for Scalingo.
-  assertRefused(runSingleHost({ packet: (p) => delete p.hostingTarget }));
+  assertRefused(
+    runSingleHost({ packet: (p) => delete p.hostingTarget }),
+    "hosting-target",
+  );
   assertRefused(
     runSingleHost({ packet: (p) => (p.hostingTarget = "scalingo") }),
+    "hosting-target",
   );
-  assertRefused(run({ packet: singleHostPacket }));
+  assertRefused(run({ packet: singleHostPacket }), "hosting-target");
   assertRefused(
     run({
       config: (c) => (c.hostingTarget = "scalingo"),
       packet: singleHostPacket,
     }),
+    "hosting-target",
   );
   // A relabelled configuration of the other target.
   assertRefused(
@@ -709,13 +815,17 @@ test("single-host and Scalingo targets refuse each other's configuration and pac
       config: (c) => (c.hostingTarget = "single-host"),
       packet: singleHostPacket,
     }),
+    "target-configuration",
   );
   for (const [key, value] of [
     ["region", "osc-fr1"],
     ["appId", "00000000-0000-4000-8000-000000000000"],
     ["runtime", "node24-pg18"],
   ])
-    assertRefused(runSingleHost({ config: (c) => (c[key] = value) }));
+    assertRefused(
+      runSingleHost({ config: (c) => (c[key] = value) }),
+      "target-configuration",
+    );
   assertRefused(
     run({
       config: (c) => {
@@ -723,48 +833,51 @@ test("single-host and Scalingo targets refuse each other's configuration and pac
         c.hostingTarget = "scalingo";
       },
     }),
+    "target-configuration",
   );
 });
 
 test("single-host public preview keeps the shared checks", () => {
-  assertRefused(
-    runSingleHost({
-      config: (c) =>
-        (c.processes.web.environment.SOURCE_TASTER_OPENALEX_ENABLED = "true"),
-    }),
-  );
-  assertRefused(
-    runSingleHost({
-      config: (c) =>
-        (c.processes.worker.environment.SOURCE_TASTER_AI_EXTRACTION = ""),
-    }),
-  );
-  assertRefused(runSingleHost({ config: (c) => delete c.extraction.image }));
-  assertRefused(runSingleHost({ config: (c) => delete c.extraction }));
-  assertRefused(
-    runSingleHost({ config: (c) => (c.extraction.enforcement = "advisory") }),
-  );
-  assertRefused(runSingleHost({ signWith: fixture.other.privateKey }));
-  assertRefused(runSingleHost({ packet: (p) => delete p.gates.hosting }));
-  assertRefused(runSingleHost({ releaseExit: 78 }), { releaseCheckRan: true });
+  for (const [options, reason] of [
+    [
+      {
+        config: (c) =>
+          (c.processes.web.environment.SOURCE_TASTER_OPENALEX_ENABLED = "true"),
+      },
+      "deferred-route",
+    ],
+    [
+      {
+        config: (c) =>
+          (c.processes.worker.environment.SOURCE_TASTER_AI_EXTRACTION = ""),
+      },
+      "deferred-route",
+    ],
+    [{ config: (c) => delete c.extraction.image }, "isolation"],
+    [{ config: (c) => delete c.extraction }, "isolation"],
+    [{ config: (c) => (c.extraction.enforcement = "advisory") }, "isolation"],
+    [{ signWith: fixture.other.privateKey }, "packet"],
+    [{ packet: (p) => delete p.gates.hosting }, "gates"],
+  ])
+    assertRefused(runSingleHost(options), reason);
+  assertRefused(runSingleHost({ releaseExit: 78 }), "release-not-qualified", {
+    releaseCheckRan: true,
+  });
 });
 
 test("normal profile reaches the release check only with a valid single-host target", () => {
-  const ok = runNormal({ config: singleHostConfig, packet: singleHostPacket });
-  assert.equal(ok.status, 78, ok.stderr);
-  assert.deepEqual(ok.releaseArgs, []);
-  for (const mutate of [
-    { config: singleHostConfig },
-    {
+  assertReachedReleaseCheck(
+    runNormal({ config: singleHostConfig, packet: singleHostPacket }),
+  );
+  assertRefused(runNormal({ config: singleHostConfig }), "hosting-target");
+  assertRefused(
+    runNormal({
       config: (c) => {
         singleHostConfig(c);
         c.location = "ash";
       },
       packet: singleHostPacket,
-    },
-  ]) {
-    const r = runNormal(mutate);
-    assert.equal(r.status, 78, r.stderr);
-    assert.equal(r.releaseArgs, undefined);
-  }
+    }),
+    "location",
+  );
 });

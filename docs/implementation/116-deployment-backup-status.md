@@ -45,7 +45,19 @@ In both publication shapes below, a single-host publication replaces `region` an
 
 The Scalingo publication stays unchanged and carries no `hostingTarget`.
 
-All guard refusals still print the single code `deployment-refused`. The regression tests show each reason by changing one input of a passing packet per case.
+Every guard refusal exits with code 78, prints nothing on stdout and prints one line on stderr: `{"code":"deployment-refused","reason":"<reason>"}`. The `code` stays the same for every refusal. The `reason` names the first failing check, in this order:
+
+1. `unreadable`: the configuration, packet, signature or public key file is missing, or the configuration or packet is not JSON. A key that cannot verify also lands here.
+2. `hosting-target`: the configuration names an unknown or malformed `hostingTarget`.
+3. `configuration`: a shared configuration check fails. These cover commit, `HEAD`, `OPS_COMMIT`, `OPS_CONFIG_SHA256`, program, mode, provider register, a non-boolean `paidPlansActive` and, on the normal path, the Measured configuration fields.
+4. `isolation`: extraction is not OS-enforced or the extraction image is not a digest.
+5. The target's own checks. On Scalingo, a wrong region, app ID or runtime gives `target-configuration`. On single-host, Scalingo fields come first and give `target-configuration`, so a relabelled Scalingo configuration reports that. Then come `host-key-fingerprint`, `location` and `stack-digest`.
+6. Public preview only: `launch-profile` (Measured fields in the configuration, or the web or worker process without the preview launch profile or with Measured environment), then `deferred-route`.
+7. `packet`: a bad signature, or a commit, `configSha256` or time window that does not match. A packet whose signature is valid but that names the other hosting target gives `hosting-target`.
+8. `gates`: a required gate is missing, not passed or without evidence, or a public-preview packet carries a waived Measured gate. A gate set without a fitting approval kind gives `legal-approval`.
+9. Then come the existing later checks: `preview-environment`, `measured-configuration`, `release-not-qualified`, `registry-binding`, `configuration-binding` and `selected-configuration-not-qualified`.
+
+A passing run prints the same publication bytes as before. The regression tests change one input of a passing packet per case and assert the exact reason.
 
 ### Legal and tax gate
 
