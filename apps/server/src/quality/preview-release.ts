@@ -8,7 +8,9 @@
 //   - both development-preview notices exist in both languages and the shared
 //     workspace both clients mount renders them;
 //   - no release imagery claim is qualified and the manifest says so too;
-//   - no deferred Data source or AI route is enabled (ADR-0030);
+//   - no Data source or AI route without a rights record is enabled, and
+//     Google Books only while paid Plans are explicitly inactive (ADR-0030,
+//     as amended by #480);
 //   - the fifty-Check replay passes, as in the normal profile (#117, ADR-0007).
 //
 // Calibration belongs to the waived requirement: the runtime Scoring rules
@@ -18,16 +20,19 @@
 // else is skipped: the code version must still be clean, and the private
 // Reference test set and measurement logs are never read by this profile.
 //
-// Ending the preview (#114, #222, #223) removes this module and its profile.
+// Since #480 this profile is a non-public pre-launch mode (#278's live
+// fifty-Check run, the restore drill). It never qualifies a public release:
+// that needs a passed Measured configuration (#114).
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { checkLoadReplay, type LoadReplayInput } from "../load/release.ts";
 
-import { deferredRoutes, previewProfile } from "./public-preview.ts";
+import { previewProfile } from "./public-preview.ts";
+import { routeRightsReasons } from "./route-rights.ts";
 
 export const releaseProfiles = ["normal", previewProfile] as const;
 export type ReleaseProfile = (typeof releaseProfiles)[number];
-export { deferredRoutes, previewProfile } from "./public-preview.ts";
+export { previewProfile } from "./public-preview.ts";
 
 /** The preview notices of #222 (labelled "Public preview" by #404 and #416), which stay for the whole preview. */
 export const previewNotices = ["skeleton_notice", "doi_uncalibrated"] as const;
@@ -37,11 +42,6 @@ const clients = [
   { name: "extension", file: "apps/extension/src/panel.tsx" },
 ] as const;
 const sharedWorkspace = "@source-taster/ui/check-workspace";
-/** Environment variables that switch AI extraction on (activation.ts, release-check.ts). */
-const aiEnvironment = [
-  "SOURCE_TASTER_AI_EXTRACTION",
-  "SOURCE_TASTER_QUALITY_EXTRACTION",
-] as const;
 
 export interface PreviewReleaseInput {
   /** Root of the checked-out repository (notices, clients, imagery). */
@@ -156,27 +156,6 @@ async function imageryReasons(root: string) {
   return reasons;
 }
 
-function deferredReasons(
-  env: PreviewReleaseInput["env"],
-  configured: readonly string[],
-  replayed: readonly string[],
-) {
-  const reasons: string[] = [];
-  for (const { route, kind } of deferredRoutes) {
-    if (kind === "source") {
-      if (env[`SOURCE_TASTER_${route.toUpperCase()}_ENABLED`] === "true")
-        reasons.push(`deferred-route-enabled:${route}:environment`);
-      if (configured.includes(route))
-        reasons.push(`deferred-route-enabled:${route}:configuration`);
-      if (replayed.includes(route))
-        reasons.push(`deferred-route-enabled:${route}:load-report`);
-    } else if (aiEnvironment.some((name) => exists(env[name]))) {
-      reasons.push(`deferred-route-enabled:${route}:environment`);
-    }
-  }
-  return reasons;
-}
-
 /** Sources the replay report says it measured; unreadable reports are refused by the replay check. */
 async function replayedSources(path: string | undefined) {
   if (!path) return [];
@@ -203,11 +182,11 @@ export async function checkPreviewRelease(
     ...(input.code.dirty ? ["code-version-dirty"] : []),
     ...(await noticeReasons(input.repositoryRoot)),
     ...(await imageryReasons(input.repositoryRoot)),
-    ...deferredReasons(
-      input.env,
-      input.expected?.enabledSources ?? [],
-      await replayedSources(input.loadReport),
-    ),
+    ...routeRightsReasons({
+      env: input.env,
+      configured: input.expected?.enabledSources ?? [],
+      replayed: await replayedSources(input.loadReport),
+    }),
     ...replay.reasons,
   ];
   const unique = [...new Set(reasons)];
