@@ -16,7 +16,7 @@ The usual cases of these, each as a question. The G-IDs are shorthand: cite one 
 
 | ID | Criterion | Question |
 | --- | --- | --- |
-| G1 | Legal and tax | Do we need it to operate or sell lawfully? Apply the free-preview rules below to legal texts, withdrawal, cancellation (§312k BGB), e-invoicing, the AGPL source offer and Data source rights. |
+| G1 | Legal and tax | Do we need it to operate or sell lawfully? Apply the free-launch rules below to legal texts, withdrawal, cancellation (§312k BGB), e-invoicing, the AGPL source offer and Data source rights. |
 | G2 | Security and data protection | Is an ASVS 5.0.0 L1 row not Pass? Is a retention period or GDPR duty of ADR-0005 or ADR-0012 broken? Is there an open runtime dependency alert of severity medium or higher? For launch this is stricter than ADR-0015, by owner decision. |
 | G3 | Quality gate and activation | Is it needed so that #114 may activate a Measured configuration that passes the Quality gate? Since the [2026-12-12 Owner decision on #114](https://github.com/jeffnawroth/source-taster/issues/114#issuecomment-7656915395) this has no preview exemption: a remaining contract, right or key is a launch gate unless an explicit recorded decision drops the route ([ADR-0030](adr/0030-public-preview-launch.md)). |
 | G4 | Payment and ordering | Would purchase, invoice, cancellation or Quota accounting be wrong without it? |
