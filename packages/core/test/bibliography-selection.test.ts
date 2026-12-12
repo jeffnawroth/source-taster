@@ -26,9 +26,9 @@ const regionText = (text: string, list = false) =>
     text.slice(r.start, r.end),
   );
 
-test("rules version is bibliography-rules/3", () => {
-  assert.equal(bibliographyRulesVersion, "bibliography-rules/3");
-  assert.equal(detectBibliography("x").version, "bibliography-rules/3");
+test("rules version is bibliography-rules/4", () => {
+  assert.equal(bibliographyRulesVersion, "bibliography-rules/4");
+  assert.equal(detectBibliography("x").version, "bibliography-rules/4");
 });
 
 test("author-year entries without punctuation after the initials start an entry", () => {

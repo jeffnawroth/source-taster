@@ -14,7 +14,7 @@ import {
   unfinished,
   weakEvidence,
 } from "./entry-evidence.ts";
-export const bibliographyRulesVersion = "bibliography-rules/3";
+export const bibliographyRulesVersion = "bibliography-rules/4";
 export interface BibliographySelection {
   version: string;
   regions: Span[];
