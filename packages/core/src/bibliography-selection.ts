@@ -74,6 +74,11 @@ function continues(lines: Line[], index: number, entry: string) {
   // page or column break.
   if (!line.gap && !strongEvidence(entry)) return true;
   if (/\((?:1[5-9]|20)\d{2}[a-z]?\)\.?$/u.test(entry)) return true;
+  // A yearless line right before the next entry closes the entry before it:
+  // its publisher or edition ("Lindenhof.", "3rd edn. Tampere: Press.").
+  const after = lines[index + 1];
+  if (!line.gap && after && entryStart(after.text) && weakEvidence(entry))
+    return true;
   return weakEvidence(blockFrom(lines, index));
 }
 /**

@@ -70,6 +70,18 @@ const tail = (entry: string, line: string) =>
   barePublisher(entry, line) ||
   /^(?:Available|Retrieved|Abgerufen|Accessed|DOI\b|URL\b|ISBN\b)/iu.test(line);
 
+/**
+ * A short line with no year right before an entry start is the last line of
+ * the entry before it: its publisher or edition ("Lindenhof.").
+ */
+const closer = (lines: string[], i: number) =>
+  !weakEvidence(lines[i]!) &&
+  !unfinished(lines[i]!.trim()) &&
+  lines[i + 1] !== undefined &&
+  entryStart(lines[i + 1]!.trim());
+
+const yearEnd = /(?<![\d./])(?:1[5-9]|20)\d{2}[a-z]?\)?\.$/u;
+
 const firstWord = (line: string) => line.trim().split(/\s/u)[0]!.length;
 
 /**
@@ -118,10 +130,15 @@ function wrapStarts(lines: string[]): boolean[] | undefined {
             // entry before ("Ravensworth Books, Bergen, pp 221–230").
             (full[i] || weakEvidence(line))
           : // An entry with no year yet keeps its next line unless that line
-            // has an entry form ("... im Rheindelta." / "Archivwiss Mitt 2010").
+            // has an entry form ("... im Rheindelta." / "Archivwiss Mitt 2010"),
+            // and so does an entry followed by its yearless closing line.
             (!unfinished(previous) &&
               !tail(entry, line) &&
-              weakEvidence(entry)) ||
+              weakEvidence(entry) &&
+              // An opening line that ends on its year is a head still waiting
+              // for its title ("MARLOWE, Quentin; ODUYA, Rahel, 2001.").
+              !(entry === previous && yearEnd.test(entry)) &&
+              !closer(lines, i)) ||
             entryStart(line)));
     entry = opens ? line : `${entry} ${line}`;
     return opens;

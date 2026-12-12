@@ -588,3 +588,35 @@ test("in a raggedly wrapped list a tail after a finished line stays with its ent
     [...wrappedEntries, ...entries].map(joined),
   );
 });
+
+test("a list without blank lines runs on past a yearless publisher line and a capitalised family name", () => {
+  const entries = [
+    [
+      "Oduya, R. & Falk, N. (2021). A study of lamp glass on the quiet coast:",
+      "methods, data and open questions (3rd ed.).",
+      "Lindenhof.",
+    ],
+    [
+      "MARLOWE, Quentin; ODUYA, Rahel, 2001.",
+      "Notes on quiet harbours across three regions.",
+      "Testville: Press of Nowhere.",
+    ],
+    [
+      "Falk N, Thornbury Q. An invented study of lamp glass. Ann Test.",
+      "2010;28(2):49-68. doi:10.1000/abc.19",
+    ],
+    [
+      "Thornbury, Q. et al. (2017) Measuring invented harbours: results of a",
+      "long observation.",
+      "3rd edn. Testville: Press of Nowhere.",
+    ],
+    ['Q. Marrow, "Notes on invented bridges," Invented Review, vol. 7, 2019.'],
+  ];
+  // Among hard-wrapped entries, as the dev corpora paste them.
+  const wrapped = wrappedEntries.map((entry) => fill(joined(entry), 72));
+  assert.deepEqual(
+    emitted(pasted([...wrapped, ...entries].flat())),
+    [...wrappedEntries, ...entries].map(joined),
+  );
+  assert.deepEqual(emitted(pasted(entries.map(joined))), entries.map(joined));
+});

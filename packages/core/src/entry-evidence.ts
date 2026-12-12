@@ -32,6 +32,11 @@ export function entryStart(line: string) {
     /^[\p{L}\p{M}’' -]+ \p{Lu}{1,4}(?:,\s*[\p{L}\p{M}’' -]+ \p{Lu}{1,4})*\s+\((?:[12]\d{3}|n\.d\.)/u.test(
       line,
     ) ||
+    // ISO 690 family name in capitals before the given name:
+    // "MARLOWE, Quentin; ODUYA, Rahel, 2001." / "VAN FALK, Ines W.".
+    /^(?:\p{Lu}{1,4}\s+)*\p{Lu}[\p{Lu}\p{M}’'-]{2,},\s+\p{Lu}\p{Ll}/u.test(
+      line,
+    ) ||
     // Corporate author in capitals followed by the year.
     /^\p{Lu}[\p{Lu}\p{M}’' &.-]{3,},\s*\(?[12]\d{3}/u.test(line)
   );
