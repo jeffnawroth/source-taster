@@ -41,6 +41,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -289,6 +290,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -402,6 +404,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -661,6 +664,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -909,6 +913,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -1022,6 +1027,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -1281,6 +1287,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -1529,6 +1536,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -1642,6 +1650,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -1940,6 +1949,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -2188,6 +2198,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -2301,6 +2312,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -2563,6 +2575,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -2811,6 +2824,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -2924,6 +2938,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -3210,6 +3225,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -3458,6 +3474,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -3571,6 +3588,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -3813,6 +3831,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
             structuring: {
                 path: "ai" | "parser" | "user";
                 version: string;
+                fallbackReason?: "monthly-cap-reached" | undefined;
             };
             ai?: {
                 configuration: string;
@@ -3938,6 +3957,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -4186,6 +4206,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -4299,6 +4320,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -4525,14 +4547,6 @@ export declare function verificationClient(options?: VerificationClientOptions):
         prepared?: {
             text: string;
             result: {
-                rejected: {
-                    originalText: string;
-                    span: {
-                        start: number;
-                        end: number;
-                    };
-                    reason: "no-reference-features";
-                }[];
                 guidance: "no-references" | null;
                 quotaConsumed: 0;
                 referenceLimit: number;
@@ -4588,6 +4602,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -4599,6 +4614,15 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         }[];
                         changedFields: string[];
                     } | undefined;
+                }[];
+                rejected: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    reason: "no-reference-features";
+                    aiFallbackReason?: "monthly-cap-reached" | undefined;
                 }[];
                 ai?: {
                     reason: "configuration-unavailable" | "feature-unavailable" | "guest" | null;
@@ -4640,6 +4664,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
             structuring: {
                 path: "ai" | "parser" | "user";
                 version: string;
+                fallbackReason?: "monthly-cap-reached" | undefined;
             };
             ai?: {
                 configuration: string;
@@ -4765,6 +4790,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -5013,6 +5039,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -5126,6 +5153,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -5385,6 +5413,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -5633,6 +5662,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -5746,6 +5776,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -6005,6 +6036,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -6253,6 +6285,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -6366,6 +6399,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;

@@ -71,6 +71,7 @@ async function writeMeasured(
     fields?: (run: string, r: GateRecord) => unknown[];
     aiConfiguration?: unknown;
     logDirty?: boolean;
+    parserOnly?: boolean;
   } = {},
 ) {
   // Controlled source-only evidence for validator regressions; no qualification.
@@ -130,7 +131,10 @@ async function writeMeasured(
   const dataset = await loadDataset(root, "reference-test-set");
   const outcomes =
     options.outcomes ?? ((_: string, r: GateRecord) => passingOutcome(r));
-  const runs = ["parser-1", "ai-1", "ai-2", "ai-3"].map((label) => {
+  const labels = options.parserOnly
+    ? ["parser-1"]
+    : ["parser-1", "ai-1", "ai-2", "ai-3"];
+  const runs = labels.map((label) => {
     const [path, run] = label.split("-");
     return {
       path,
@@ -172,9 +176,10 @@ async function writeMeasured(
           sha: options.logSha ?? sha,
           dirty: options.logDirty ?? false,
         },
-        aiModel: "synthetic-model",
-        aiConfiguration:
-          options.aiConfiguration === undefined
+        aiModel: options.parserOnly ? null : "synthetic-model",
+        aiConfiguration: options.parserOnly
+          ? null
+          : options.aiConfiguration === undefined
             ? syntheticAiConfiguration
             : options.aiConfiguration,
         enabledSources: [],
@@ -204,13 +209,29 @@ const calibratedCode = {
   },
 };
 
-it("allows a release only for a clean, calibrated code version with an eligible measurement", async () => {
+it("allows a release for a clean, calibrated parser-only configuration with an eligible measurement", async () => {
+  await writeMeasured({ parserOnly: true });
+  await expect(
+    checkRelease({
+      root,
+      ...calibratedCode,
+      expected: {
+        ...calibratedCode.expected,
+        aiModel: null,
+        aiConfiguration: null,
+      },
+    }),
+  ).resolves.toMatchObject({ releasable: true, reasons: [] });
+});
+
+it("refuses AI selected through a measured configuration until the provider has a rights record", async () => {
   await writeMeasured();
   await expect(
     checkRelease({ root, ...calibratedCode }),
   ).resolves.toMatchObject({
-    releasable: true,
-    reasons: [],
+    releasable: false,
+    reasons: ["route-without-rights:ai-extraction:configuration"],
+    measurements: [{ releasable: true }],
   });
 });
 
@@ -277,7 +298,11 @@ it("refuses without a private measurement location", async () => {
   const result = await checkRelease({ root: undefined, ...calibratedCode });
   expect(result).toEqual({
     releasable: false,
-    reasons: ["provider-approval-missing", "no-measurement-location"],
+    reasons: [
+      "provider-approval-missing",
+      "route-without-rights:ai-extraction:configuration",
+      "no-measurement-location",
+    ],
   });
 });
 
@@ -335,7 +360,10 @@ it("refuses malformed measurement JSON with a release decision instead of crashi
     checkRelease({ root, ...calibratedCode }),
   ).resolves.toMatchObject({
     releasable: false,
-    reasons: ["invalid-log"],
+    reasons: [
+      "route-without-rights:ai-extraction:configuration",
+      "invalid-log",
+    ],
   });
 });
 

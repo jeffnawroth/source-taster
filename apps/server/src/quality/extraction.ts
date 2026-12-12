@@ -2,6 +2,7 @@
 // ADR-0010 identity and qualification declaration supplied by the Operator's
 // adapter. This validates the declaration, never supplies legal evidence.
 import { z } from "zod";
+import { AiSpendSettings } from "../ai/budget.ts";
 
 const euCountries = [
   "AT",
@@ -46,6 +47,7 @@ export const AiConfiguration = z.strictObject({
   /** Both processing and storage, EU member states only (no EFTA). */
   processingAndStorageCountries: z.array(z.enum(euCountries)).nonempty(),
   zeroRetention: z.literal(true),
+  spend: AiSpendSettings.optional(),
   /** Reference to the privately retained provider/contract approval. */
   qualificationRecord: z.string().min(1),
 });

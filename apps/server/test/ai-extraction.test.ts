@@ -13,6 +13,7 @@ import { TextStructuringResponse } from "@source-taster/contract-verification/do
 import { fail } from "../src/http/problems.ts";
 import { createApp } from "../src/http/app.ts";
 import { createPrisma } from "../src/db/prisma.ts";
+import { aiBudget } from "../src/ai/budget.ts";
 import { createQueue } from "../src/checks/queue.ts";
 import { createCheckStore } from "../src/checks/store.ts";
 import { listenForEvents } from "../src/checks/events.ts";
@@ -33,6 +34,7 @@ let reservations = 0;
 let guest = false;
 let authorityDown = false;
 let configured = true;
+let capReached = false;
 let configurationIdentity = "controlled-source-a";
 let hold: ((signal: AbortSignal) => Promise<unknown>) | undefined;
 let responseForInput: ((input: string) => unknown) | undefined;
@@ -59,6 +61,19 @@ const synthetic = {
   get extractSpans() {
     return configured
       ? async (input: string, signal: AbortSignal) => {
+          if (capReached)
+            return aiBudget(db, {
+              monthlyCapCents: 0,
+              inputMicroEurosPerMillion: 119_000,
+              outputMicroEurosPerMillion: 178_500,
+            }).run(
+              { inputTokens: 1, outputTokens: 1, timeoutMs: 1000 },
+              signal,
+              () => {
+                calls++;
+                return Promise.reject(new Error("cap must refuse dispatch"));
+              },
+            );
           calls++;
           if (hold) return hold(signal);
           if (revoke) features = [];
@@ -76,6 +91,7 @@ beforeEach(() => {
   guest = false;
   authorityDown = false;
   configured = true;
+  capReached = false;
   configurationIdentity = "controlled-source-a";
   responseForInput = undefined;
   hold = undefined;
@@ -125,7 +141,9 @@ beforeAll(async () => {
       resolve: () =>
         Promise.resolve({
           ...LOCAL_OWNER,
-          ...(guest ? { guestContextId: "synthetic-guest" } : {}),
+          ...(guest
+            ? { guestContextId: "00000000-0000-4000-8000-000000000482" }
+            : {}),
         }),
       quota: {
         snapshot: () => {
@@ -242,8 +260,8 @@ it("extracts an embedded Reference using exact spans and isolates ungrounded add
   const { data } = TextStructuringResponse.parse(await response.json());
   expect(data.structuring.references).toMatchObject([
     {
-      originalText: "Doe (2020). Exact maps.",
-      span: { start: 13, end: 36 },
+      originalText: text,
+      span: { start: 0, end: text.length },
       csl: { title: "Exact maps", issued: { literal: "2020" } },
       fieldSources: {
         title: { raw: "Exact maps", span: { start: 25, end: 35 } },
@@ -312,7 +330,7 @@ it("preserves the reviewed extraction as immutable evidence and only adopts a pr
   const check = CheckResponse.parse(await response.json()).data;
   expect(check.references[0]!.revisions[0]!.reference).toMatchObject({
     structuring: { path: "ai" },
-    span: { start: 13, end: 36 },
+    span: { start: 0, end: 47 },
   });
   expect(check.references[0]!.fields.DOI).toBeUndefined();
   const canceled = await fetch(`${api}/v1/checks/${check.id}/cancel`, {
@@ -523,13 +541,15 @@ it("structures only newly selected document text and applies the exact reviewed 
   expect(calls).toBe(1);
 });
 
-it("explains the parser path to Guests and does not invent a paid grant", async () => {
+it("offers AI to Guests when the parser cannot structure a Reference without charging Quota", async () => {
   guest = true;
   const { data } = TextStructuringResponse.parse(
-    await (await structure("10.5555/EXACT")).json(),
+    await (
+      await structure("We discussed Doe (2020). Exact maps. yesterday.")
+    ).json(),
   );
-  expect(data.structuring.ai).toMatchObject({ reason: "guest", upgrade: true });
-  expect(calls).toBe(0);
+  expect(data.structuring.references[0]?.structuring.path).toBe("ai");
+  expect(calls).toBe(1);
   expect(reservations).toBe(0);
 });
 it("offers no Plan upgrade where AI extraction is not deployed (#428)", async () => {
@@ -539,7 +559,7 @@ it("offers no Plan upgrade where AI extraction is not deployed (#428)", async ()
     await (await structure("10.5555/EXACT")).json(),
   ).data;
   expect(forGuest.structuring.ai).toMatchObject({
-    reason: "guest",
+    reason: "configuration-unavailable",
     upgrade: false,
   });
   guest = false;
@@ -693,7 +713,7 @@ it("retries only the timed-out chunk and keeps the successful chunk's grounded A
   ]);
   expect(data.structuring.references[1]?.span).toEqual({
     start: 316,
-    end: 330,
+    end: 631,
   });
   expect(data.structuring.ai?.fallbacks).toEqual([
     { span: { start: 0, end: 314 }, reason: "timeout" },
@@ -768,26 +788,28 @@ it("keeps an ungrounded DOI proposal out of search and scoring until a user revi
   // makes no source request for it. A second, grounded DOI in the same Check
   // gives the worker a request that is provably this Check's own.
   const sibling = "10.1038/nphys1170";
-  const text = `We discussed Doe (2020). Exact maps. yesterday. Also ${sibling}.`;
-  const siblingStart = text.indexOf(sibling);
-  responseValue = {
-    references: [
-      {
-        originalText: "Doe (2020). Exact maps.",
-        span: { start: 13, end: 36 },
-        csl: { title: "Exact maps", DOI: probe },
-        spans: { title: { start: 25, end: 35 } },
-      },
-      {
-        originalText: sibling,
-        span: { start: siblingStart, end: siblingStart + sibling.length },
-        csl: { DOI: sibling },
-        spans: {
-          DOI: { start: siblingStart, end: siblingStart + sibling.length },
-        },
-      },
-    ],
-  };
+  const first = "We discussed Doe (2020). Exact maps. yesterday.";
+  const text = `${first}\n\n${sibling}`;
+  responseForInput = (input) => ({
+    references:
+      input === first
+        ? [
+            {
+              originalText: "Doe (2020). Exact maps.",
+              span: { start: 13, end: 36 },
+              csl: { title: "Exact maps", DOI: probe },
+              spans: { title: { start: 25, end: 35 } },
+            },
+          ]
+        : [
+            {
+              originalText: sibling,
+              span: { start: 0, end: sibling.length },
+              csl: { DOI: sibling },
+              spans: { DOI: { start: 0, end: sibling.length } },
+            },
+          ],
+  });
   const preview = TextStructuringResponse.parse(
     await (await structure(text)).json(),
   ).data.structuring;
@@ -871,4 +893,48 @@ it("binds an AI preview to its selected configuration and rejects it after a con
     await (await structure(text)).json(),
   ).data.structuring;
   expect((await create(current)).status).toBe(201);
+});
+
+it.each([false, true])(
+  "sends no parser-structured Reference to AI with guest=%s",
+  async (isGuest) => {
+    guest = isGuest;
+    const text = "Doe, J. (2020). Exact maps. Journal of Maps, 3(2), 1–9.";
+    const { data } = TextStructuringResponse.parse(
+      await (await structure(text)).json(),
+    );
+    expect(data.structuring.references).toMatchObject([
+      {
+        csl: { title: "Exact maps", author: [{ family: "Doe" }] },
+        structuring: { path: "parser" },
+      },
+    ]);
+    expect(calls).toBe(0);
+  },
+);
+
+it("preserves the parser Reference and cap evidence in the reviewed Check", async () => {
+  guest = true;
+  capReached = true;
+  const text = "10.5555/EXACT";
+  const { data } = TextStructuringResponse.parse(
+    await (await structure(text)).json(),
+  );
+  const reference = data.structuring.references[0];
+  expect(reference).toMatchObject({
+    originalText: text,
+    csl: createParser().structure(text).references[0]!.csl,
+    structuring: { path: "parser", fallbackReason: "monthly-cap-reached" },
+  });
+  const reply = await fetch(`${api}/v1/checks`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ extraction: { text, result: data.structuring } }),
+  });
+  expect(reply.status).toBe(201);
+  const check = CheckResponse.parse(await reply.json()).data;
+  expect(
+    check.references[0]?.revisions[0]?.reference.structuring.fallbackReason,
+  ).toBe("monthly-cap-reached");
+  expect(calls).toBe(0);
 });

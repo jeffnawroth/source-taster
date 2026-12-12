@@ -9,6 +9,7 @@ export interface RightsRecord {
 export interface RouteRights {
   route: string;
   kind: "source" | "ai";
+  provider?: string;
   issue: number;
   rights: RightsRecord | null;
 }

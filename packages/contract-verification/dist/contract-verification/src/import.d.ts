@@ -29,6 +29,7 @@ export declare const ImportResult: z.ZodObject<{
                 user: "user";
             }>;
             version: z.ZodString;
+            fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
         }, z.core.$strip>;
         ai: z.ZodOptional<z.ZodObject<{
             configuration: z.ZodString;
@@ -150,6 +151,7 @@ export declare const ImportResponse: z.ZodObject<{
                     user: "user";
                 }>;
                 version: z.ZodString;
+                fallbackReason: z.ZodOptional<z.ZodLiteral<"monthly-cap-reached">>;
             }, z.core.$strip>;
             ai: z.ZodOptional<z.ZodObject<{
                 configuration: z.ZodString;
