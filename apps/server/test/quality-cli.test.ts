@@ -5,7 +5,14 @@
 // AI model. Synthetic records and modules only; no service is started here.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -145,6 +152,46 @@ it("prints usage and exits 64 for an incomplete command line", () => {
     expect(result.stderr).toMatch(/^Usage: pnpm quality:gate measure/m);
   }
 });
+
+it.each([
+  "reference-test-set",
+  "fa-erf-05-documents",
+  "fa-erf-05-documents-v3",
+  "fa-erf-05-results",
+  "measurement-logs",
+])(
+  "refuses diagnostic roots in %s, including through an alias",
+  async (name) => {
+    const heldOut = join(root, name);
+    const alias = join(root, "alias");
+    await mkdir(join(heldOut, "nested"), { recursive: true });
+    await symlink(heldOut, alias, "dir");
+    await symlink(heldOut, join(root, "development-set"), "dir");
+    for (const supplied of [heldOut, join(alias, "nested"), root]) {
+      const result = spawnSync(
+        process.execPath,
+        [
+          "scripts/quality-gate.ts",
+          "diagnose",
+          "--root",
+          supplied,
+          "--configuration",
+          join(root, "missing-config.json"),
+        ],
+        {
+          cwd: fileURLToPath(new URL("..", import.meta.url)),
+          env: { PATH: process.env.PATH },
+          encoding: "utf8",
+        },
+      );
+      expect(result.status).toBe(64);
+      expect(result.stderr).toMatch(
+        /diagnostics are refused for held-out sets/i,
+      );
+      expect(result.stdout).toBe("");
+    }
+  },
+);
 
 it("refuses a live extraction adapter without its EU-only, zero-retention configuration evidence", async () => {
   await writeFile(
