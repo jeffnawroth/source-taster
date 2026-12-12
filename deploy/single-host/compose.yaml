@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Single-host stack for the public preview (#462, spec #458). Start it with
+#   docker compose --env-file stack.env -f deploy/single-host/compose.yaml up -d --wait
+# See docs/implementation/462-single-host-stack.md. Every third-party image is
+# pinned by digest; the app and extractor images are local image IDs built from
+# the reviewed commit. Never add `build:` here: the stack digest
+# (deploy/single-host/stack-digest.mjs) covers what runs, not how it was built.
+name: source-taster
+
+x-app: &app
+  image: ${SOURCE_TASTER_APP_IMAGE:?}
+  pull_policy: never
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  init: true
+
+x-program-env: &program-env
+  NODE_ENV: production
+  SOURCE_TASTER_MODE: hosted
+  SOURCE_TASTER_LAUNCH_PROFILE: public-preview
+  SOURCE_TASTER_DOI_PREVIEW: uncalibrated
+  SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: uncalibrated
+  SOURCE_TASTER_AUTH_CONFIG: /run/secrets/auth-config
+  DATABASE_URL: postgres://source_taster:${SOURCE_TASTER_DB_PASSWORD:?}@postgres:5432/source_taster
+
+services:
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SOURCE_TASTER_SITE: ${SOURCE_TASTER_SITE:?}
+      # `internal` (local CA) in CI and local trials, the ACME account email in production.
+      SOURCE_TASTER_TLS: ${SOURCE_TASTER_TLS:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+      - edge-socket:/run/source-taster/edge:ro
+    networks:
+      - public
+    depends_on:
+      web:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    command: ["node", "apps/server/dist/web.js"]
+    environment:
+      <<: *program-env
+      PORT: "3100"
+      SOURCE_TASTER_HSTS: enabled
+      SOURCE_TASTER_WEB_DIRECTORY: apps/web/dist
+      SOURCE_TASTER_ABUSE_ORIGIN_CONFIG: /run/secrets/abuse-origin-config
+      SOURCE_TASTER_DOCUMENT_IMAGE: ${SOURCE_TASTER_DOCUMENT_IMAGE:?}
+      SOURCE_TASTER_DOCUMENT_SECCOMP: /run/source-taster/extractor-seccomp.json
+      # The proxy's only way in (#473): each connection must open with a PROXY
+      # v2 header, whose source address selects the origin abuse budget. The
+      # TCP port then listens on loopback, for the health check below.
+      SOURCE_TASTER_PROXY_SOCKET: /run/source-taster/edge/web.sock
+    env_file:
+      - path: ${SOURCE_TASTER_PROGRAM_ENV:-./program.env}
+        required: false
+    secrets:
+      - auth-config
+      - abuse-origin-config
+    volumes:
+      - ./extractor-seccomp.json:/run/source-taster/extractor-seccomp.json:ro
+      - edge-socket:/run/source-taster/edge
+    networks:
+      - backend
+      - egress
+      - docker-api
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3100/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 10s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      worker:
+        condition: service_started
+      docker-api:
+        condition: service_started
+
+  worker:
+    <<: *app
+    command: ["node", "apps/server/dist/worker.js"]
+    environment:
+      <<: *program-env
+    env_file:
+      - path: ${SOURCE_TASTER_PROGRAM_ENV:-./program.env}
+        required: false
+    secrets:
+      - auth-config
+    networks:
+      - backend
+      - egress
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  backup:
+    <<: *app
+    command: ["node", "apps/server/ops/scheduler.mjs"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://source_taster:${SOURCE_TASTER_DB_PASSWORD:?}@postgres:5432/source_taster
+      OPS_CONFIG: /run/source-taster/backup/config.json
+    env_file:
+      - path: ${SOURCE_TASTER_PROGRAM_ENV:-./program.env}
+        required: false
+      - path: ${SOURCE_TASTER_BACKUP_DIR:-./backup}/writer.env
+        required: false
+    volumes:
+      - ${SOURCE_TASTER_BACKUP_DIR:-./backup}:/run/source-taster/backup:ro
+    networks:
+      - backend
+      - egress
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["node", "apps/server/scripts/db-setup.ts"]
+    environment:
+      DATABASE_ADMIN_URL: postgres://postgres:${SOURCE_TASTER_DB_ADMIN_PASSWORD:?}@postgres:5432/postgres
+      DATABASE_URL: postgres://source_taster:${SOURCE_TASTER_DB_PASSWORD:?}@postgres:5432/source_taster
+    networks:
+      - backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+    restart: unless-stopped
+    command: ["postgres", "-c", "max_connections=200"]
+    shm_size: 256m
+    environment:
+      POSTGRES_PASSWORD: ${SOURCE_TASTER_DB_ADMIN_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Restricted Docker API for the extraction supervisor in web. It forwards
+  # container create/start/attach/remove only; images, exec, build, volumes,
+  # networks and system calls stay closed. Residual risk: see the docs.
+  docker-api:
+    image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      CONTAINERS: 1
+      POST: 1
+      ALLOW_START: 1
+      EVENTS: 0
+      PING: 1
+      VERSION: 1
+      DISABLE_IPV6: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+
+networks:
+  # Published ports and certificate issuance only. The proxy reaches web over
+  # the socket in the edge-socket volume, not over a network.
+  public: {}
+  # Database traffic.
+  backend:
+    internal: true
+  # Outbound calls of web, worker and backup (Sources, the service origin, off-site copies).
+  egress: {}
+  # Only web reaches the Docker API proxy.
+  docker-api:
+    internal: true
+
+volumes:
+  pgdata: {}
+  # Holds web's PROXY v2 socket; mounted by web and the proxy only.
+  edge-socket: {}
+  caddy-data: {}
+  caddy-config: {}
+
+secrets:
+  auth-config:
+    file: ${SOURCE_TASTER_AUTH_CONFIG_FILE:?}
+  abuse-origin-config:
+    file: ${SOURCE_TASTER_ABUSE_ORIGIN_CONFIG_FILE:?}

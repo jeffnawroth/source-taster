@@ -1,0 +1,216 @@
+name: Prepare and deploy qualified verification to the single host
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Exact reviewed 40-character source commit
+        required: true
+      prepared_run:
+        description: Preparation run ID (leave blank to build and save the images for signing)
+        type: string
+      config_sha256:
+        description: SHA256 of protected deployment configuration (required to deploy)
+        type: string
+permissions:
+  contents: read
+  actions: read
+env:
+  OPS_COMMIT: ${{ inputs.commit }}
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - &exact-ci
+        name: Exact current CI, including dependency gates, must pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$OPS_COMMIT" =~ ^[a-f0-9]{40}$ ]]; then
+            echo '{"code":"deployment-refused","reason":"commit"}' >&2
+            exit 78
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$OPS_COMMIT&branch=main&per_page=1" > "$RUNNER_TEMP/ci.json"
+          node --input-type=module <<'JS'
+          import fs from "node:fs";
+          const run = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/ci.json")).workflow_runs[0];
+          const age = Date.now() - Date.parse(run?.updated_at);
+          if (run?.head_sha !== process.env.OPS_COMMIT || run.conclusion !== "success" ||
+              run.head_branch !== "main" || run.head_repository?.full_name !== process.env.GITHUB_REPOSITORY ||
+              !Number.isFinite(age) || age < 0 || age > 86_400_000) {
+            console.error(JSON.stringify({code: "deployment-refused", reason: "ci"}));
+            process.exit(78);
+          }
+          JS
+  prepare:
+    if: inputs.prepared_run == ''
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$OPS_COMMIT"
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm install --frozen-lockfile
+      - name: Build server, web app and their packages
+        run: |
+          pnpm --filter @source-taster/server generate
+          pnpm --filter "@source-taster/server..." --filter "@source-taster/web..." --filter "!@source-taster/website" build
+      - name: Build the reviewed public website
+        run: |
+          pnpm --filter @source-taster/website publication:check
+          pnpm pagefind:fetch
+          pnpm pagefind:build
+          pnpm --filter @source-taster/website build:publication
+      - name: Save the exact images and report their identities for approval
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=$(node apps/server/scripts/app-image.ts --publication)
+          extractor=$(node apps/server/scripts/extractor-image.ts)
+          digest=$(node deploy/single-host/stack-digest.mjs --app "$app" --extractor "$extractor")
+          mkdir "$RUNNER_TEMP/prepared"
+          jq -n --arg app "$app" --arg extractor "$extractor" --arg stackDigest "$digest" \
+            '{app: $app, extractor: $extractor, stackDigest: $stackDigest}' \
+            | tee "$RUNNER_TEMP/prepared/stack.json"
+          docker save -o "$RUNNER_TEMP/prepared/images.tar" "$app" "$extractor"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: single-host-stack-${{ inputs.commit }}
+          path: ${{ runner.temp }}/prepared/
+          if-no-files-found: error
+          retention-days: 1
+  deploy:
+    if: inputs.prepared_run != ''
+    needs: verify
+    environment: single-host-preview
+    concurrency:
+      group: single-host-preview
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      OPS_CONFIG_SHA256: ${{ inputs.config_sha256 }}
+    steps:
+      - *exact-ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$OPS_COMMIT"
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm install --frozen-lockfile
+      - name: Validate immutable private qualification input pin
+        env:
+          QUALIFICATION_COMMIT: ${{ vars.QUALIFICATION_COMMIT }}
+          QUALIFICATION_REPOSITORY: ${{ vars.QUALIFICATION_REPOSITORY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$QUALIFICATION_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          test -n "$QUALIFICATION_REPOSITORY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.QUALIFICATION_REPOSITORY }}
+          ref: ${{ vars.QUALIFICATION_COMMIT }}
+          token: ${{ secrets.QUALIFICATION_READ_TOKEN }}
+          path: .qualification
+          persist-credentials: false
+      - name: Load protected, signed exact-configuration evidence
+        env:
+          CONFIG: ${{ secrets.DEPLOY_CONFIGURATION_JSON }}
+          APPROVAL: ${{ secrets.DEPLOY_APPROVAL_JSON }}
+          APPROVAL_SIGNATURE: ${{ secrets.DEPLOY_APPROVAL_SIGNATURE }}
+          APPROVAL_KEY: ${{ vars.DEPLOY_APPROVAL_PUBLIC_KEY }}
+          QUALITY_CONFIGURATION_FILE: ${{ vars.QUALITY_CONFIGURATION_FILE }}
+          LOAD_REPORT: ${{ vars.LOAD_REPORT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$CONFIG"
+          test -n "$APPROVAL"
+          test -n "$APPROVAL_SIGNATURE"
+          test -n "$APPROVAL_KEY"
+          printf '%s' "$CONFIG" > "$RUNNER_TEMP/deploy.json"
+          node --input-type=module <<'JS'
+          import { readFileSync } from "node:fs";
+          import { createHash } from "node:crypto";
+          function refuse(reason) {
+            console.error(JSON.stringify({code: "deployment-refused", reason}));
+            process.exit(78);
+          }
+          const bytes = readFileSync(process.env.RUNNER_TEMP + "/deploy.json");
+          if (createHash("sha256").update(bytes).digest("hex") !== process.env.OPS_CONFIG_SHA256) refuse("configuration");
+          let config;
+          try { config = JSON.parse(bytes); } catch { refuse("unreadable"); }
+          if (config?.hostingTarget !== "single-host") refuse("hosting-target");
+          if (config.profile !== "public-preview") refuse("launch-profile");
+          JS
+          [[ "$LOAD_REPORT" == .qualification/* ]]
+          test -f "$LOAD_REPORT"
+          [[ "$(realpath "$LOAD_REPORT")" == "$PWD/.qualification/"* ]]
+          if [[ -n "$QUALITY_CONFIGURATION_FILE" ]]; then
+            [[ "$QUALITY_CONFIGURATION_FILE" == .qualification/* ]]
+            test -f "$QUALITY_CONFIGURATION_FILE"
+            [[ "$(realpath "$QUALITY_CONFIGURATION_FILE")" == "$PWD/.qualification/"* ]]
+            echo "SOURCE_TASTER_QUALITY_CONFIGURATION=$QUALITY_CONFIGURATION_FILE" >> "$GITHUB_ENV"
+          fi
+          printf '%s' "$APPROVAL" > "$RUNNER_TEMP/approval.json"
+          printf '%s' "$APPROVAL_SIGNATURE" > "$RUNNER_TEMP/approval.sig"
+          printf '%s' "$APPROVAL_KEY" > "$RUNNER_TEMP/approval.pem"
+          echo "OPS_DEPLOY_CONFIG=$RUNNER_TEMP/deploy.json" >> "$GITHUB_ENV"
+          echo "OPS_APPROVAL_PACKET=$RUNNER_TEMP/approval.json" >> "$GITHUB_ENV"
+          echo "OPS_APPROVAL_SIGNATURE=$RUNNER_TEMP/approval.sig" >> "$GITHUB_ENV"
+          echo "OPS_APPROVAL_PUBLIC_KEY=$RUNNER_TEMP/approval.pem" >> "$GITHUB_ENV"
+          echo "SOURCE_TASTER_LOAD_REPORT=$LOAD_REPORT" >> "$GITHUB_ENV"
+      - name: Recompute exact release and all approval fences
+        run: node apps/server/ops/deployment.mjs > "$RUNNER_TEMP/deployment-receipt.json"
+      - name: Download the saved images for this exact commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREPARED_RUN: ${{ inputs.prepared_run }}
+        run: |
+          set -euo pipefail
+          [[ "$PREPARED_RUN" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREPARED_RUN" \
+            | jq -e --arg branch "$GITHUB_REF_NAME" --arg repo "$GITHUB_REPOSITORY" '
+              (.path | split("@")[0]) == ".github/workflows/deploy-single-host.yml" and
+              .head_branch == $branch and .head_repository.full_name == $repo and
+              .event == "workflow_dispatch" and .conclusion == "success"
+            ' >/dev/null
+          gh run download "$PREPARED_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name "single-host-stack-$OPS_COMMIT" --dir "$RUNNER_TEMP/prepared"
+      - name: Activate the signed stack over SSH and check readiness
+        shell: bash
+        env:
+          SSH_HOST: ${{ vars.SINGLE_HOST_SSH_HOST }}
+          SSH_USER: ${{ vars.SINGLE_HOST_SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SINGLE_HOST_SSH_PRIVATE_KEY }}
+          SSH_HOST_KEY: ${{ secrets.SINGLE_HOST_SSH_HOST_KEY }}
+        run: bash deploy/single-host/release-over-ssh.sh
+      - name: Retain content-free recomputed public release publication for offline signing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-release-publication-${{ inputs.commit }}
+          path: ${{ runner.temp }}/deployment-receipt.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Remove restricted ephemeral evidence
+        if: always()
+        shell: bash
+        run: |
+          rm -rf .qualification
+          rm -f "$RUNNER_TEMP/deploy.json" "$RUNNER_TEMP/approval.json" "$RUNNER_TEMP/approval.sig" "$RUNNER_TEMP/approval.pem"

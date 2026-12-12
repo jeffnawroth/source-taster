@@ -76,6 +76,18 @@ describe("web app notices", () => {
     );
   }
 
+  it("lets the website handle its apex while serving the product shell on the app origin", async () => {
+    const routed = new Hono();
+    await mountWebShell(routed, directory, "preview.example.org");
+    routed.get("*", (c) => c.redirect("/en/"));
+    const website = await routed.request("https://preview.example.org/");
+    expect(website.status).toBe(302);
+    expect(website.headers.get("location")).toBe("/en/");
+    const product = await routed.request("https://app.preview.example.org/");
+    expect(product.status).toBe(200);
+    expect(product.headers.get("content-security-policy")).toBeTruthy();
+  });
+
   it("serves every notice file with a fixed type and the baseline headers", async () => {
     for (const [path, type, text] of [
       [

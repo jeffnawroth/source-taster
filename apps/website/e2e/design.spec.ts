@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { openDocumentationSearch } from "./search.ts";
+import publication from "../publication.json" with { type: "json" };
 
 test("the source-download landing keeps the public site navigation and appearance", async ({
   page,
@@ -63,19 +64,25 @@ test("the source-download landing keeps the public site navigation and appearanc
 test("readers can cite the exact legal draft and switch its immutable language counterpart", async ({
   page,
 }) => {
-  for (const language of ["de", "en"]) {
-    for (const id of ["legal-notice", "terms", "privacy", "withdrawal"]) {
+  for (const language of ["de", "en"] as const) {
+    for (const id of [
+      "legal-notice",
+      "terms",
+      "privacy",
+      "withdrawal",
+    ] as const) {
+      const currentVersion = publication.legalVersions[language][id];
       await page.goto(`/${language}/${id}/`);
       const paragraphs = await page
         .locator("article > p:not(.summary):not(.legal-state)")
         .allTextContents();
       const version = page.getByRole("link", {
-        name: "draft-2026-11-20.1",
+        name: currentVersion,
         exact: true,
       });
       await expect(version).toHaveAttribute(
         "href",
-        `/${language}/${id}/versions/draft-2026-11-20.1/`,
+        `/${language}/${id}/versions/${currentVersion}/`,
       );
       await version.click();
       await expect(
@@ -93,7 +100,7 @@ test("readers can cite the exact legal draft and switch its immutable language c
         })
         .click();
       await expect(page).toHaveURL(
-        new RegExp(`/${other}/${id}/versions/draft-2026-11-20.1/$`),
+        (url) => url.pathname === `/${other}/${id}/versions/${currentVersion}/`,
       );
       await expect(page.locator("html")).toHaveAttribute("lang", other);
     }

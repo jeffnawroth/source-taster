@@ -16,7 +16,7 @@ The usual cases of these, each as a question. The G-IDs are shorthand: cite one 
 
 | ID | Criterion | Question |
 | --- | --- | --- |
-| G1 | Legal and tax | Do we need it to sell lawfully? Examples: legal notice, terms and withdrawal, the cancellation button (§312k BGB), e-invoicing, the AGPL source offer, rights to use a Data source. |
+| G1 | Legal and tax | Do we need it to operate or sell lawfully? Apply the free-preview rules below to legal texts, withdrawal, cancellation (§312k BGB), e-invoicing, the AGPL source offer and Data source rights. |
 | G2 | Security and data protection | Is an ASVS 5.0.0 L1 row not Pass? Is a retention period or GDPR duty of ADR-0005 or ADR-0012 broken? Is there an open runtime dependency alert of severity medium or higher? For launch this is stricter than ADR-0015, by owner decision. |
 | G3 | Quality gate and activation | Is it needed so that #114 may activate a Measured configuration? During the public preview (ADR-0030), an item that is go-live only through G3 and whose remaining step is a third-party contract, right or key, or the Quality gate itself ends the preview and is `post-launch`. Agent-doable work, and items that another criterion marks go-live, stay go-live. |
 | G4 | Payment and ordering | Would purchase, invoice, cancellation or Quota accounting be wrong without it? |
@@ -56,11 +56,12 @@ The private service and the qualification datasets stay private. Public issues a
 
 ## Launch path: public preview
 
-Decided on #114 on 2026-12-06, under the owner's delegation, and recorded in [ADR-0030](adr/0030-public-preview-launch.md). The product launches as a public preview without a quality claim. Completing and re-measuring (#114, path A) continues in parallel and ends the preview.
+Decided on #114 on 2026-12-06, under the owner's delegation, and recorded in [ADR-0030](adr/0030-public-preview-launch.md). The product launches as a free public preview without a quality claim, on a single EU host ([#458](https://github.com/jeffnawroth/source-taster/issues/458)). Completing and re-measuring (#114, path A) continues in parallel and ends the preview.
 
-This overrides criterion 1 and G3 by name, and only for this rule:
+Apply these preview rules to the must, qualification and release checks above:
 
 - **Deferred to the end of the preview:** any item whose remaining step is a third-party contract, right or key, or the Quality gate itself. These issues are `post-launch`. The must requirements behind them are named in ADR-0030.
-- **Still go-live:** everything else, including all agent-doable work.
+- **Deferred until the Activate paid Plans Trigger:** G1 work required for selling (sales withdrawal and cancellation, specialist legal and tax review, e-invoicing and payment qualification) is `post-launch`, including related G4 and Q05 work. It becomes `go-live` again before activation. See the [payment change request](requirements-specification.md#free-public-preview-change-requests).
+- **Still go-live:** legal notice, privacy notice and terms with generator-cross-checked Operator approval, the consumer-law check before omitting the withdrawal page, applicable privacy and licence duties, and the G7 single-host deployment and recovery evidence. Other agent-doable work stays `go-live` where a criterion applies.
 
 The release guard enforces the boundary through its preview profile (#404).

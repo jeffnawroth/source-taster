@@ -34,3 +34,5 @@ packages/brand/masters/gamut-mapping.json
 
 # Written by `pnpm --filter @source-taster/release-imagery imagery:capture -- --final`.
 packages/release-imagery/exports/manifest.json
+# Verbatim upstream bytes (moby/profiles seccomp v0.2.3), compared by hash.
+deploy/single-host/extractor-seccomp.json

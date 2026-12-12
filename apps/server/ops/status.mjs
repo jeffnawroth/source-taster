@@ -39,12 +39,30 @@ function endpoint(value, heartbeat = false) {
     throw Error("status-provider");
   return u.toString().replace(/\/$/, "");
 }
+const previewNotice = {
+  en: "One Operator runs this free public preview. The eight-hour recovery target applies only while the Operator is reachable.",
+  de: "Für diese kostenlose öffentliche Vorschau ist eine einzelne Person verantwortlich. Das Wiederherstellungsziel von acht Stunden gilt nur, solange sie erreichbar ist.",
+};
+const statusLabels = {
+  operational: "Operational",
+  outage: "Service outage",
+  unknown: "Availability unknown",
+};
+function statusPage(status, showPreviewNotice) {
+  const notice = showPreviewNotice
+    ? `<p>${previewNotice.en}</p><p lang="de">${previewNotice.de}</p>`
+    : "";
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Source Taster status</title></head>
+<body><main><h1>Source Taster status</h1><p>${statusLabels[status]}</p>${notice}</main></body></html>\n`;
+}
 async function main() {
   const c = await json(process.env.OPS_STATUS_CONFIG);
   if (typeof c.timeZone !== "string" || !c.timeZone)
     throw Error("status-timezone");
   new Intl.DateTimeFormat("en", { timeZone: c.timeZone }).format();
   if (
+    (c.launchProfile !== undefined && c.launchProfile !== "public-preview") ||
     !Number.isInteger(c.port) ||
     c.port < 1024 ||
     c.port > 65535 ||
@@ -166,6 +184,12 @@ async function main() {
       res.setHeader("Content-Type", "text/plain");
       return res.end(
         `source_taster_available ${state.status === "operational" ? 1 : 0}\n`,
+      );
+    }
+    if (req.url === "/status") {
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.end(
+        statusPage(state.status, c.launchProfile === "public-preview"),
       );
     }
     if (req.url !== "/health" && req.url !== "/status.json") {

@@ -1,0 +1,34 @@
+{
+  "profile": "public-preview",
+  "hostingTarget": "single-host",
+  "program": "verification",
+  "commit": "REQUIRES_REVIEWED_EXACT_COMMIT",
+  "location": "fsn1",
+  "sshHostKeyFingerprint": "REQUIRES_PINNED_ED25519_HOST_KEY_SHA256_FINGERPRINT",
+  "stackDigest": "REQUIRES_REVIEWED_SINGLE_HOST_STACK_DIGEST",
+  "mode": "hosted",
+  "paidPlansActive": false,
+  "providerRegisterSha256": "REQUIRES_REVIEWED_PROVIDER_REGISTER_DIGEST",
+  "extraction": {
+    "enforcement": "os-enforced",
+    "image": "REQUIRES_QUALIFIED_IMMUTABLE_EXTRACTION_IMAGE"
+  },
+  "processes": {
+    "web": {
+      "environment": {
+        "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview",
+        "SOURCE_TASTER_WEBSITE_MODE": "publication",
+        "SOURCE_TASTER_WEBSITE_DIRECTORY": "/app/apps/website/dist",
+        "SOURCE_TASTER_WEBSITE_HOST": "sourcetaster.com"
+      }
+    },
+    "worker": {
+      "environment": {
+        "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview",
+        "SOURCE_TASTER_WEBSITE_MODE": "publication",
+        "SOURCE_TASTER_WEBSITE_DIRECTORY": "/app/apps/website/dist",
+        "SOURCE_TASTER_WEBSITE_HOST": "sourcetaster.com"
+      }
+    }
+  }
+}

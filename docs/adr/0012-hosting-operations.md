@@ -16,6 +16,15 @@ The cost is a small stage with one container per program, an on-demand staging e
 
 The baseline is the approved [requirements specification v3.2](../requirements-specification.md). This ADR approves no requirement change. Its interpretations and change-request candidates are listed under Consequences.
 
+## Amendment (#458, free public preview)
+
+The [free-preview decision](https://github.com/jeffnawroth/source-taster/issues/458) adds a stage before the Scalingo start stage. The sections below describe the managed stages where their guidance differs from this amendment. Launching on a self-managed host trades managed recovery and redundancy for a running cost of about €9 gross per month within the €20 gross monthly ceiling.
+
+- **Preview stage.** Both programs, PostgreSQL 18 and the isolated extractor run on a single EU host (Hetzner CX23 class, 2 vCPU and 4 GB RAM). The Scaleway encrypted exports, EU cold fallback, free allowances and external status checks carry forward. Qualify the live fifty-Check run on the actual preview host (#278). If the 4 GB host fails, qualify a larger host of the same class within the €20 ceiling.
+- **Recovery.** Disable provider disk backups and snapshots so unlogged key material never enters a provider image. The newest complete six-hourly encrypted export is the recovery point. The preview RPO is at most six hours from disruption and depends on timely exports. Run an isolated restore drill on the single-host stack before launch and retain the cold EU fallback. The eight-hour RTO starts at disruption and applies while the Operator is reachable. The emergency guide, offline password vault, paper export key and single-Operator status notice replace the named deputy during the preview. A deputy becomes mandatory with paid Plans or an organisation customer. See the [FA-UEB-45 change request](../requirements-specification.md#free-public-preview-change-requests).
+- **Support mail.** Use the Owner’s existing custom-domain mailbox and record its processor, locations and transfer safeguard in the [provider register](../implementation/253-provider-register.md). This is the preview exception to ADR-0020’s EU mailbox-provider rule. Transactional mail stays on the EU provider’s free allowance.
+- **Move to the managed start stage when any Trigger occurs.** Monthly revenue reaches about €120, measured monthly availability falls below 99.7%, queue wait, memory or database connections exceed their capacity thresholds, or an organisation customer comes on board. Scalingo Paris remains the managed target. The manual `deploy-scalingo.yml` workflow is the managed upgrade path. The preview uses the [guarded single-host SSH release](../implementation/116-deployment-backup-status.md#single-host-ssh-release). The Scalingo start-to-target-stage Triggers below govern later growth. Paid Plans separately follow [ADR-0030](0030-public-preview-launch.md).
+
 ## Platform
 
 - **Scalingo `osc-fr1`.** Both programs, `source-taster` and `source-taster-service` (ADR-0001), run there with their `web` and `worker` entrypoints (ADR-0003). Deploys are zero-downtime.

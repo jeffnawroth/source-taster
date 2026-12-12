@@ -39,6 +39,7 @@ jobs:
         semgrep,
         gitleaks,
         zap-baseline,
+        single-host-stack,
       ]
     if: always()
     steps:
@@ -56,6 +57,7 @@ jobs:
           SEMGREP: ${{ needs.semgrep.result }}
           GITLEAKS: ${{ needs.gitleaks.result }}
           ZAP_BASELINE: ${{ needs.zap-baseline.result }}
+          SINGLE_HOST_STACK: ${{ needs.single-host-stack.result }}
         run: |
           test "$VERIFY" = "success" || { echo "verify: $VERIFY"; exit 1; }
           test "$SERVER_TESTS" = "success" || { echo "server-tests: $SERVER_TESTS"; exit 1; }
@@ -69,6 +71,7 @@ jobs:
           test "$SEMGREP" = "success" || { echo "semgrep: $SEMGREP"; exit 1; }
           test "$GITLEAKS" = "success" || { echo "gitleaks: $GITLEAKS"; exit 1; }
           test "$ZAP_BASELINE" = "success" || { echo "zap-baseline: $ZAP_BASELINE"; exit 1; }
+          test "$SINGLE_HOST_STACK" = "success" || { echo "single-host-stack: $SINGLE_HOST_STACK"; exit 1; }
   # Static gates, committed-artifact check, operations CLI and load harness.
   verify:
     runs-on: ubuntu-24.04
@@ -721,3 +724,46 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
+  # #462: the single-host stack (deploy/single-host) from the images of this
+  # commit, checked from outside through the TLS proxy with Caddy's local CA.
+  single-host-stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build server, web app and their packages (the website is not part of the stack)
+        run: |
+          pnpm --filter @source-taster/server generate
+          pnpm --filter "@source-taster/server..." --filter "@source-taster/web..." --filter "!@source-taster/website" build
+      - name: Build the isolated document extractor (exact local image)
+        shell: bash
+        run: |
+          mkdir -p .tmp
+          node apps/server/scripts/extractor-image.ts > .tmp/document-image-id
+          echo "SOURCE_TASTER_DOCUMENT_IMAGE=$(cat .tmp/document-image-id)" >> "$GITHUB_ENV"
+      - name: Build the application image (exact local image)
+        shell: bash
+        run: |
+          node apps/server/scripts/app-image.ts > .tmp/app-image-id
+          echo "SOURCE_TASTER_APP_IMAGE=$(cat .tmp/app-image-id)" >> "$GITHUB_ENV"
+      - name: Stack digest
+        run: node deploy/single-host/stack-digest.mjs
+      - name: Boot the stack; readiness, extraction, refusals, client addresses, synthetic Check and sign-in through the proxy
+        env:
+          SOURCE_TASTER_STACK_KEEP: "1"
+          # The test always adds its CI-only service stand-in and mail capture
+          # (checks.compose.yaml, #463/#473); they are never deployed.
+          SOURCE_TASTER_STACK_BACKUP: "1"
+        run: node --test apps/server/test/single-host/stack.test.mjs
+      - name: Stack logs
+        if: failure()
+        run: docker compose --project-name source-taster logs --no-color --timestamps
+      - name: Remove the stack, its volumes and networks
+        if: always()
+        run: docker compose --project-name source-taster down --volumes --remove-orphans --timeout 10

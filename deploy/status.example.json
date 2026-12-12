@@ -3,6 +3,7 @@
   "port": 5502,
   "intervalMs": 30000,
   "timeZone": "Europe/Berlin",
+  "launchProfile": "public-preview",
   "probes": {
     "verification": "https://VERIFICATION.invalid/health/ready",
     "service": "https://SERVICE.invalid/health/ready",

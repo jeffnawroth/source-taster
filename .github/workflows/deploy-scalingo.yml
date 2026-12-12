@@ -79,7 +79,8 @@ jobs:
           test -n "$APPROVAL_KEY"
           printf '%s' "$CONFIG" > "$RUNNER_TEMP/deploy.json"
           # The profile comes only from the configuration bytes the input SHA binds (#422).
-          profile=$(node --input-type=module -e 'import fs from "node:fs"; import { createHash } from "node:crypto"; const b=fs.readFileSync(process.env.RUNNER_TEMP+"/deploy.json"); if(createHash("sha256").update(b).digest("hex")!==process.env.OPS_CONFIG_SHA256)process.exit(78); console.log(JSON.parse(b).profile==="public-preview"?"public-preview":"normal")')
+          # This workflow deploys only the Scalingo hosting target; an absent target means Scalingo (#460).
+          profile=$(node --input-type=module -e 'import fs from "node:fs"; import { createHash } from "node:crypto"; const b=fs.readFileSync(process.env.RUNNER_TEMP+"/deploy.json"); if(createHash("sha256").update(b).digest("hex")!==process.env.OPS_CONFIG_SHA256)process.exit(78); const c=JSON.parse(b); if(Object.hasOwn(c,"hostingTarget")&&c.hostingTarget!=="scalingo")process.exit(78); console.log(c.profile==="public-preview"?"public-preview":"normal")')
           test -f "$LOAD_REPORT"
           if [[ "$profile" == public-preview ]]; then
             # ADR-0030: no Measured registry and no AI extraction; the reviewed configuration file is optional.

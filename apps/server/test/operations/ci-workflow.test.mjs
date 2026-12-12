@@ -520,6 +520,46 @@ test("the PDF/UA job installs a checksum-pinned veraPDF as a CI-only tool and up
   );
 });
 
+test("the single-host stack boots from the built images and passes readiness through the TLS proxy (#462)", () => {
+  const job = workflow.jobs["single-host-stack"];
+  assert.ok(job, "single-host-stack job");
+  assert.ok(job["timeout-minutes"] <= 60);
+  assert.ok(!job.services, "the stack brings its own PostgreSQL 18");
+  for (const step of job.steps)
+    if (step.uses)
+      assert.match(step.uses, /@[0-9a-f]{40}$/, `pins ${step.uses}`);
+  const extractor = indexOfRun(job, /extractor-image\.ts/);
+  const app = indexOfRun(job, /app-image\.ts/);
+  const stack = indexOfRun(
+    job,
+    /node --test apps\/server\/test\/single-host\/stack\.test\.mjs/,
+  );
+  assert.ok(extractor >= 0 && app >= 0, "builds both images");
+  assert.match(
+    runs(job)[extractor],
+    /SOURCE_TASTER_DOCUMENT_IMAGE=.*>> "\$GITHUB_ENV"/,
+  );
+  assert.match(runs(job)[app], /SOURCE_TASTER_APP_IMAGE=.*>> "\$GITHUB_ENV"/);
+  assert.ok(stack > app && stack > extractor, "boots after both builds");
+  assert.ok(
+    indexOfRun(job, /stack-digest\.mjs/) > app,
+    "prints the stack digest",
+  );
+  // Whatever happens, the stack, its volumes and its networks are removed.
+  const teardown = job.steps.find((s) =>
+    /compose .*down --volumes --remove-orphans/.test(s.run ?? ""),
+  );
+  assert.equal(teardown?.if, "always()");
+  assert.ok(!/continue-on-error|\|\| true/.test(JSON.stringify(job)));
+});
+
+test("the single-host stack job enables the locked export and restore drill", () => {
+  const step = workflow.jobs["single-host-stack"].steps.find((s) =>
+    s.run?.includes("node --test apps/server/test/single-host/stack.test.mjs"),
+  );
+  assert.equal(step?.env?.SOURCE_TASTER_STACK_BACKUP, "1");
+});
+
 test("the stable checks job is the aggregate gate over every other job", () => {
   const gate = workflow.jobs.checks;
   assert.ok(gate, "checks job");

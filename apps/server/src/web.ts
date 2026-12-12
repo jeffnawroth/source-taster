@@ -26,6 +26,7 @@ import { standaloneEntitlements } from "./entitlements.ts";
 import { createApp } from "./http/app.ts";
 import { mountMaintenanceNotice } from "./http/maintenance.ts";
 import { mountWebShell } from "./http/web-shell.ts";
+import { listenProxied } from "./http/proxy-peer.ts";
 
 await runMain(async (config) => {
   // The publication gate is a pure artifact-and-input check and runs first, so
@@ -84,6 +85,7 @@ await runMain(async (config) => {
   const documentExtractor = isolatedExtractor(
     config.documentImage,
     config.documentLimits,
+    { seccompProfile: config.documentSeccomp },
   );
   const app = createApp({
     hsts: config.hsts,
@@ -121,7 +123,12 @@ await runMain(async (config) => {
     mountConfigurations(app, db, config.hosted);
   }
   const webDirectory = process.env.SOURCE_TASTER_WEB_DIRECTORY;
-  if (webDirectory) await mountWebShell(app, webDirectory);
+  if (webDirectory)
+    await mountWebShell(
+      app,
+      webDirectory,
+      website ? process.env.SOURCE_TASTER_WEBSITE_HOST : undefined,
+    );
   if (website) {
     // The website only answers what the API does not own (ADR-0020).
     const serveWebsite = website;
@@ -134,9 +141,12 @@ await runMain(async (config) => {
     {
       fetch: app.fetch,
       port: config.port,
+      // Behind the proxied ingress (#473) the TCP port is for in-container
+      // health checks only: a TCP peer elsewhere would bypass the proxy.
       ...((config.doiPreview &&
         !(config.mode === "hosted" && config.launchProfile)) ||
-      config.website?.mode === "preview"
+      config.website?.mode === "preview" ||
+      config.proxySocket
         ? { hostname: "127.0.0.1" }
         : {}),
     },
@@ -144,10 +154,14 @@ await runMain(async (config) => {
       console.log(`web listening on http://localhost:${port}`);
     },
   );
+  const proxied = config.proxySocket
+    ? await listenProxied(server, config.proxySocket)
+    : undefined;
 
   const shutdown = () => {
     clearInterval(maintenance);
     server.close();
+    proxied?.close();
     void Promise.all([
       documentExtractor.close?.(),
       boss.stop(),

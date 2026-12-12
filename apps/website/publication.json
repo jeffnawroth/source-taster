@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "paidPlansActive": false,
   "domain": null,
   "supportAddress": null,
   "seller": {
@@ -13,13 +14,13 @@
       "legal-notice": "draft-2026-11-20.1",
       "terms": "draft-2026-11-20.1",
       "privacy": "draft-2026-11-20.1",
-      "withdrawal": "draft-2026-11-20.1"
+      "withdrawal": "draft-2026-12-12.1"
     },
     "en": {
       "legal-notice": "draft-2026-11-20.1",
       "terms": "draft-2026-11-20.1",
       "privacy": "draft-2026-11-20.1",
-      "withdrawal": "draft-2026-11-20.1"
+      "withdrawal": "draft-2026-12-12.1"
     }
   },
   "reviews": {

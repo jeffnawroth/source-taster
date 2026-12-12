@@ -338,10 +338,9 @@ await test(
       entries.get("BUILD-INPUTS.env")!.toString(),
       new RegExp(`\\nSOURCE_TASTER_SOURCE_REVISION=${first.commit}\\n`),
     );
-    assert.ok(
-      ![...entries.keys()].some(
-        (name) => /\.env$|\.git\//.test(name) && name !== "BUILD-INPUTS.env",
-      ),
+    assert.deepEqual(
+      [...entries.keys()].filter((name) => /\.env$|\.git\//.test(name)).sort(),
+      ["BUILD-INPUTS.env", "deploy/single-host/stack.example.env"],
     );
   },
 );
