@@ -28,6 +28,11 @@ export function googleBooksRefused(
   routes: readonly string[],
   paidPlansActive: boolean | undefined,
 ): boolean;
+export function googleBooksDeploymentRefused(
+  routes: readonly string[],
+  paidPlansActive: boolean | undefined,
+  environment: Record<string, string | undefined>,
+): boolean;
 export function paidPlansFromEnvironment(
   environment: Record<string, string | undefined>,
 ): boolean;
