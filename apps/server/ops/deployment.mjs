@@ -91,6 +91,8 @@ function sharedConfigurationHolds(c, sha) {
     sha === process.env.OPS_CONFIG_SHA256 &&
     c.program === "verification" &&
     c.mode === "hosted" &&
+    (!Object.hasOwn(c, "paidPlansActive") ||
+      typeof c.paidPlansActive === "boolean") &&
     c.extraction?.enforcement === "os-enforced" &&
     /^sha256:[a-f0-9]{64}$/.test(c.extraction?.image) &&
     /^[a-f0-9]{64}$/.test(c.providerRegisterSha256)
@@ -123,12 +125,18 @@ async function readSignedPacket(c, sha) {
     throw Error("deployment-evidence");
   return packet;
 }
-const gatesPassed = (packet, names) =>
-  names.every(
-    (name) =>
-      packet.gates?.[name]?.status === "passed" &&
-      /^[a-f0-9]{64}$/.test(packet.gates[name].evidenceSha256),
+function gatesPassed(packet, names, paidPlansActive) {
+  const approvalKind = packet.gates?.["legal-tax"]?.approvalKind;
+  return (
+    (approvalKind === "lawyer-reviewed" ||
+      (paidPlansActive !== true && approvalKind === "operator-approved")) &&
+    names.every(
+      (name) =>
+        packet.gates?.[name]?.status === "passed" &&
+        /^[a-f0-9]{64}$/.test(packet.gates[name].evidenceSha256),
+    )
   );
+}
 // Never resolves, creates or activates a Measured configuration.
 async function publishPreview(c, sha, target) {
   if (
@@ -149,7 +157,7 @@ async function publishPreview(c, sha, target) {
   if (
     // A packet with Measured evidence was signed for the wrong profile.
     waivedForPreview.some((name) => packet.gates?.[name] !== undefined) ||
-    !gatesPassed(packet, previewRequired)
+    !gatesPassed(packet, previewRequired, c.paidPlansActive)
   )
     throw Error("deployment-evidence");
   if (
@@ -206,7 +214,8 @@ try {
     // Approval packet is signed outside the repository by the Operator/deputy.
     // It does not replace recomputation of release/quality/load/CI checks.
     const packet = await readSignedPacket(c, sha);
-    if (!gatesPassed(packet, required)) throw Error("deployment-evidence");
+    if (!gatesPassed(packet, required, c.paidPlansActive))
+      throw Error("deployment-evidence");
     if (
       !process.env.SOURCE_TASTER_MEASURED_CONFIGURATIONS ||
       !process.env.SOURCE_TASTER_QUALITY_CONFIGURATION ||
