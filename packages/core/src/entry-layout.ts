@@ -27,8 +27,9 @@ export function labelNumber(line: string): number | undefined {
  * wrapped "1286." or "12." inside an entry is never read as a label.
  */
 function labelStarts(lines: string[]): boolean[] | undefined {
-  let expected = labelNumber(lines[0] ?? "");
-  if (expected === undefined) return undefined;
+  const first = labelNumber(lines[0] ?? "");
+  if (first === undefined) return undefined;
+  let expected = first;
   const starts = lines.map((line) => {
     if (labelNumber(line) !== expected) return false;
     expected++;
