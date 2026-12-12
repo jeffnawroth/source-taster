@@ -1,0 +1,42 @@
+{
+  "audience": "public",
+  "hostingTarget": "single-host",
+  "program": "verification",
+  "commit": "REQUIRES_REVIEWED_EXACT_COMMIT",
+  "location": "fsn1",
+  "sshHostKeyFingerprint": "REQUIRES_PINNED_ED25519_HOST_KEY_SHA256_FINGERPRINT",
+  "stackDigest": "REQUIRES_REVIEWED_SINGLE_HOST_STACK_DIGEST",
+  "mode": "hosted",
+  "paidPlansActive": false,
+  "measuredConfiguration": "REQUIRES_PASSED_MEASURED_CONFIGURATION_ID_FROM_114",
+  "providerRegisterSha256": "REQUIRES_REVIEWED_PROVIDER_REGISTER_DIGEST",
+  "extraction": {
+    "enforcement": "os-enforced",
+    "image": "REQUIRES_QUALIFIED_IMMUTABLE_EXTRACTION_IMAGE"
+  },
+  "configurationDigest": "REQUIRES_REAL_REVIEWED_CONFIGURATION_DIGEST",
+  "measuredConfigurationEvidence": "REQUIRES_REVALIDATED_114_EVIDENCE_DIGEST",
+  "registrySha256": "REQUIRES_IMMUTABLE_REGISTRY_BYTES_SHA256",
+  "processes": {
+    "web": {
+      "environment": {
+        "SOURCE_TASTER_WEBSITE_MODE": "publication",
+        "SOURCE_TASTER_WEBSITE_DIRECTORY": "/app/apps/website/dist",
+        "SOURCE_TASTER_WEBSITE_HOST": "sourcetaster.com",
+        "SOURCE_TASTER_PAID_PLANS_ACTIVE": "false",
+        "SOURCE_TASTER_EUROPEPMC_ENABLED": "true",
+        "SOURCE_TASTER_ARXIV_ENABLED": "true"
+      }
+    },
+    "worker": {
+      "environment": {
+        "SOURCE_TASTER_WEBSITE_MODE": "publication",
+        "SOURCE_TASTER_WEBSITE_DIRECTORY": "/app/apps/website/dist",
+        "SOURCE_TASTER_WEBSITE_HOST": "sourcetaster.com",
+        "SOURCE_TASTER_PAID_PLANS_ACTIVE": "false",
+        "SOURCE_TASTER_EUROPEPMC_ENABLED": "true",
+        "SOURCE_TASTER_ARXIV_ENABLED": "true"
+      }
+    }
+  }
+}

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { enabledRoutes, routesWithoutRights } from "../../ops/route-rights.mjs";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
 const stackDir = join(root, "deploy", "single-host");
@@ -112,15 +113,16 @@ test("only the control proxy mounts the host Docker socket, read-only, and it ma
     assert.equal(allowed[section] ?? 0, 0, `${section} stays closed`);
 });
 
-test("web and worker run the hosted public preview and enable no Deferred route; web sends HSTS", () => {
+test("web and worker run the non-public preview mode and enable no route without a rights record; web sends HSTS", () => {
   for (const name of ["web", "worker"]) {
     const vars = env(services[name]);
     assert.equal(vars.SOURCE_TASTER_MODE, "hosted", name);
     assert.equal(vars.SOURCE_TASTER_LAUNCH_PROFILE, "public-preview", name);
     assert.equal(vars.NODE_ENV, "production", name);
+    assert.deepEqual(routesWithoutRights(enabledRoutes(vars)), [], name);
     for (const key of Object.keys(vars))
       assert.ok(
-        !/^SOURCE_TASTER_(SEMANTICSCHOLAR|OPENLIBRARY|GOOGLEBOOKS|URL|INTERNETARCHIVE|OPENALEX)_ENABLED$|^SOURCE_TASTER_AI_EXTRACTION$|^SOURCE_TASTER_MEASURED_CONFIGURATIONS$|^SOURCE_TASTER_QUALITY_EXTRACTION$/.test(
+        !/^SOURCE_TASTER_(MEASURED_CONFIGURATIONS|QUALITY_EXTRACTION|GOOGLEBOOKS_ENABLED)$/.test(
           key,
         ),
         `${name} sets ${key}`,

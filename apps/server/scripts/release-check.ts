@@ -9,7 +9,10 @@
 // `--profile public-preview` (#404, ADR-0030) selects the public-preview
 // profile, which waives only the Measured configuration requirement. It is
 // chosen by this argument alone, never by an environment setting, and its
-// output names the profile.
+// output names the profile. Since #480 it qualifies only a non-public
+// pre-launch run; a public release needs the normal profile and a passed
+// Measured configuration (#114). Both profiles refuse an enabled route
+// without a rights record and Google Books while paid Plans may be active.
 import { fileURLToPath } from "node:url";
 import { scoringRulesCalibration } from "../src/checks/scoring-calibration.ts";
 import { codeVersion } from "./quality/code-version.ts";
@@ -99,7 +102,7 @@ if (profile.name === previewProfile) {
     process.exit(78);
   }
   console.log(
-    `Release check passed (profile ${preview.profile}): a public preview with no quality claim. No Measured configuration was required or checked, so nothing here says the product is accurate.`,
+    `Release check passed (profile ${preview.profile}): a non-public pre-launch run with no quality claim. No Measured configuration was required or checked, so nothing here says the product is accurate, and this build may not serve the public: a public release needs a passed Measured configuration (#114).`,
   );
   process.exit(0);
 }
@@ -109,6 +112,7 @@ const result = await checkRelease({
   loadReport: process.env.SOURCE_TASTER_LOAD_REPORT || undefined,
   code: codeVersion(),
   runtimeCalibration: scoringRulesCalibration,
+  env: process.env,
   expected,
   configurationDigest,
 });

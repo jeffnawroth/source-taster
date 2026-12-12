@@ -249,7 +249,7 @@ registerOperationalChecks({
   site,
 });
 
-test("the preview refuses to start with a Deferred route enabled", () => {
+test("the preview refuses to start with a route that has no rights record", () => {
   const refused = compose([
     "run",
     "--rm",
@@ -261,7 +261,7 @@ test("the preview refuses to start with a Deferred route enabled", () => {
   assert.notEqual(refused.status, 0);
   assert.match(
     refused.stdout + refused.stderr,
-    /Public preview cannot enable deferred route semanticscholar \(ADR-0030\)\./,
+    /Route semanticscholar has no rights record and cannot be enabled \(ADR-0030\)\./,
   );
 });
 
