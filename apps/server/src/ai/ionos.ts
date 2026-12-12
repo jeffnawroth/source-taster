@@ -142,9 +142,15 @@ export function ionosExtraction(options: {
         });
         body = await boundedJson(response, 1_048_576, bounded);
       } catch (error) {
-        if (bounded.aborted && bounded.reason?.name === "TimeoutError")
+        const abortReason: unknown = bounded.reason;
+        if (
+          abortReason instanceof DOMException &&
+          abortReason.name === "TimeoutError"
+        )
           throw new DOMException("ionos-timeout", "TimeoutError");
         if (error instanceof InvalidAiOutput) throw error;
+        // The original transport exception may contain provider or credential data.
+        // eslint-disable-next-line preserve-caught-error
         throw new Error("ionos-unavailable");
       }
       const reported = Envelope.safeParse(body);

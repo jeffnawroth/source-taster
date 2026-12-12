@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { once } from "node:events";
-import { createServer, type IncomingMessage } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, it } from "vitest";
 import { ionosExtraction } from "../src/ai/ionos.ts";
@@ -34,7 +38,7 @@ const content = JSON.stringify({
   ],
 });
 async function fixture(
-  send: (response: import("node:http").ServerResponse) => void,
+  send: (response: ServerResponse) => void,
   run: (
     baseUrl: string,
     request: Promise<{ url?: string; bearer?: string; payload: unknown }>,
@@ -76,10 +80,11 @@ async function fixture(
 }
 function completion(
   message = { role: "assistant", content, refusal: null as string | null },
+  tokens = usage,
 ) {
   return JSON.stringify({
     model: configuration.modelId,
-    usage,
+    usage: tokens,
     choices: [{ finish_reason: "stop", message }],
   });
 }
@@ -121,11 +126,16 @@ it("sends a single text input and the strict schema, returning grounded spans an
               schema: { additionalProperties: false },
             },
           },
-          messages: [
-            { role: "system", content: expect.any(String) },
-            { role: "user", content: input },
-          ],
         },
+      });
+      expect(sent.payload).toHaveProperty("messages.0.role", "system");
+      expect(sent.payload).toHaveProperty(
+        "messages.0.content",
+        expect.any(String),
+      );
+      expect(sent.payload).toHaveProperty("messages.1", {
+        role: "user",
+        content: input,
       });
       expect(sent.payload).not.toHaveProperty("user");
       expect(JSON.stringify(sent.payload)).not.toContain(token);
@@ -165,10 +175,9 @@ it.each([
 });
 
 it("rejects a completion with no trustworthy usage", async () => {
-  const malformed = JSON.parse(completion());
-  malformed.usage.total_tokens = 1;
   await fixture(
-    (response) => response.end(JSON.stringify(malformed)),
+    (response) =>
+      response.end(completion(undefined, { ...usage, total_tokens: 1 })),
     async (baseUrl) => {
       const port = ionosExtraction({
         configuration,

@@ -69,9 +69,9 @@ const synthetic = {
             }).run(
               { inputTokens: 1, outputTokens: 1, timeoutMs: 1000 },
               signal,
-              async () => {
+              () => {
                 calls++;
-                throw new Error("cap must refuse dispatch");
+                return Promise.reject(new Error("cap must refuse dispatch"));
               },
             );
           calls++;

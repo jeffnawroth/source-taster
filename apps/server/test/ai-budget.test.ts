@@ -47,9 +47,10 @@ it("reserves atomically across independent connections and settles from reported
   let dispatches = 0;
   const results = await Promise.allSettled(
     [workerA, workerB].map((worker) =>
-      worker.run(limits, signal, async (report) => {
+      worker.run(limits, signal, (report) => {
         dispatches++;
         report.usage({ inputTokens: 9, outputTokens: 1 });
+        return Promise.resolve();
       }),
     ),
   );
@@ -57,33 +58,33 @@ it("reserves atomically across independent connections and settles from reported
   expect(
     results.filter((result) => result.status === "rejected"),
   ).toMatchObject([{ reason: { message: "monthly-cap-reached" } }]);
-  await expect(workerB.run(limits, signal, async () => {})).rejects.toThrow(
-    "monthly-cap-reached",
-  );
+  await expect(
+    workerB.run(limits, signal, () => Promise.resolve()),
+  ).rejects.toThrow("monthly-cap-reached");
 });
 
 it("releases the unused portion on settlement and keeps unknown usage through UTC month rollover", async () => {
   let now = Date.UTC(2027, 0, 15);
   const worker = aiBudget(first, settings, { now: () => now });
   await expect(
-    worker.run(limits, signal, async (report) => {
+    worker.run(limits, signal, (report) => {
       report.usage({ inputTokens: 0, outputTokens: 0 });
-      throw new Error("malformed extraction");
+      return Promise.reject(new Error("malformed extraction"));
     }),
   ).rejects.toThrow("malformed extraction");
   await expect(
-    worker.run(limits, signal, async () => {
-      throw new Error("provider disconnected");
-    }),
+    worker.run(limits, signal, () =>
+      Promise.reject(new Error("provider disconnected")),
+    ),
   ).rejects.toThrow("provider disconnected");
-  await expect(worker.run(limits, signal, async () => {})).rejects.toThrow(
-    "monthly-cap-reached",
-  );
+  await expect(
+    worker.run(limits, signal, () => Promise.resolve()),
+  ).rejects.toThrow("monthly-cap-reached");
   now = Date.UTC(2027, 1, 1);
   await expect(
-    worker.run(limits, signal, async (report) => {
+    worker.run(limits, signal, (report) => {
       report.usage({ inputTokens: 9, outputTokens: 1 });
-      return "completed";
+      return Promise.resolve("completed");
     }),
   ).resolves.toBe("completed");
 });
@@ -94,15 +95,17 @@ it("accounts for input and output at different gross prices", async () => {
     { ...settings, outputMicroEurosPerMillion: 500_000_000 },
     { now: () => Date.UTC(2027, 3, 10) },
   );
-  await worker.run({ ...limits, outputTokens: 2 }, signal, async (report) => {
+  await worker.run({ ...limits, outputTokens: 2 }, signal, (report) => {
     report.usage({ inputTokens: 8, outputTokens: 2 });
+    return Promise.resolve();
   });
   const oneInputToken = { inputTokens: 1, outputTokens: 0, timeoutMs: 1000 };
-  await worker.run(oneInputToken, signal, async (report) => {
+  await worker.run(oneInputToken, signal, (report) => {
     report.usage({ inputTokens: 1, outputTokens: 0 });
+    return Promise.resolve();
   });
   await expect(
-    worker.run(oneInputToken, signal, async () => {}),
+    worker.run(oneInputToken, signal, () => Promise.resolve()),
   ).rejects.toThrow("monthly-cap-reached");
 });
 
@@ -112,11 +115,12 @@ it("blocks the rest of the month when a provider contradicts its token bound", a
   });
   const oneInputToken = { inputTokens: 1, outputTokens: 0, timeoutMs: 1000 };
   await expect(
-    worker.run(oneInputToken, signal, async (report) => {
+    worker.run(oneInputToken, signal, (report) => {
       report.usage({ inputTokens: 2, outputTokens: 0 });
+      return Promise.resolve();
     }),
   ).rejects.toThrow("ai-usage-out-of-bounds");
   await expect(
-    worker.run(oneInputToken, signal, async () => {}),
+    worker.run(oneInputToken, signal, () => Promise.resolve()),
   ).rejects.toThrow("monthly-cap-reached");
 });
