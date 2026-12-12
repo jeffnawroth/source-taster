@@ -112,6 +112,9 @@ export function StructuringResults({
                 {"ai" in reference && reference.ai && (
                   <AiProvenance ai={reference.ai} />
                 )}
+                {reference.structuring.fallbackReason && (
+                  <p>{m.ai_monthly_cap_reached()}</p>
+                )}
                 <h3 className="font-semibold">{m.structuring_original()}</h3>
                 <p
                   className="mt-2 whitespace-pre-wrap break-words"
@@ -168,9 +171,13 @@ export function StructuringResults({
               <li
                 key={entry.span.start}
                 className="whitespace-pre-wrap break-words"
-                {...langAttribute(referenceLanguage(entry.originalText))}
               >
-                {entry.originalText}
+                <span {...langAttribute(referenceLanguage(entry.originalText))}>
+                  {entry.originalText}
+                </span>
+                {"aiFallbackReason" in entry && entry.aiFallbackReason && (
+                  <p>{m.ai_monthly_cap_reached()}</p>
+                )}
               </li>
             ))}
           </ul>

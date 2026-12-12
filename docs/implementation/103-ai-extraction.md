@@ -194,3 +194,64 @@ regression; with the image all pass.
 - Decide receipt-key sharing for multi-instance web deployments.
 - The previous implementer's PostgreSQL container `st70-ai103-7373c17a` (and
   worktree `t3-7373c17a`) still exist; I did not touch them.
+
+## Parser-first IONOS extraction and monthly budget (#482)
+
+The service starts with the existing parser on every input. An active AI
+configuration can assist Guests without a Plan grant. Owner feature
+authorization continues to apply where the service issues the
+`ai-extraction` entitlement. A parser Reference is eligible for AI when
+its title is blank or when it has neither an author family name nor a
+full or abbreviated container title. A literal-only author can be a prose fragment, so it
+does not satisfy the author test. Each rejected parser passage can also
+be offered to AI within the configured chunk size. These rules are
+versioned as `parser-first-482-1` in Reference structuring evidence. The
+parser-only measurement path uses the original parser version.
+
+The server sends only one eligible passage per request. A successful AI
+response can add or replace grounded fields on an accepted Reference
+while preserving its original text and boundaries. A rejected passage
+can yield References with validated spans. On any failure the parser's
+original Reference or rejected passage survives. A cap refusal adds
+`monthly-cap-reached` to that passage's structuring evidence and stops
+retries for that passage. The preview shows the reason in English or
+German.
+
+IONOS AI Model Hub's Berlin base URL is
+`https://openai.inference.de-txl.ionos.com/v1`. The operator adapter module
+passes that base URL and the exact model ID to `ionosExtraction`, along with
+a Prisma client for the service's PostgreSQL database. The live adapter
+refuses the published moving alias `Qwen/Qwen3.5-9B`. Its immutable checkpoint
+ID and strict schema enforcement are pending written confirmation.
+The transport posts to `/chat/completions` with strict `json_schema`,
+temperature 0, reasoning disabled and at most 4,096 output tokens.
+`SOURCE_TASTER_IONOS_API_TOKEN` comes from the host secret store and goes in
+the Authorization header. The payload contains the fixed instructions,
+the exact passage and generation settings. [IONOS Chat Completions API](https://docs.ionos.com/cloud/api-reference/ai/ai-model-hub/chat-completions/create-chat-completion.md) · [IONOS Qwen3.5-9B model card](https://docs.ionos.com/cloud/ai/ai-model-hub/models/llms/qwen3-5-9b.md)
+
+The AI configuration's `spend` settings default to 500 euro cents per UTC
+calendar month for IONOS. Its defaults apply 19% German VAT to the quoted
+€0.10 input and €0.15 output per million tokens, for gross
+`inputMicroEurosPerMillion: 119000` and
+`outputMicroEurosPerMillion: 178500`. Every process using the provider
+account must use the same PostgreSQL ledger and configuration. Bedrock
+accepts the same PostgreSQL budget with explicitly configured gross euro
+prices for the selected model. Only budgeted adapters can activate.
+[IONOS price list](https://cloud.ionos.de/preise)
+
+PostgreSQL atomically commits the maximum cost before a dispatch, including
+the model's context bound and configured output limit. The reservation
+counts while any worker is making the request. Reported input and output
+usage settles the difference even if the extraction itself is refused or
+malformed. Each retry has its own reservation. Timeouts, missing usage and
+process loss keep the full reservation. Usage exceeding the provider
+bounds blocks further requests that month. Admission pauses at month end
+when the request deadline would cross the UTC boundary. The ledger contains
+only monthly cost and admission state. Reconcile against provider Cost &
+Usage, including after a point-in-time database restore, before re-enabling
+dispatch. [IONOS Cost & Usage](https://docs.ionos.com/cloud/ai/ai-model-hub/faqs.md#cost--usage)
+
+The rights register keeps the IONOS route unconfirmed. The Owner work on
+#159 and #486 covers the account, DPA, AI Terms, token, prompt caching and
+immutable checkpoint with schema support. The Development evaluation
+and the subsequent Quality gate still require private evidence.

@@ -7,14 +7,6 @@ export declare function documentClient(options?: VerificationClientOptions): (fi
         notice: "partial-no-text" | null;
     };
     structuring: {
-        rejected: {
-            originalText: string;
-            span: {
-                start: number;
-                end: number;
-            };
-            reason: "no-reference-features";
-        }[];
         guidance: "no-references" | null;
         quotaConsumed: 0;
         referenceLimit: number;
@@ -70,6 +62,7 @@ export declare function documentClient(options?: VerificationClientOptions): (fi
             structuring: {
                 path: "ai" | "parser" | "user";
                 version: string;
+                fallbackReason?: "monthly-cap-reached" | undefined;
             };
             ai?: {
                 configuration: string;
@@ -81,6 +74,15 @@ export declare function documentClient(options?: VerificationClientOptions): (fi
                 }[];
                 changedFields: string[];
             } | undefined;
+        }[];
+        rejected: {
+            originalText: string;
+            span: {
+                start: number;
+                end: number;
+            };
+            reason: "no-reference-features";
+            aiFallbackReason?: "monthly-cap-reached" | undefined;
         }[];
         ai?: {
             reason: "configuration-unavailable" | "feature-unavailable" | "guest" | null;
@@ -118,14 +120,6 @@ export declare function textStructuringClient(options?: VerificationClientOption
         };
     } | null;
     structuring: {
-        rejected: {
-            originalText: string;
-            span: {
-                start: number;
-                end: number;
-            };
-            reason: "no-reference-features";
-        }[];
         guidance: "no-references" | null;
         quotaConsumed: 0;
         referenceLimit: number;
@@ -181,6 +175,7 @@ export declare function textStructuringClient(options?: VerificationClientOption
             structuring: {
                 path: "ai" | "parser" | "user";
                 version: string;
+                fallbackReason?: "monthly-cap-reached" | undefined;
             };
             ai?: {
                 configuration: string;
@@ -192,6 +187,15 @@ export declare function textStructuringClient(options?: VerificationClientOption
                 }[];
                 changedFields: string[];
             } | undefined;
+        }[];
+        rejected: {
+            originalText: string;
+            span: {
+                start: number;
+                end: number;
+            };
+            reason: "no-reference-features";
+            aiFallbackReason?: "monthly-cap-reached" | undefined;
         }[];
         ai?: {
             reason: "configuration-unavailable" | "feature-unavailable" | "guest" | null;

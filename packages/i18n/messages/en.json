@@ -440,6 +440,7 @@
   "ai_upgrade_hint": "A paid plan offers AI extraction.",
   "ai_feature_unavailable": "Your current feature scope does not include AI extraction. The parser was used.",
   "ai_configuration_unavailable": "AI extraction is currently unavailable. The parser was used.",
+  "ai_monthly_cap_reached": "The monthly AI budget has been reached. The parser was used.",
   "ai_fallback": "AI extraction failed after one retry for this passage. The parser was used. You can structure the passage again.",
   "ai_proposals": "AI proposals",
   "storage_temporary": "Not saved to history. Content is deleted at most 24 hours after the check ends.",
