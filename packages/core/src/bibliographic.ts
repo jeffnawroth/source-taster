@@ -519,7 +519,7 @@ export function createBibliographicVerification(ports: {
     // matches only partly is a lookalike once its container contradicts the
     // citation, unless the Reference carries a URL this route never checks.
     // Competitor checks during identification keep the plain rule.
-    const lookalike = (c: Candidate) => {
+    const contradictedContainerLookalike = (c: Candidate) => {
       const title = fieldScore(c, "title"),
         container = fieldScore(c, "container-title");
       return (
@@ -533,7 +533,7 @@ export function createBibliographicVerification(ports: {
       );
     };
     const unresolvedForAbsence = unresolvedBy(
-      (c) => unsettled(c) && !lookalike(c),
+      (c) => unsettled(c) && !contradictedContainerLookalike(c),
     );
     function identity(): Candidate | undefined {
       const top = result.candidates[0];
@@ -627,16 +627,9 @@ export function createBibliographicVerification(ports: {
     // ADR-0008 amendment (#484): a Correct is final only after each cited
     // field that the identifying record lacks has been compared against a
     // second record of the same DOI, if one is at hand or one DOI lookup away.
-    // Fields the identifying record holds are never second-guessed. A web
-    // Reference still awaiting its URL check gets the same comparison, so
-    // the later web Verdict sees the contradiction.
+    // Fields the identifying record holds are never second-guessed.
     async function confirmCorrect(candidate: Candidate) {
-      const pendingWeb =
-        web &&
-        result.reasons[0] === "url-verification-incomplete" &&
-        !candidate.fields.some(fieldDiffers);
-      if ((result.verdict !== "correct" && !pendingWeb) || !candidate.csl.DOI)
-        return;
+      if (result.verdict !== "correct" || !candidate.csl.DOI) return;
       const lacking = candidate.fields.filter(
         (f) =>
           secondRecordFields.has(f.field) &&
@@ -646,8 +639,10 @@ export function createBibliographicVerification(ports: {
       );
       if (!lacking.length) return;
       const key = normalizeDoi(candidate.csl.DOI);
+      // Only records of the DOI route count as a second record.
       const sameDoi = (c: RetrievedCandidate) =>
         c.source !== candidate.source &&
+        identifierRoutes.doi.includes(c.source) &&
         !c.identityAmbiguous &&
         !!c.csl.DOI &&
         normalizeDoi(c.csl.DOI) === key;
@@ -688,7 +683,6 @@ export function createBibliographicVerification(ports: {
         add(second, key === doi ? [`doi:${key}`] : []);
       result.bestMatchId = candidate.id;
       for (const f of contradicted) f.agreement = false;
-      if (pendingWeb) return;
       result.verdict = "exists-with-deviations";
       result.reasons = ["fields-differ"];
     }
