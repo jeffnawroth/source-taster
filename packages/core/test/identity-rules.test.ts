@@ -140,3 +140,76 @@ await test("matching editors can establish an edited book without inventing auth
   assert.equal(result.candidates[0]?.csl.author, undefined);
   assert.deepEqual(result.candidates[0]?.csl.editor, [{ family: "Alpha" }]);
 });
+
+// #484: a creator-less Candidate with a partial title match is a lookalike
+// unless its container agrees or the Reference carries an unchecked URL.
+const cited: StructuredReference = {
+  ...reference,
+  csl: { ...reference.csl, "container-title": "Journal of Synthetic Studies" },
+};
+const lookalike = (container?: string): Csl => ({
+  title: "abcx",
+  ...(container ? { "container-title": container } : {}),
+  issued: { literal: "2010" },
+});
+const scoreOf = (result: Awaited<ReturnType<typeof verify>>, field: string) =>
+  result.candidates[0]?.fields.find((f) => f.field === field)?.score?.value;
+await test("a creator-less partial-title lookalike from another container does not block Not found", async () => {
+  const result = await verify(
+    lookalike("Quarterly Review of Unrelated Matters"),
+    cited,
+  );
+  assert.equal(scoreOf(result, "title"), 75_000_000);
+  assert.ok(scoreOf(result, "container-title")! < 50_000_000);
+  assert.equal(result.verdict, "not-found");
+});
+await test("a creator-less partial-title candidate from the cited container keeps absence open", async () => {
+  const result = await verify(lookalike("Journal of Synthetic Studies"), cited);
+  assert.equal(scoreOf(result, "title"), 75_000_000);
+  assert.equal(scoreOf(result, "container-title"), 100_000_000);
+  assert.equal(result.verdict, "not-verifiable");
+  assert.deepEqual(result.reasons, ["insufficient-search"]);
+});
+await test("a creator-less partial-title candidate without a container keeps absence open", async () => {
+  const result = await verify(lookalike(), cited);
+  assert.equal(scoreOf(result, "container-title"), undefined);
+  assert.equal(result.verdict, "not-verifiable");
+  assert.deepEqual(result.reasons, ["insufficient-search"]);
+});
+await test("an unchecked cited URL keeps absence open despite a contradicting container", async () => {
+  const result = await verify(
+    lookalike("Quarterly Review of Unrelated Matters"),
+    {
+      ...cited,
+      csl: { ...cited.csl, URL: "https://example.org/synthetic" },
+    },
+  );
+  assert.ok(scoreOf(result, "container-title")! < 50_000_000);
+  assert.equal(result.verdict, "not-verifiable");
+  assert.deepEqual(result.reasons, ["insufficient-search"]);
+});
+await test("a creator-less record of the cited work in the cited container stays unresolved", async () => {
+  const result = await verify(
+    {
+      title: "abcd",
+      "container-title": "Journal of Synthetic Studies",
+      issued: { literal: "2020" },
+    },
+    cited,
+  );
+  assert.equal(scoreOf(result, "title"), 100_000_000);
+  assert.equal(result.verdict, "not-verifiable");
+});
+await test("a creator-less full-title match from another container is no lookalike", async () => {
+  const result = await verify(
+    {
+      title: "abcd",
+      "container-title": "Quarterly Review of Unrelated Matters",
+      issued: { literal: "2010" },
+    },
+    cited,
+  );
+  assert.ok(scoreOf(result, "container-title")! < 50_000_000);
+  assert.equal(result.verdict, "not-verifiable");
+  assert.deepEqual(result.reasons, ["insufficient-search"]);
+});

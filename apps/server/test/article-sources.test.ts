@@ -336,7 +336,7 @@ it("scores a journal abbreviation attested only by Semantic Scholar search publi
   );
   expect(arxiv.requests).toHaveLength(0);
   expect(outcome.scoringRules.version).toContain("journal-76-2-");
-  expect(outcome.searchStrategyVersion).toContain("article-search-394-2-");
+  expect(outcome.searchStrategyVersion).toContain("article-search-394-3-");
 });
 
 it("identifies an arXiv identifier through the Semantic Scholar index before arXiv itself", async () => {
