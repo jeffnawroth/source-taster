@@ -15,14 +15,15 @@ import type {
 } from "@source-taster/core";
 import { z } from "zod";
 import { identifierBatches, type IdentifierBatches } from "./batch.ts";
+import { routesNeedingContact } from "../../ops/route-rights.mjs";
 /** A request target; a JSON body makes it a POST. */
 export interface SourceTarget {
   url: URL;
   json?: unknown;
 }
-export interface SourceDispatch {
-  pending: Promise<Response>;
-}
+type DailyCapReached = "daily-search-cap-reached";
+export type SourceDispatch =
+  { pending: Promise<Response> } | { blocked: DailyCapReached };
 export interface SourcePermit {
   dispatch(
     send: (timeoutMs: number) => Promise<Response>,
@@ -32,9 +33,10 @@ export interface SourcePermit {
 /**
  * Which bound ended a permit wait without a grant (#356): the source's own
  * wait budget (`maxWaitMs`, reported as `rate-budget`) or the Reference
- * deadline (reported as `deadline` with the bibliographic preview).
+ * deadline (reported as `deadline` with the bibliographic preview). The daily
+ * search cap can refuse a permit before the caller enters the queue.
  */
-export type PermitWaitEnd = "wait-budget" | "deadline";
+export type PermitWaitEnd = "wait-budget" | "deadline" | DailyCapReached;
 export type PermitWait =
   { permit: SourcePermit } | { permit: null; ended: PermitWaitEnd };
 export interface SourceBudget {
@@ -103,6 +105,35 @@ export const systemSourceClock: SourceClock = {
       signal?.addEventListener("abort", abort, { once: true });
     }),
 };
+/** Shared, positive ISBN cache only. Other directives can narrow reuse or
+ * require revalidation, which this cache does not perform. */
+function isbnCacheUntil(headers: Headers, sentAt: number, now: number) {
+  const control = headers.get("cache-control") ?? "";
+  if (control.includes('"') || headers.has("vary")) return;
+  const directives = control
+    .toLowerCase()
+    .split(",")
+    .map((value) => value.trim());
+  if (
+    directives.some((value) =>
+      /^(?:no-store|no-cache|private|s-maxage)\b/u.test(value),
+    )
+  )
+    return;
+  const ages = directives.filter((value) => /^max-age\b/u.test(value));
+  const maxAge = ages.length === 1 && /^max-age=(\d+)$/u.exec(ages[0]!);
+  const age = headers.get("age") ?? "0";
+  const date = headers.get("date");
+  if (!maxAge || !/^\d+$/u.test(age)) return;
+  const freshFor = 1000 * (Number(maxAge[1]) - Number(age));
+  if (!Number.isFinite(freshFor) || freshFor <= 0) return;
+  const expires = Math.min(
+    sentAt + freshFor,
+    date === null ? Infinity : Date.parse(date) + Number(maxAge[1]) * 1000,
+    now + 5 * 60 * 1000,
+  );
+  return expires > now ? expires : undefined;
+}
 export function createDoiAdapters(options: {
   bookMetadata?: boolean;
   resolverBase: string;
@@ -123,6 +154,11 @@ export function createDoiAdapters(options: {
   dispatch?: (
     send: () => Promise<SourceDispatch | null>,
   ) => Promise<SourceDispatch | null>;
+  /** Operator contact, sent only to the routes whose terms ask for it (#481). */
+  userAgentContact?: string;
+  googleBooksAllowed?: (deadline: number) => Promise<boolean>;
+  googlebooksApiKey?: string;
+  openlibraryContact?: string;
   beforeRequest?: (source: SourceName) => Promise<void>;
   /** Process-wide identifier batches shared by concurrent runs. */
   batches?: IdentifierBatches;
@@ -143,13 +179,15 @@ export function createDoiAdapters(options: {
     operation: Evidence["operation"] = "doi",
     format: "json" | "atom" = "json",
     handover?: AbortSignal,
-  ): Promise<{ body?: unknown; evidence: Evidence }> {
+  ): Promise<{ body?: unknown; evidence: Evidence; cacheUntil?: number }> {
     const began = clock.now();
     let target: SourceTarget | undefined;
     const handedOver = () => target === undefined && !!handover?.aborted;
     let attempts = 0,
       status: number | undefined,
       body: unknown,
+      cacheUntil: number | undefined,
+      reasonDetail: DailyCapReached | undefined,
       reason = "deadline";
     for (let attempt = 0; attempt <= settings.maxRetries; attempt++) {
       options.signal?.throwIfAborted();
@@ -164,6 +202,8 @@ export function createDoiAdapters(options: {
         target === undefined ? handover : undefined,
       );
       if (!wait.permit) {
+        if (wait.ended === "daily-search-cap-reached")
+          reasonDetail = wait.ended;
         reason =
           wait.ended === "deadline"
             ? (options.permitDeadlineReason ?? "rate-budget")
@@ -171,6 +211,7 @@ export function createDoiAdapters(options: {
         break;
       }
       const permit = wait.permit;
+      let sentAt = began;
       let retry = false,
         delay = 0;
       const requestAbort = new AbortController();
@@ -188,10 +229,19 @@ export function createDoiAdapters(options: {
         }
         options.signal?.throwIfAborted();
         await options.beforeRequest?.(source);
+        if (
+          source === "googlebooks" &&
+          !(await options.googleBooksAllowed?.(deadline))
+        ) {
+          options.signal?.throwIfAborted();
+          reason = "request-unavailable";
+          break;
+        }
         // The last point to hand over: dispatch consumes the permit's slot.
         if (handedOver()) handover!.throwIfAborted();
         const send = (timeoutMs: number) => {
           attempts++;
+          sentAt = clock.now();
           options.signal?.throwIfAborted();
           options.signal?.addEventListener("abort", cancelRequest, {
             once: true,
@@ -220,8 +270,17 @@ export function createDoiAdapters(options: {
               ...(target.json === undefined
                 ? {}
                 : { "content-type": "application/json" }),
-              "user-agent":
-                "Source-Taster/0.0.0 (uncalibrated development preview)",
+              ...(source === "googlebooks" && options.googlebooksApiKey
+                ? { "x-goog-api-key": options.googlebooksApiKey }
+                : {}),
+              "user-agent": `Source-Taster/0.0.0 (${
+                source === "openlibrary" && options.openlibraryContact
+                  ? options.openlibraryContact
+                  : options.userAgentContact &&
+                      routesNeedingContact([source]).length
+                    ? options.userAgentContact
+                    : "uncalibrated development preview"
+              })`,
             },
             redirect: "error",
             signal: requestAbort.signal,
@@ -249,6 +308,11 @@ export function createDoiAdapters(options: {
           // outside the Owner guard; no HTTP attempt has been consumed.
           attempt--;
           continue;
+        }
+        if ("blocked" in dispatched) {
+          reason = "rate-budget";
+          reasonDetail = dispatched.blocked;
+          break;
         }
         const response = await dispatched.pending;
         status = response.status;
@@ -299,6 +363,12 @@ export function createDoiAdapters(options: {
           // Only a completed response from this attempt can supply evidence.
           // Error-response payloads must not survive into a later retry.
           body = responseBody;
+          if (
+            source === "googlebooks" &&
+            operation === "isbn" &&
+            status === 200
+          )
+            cacheUntil = isbnCacheUntil(response.headers, sentAt, clock.now());
           reason = "response";
           break;
         }
@@ -344,16 +414,20 @@ export function createDoiAdapters(options: {
     }
     return {
       body,
+      ...(cacheUntil === undefined ? {} : { cacheUntil }),
       evidence: {
         source,
         operation,
         outcome: "unavailable",
         reason,
+        ...(reasonDetail ? { reasonDetail } : {}),
         ...(status === undefined ? {} : { status }),
         durationMs: clock.now() - began,
         attempts,
         observedAt: new Date(clock.now()).toISOString(),
-        ...(body === undefined ? {} : { raw: body }),
+        ...(body === undefined || source === "googlebooks"
+          ? {}
+          : { raw: body }),
       },
     };
   }

@@ -1,5 +1,6 @@
 {
   "profile": "public-preview",
+  "audience": "non-public",
   "hostingTarget": "single-host",
   "program": "verification",
   "commit": "REQUIRES_REVIEWED_EXACT_COMMIT",
@@ -17,6 +18,8 @@
     "web": {
       "environment": {
         "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview",
+        "SOURCE_TASTER_DOI_PREVIEW": "uncalibrated",
+        "SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW": "uncalibrated",
         "SOURCE_TASTER_WEBSITE_MODE": "publication",
         "SOURCE_TASTER_WEBSITE_DIRECTORY": "/app/apps/website/dist",
         "SOURCE_TASTER_WEBSITE_HOST": "sourcetaster.com"
@@ -25,6 +28,8 @@
     "worker": {
       "environment": {
         "SOURCE_TASTER_LAUNCH_PROFILE": "public-preview",
+        "SOURCE_TASTER_DOI_PREVIEW": "uncalibrated",
+        "SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW": "uncalibrated",
         "SOURCE_TASTER_WEBSITE_MODE": "publication",
         "SOURCE_TASTER_WEBSITE_DIRECTORY": "/app/apps/website/dist",
         "SOURCE_TASTER_WEBSITE_HOST": "sourcetaster.com"

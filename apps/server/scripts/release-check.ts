@@ -9,7 +9,13 @@
 // `--profile public-preview` (#404, ADR-0030) selects the public-preview
 // profile, which waives only the Measured configuration requirement. It is
 // chosen by this argument alone, never by an environment setting, and its
-// output names the profile.
+// output names the profile. Since #480 it qualifies only a non-public
+// pre-launch run; a public release needs the normal profile and a passed
+// Measured configuration (#114). Both profiles refuse an enabled route
+// without a rights record and Google Books while paid Plans may be active.
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { z } from "zod";
 import { fileURLToPath } from "node:url";
 import { scoringRulesCalibration } from "../src/checks/scoring-calibration.ts";
 import { codeVersion } from "./quality/code-version.ts";
@@ -45,6 +51,42 @@ if ("error" in profile) {
   process.exit(78);
 }
 
+// Use the very deployment configuration bound by the deployment guard. The
+// ambient SOURCE_TASTER_PAID_PLANS_ACTIVE is not an override for this evidence.
+const processEnvironment = z.object({
+  environment: z.record(z.string(), z.string()).optional(),
+});
+const reviewedDeployment = z.object({
+  paidPlansActive: z.boolean().optional(),
+  processes: z
+    .object({
+      web: processEnvironment.optional(),
+      worker: processEnvironment.optional(),
+    })
+    .optional(),
+});
+let deployment: z.infer<typeof reviewedDeployment> | undefined;
+try {
+  if (process.env.OPS_DEPLOY_CONFIG) {
+    const bytes = await readFile(process.env.OPS_DEPLOY_CONFIG);
+    if (
+      createHash("sha256").update(bytes).digest("hex") !==
+      process.env.OPS_CONFIG_SHA256
+    )
+      throw new Error("deployment configuration digest");
+    deployment = reviewedDeployment.parse(JSON.parse(bytes.toString("utf8")));
+  }
+} catch {
+  console.error("Release refused: invalid reviewed deployment configuration.");
+  process.exit(78);
+}
+const deploymentSettings = {
+  paidPlansActive: deployment?.paidPlansActive,
+  deploymentEnvironments: Object.values(deployment?.processes ?? {}).map(
+    (entry) => entry?.environment ?? {},
+  ),
+};
+
 let expected;
 let configurationDigest: string | undefined;
 try {
@@ -79,6 +121,7 @@ if (profile.name === previewProfile) {
   // The reviewed configuration is optional here: when given it is compared
   // with the replay exactly as in the normal profile.
   const preview = await checkPreviewRelease({
+    ...deploymentSettings,
     repositoryRoot: fileURLToPath(new URL("../../../", import.meta.url)),
     loadReport: process.env.SOURCE_TASTER_LOAD_REPORT || undefined,
     code: codeVersion(),
@@ -99,16 +142,18 @@ if (profile.name === previewProfile) {
     process.exit(78);
   }
   console.log(
-    `Release check passed (profile ${preview.profile}): a public preview with no quality claim. No Measured configuration was required or checked, so nothing here says the product is accurate.`,
+    `Release check passed (profile ${preview.profile}): a non-public pre-launch run with no quality claim. No Measured configuration was required or checked, so nothing here says the product is accurate, and this build may not serve the public: a public release needs a passed Measured configuration (#114).`,
   );
   process.exit(0);
 }
 
 const result = await checkRelease({
+  ...deploymentSettings,
   root: process.env.SOURCE_TASTER_QUALITY_ROOT || undefined,
   loadReport: process.env.SOURCE_TASTER_LOAD_REPORT || undefined,
   code: codeVersion(),
   runtimeCalibration: scoringRulesCalibration,
+  env: process.env,
   expected,
   configurationDigest,
 });

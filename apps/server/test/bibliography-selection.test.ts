@@ -25,7 +25,7 @@ it("detects all chapter bibliographies, excludes running text and keeps document
     await response.json(),
   );
   expect(data.selection).toEqual({
-    version: "bibliography-rules/3",
+    version: "bibliography-rules/4",
     regions: [
       { start: 62, end: 105 },
       { start: 163, end: 210 },
@@ -51,7 +51,7 @@ async function structure(input: unknown) {
     body: JSON.stringify(input),
   });
 }
-it("leaves an undetected upload unselected, supports manual regions and detects pasted full documents without changing lists", async () => {
+it("leaves an undetected upload unselected, supports manual regions and refuses pasted full text whose lines were joined (#429, #487)", async () => {
   const original = `Running text (2019).\n${first}`;
   const uploaded = await upload(
     api,
@@ -74,15 +74,13 @@ it("leaves an undetected upload unselected, supports manual regions and detects 
     originalText: first,
     span: { start: 21, end: 64 },
   });
+  // Bibliography detection never runs on pasted text (#429): the parser joins
+  // its lines, so the paste is refused with guidance (#487).
   const pasted = await structure({ text });
-  expect(pasted.status).toBe(200);
-  const full = TextStructuringResponse.parse(await pasted.json()).data;
-  expect(full.document?.text).toBe(text);
-  expect(
-    full.structuring.references.map(
-      (r: { originalText: string }) => r.originalText,
-    ),
-  ).toEqual([first, second]);
+  expect(pasted.status).toBe(422);
+  expect(await pasted.json()).toMatchObject({
+    code: "structuring-lines-joined",
+  });
   const list = await structure({ text: first });
   const listed = TextStructuringResponse.parse(await list.json()).data;
   expect(listed.document).toBeNull();

@@ -210,6 +210,7 @@ export const SourceEvidence = z
         "unsupported",
     ]),
     reason: z.string().optional(),
+    reasonDetail: z.literal("daily-search-cap-reached").optional(),
     status: z.number().int().optional(),
     durationMs: z.number().int().nonnegative(),
     attempts: z.number().int().min(0).max(2),

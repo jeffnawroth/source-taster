@@ -78,7 +78,11 @@ export function aiClientWitness() {
       if (path.endsWith("/structurings"))
         return {
           quota: null,
-          data: { document: null, referenceLimitExceeded: false, structuring },
+          data: {
+            document: null,
+            referenceLimitExceeded: false,
+            structuring,
+          },
         };
       if (path.endsWith("/quota")) return { quota: null, data: null };
       if (path.endsWith("/document-settings"))

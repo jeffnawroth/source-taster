@@ -21,7 +21,7 @@ for (const language of ["en", "de"] as const)
     const text = `Introduction\nRunning text (2018).\nReferences\n${first}\nChapter 2\nOutside (2019).\nBibliography\n${second}`;
     await page
       .getByLabel(
-        language === "en" ? "PDF or Word document" : "PDF- oder Word-Dokument",
+        language === "en" ? "Word document (DOCX)" : "Word-Dokument (DOCX)",
         { exact: true },
       )
       .setInputFiles({
@@ -123,7 +123,7 @@ test("an undetected document requires a manual region and never checks surroundi
   await page.goto("/");
   const reference = "Doe, J. (2020). Signal maps. Example Press.";
   const text = `Running text (2018).\n${reference}\nOutside (2019).`;
-  await page.getByLabel("PDF or Word document", { exact: true }).setInputFiles({
+  await page.getByLabel("Word document (DOCX)", { exact: true }).setInputFiles({
     name: "unheaded.docx",
     mimeType:
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

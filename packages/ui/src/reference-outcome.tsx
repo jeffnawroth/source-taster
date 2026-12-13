@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  googleBooksGraphicAsset,
+  googleBooksVolumeUrl,
+} from "@source-taster/brand/google-books";
 import { CandidateText, ReferenceText } from "./reference-text.tsx";
 import {
   candidateLanguage,
@@ -77,6 +81,7 @@ const evidenceReasons = {
   timeout: "limitation_timeout",
   "after-source-failure": "limitation_after_source_failure",
   "rate-budget": "limitation_rate_budget",
+  "daily-search-cap-reached": "limitation_daily_search_cap",
   "response-size": "limitation_response_size",
   "request-unavailable": "limitation_request_unavailable",
   "http-error": "limitation_request_unavailable",
@@ -183,11 +188,6 @@ function sourceLink(candidate: Candidate) {
   )
     return `https://openlibrary.org${candidate.id.slice("openlibrary:".length)}`;
   if (
-    candidate.source === "googlebooks" &&
-    /^googlebooks:[\w-]+$/u.test(candidate.id)
-  )
-    return `https://books.google.com/books?id=${encodeURIComponent(candidate.id.slice("googlebooks:".length))}`;
-  if (
     candidate.source === "openalex" &&
     /^https:\/\/openalex\.org\/W\d+$/u.test(candidate.id)
   )
@@ -203,12 +203,35 @@ function sourceLink(candidate: Candidate) {
     ? `https://www.semanticscholar.org/paper/${s2[1]}`
     : null;
 }
+function GoogleBooksAttribution({ candidate }: { candidate: Candidate }) {
+  const url = googleBooksVolumeUrl(candidate.id);
+  if (!url) return null;
+  return (
+    <span className="detail-google-books-credit">
+      <img
+        src={googleBooksGraphicAsset.href}
+        width={62}
+        height={30}
+        alt={m.google_books_credit()}
+      />
+      <a
+        className="detail-link"
+        target="_blank"
+        rel="noopener noreferrer"
+        href={url}
+      >
+        {m.google_books_link()}
+      </a>
+    </span>
+  );
+}
 /** The first transport failure explains why a failed Data source is named. */
 // Data findings (invalid metadata, identifier mismatch) never name a source
 // as failed, so only transport reasons explain a failed source.
 const failureCauses: Partial<Record<string, () => string>> = {
   timeout: m.failure_timeout,
   "rate-budget": m.failure_rate_limit,
+  "daily-search-cap-reached": m.failure_daily_search_cap,
   deadline: m.failure_deadline,
   "http-error": m.failure_error,
   "request-unavailable": m.failure_error,
@@ -219,7 +242,7 @@ function failureCause(
 ) {
   const cause = outcome.evidence
     .filter((e) => e.source === source && e.outcome === "unavailable")
-    .map((e) => failureCauses[e.reason ?? ""])
+    .map((e) => failureCauses[e.reasonDetail ?? e.reason ?? ""])
     .find(Boolean);
   return (cause ?? m.failure_error)();
 }
@@ -234,9 +257,15 @@ export function suggestionProvenance(
     outcome.kind === "verdict"
       ? outcome.candidates.find((c) => c.id === outcome.bestMatchId)
       : undefined;
-  return [styleLabel, best && sourceNames[best.source]]
-    .filter(Boolean)
-    .join(" · ");
+  return {
+    text: [styleLabel, best && sourceNames[best.source]]
+      .filter(Boolean)
+      .join(" · "),
+    attribution:
+      best?.source === "googlebooks" ? (
+        <GoogleBooksAttribution candidate={best} />
+      ) : null,
+  };
 }
 export function outcomeReasons(outcome: ReferenceOutcome) {
   return outcome.kind === "verdict"
@@ -432,6 +461,9 @@ function CandidateEntry({
         />
         {year && ` (${year})`}
       </h3>
+      {candidate.source === "googlebooks" && (
+        <GoogleBooksAttribution candidate={candidate} />
+      )}
       {best && <p className="detail-note">{m.best_match_label()}</p>}
       <details className="detail-disclosure">
         <summary>
@@ -659,9 +691,11 @@ export function EvidenceDetails({
                     </dl>
                   )}
                   {e.reason &&
-                    limitation(e.reason) !== evidenceLabel(e.outcome) && (
+                    limitation(e.reasonDetail ?? e.reason) !==
+                      evidenceLabel(e.outcome) && (
                       <p className="detail-note">
-                        {m.evidence_limitation()}: {limitation(e.reason)}
+                        {m.evidence_limitation()}:{" "}
+                        {limitation(e.reasonDetail ?? e.reason)}
                       </p>
                     )}
                 </div>
@@ -823,10 +857,14 @@ export function BestMatchComparison({
           <span className="detail-record">
             {m.candidate_record()}: {best.id}
           </span>
-          {link && (
-            <a target="_blank" rel="noopener noreferrer" href={link}>
-              {m.source_open()}
-            </a>
+          {best.source === "googlebooks" ? (
+            <GoogleBooksAttribution candidate={best} />
+          ) : (
+            link && (
+              <a target="_blank" rel="noopener noreferrer" href={link}>
+                {m.source_open()}
+              </a>
+            )
           )}
         </p>
       ) : (

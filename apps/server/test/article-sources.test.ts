@@ -42,7 +42,11 @@ const sourceEnv = () => ({
     semanticscholar.env.SOURCE_TASTER_CROSSREF_BASE_URL,
   SOURCE_TASTER_ARXIV_ENABLED: "true",
   SOURCE_TASTER_ARXIV_BASE_URL: arxiv.env.SOURCE_TASTER_CROSSREF_BASE_URL,
+  SOURCE_TASTER_USER_AGENT_CONTACT: contact,
 });
+// Synthetic; the Owner chooses the real contact (#486).
+const contact = "operator@source-taster.test";
+const identified = `Source-Taster/0.0.0 (${contact})`;
 beforeAll(async () => {
   [openalex, crossref, europepmc, semanticscholar, arxiv] = await Promise.all([
     startDoiFixtures(),
@@ -174,6 +178,8 @@ it("identifies a PMCID through Europe PMC, the responsible identifier source", a
   expect(progress).toContain("europepmc");
   // Early termination: no bibliographic search anywhere after identification.
   expect(europepmc.requests).toHaveLength(1);
+  // #481: Europe PMC is asked with the Operator's contact.
+  expect(europepmc.requests[0]!.headers["user-agent"]).toBe(identified);
   for (const other of [openalex, crossref, semanticscholar, arxiv])
     expect(other.requests).toHaveLength(0);
 });
@@ -327,7 +333,7 @@ it("scores a journal abbreviation attested only by Semantic Scholar search publi
   );
   expect(arxiv.requests).toHaveLength(0);
   expect(outcome.scoringRules.version).toContain("journal-76-2-");
-  expect(outcome.searchStrategyVersion).toContain("article-search-78-5-");
+  expect(outcome.searchStrategyVersion).toContain("article-search-394-1-");
 });
 
 it("identifies an arXiv identifier through the Semantic Scholar index before arXiv itself", async () => {
@@ -510,6 +516,12 @@ it("falls back to the arXiv API, identifier only, when the index has no record",
     expect.arrayContaining(["semanticscholar", "arxiv"]),
   );
   expect(arxiv.requests).toHaveLength(1);
+  // #481: arXiv is asked with the Operator's contact; Semantic Scholar's
+  // rights record asks for none, so it keeps the anonymous User-Agent.
+  expect(arxiv.requests[0]!.headers["user-agent"]).toBe(identified);
+  expect(semanticscholar.requests[0]!.headers["user-agent"]).not.toContain(
+    contact,
+  );
   for (const other of [openalex, crossref, europepmc])
     expect(other.requests).toHaveLength(0);
 });
@@ -694,24 +706,33 @@ it("continues past a failing, a timed-out and a rate-limited source and names ea
   }
 });
 
-it("blocks Not found while one responsible source has failed", async () => {
+it("reports an optional source outage with Not found", async () => {
   openalex.respond("/works", 200, { meta: { count: 0 }, results: [] });
   crossref.respond("/works", 200, { message: { items: [] } });
   europepmc.respond(epmcSearch, 503, {});
   semanticscholar.respond("/graph/v1/paper/search", 200, { total: 0 });
   const { outcome } = await run(stateOfOa);
   expect(outcome).toMatchObject({
-    verdict: "not-verifiable",
-    reasons: ["insufficient-search"],
+    verdict: "not-found",
+    reasons: ["search-completed"],
     failedSources: ["europepmc"],
   });
+  expect(outcome.evidence).toContainEqual(
+    expect.objectContaining({
+      source: "europepmc",
+      outcome: "unavailable",
+      reason: "http-error",
+    }),
+  );
 });
 
+// These cases test Verdict and failure classification. A non-retryable
+// Semantic Scholar error avoids three extra paced sends in each case.
 it("is Not verifiable naming every source when all responsible sources fail", async () => {
   openalex.respond("/works", 500, {});
   crossref.respond("/works", 502, {});
   europepmc.respond(epmcSearch, 503, {});
-  semanticscholar.respond("/graph/v1/paper/search", 500, {});
+  semanticscholar.respond("/graph/v1/paper/search", 403, {});
   const { outcome } = await run(stateOfOa);
   expect(outcome).toMatchObject({
     verdict: "not-verifiable",
@@ -727,7 +748,7 @@ it("does not count malformed metadata as a failed source", async () => {
     message: { items: [{ title: ["Malformed"] }] },
   });
   europepmc.respond(epmcSearch, 503, {});
-  semanticscholar.respond("/graph/v1/paper/search", 500, {});
+  semanticscholar.respond("/graph/v1/paper/search", 403, {});
   const { outcome } = await run(stateOfOa);
   expect(outcome).toMatchObject({
     verdict: "not-verifiable",
@@ -772,7 +793,7 @@ it("does not name a source as failed for an identifier mismatch", async () => {
   );
 });
 
-it("reaches Not found only when every enabled search source completed", async () => {
+it("records no-match evidence from each completed search source", async () => {
   openalex.respond("/works", 200, { meta: { count: 0 }, results: [] });
   crossref.respond("/works", 200, { message: { items: [] } });
   europepmc.respond(epmcSearch, 200, {
@@ -929,6 +950,11 @@ it.each([
   { maxRetries: 2 },
   { retryAfterMaxMs: 2001 },
   { sources: { arxiv: { concurrency: 0 } } },
+  // #481: the providers' terms are floors an Operator patch cannot undercut
+  // (arXiv one request every 3 s on one connection; Europe PMC <= 10/s).
+  { sources: { arxiv: { intervalMs: 2999 } } },
+  { sources: { arxiv: { concurrency: 2 } } },
+  { sources: { europepmc: { intervalMs: 99 } } },
   { sources: { unknown: { intervalMs: 1 } } },
   // ADR-0007: Semantic Scholar collects for at most 200 ms, 500 identifiers;
   // only the batching sources have batch settings.

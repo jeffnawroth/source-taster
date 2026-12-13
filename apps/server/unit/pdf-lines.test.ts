@@ -972,3 +972,196 @@ test("a three-line left column with a ragged edge keeps its gutter", () => {
     [...left, ...right].join("\n"),
   );
 });
+
+// #410: invented single-column pages whose foot carries a note.
+const note = (str: string, x: number, y: number): PdfRun => ({
+  ...wide(str, x, y),
+  width: str.length * 4,
+  height: 7,
+});
+
+test("a footnote at the foot of a single-column page is furniture, so the entry it interrupts continues on the next page", () => {
+  const first = pageLines(
+    [
+      wide("Firstname, A. (2001). A made-up title.", 45, 714),
+      wide("Journal, 1, 2-3.", 45, 700),
+      wide("Secondname, B.; Thirdname, C.; Fourthname, D.;", 45, 678),
+      note("¹ Field notes were kept with the station records.", 45, 120),
+      wide("7", 295, 27),
+    ],
+    842,
+  );
+  assert.equal(
+    first.body,
+    "Firstname, A. (2001). A made-up title.\nJournal, 1, 2-3.\n\nSecondname, B.; Thirdname, C.; Fourthname, D.;",
+  );
+  assert.deepEqual(first.furniture, [
+    "¹ Field notes were kept with the station records.",
+  ]);
+  assert.equal(
+    joinPages([first.body, "Fifthname, E. A made-up title. Journal, 4, 5-6."]),
+    "Firstname, A. (2001). A made-up title.\nJournal, 1, 2-3.\n\nSecondname, B.; Thirdname, C.; Fourthname, D.;\nFifthname, E. A made-up title. Journal, 4, 5-6.",
+  );
+});
+
+test("a note set in body type at the foot of a single-column page is furniture when a small raised mark calls its number", () => {
+  const page = pageLines(
+    [
+      wide("Station visits followed the protocol.", 45, 760),
+      { ...wide("1", 230, 764), width: 3, height: 5 },
+      wide("References", 45, 736),
+      wide("Firstname, A. (2001). A made-up title.", 45, 714),
+      wide("Journal, 1, 2-3.", 45, 700),
+      wide("Secondname, B. (2002). Another title.", 45, 678),
+      wide("Journal, 4, 5-6.", 45, 664),
+      wide("1 Field notes were kept with the station records.", 45, 120),
+    ],
+    842,
+  );
+  assert.deepEqual(page.furniture, [
+    "1 Field notes were kept with the station records.",
+  ]);
+  assert.ok(
+    page.body.endsWith(
+      "Secondname, B. (2002). Another title.\nJournal, 4, 5-6.",
+    ),
+  );
+});
+
+test("a numbered entry at the foot of a single-column page stays when nothing calls its number", () => {
+  const page = pageLines(
+    [
+      wide("Station visits followed the protocol.", 45, 760),
+      wide("Some prose that fills a second line.", 45, 746),
+      wide("Some prose that fills a third line.", 45, 732),
+      wide("References", 45, 160),
+      wide(
+        "1 Firstname, A. (2001). A made-up title. Journal, 1, 2-3.",
+        45,
+        120,
+      ),
+    ],
+    842,
+  );
+  assert.deepEqual(page.furniture, []);
+  assert.ok(
+    page.body.endsWith(
+      "1 Firstname, A. (2001). A made-up title. Journal, 1, 2-3.",
+    ),
+  );
+});
+
+test("a link cut at the right edge of its column runs on into the fragment under it", () => {
+  const page = pageLines(
+    [
+      wide("Family, A. (2008). A made-up title in a notebook.", 45, 700),
+      wide("Notebook. https://notebook.example.com/abc/entry7", 45, 686),
+      wide("6", 45, 672),
+      wide("Next, B. (2009). Another made-up title in a book.", 45, 650),
+    ],
+    842,
+  );
+  assert.equal(
+    page.body,
+    "Family, A. (2008). A made-up title in a notebook.\nNotebook. https://notebook.example.com/abc/entry76\n\nNext, B. (2009). Another made-up title in a book.",
+  );
+});
+
+test("a short link line keeps the line under it apart, since that line would have fit", () => {
+  const page = pageLines(
+    [
+      wide("Family, A. (2008). A made-up title in a notebook.", 45, 700),
+      wide("Notebook. https://notebook.example.com/a", 45, 686),
+      wide("2009", 45, 672),
+      wide("Next, B. (2009). Another made-up title in a book.", 45, 650),
+    ],
+    842,
+  );
+  assert.ok(page.body.includes("https://notebook.example.com/a\n2009"));
+});
+
+test("a numbered list under its heading stays in the body although the prose calls its numbers by small marks", () => {
+  const sup = (str: string, x: number, y: number): PdfRun => ({
+    ...wide(str, x, y),
+    width: 3,
+    height: 5,
+  });
+  const page = pageLines(
+    [
+      wide("Station visits followed the protocol.", 45, 760),
+      sup("1", 230, 764),
+      wide("Gaps were checked before any comparison.", 45, 746),
+      sup("2", 250, 750),
+      wide("References", 45, 700),
+      wide("1 Firstname A. A made-up title. Journal. 2001;1:2-3.", 45, 660),
+      wide("2 Secondname B. Another title. Journal. 2002;4:5-6.", 45, 646),
+    ],
+    842,
+  );
+  assert.deepEqual(page.furniture, []);
+  assert.ok(
+    page.body.endsWith("2 Secondname B. Another title. Journal. 2002;4:5-6."),
+  );
+});
+
+test("the last entry of a numbered list stays after a wide gap when the entry above it carries the number before", () => {
+  const page = pageLines(
+    [
+      wide("Station visits followed the protocol.", 45, 760),
+      { ...wide("2", 230, 764), width: 3, height: 5 },
+      wide("Gaps were checked before any comparison.", 45, 746),
+      wide("Where stations disagreed, the longer record was kept.", 45, 732),
+      wide("References", 45, 700),
+      wide("1 Firstname A. A made-up title. Journal. 2001;1:2-3.", 45, 686),
+      wide("2 Secondname B. Another title. Journal. 2002;4:5-6.", 45, 630),
+    ],
+    842,
+  );
+  assert.deepEqual(page.furniture, []);
+  assert.ok(
+    page.body.endsWith("2 Secondname B. Another title. Journal. 2002;4:5-6."),
+  );
+});
+
+test("a list label under a link that ends at the column edge opens the next entry", () => {
+  const page = pageLines(
+    [
+      wide("1. Family, A. (2008). A made-up title.", 45, 700),
+      wide("Notebook. https://notebook.example.com/abc/entry7", 45, 686),
+      wide("2. Next, B. (2009). Another made-up title.", 45, 672),
+    ],
+    842,
+  );
+  assert.ok(page.body.includes("abc/entry7\n2. Next, B."));
+});
+
+test("a surname with a lowercase particle under a link that ends at the column edge opens the next entry", () => {
+  const page = pageLines(
+    [
+      wide("Family, A. (2008). A made-up title.", 45, 700),
+      wide("Notebook. https://notebook.example.com/abc/entry7", 45, 686),
+      wide("van den Next, B. (2009). Another made-up title.", 45, 672),
+    ],
+    842,
+  );
+  assert.ok(page.body.includes("abc/entry7\nvan den Next, B."));
+});
+
+test("references set in small type at the foot of a single-column page stay in the body", () => {
+  const page = pageLines(
+    [
+      wide("Station visits followed the protocol.", 45, 760),
+      wide("Gaps were checked before any comparison.", 45, 746),
+      wide("References", 45, 720),
+      note("Firstname, A. (2001). A made-up title. Journal, 1, 2-3.", 45, 700),
+      note("Secondname, B. (2002). Another title. Journal, 4, 5-6.", 45, 690),
+    ],
+    842,
+  );
+  assert.deepEqual(page.furniture, []);
+  assert.ok(
+    page.body.endsWith(
+      "Secondname, B. (2002). Another title. Journal, 4, 5-6.",
+    ),
+  );
+});

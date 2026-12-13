@@ -83,9 +83,9 @@ What each adapter sends, from `apps/server/src/sources/*.ts` and
 | --- | ------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------ | ---------------------------------------- |
 | 17  | OpenAlex                              | `api.openalex.org`                                | Title, author names (`raw_author_name.search`), year, DOI                    | Articles, books               | United States (non-profit)                       | open licence; usage terms to confirm     |
 | 18  | Crossref                              | `api.crossref.org`                                | `query.bibliographic`, `query.title`, `query.author`, DOI                    | Articles, books               | United States (non-profit)                       | open metadata; usage terms to confirm    |
-| 19  | Europe PMC                            | `www.ebi.ac.uk`                                   | Quoted title, author, year terms, identifiers                                | Articles                      | EMBL-EBI, United Kingdom                         | open licence; usage terms to confirm     |
+| 19  | Europe PMC                            | `www.ebi.ac.uk`                                   | Quoted title, author, year terms, identifiers                                | Articles                      | EMBL-EBI, United Kingdom                         | Terms read 2026-12-12 (#481); see note   |
 | 20  | Semantic Scholar                      | `api.semanticscholar.org`                         | Title and author family names, identifiers                                   | Articles                      | United States (Allen Institute for AI)           | #136 open: commercial use and storage    |
-| 21  | arXiv                                 | `export.arxiv.org`                                | Identifier only                                                              | Articles                      | United States                                    | confirm terms                            |
+| 21  | arXiv                                 | `export.arxiv.org`                                | Identifier only                                                              | Articles                      | United States                                    | Terms read 2026-12-12 (#481); see note   |
 | 22  | doi.org                               | `doi.org`                                         | Identifier only                                                              | Any with DOI                  | DOI Foundation resolver                          | confirm terms                            |
 | 23  | Open Library                          | `openlibrary.org`                                 | Title, author, ISBN                                                          | Books                         | Internet Archive, United States                  | #138 open                                |
 | 24  | Google Books                          | `www.googleapis.com`                              | `q` with title, author, plain year term, ISBN                                | Books                         | Google, United States                            | #138 open                                |
@@ -93,11 +93,32 @@ What each adapter sends, from `apps/server/src/sources/*.ts` and
 | 26  | Internet Archive (Wayback)            | `archive.org` and `web.archive.org`               | The cited URL, for the availability lookup and the snapshot fetch            | Web references                | United States                                    | confirm terms                            |
 | 27  | NLM J_Medline list                    | none at run time                                  | Nothing. A dated snapshot is bundled with the core.                          | Journal abbreviations         | United States                                    | NLM terms honoured in `NOTICE.md`        |
 
-The request is sent from the program's own server address. The User-Agent
-carries no contact address today. Some of these services ask polite clients to
-identify a contact address, and rate limits (ADR-0007) depend on a stable
-client identity. Choosing that contact address needs the real domain and
-mailbox, so it is part of #258 and the rights requests #136 and #138.
+The request is sent from the program's own server address. Some of these
+services ask polite clients to identify a contact address, and rate limits
+(ADR-0007) depend on a stable client identity. Europe PMC and arXiv requests
+carry the contact from `SOURCE_TASTER_USER_AGENT_CONTACT`. Until the Owner
+names the real mailbox (#486), the configs hold the placeholder
+`contact@example.invalid`: no contact is sent, and the deploy guard and the
+release check refuse a public release of those sources. Open Library requests
+carry `SOURCE_TASTER_OPENLIBRARY_CONTACT` (#483) under the same placeholder and
+validation. Other requests carry no contact address. Choosing the mailbox
+needs the real domain, so it is part of #258 and the rights requests #136 and
+#138.
+
+Rows 19 and 21: the rights records live in `apps/server/ops/route-rights.mjs`
+and are read by the deploy guard, the release check and the runtime.
+
+- Europe PMC: [terms of use](https://www.ebi.ac.uk/about/terms-of-use/), read
+  2026-12-12. At most 10 requests per second (ADR-0007 cap), no bulk
+  harvesting; the search settings refuse anything faster. Name Europe PMC as
+  the Data source. Whether private test recordings are allowed is still
+  unconfirmed.
+- arXiv: [API terms of use](https://info.arxiv.org/help/api/tou.html), read
+  2026-12-12. Identifier lookups only, on the article route. One request every
+  3 seconds on a single connection; the search settings refuse anything
+  faster. Metadata is CC0. Credit only as data attribution, for example
+  "Metadata from arXiv (CC0)", and never imply that arXiv endorses Source
+  Taster.
 
 ## 5. Client-side storage (no processor, but required in the privacy text)
 

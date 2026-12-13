@@ -8,6 +8,7 @@ import {
   structuringOffered,
 } from "./support/workspace.ts";
 import { wcagTags } from "./support/axe.ts";
+import { message } from "./support/catalog.ts";
 
 for (const language of ["en", "de"] as const) {
   test(`structures References and shows original text, fields, rejected entries and guidance accessibly in ${language}`, async ({
@@ -96,3 +97,46 @@ test("Check and Structuring show a safe localized Problem for a non-JSON server 
     );
   }
 });
+
+for (const language of ["en", "de"] as const) {
+  test(`refuses a hard-wrapped paste with guidance and keeps the text (#487) in ${language}`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await choosePreferences(page, { language });
+    const refusal = message(language, "problem_structuring_lines_joined");
+    const wrapped =
+      "Doe, J. (2020). A careful title that wraps\nacross lines. Journal of Testing, 12(3),\n45–67.\nRoe, A. (2021). Another title. Journal of Testing, 13(1), 1–9.";
+    const textbox = page.getByRole("textbox");
+    await textbox.fill(wrapped);
+    await structureReferences(page);
+    await expect(page.getByRole("alert")).toContainText(refusal);
+    await expect(textbox).toHaveValue(wrapped);
+    await expect(
+      page.getByRole("region", {
+        name:
+          language === "en" ? "Recognised references" : "Erkannte Referenzen",
+      }),
+    ).toHaveCount(0);
+    expect(
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
+    ).toEqual([]);
+    // Blank lines between the wrapped References are an offered shape.
+    const separated =
+      "Doe, J. (2020). A careful title that wraps\nacross lines. Journal of Testing, 12(3),\n45–67.\n\nRoe, A. (2021). Another title. Journal of Testing, 13(1), 1–9.";
+    await textbox.fill(separated);
+    await structureReferences(page);
+    await closeStructuringPreview(page);
+    await expect(page.getByText(refusal)).toHaveCount(0);
+    // Checking straight away is refused the same way and starts no Check.
+    await textbox.fill(wrapped);
+    await page
+      .getByRole("button", {
+        name: language === "en" ? "Check reference" : "Referenz prüfen",
+        exact: true,
+      })
+      .click();
+    await expect(page.getByRole("alert")).toContainText(refusal);
+    await expect(textbox).toHaveValue(wrapped);
+  });
+}

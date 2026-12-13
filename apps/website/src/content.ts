@@ -203,11 +203,11 @@ export const pages: Record<Language, Page[]> = {
       section: "docs",
       title: "Structuring references",
       summary:
-        "Preview how a pasted bibliography is split into references and fields.",
+        "Preview how a pasted reference list is split into references and fields.",
       paragraphs: [
         "In the web workspace, Structure references splits pasted author-date references in APA, Harvard, Chicago author-date and MLA layouts into fields such as authors, year, title, journal and identifiers. It keeps the original text of every reference and lists text it did not recognize as a reference.",
         "Fields are shown exactly as written; uncertain fields stay empty. Structuring consumes no quota, and the sources have not been verified: it does not search data sources and produces no verdict.",
-        "In PDFs and pasted text, the bibliography and its references are found less reliably than in DOCX, so check the bibliography selection before you start a check. Other citation styles and AI extraction are not available yet. At most 1,000 references can be structured at once; split longer lists.",
+        "Upload a DOCX or paste the reference list, one reference per line or with a blank line between references. A paste whose lines are joined is refused with this guidance. Check the bibliography selection of a DOCX before you start a check. PDF upload and finding the bibliography in pasted full text are not offered yet. Other citation styles and AI extraction are not available yet. At most 1,000 references can be structured at once; split longer lists.",
       ],
       claim: "structuring",
     },
@@ -242,7 +242,7 @@ export const pages: Record<Language, Page[]> = {
       title: "Availability and limits",
       summary: "What the public preview offers and where it stops.",
       paragraphs: [
-        "Source Taster is a public preview: a hosted service that you use through the web app or the browser extension. Its comparison rules are uncalibrated and not qualified for decisions, and accuracy has not been measured. Some source types cannot yet be fully checked; their references end Not checked or Not verifiable. AI extraction is not available. In PDFs and pasted text, the bibliography and its references are found less reliably than in DOCX, so check the bibliography selection before you start a check.",
+        "Source Taster is a public preview: a hosted service that you use through the web app or the browser extension. Its comparison rules are uncalibrated and not qualified for decisions, and accuracy has not been measured. Some source types cannot yet be fully checked; their references end Not checked or Not verifiable. AI extraction is not available. PDF upload and finding the bibliography in pasted full text are not offered yet: upload a DOCX or paste the reference list.",
         "You can use the service as a guest or with an account. The service shows your quota, and your plan when you sign in; these help pages sell nothing. No measured accuracy, completion-time guarantee or quality certification is offered.",
         "The privacy policy states how long the service keeps checks and their results, including the optional history.",
       ],
@@ -332,11 +332,11 @@ export const pages: Record<Language, Page[]> = {
       section: "docs",
       title: "Referenzen strukturieren",
       summary:
-        "Vorschau, wie ein eingefügtes Literaturverzeichnis in Referenzen und Felder zerlegt wird.",
+        "Vorschau, wie eine eingefügte Referenzliste in Referenzen und Felder zerlegt wird.",
       paragraphs: [
         "Im Web-Arbeitsbereich zerlegt „Referenzen strukturieren“ eingefügte Autor-Jahr-Referenzen in den Layouts APA, Harvard, Chicago (Autor-Jahr) und MLA in Felder wie Autoren, Jahr, Titel, Zeitschrift und Kennungen. Der Originaltext jeder Referenz bleibt erhalten; nicht als Referenz erkannter Text wird gesondert aufgeführt.",
         "Felder werden genau wie eingegeben angezeigt; unsichere Felder bleiben leer. Strukturieren verbraucht kein Kontingent, und die Quellen wurden nicht geprüft: Es werden keine Datenquellen durchsucht und kein Befund erzeugt.",
-        "In PDFs und eingefügtem Text werden das Literaturverzeichnis und seine Referenzen weniger zuverlässig erkannt als in DOCX. Prüfen Sie daher die Literaturauswahl, bevor Sie eine Prüfung starten. Weitere Zitierstile und KI-Extraktion sind noch nicht verfügbar. Höchstens 1.000 Referenzen können gleichzeitig strukturiert werden; teilen Sie längere Listen auf.",
+        "Laden Sie ein DOCX hoch oder fügen Sie die Referenzliste ein, eine Referenz pro Zeile oder mit einer Leerzeile zwischen Referenzen. Ein eingefügter Text mit verbundenen Zeilen wird mit dieser Anleitung abgelehnt. Prüfen Sie die Literaturauswahl eines DOCX, bevor Sie eine Prüfung starten. PDF-Upload und das Finden des Literaturverzeichnisses in eingefügtem Volltext werden noch nicht angeboten. Weitere Zitierstile und KI-Extraktion sind noch nicht verfügbar. Höchstens 1.000 Referenzen können gleichzeitig strukturiert werden; teilen Sie längere Listen auf.",
       ],
       claim: "structuring",
     },
@@ -372,7 +372,7 @@ export const pages: Record<Language, Page[]> = {
       summary:
         "Was die öffentliche Vorschau bietet und wo ihre Grenzen liegen.",
       paragraphs: [
-        "Source Taster ist eine öffentliche Vorschau: ein gehosteter Dienst, den Sie über die Web-App oder die Browsererweiterung nutzen. Die Vergleichsregeln sind nicht kalibriert und nicht für Entscheidungen qualifiziert, und die Genauigkeit wurde nicht gemessen. Einige Quellentypen sind noch nicht vollständig prüfbar; ihre Referenzen enden mit Nicht geprüft oder Nicht verifizierbar. KI-Extraktion ist nicht verfügbar. In PDFs und eingefügtem Text werden das Literaturverzeichnis und seine Referenzen weniger zuverlässig erkannt als in DOCX. Prüfen Sie daher die Literaturauswahl, bevor Sie eine Prüfung starten.",
+        "Source Taster ist eine öffentliche Vorschau: ein gehosteter Dienst, den Sie über die Web-App oder die Browsererweiterung nutzen. Die Vergleichsregeln sind nicht kalibriert und nicht für Entscheidungen qualifiziert, und die Genauigkeit wurde nicht gemessen. Einige Quellentypen sind noch nicht vollständig prüfbar; ihre Referenzen enden mit Nicht geprüft oder Nicht verifizierbar. KI-Extraktion ist nicht verfügbar. PDF-Upload und das Finden des Literaturverzeichnisses in eingefügtem Volltext werden noch nicht angeboten: Laden Sie ein DOCX hoch oder fügen Sie die Referenzliste ein.",
         "Sie können den Dienst als Gast oder mit einem Konto nutzen. Der Dienst zeigt Ihr Kontingent und, wenn Sie angemeldet sind, Ihren Plan; auf diesen Hilfeseiten wird nichts verkauft. Es gibt keine gemessene Genauigkeit, keine garantierte Fertigstellungszeit und keine Qualitätszertifizierung.",
         "Die Datenschutzerklärung nennt, wie lange der Dienst Prüfungen und ihre Ergebnisse aufbewahrt, auch im optionalen Verlauf.",
       ],

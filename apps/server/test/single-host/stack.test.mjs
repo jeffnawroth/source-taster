@@ -147,6 +147,15 @@ before(async () => {
     { mode: 0o644 },
   );
   await writeFile(
+    join(dir, "program.env"),
+    [
+      "SOURCE_TASTER_LAUNCH_PROFILE=public-preview",
+      "SOURCE_TASTER_DOI_PREVIEW=uncalibrated",
+      "SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW=uncalibrated",
+      "",
+    ].join("\n"),
+  );
+  await writeFile(
     join(dir, "stack.env"),
     [
       `SOURCE_TASTER_APP_IMAGE=${process.env.SOURCE_TASTER_APP_IMAGE}`,
@@ -249,7 +258,7 @@ registerOperationalChecks({
   site,
 });
 
-test("the preview refuses to start with a Deferred route enabled", () => {
+test("the preview refuses to start with a route that has no rights record", () => {
   const refused = compose([
     "run",
     "--rm",
@@ -261,7 +270,7 @@ test("the preview refuses to start with a Deferred route enabled", () => {
   assert.notEqual(refused.status, 0);
   assert.match(
     refused.stdout + refused.stderr,
-    /Public preview cannot enable deferred route semanticscholar \(ADR-0030\)\./,
+    /Route semanticscholar has no rights record and cannot be enabled \(ADR-0030\)\./,
   );
 });
 

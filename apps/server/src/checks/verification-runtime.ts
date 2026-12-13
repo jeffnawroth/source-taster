@@ -7,12 +7,14 @@ import {
   isWebReference,
   createBibliographicVerification,
   defaultSearchSettings,
+  defaultOpenAlexDailySearchCap,
   referenceDeadlineMs,
   type SearchSettings,
   type SourceName,
   type StructuredReference,
   isBookReference,
 } from "@source-taster/core";
+import { readCommerceCatalog } from "@source-taster/contract-service/client";
 import { createHash } from "node:crypto";
 import { scoringRules } from "./scoring-rules.ts";
 import type { Db } from "../db/prisma.ts";
@@ -66,15 +68,40 @@ export function referenceExecution(
           ]),
         ) as SearchSettings["sources"],
       };
+  const openalexSettings = config.openalexEnabled
+    ? {
+        openalexDoiStrategy: "lookup-first-search-if-unidentified",
+        openalexDailySearchCap:
+          settings.openalexDailySearchCap ?? defaultOpenAlexDailySearchCap,
+        openalexPool: "daily-free-allowance",
+      }
+    : undefined;
   // Exact settings enter the Search strategy version (spec #70).
   const settingsVersion = createHash("sha256")
-    .update(JSON.stringify(canonical(settings)))
+    .update(JSON.stringify(canonical({ ...settings, ...openalexSettings })))
     .digest("hex")
     .slice(0, 16);
   const rules = scoringRules(config.comparisonProfile);
   const budget = () =>
     context.budget?.(settings) ??
     sourceBudget(db, context.signal, clock, settings);
+  const googleBooksAllowed = async (deadline: number) => {
+    const remaining = deadline - clock.now();
+    if (!config.googlebooksApiKey || !config.commerceOrigin || remaining <= 0)
+      return false;
+    const timeout = AbortSignal.timeout(Math.min(1000, remaining));
+    try {
+      const catalog = await readCommerceCatalog({
+        baseUrl: config.commerceOrigin,
+        signal: context.signal
+          ? AbortSignal.any([timeout, context.signal])
+          : timeout,
+      });
+      return catalog.packs.length === 0 && catalog.pro.length === 0;
+    } catch {
+      return false;
+    }
+  };
   return async (
     reference: StructuredReference,
     execution?: { startedAt: number },
@@ -87,6 +114,9 @@ export function referenceExecution(
       resolverBase: config.resolverBase,
       crossrefBase: config.crossrefBase,
       budget: budget(),
+      googleBooksAllowed,
+      googlebooksApiKey: config.googlebooksApiKey,
+      openlibraryContact: config.openlibraryContact,
       ...(bibliographic
         ? {
             settings,
@@ -94,6 +124,7 @@ export function referenceExecution(
             permitDeadlineReason: "deadline",
           }
         : {}),
+      userAgentContact: config.userAgentContact,
       beforeRequest: context.beforeSource,
       dispatch: context.dispatchSource,
       clock,
@@ -118,6 +149,7 @@ export function referenceExecution(
                     adapters.request,
                     config.openalexBase!,
                     bookMetadata,
+                    config.openalexApiKey,
                   ),
                 ]
               : []),
@@ -152,7 +184,14 @@ export function referenceExecution(
               ? [openlibraryAdapter(adapters.request, config.openlibraryBase!)]
               : []),
             ...(config.googlebooksEnabled
-              ? [googlebooksAdapter(adapters.request, config.googlebooksBase!)]
+              ? [
+                  googlebooksAdapter(
+                    adapters.request,
+                    config.googlebooksBase!,
+                    googleBooksAllowed,
+                    clock.now,
+                  ),
+                ]
               : []),
           ],
         })
@@ -161,6 +200,8 @@ export function referenceExecution(
       bibliographic && isWebReference(reference.csl.type) && !reference.csl.DOI
         ? undefined
         : await verify(reference, execution);
+    if (outcome?.kind === "verdict" && openalexSettings)
+      Object.assign(outcome.searchConfiguration, openalexSettings);
     if (
       bibliographic &&
       isWebReference(reference.csl.type) &&

@@ -53,13 +53,18 @@ const configuration = (mode: "live" | "synthetic") => ({
   zeroRetention: true,
   qualificationRecord: "synthetic-not-provider-evidence",
 });
-async function adapter(name: string, mode: "live" | "synthetic") {
+async function adapter(
+  name: string,
+  mode: "live" | "synthetic",
+  budgeted = true,
+) {
   const file = join(root, name);
   await writeFile(
     file,
     `export default {
   model: "synthetic-103",
   configuration: ${JSON.stringify(configuration(mode))},
+  monthlyBudgeted: ${budgeted},
   extract: async () => [],
   extractSpans: async () => ({ references: [] }),
   warmup: async () => { globalThis.${warmups} = (globalThis.${warmups} ?? 0) + 1; },
@@ -75,6 +80,16 @@ it("stays off when no AI adapter is configured", async () => {
 
 it("never activates a synthetic-mode adapter", async () => {
   process.env.SOURCE_TASTER_AI_EXTRACTION = await adapter("a.mjs", "synthetic");
+  expect(await activeExtraction()).toBeUndefined();
+  expect(counter[warmups]).toBe(0);
+});
+
+it("refuses a live adapter without a monthly budget", async () => {
+  process.env.SOURCE_TASTER_AI_EXTRACTION = await adapter(
+    "a.mjs",
+    "live",
+    false,
+  );
   expect(await activeExtraction()).toBeUndefined();
   expect(counter[warmups]).toBe(0);
 });

@@ -23,7 +23,7 @@ Both own images are local image IDs (`sha256:<64 hex>`), never tags:
 
 ### Preview profile
 
-Web and worker run hosted with `SOURCE_TASTER_LAUNCH_PROFILE=public-preview` and the two uncalibrated DOI and bibliographic opt-ins. Configuration refuses startup when a Deferred route, AI extraction, a Measured registry or a quality extraction is enabled ([ADR-0030](../adr/0030-public-preview-launch.md)); the CI job starts the worker once with `SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED=true` and expects that refusal.
+Web and worker take their launch settings from the reviewed program environment. Leave `SOURCE_TASTER_LAUNCH_PROFILE` unset for a public release, which requires an activated, passed Measured configuration. For a non-public run on the real host, set `SOURCE_TASTER_LAUNCH_PROFILE=public-preview` and both `SOURCE_TASTER_DOI_PREVIEW` and `SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW` to `uncalibrated`. The [preview deployment example](../../deploy/single-host-preview.example.json) shows these settings. Enabled routes require rights records in both modes ([ADR-0030](../adr/0030-public-preview-launch.md)).
 
 ### Client address behind the proxy (#473)
 

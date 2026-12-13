@@ -74,21 +74,94 @@ it("admits hosted public preview with valid authority configuration", () => {
 
 it.each([
   ["semanticscholar", "SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED", "true"],
-  ["openlibrary", "SOURCE_TASTER_OPENLIBRARY_ENABLED", "true"],
-  ["googlebooks", "SOURCE_TASTER_GOOGLEBOOKS_ENABLED", "true"],
   ["url", "SOURCE_TASTER_URL_ENABLED", "true"],
   ["internetarchive", "SOURCE_TASTER_INTERNETARCHIVE_ENABLED", "true"],
   ["openalex", "SOURCE_TASTER_OPENALEX_ENABLED", "true"],
   ["ai-extraction", "SOURCE_TASTER_AI_EXTRACTION", "adapter.ts"],
-] as const)("refuses deferred route %s at startup", (route, name, value) => {
-  expect(() =>
+] as const)(
+  "refuses route %s at startup while it has no rights record",
+  (route, name, value) => {
+    expect(() =>
+      loadConfig({
+        ...base,
+        ...preview,
+        SOURCE_TASTER_AUTH_CONFIG: auth,
+        SOURCE_TASTER_PAID_PLANS_ACTIVE: "false",
+        [name]: value,
+      }),
+    ).toThrow(
+      `Route ${route} has no rights record and cannot be enabled (ADR-0030).`,
+    );
+  },
+);
+
+it("admits Europe PMC and arXiv, whose rights records exist", () => {
+  expect(
     loadConfig({
       ...base,
       ...preview,
       SOURCE_TASTER_AUTH_CONFIG: auth,
-      [name]: value,
+      SOURCE_TASTER_DOI_PREVIEW: "uncalibrated",
+      SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+      SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
+      SOURCE_TASTER_ARXIV_ENABLED: "true",
     }),
-  ).toThrow(`Public preview cannot enable deferred route ${route} (ADR-0030).`);
+  ).toMatchObject({ europepmcEnabled: true, arxivEnabled: true });
+});
+
+// #481/#486: the non-public preview runs with the placeholder contact and
+// sends none; a real address identifies the Operator; anything else is a typo.
+it("reads the User-Agent contact: placeholder sends none, an address is used, malformed is refused", () => {
+  const load = (contact?: string) =>
+    loadConfig({
+      ...base,
+      ...preview,
+      SOURCE_TASTER_AUTH_CONFIG: auth,
+      ...(contact === undefined
+        ? {}
+        : { SOURCE_TASTER_USER_AGENT_CONTACT: contact }),
+    });
+  expect(load().userAgentContact).toBeUndefined();
+  expect(load("contact@example.invalid").userAgentContact).toBeUndefined();
+  expect(load("operator@source-taster.test").userAgentContact).toBe(
+    "operator@source-taster.test",
+  );
+  for (const malformed of ["operator", "a@b", "someone@example.com"])
+    expect(() => load(malformed)).toThrow(
+      "SOURCE_TASTER_USER_AGENT_CONTACT must be a contact email address.",
+    );
+});
+
+it.each([undefined, "true", "yes"])(
+  "refuses hosted Google Books unless paid Plans are explicitly inactive (%j)",
+  (paidPlansActive) => {
+    expect(() =>
+      loadConfig({
+        ...base,
+        ...preview,
+        SOURCE_TASTER_AUTH_CONFIG: auth,
+        SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
+        ...(paidPlansActive === undefined
+          ? {}
+          : { SOURCE_TASTER_PAID_PLANS_ACTIVE: paidPlansActive }),
+      }),
+    ).toThrow(
+      "Google Books is allowed only while no paid Plan is active: set SOURCE_TASTER_PAID_PLANS_ACTIVE=false (ADR-0030).",
+    );
+  },
+);
+
+it("keeps a public hosted runtime refused without a passed Measured configuration, whatever routes have rights", () => {
+  expect(() =>
+    loadConfig({
+      ...base,
+      SOURCE_TASTER_AUTH_CONFIG: auth,
+      SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
+      SOURCE_TASTER_ARXIV_ENABLED: "true",
+    }),
+  ).toThrow(
+    "Hosted activation requires an eligible exact Measured configuration (#94).",
+  );
 });
 
 it("keeps production DOI preview refused without the profile", () => {
@@ -191,7 +264,7 @@ it("refuses an AI extraction setting even when empty", () => {
       SOURCE_TASTER_AI_EXTRACTION: "",
     }),
   ).toThrow(
-    "Public preview cannot enable deferred route ai-extraction (ADR-0030).",
+    "Route ai-extraction has no rights record and cannot be enabled (ADR-0030).",
   );
 });
 

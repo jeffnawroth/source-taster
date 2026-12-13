@@ -60,6 +60,12 @@ declare module "pdfkit" {
     fillColor(color: string): this;
     text(text: string, options?: TextOptions): this;
     text(text: string, x: number, y: number, options?: TextOptions): this;
+    image(
+      source: string,
+      x: number,
+      y: number,
+      options: { width: number },
+    ): this;
     circle(x: number, y: number, radius: number): this;
     fill(color?: string): this;
     save(): this;

@@ -79,6 +79,10 @@ const articleSources: readonly CandidateDataSource[] = [
   ...searchOrder,
   "arxiv",
 ];
+const articleAbsenceSources: readonly CandidateDataSource[] = [
+  "openalex",
+  "crossref",
+];
 export const articleSearchConfiguration = Object.freeze({
   referenceDeadlineMs: doiTracerLimits.referenceDeadlineMs,
   maxResponseBytes: doiTracerLimits.maxResponseBytes,
@@ -98,7 +102,7 @@ export const articleSearchConfiguration = Object.freeze({
   identifierBatching:
     "process-local;semanticscholar-window-then-permit;arxiv-until-permit-latest-deadline-carrier;arxiv-record-form-only;entry-demultiplexed-2",
   negativeCoverage:
-    "development-openalex-and-crossref-and-every-enabled-search-source-complete-title-author-year",
+    "openalex-and-crossref-complete-title-author-year;optional-outages-recorded",
   failureHandling:
     "continue-and-name-transport-failed;http-error-per-call;timeout-or-rate-budget-skips-remaining-source-calls;data-findings-not-failed;all-applicable-transport-failed-not-verifiable",
   nameProjection: "openalex-display-name-last-token-family-1",
@@ -109,7 +113,7 @@ export const articleSearchConfiguration = Object.freeze({
 // Article Verdict derivation (identity groups, missing comparisons and
 // counterevidence, tie and Mixed citation precedence) beyond the shared #75
 // comparison rules. Every outcome-changing edit needs a new value.
-export const articleVerdictRules = "article-verdict-391-3";
+export const articleVerdictRules = "article-verdict-394-1";
 // ADR-0007 per-call rule: an HTTP error or unreachable source is retried at
 // most once per call, and later operations of that source still run. Only a
 // timeout or an exhausted rate budget makes a Data source unavailable for the
@@ -272,6 +276,7 @@ export function createBibliographicVerification(ports: {
         ? ["openalex", "crossref"]
         : articleSources;
     const sources = ports.sources.filter((s) => routeSources.includes(s.name));
+    const absenceSources = book ? bookSearchOrder : articleAbsenceSources;
     const result: VerdictResult = {
       kind: "verdict",
       verdict: "not-verifiable",
@@ -280,7 +285,7 @@ export function createBibliographicVerification(ports: {
         ...ports.rules,
         version: `${ports.rules.version}-${articleVerdictRules}`,
       },
-      searchStrategyVersion: `article-search-78-5-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`,
+      searchStrategyVersion: `article-search-394-1-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`,
       searchConfiguration: {
         ...articleSearchConfiguration,
         ...flattenSearchSettings(ports.settings),
@@ -348,7 +353,8 @@ export function createBibliographicVerification(ports: {
             { candidates: RetrievedCandidate[]; evidence: Evidence }
           >(),
           offsets: new Map<QueryKind, number>(),
-          complete: true,
+          blocksAbsence: false,
+          requiredForAbsence: absenceSources.includes(source.name),
           // Set after a timeout or rate-budget failure: this source's
           // remaining calls are recorded as after-source-failure, not sent.
           exhausted: false,
@@ -655,10 +661,15 @@ export function createBibliographicVerification(ports: {
     type State = NonNullable<ReturnType<typeof states.get>>;
     function attempted(state: State, evidence: Evidence) {
       result.evidence.push(evidence);
-      if (evidence.outcome === "unavailable") state.complete = false;
+      const outage = failed(evidence);
+      if (
+        evidence.outcome === "unavailable" &&
+        (state.requiredForAbsence || !outage)
+      )
+        state.blocksAbsence = true;
       // A source that timed out or was rate-limited is not asked again for
       // this Reference; the search continues with the other sources.
-      if (failed(evidence) && sourceExhausted.has(evidence.reason!))
+      if (outage && sourceExhausted.has(evidence.reason!))
         state.exhausted = true;
     }
     // DOI handling precedes the other identifiers (ADR-0007).
@@ -778,8 +789,12 @@ export function createBibliographicVerification(ports: {
             received.evidence.unusedSlots = 0;
             attempted(state, received.evidence);
             state.received.set(kind, received);
-            if (!["candidate", "no-record"].includes(received.evidence.outcome))
-              state.complete = false;
+            if (
+              !["candidate", "no-record", "unavailable"].includes(
+                received.evidence.outcome,
+              )
+            )
+              state.blocksAbsence = true;
           }
           let filled = 0,
             offset = state.offsets.get(kind) ?? 0;
@@ -800,6 +815,13 @@ export function createBibliographicVerification(ports: {
           carry = requested - filled;
           received.evidence.unusedSlots = carry;
         }
+        // Optional work can use the remaining deadline after required
+        // searches have already completed.
+        if (
+          state.requiredForAbsence &&
+          (state.received.size !== 3 || ports.now() >= deadline)
+        )
+          state.blocksAbsence = true;
       }
     if (resolution?.outcome === "nonexistent") {
       result.verdict = "doi-conflict";
@@ -900,18 +922,13 @@ export function createBibliographicVerification(ports: {
       result.reasons = ["ambiguous-identity"];
     else if (
       !unsupportedIdentifier &&
-      // Route-specific negative coverage: articles need OpenAlex and
-      // Crossref, books all four book sources; every enabled one completes.
-      (book ? bookSearchOrder : ["openalex", "crossref"]).every((name) =>
-        states.has(name as CandidateDataSource),
+      absenceSources.every(
+        (name) => typeof states.get(name)?.source.search === "function",
       ) &&
-      [...states.values()].every(
-        (s) => s.complete && (!s.source.search || s.received.size === 3),
-      ) &&
+      ![...states.values()].some((state) => state.blocksAbsence) &&
       reference.csl.title &&
       reference.csl.author?.length &&
-      issuedYear(reference.csl) &&
-      ports.now() < deadline
+      issuedYear(reference.csl)
     ) {
       result.verdict = "not-found";
       result.reasons = ["search-completed"];

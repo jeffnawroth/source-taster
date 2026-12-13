@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Explicitly synthetic protocol witnesses; real PG and public HTTP/SSE only.
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import pg from "pg";
 import {
   CheckResponse,
   CheckEvent,
@@ -118,8 +119,8 @@ type Fields = Extract<
   CreateCheckRequest,
   { references: unknown }
 >["references"][number]["fields"];
-async function run(fields: Fields) {
-  const response = await fetch(`${service.apiUrl}/v1/checks`, {
+async function run(fields: Fields, { apiUrl } = service) {
+  const response = await fetch(`${apiUrl}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -128,18 +129,18 @@ async function run(fields: Fields) {
   });
   expect(response.status).toBe(201);
   const created = CheckResponse.parse(await response.json()).data;
-  const stream = await fetch(
-    `${service.apiUrl}/v1/checks/${created.id}/events`,
-    { signal: AbortSignal.timeout(35000) },
-  );
+  const stream = await fetch(`${apiUrl}/v1/checks/${created.id}/events`, {
+    signal: AbortSignal.timeout(35000),
+  });
   const events = [];
   for await (const frame of readSseFrames(stream.body!))
     events.push(CheckEvent.parse(JSON.parse(frame.data)));
   const snapshot = CheckResponse.parse(
-    await (await fetch(`${service.apiUrl}/v1/checks/${created.id}`)).json(),
+    await (await fetch(`${apiUrl}/v1/checks/${created.id}`)).json(),
   ).data;
   const outcome = snapshot.references[0]!.outcome;
-  if (outcome.kind !== "verdict") throw new Error("Expected Verdict");
+  if (outcome.kind !== "verdict")
+    throw new Error(`Expected Verdict, received ${outcome.status}`);
   expect(events).toContainEqual(
     expect.objectContaining({
       type: "reference.updated",
@@ -180,9 +181,9 @@ it.each([
       issued: { literal: "2021" },
     });
     expect(outcome.verdict).toBe(verdict);
-    expect(outcome.searchStrategyVersion).toContain("article-search-78-5-");
+    expect(outcome.searchStrategyVersion).toContain("article-search-394-1-");
     // Article Verdict derivation is part of the recorded Scoring rules version.
-    expect(outcome.scoringRules.version).toMatch(/-article-verdict-391-3$/u);
+    expect(outcome.scoringRules.version).toMatch(/-article-verdict-394-1$/u);
     expect(outcome.candidates[0]!.score).toEqual({
       value: 100000000,
       fullAgreement: true,
@@ -807,47 +808,36 @@ it("does not call a known existent DOI Not found when both metadata indexes lack
   });
   expect(outcome.verdict).toBe("not-verifiable");
   expect(outcome.reasons).toContain("identity-unresolved");
+  // The lookup found no record, so the independent searches still run.
+  expect(
+    openalex.requests.map((request) => request.path.split("?")[0]),
+  ).toEqual([`/works/doi:${doi}`, "/works", "/works", "/works"]);
 });
-for (const count of [1, 2])
-  it(`allocates the remaining bibliographic slots after ${count} distinct supported identifier records`, async () => {
-    const doi = `10.5555/slots-${count}`;
-    crossref.respond(`/api/handles/${doi}`, 200, {
-      responseCode: 1,
-      handle: doi,
-    });
-    crossref.respond(`/works/${doi}`, 404, {});
-    openalex.respond(`/works/doi:${doi}`, 200, {
-      ...oa(101),
-      doi: `https://doi.org/${doi}`,
-    });
-    openalex.respond("/works/pmid:77002", 200, {
-      ...oa(102),
-      ids: { pmid: "https://pubmed.ncbi.nlm.nih.gov/77002" },
-    });
-    openalex.respondSequence("/works", [
-      { status: 200, body: { results: [oa(104)] } },
-      { status: 200, body: { results: [oa(105), oa(106)] } },
-      { status: 200, body: { results: [oa(107), oa(108)] } },
-    ]);
-    crossref.respond("/works", 200, { message: { items: [] } });
-    const { outcome } = await run({
-      DOI: doi,
-      ...(count > 1 ? { PMID: "77002" } : {}),
-      title: "Synthetic article",
-      author: [{ family: "Alpha" }],
-      issued: { literal: "2021" },
-    });
-    const candidates = outcome.candidates
-      .filter((c) => c.source === "openalex")
-      .toSorted((a, b) => a.slot - b.slot);
-    expect(candidates.map((c) => c.origin)).toEqual(
-      count === 1
-        ? ["doi", "combined", "title", "authors-year", "title"]
-        : ["doi", "pmid", "combined", "title", "authors-year"],
-    );
-    expect(candidates.map((c) => c.slot)).toEqual([1, 2, 3, 4, 5]);
-    expect(candidates[0]!.identifiers).toEqual([`doi:${doi}`]);
+it("allocates the remaining OpenAlex search slots after a PMID lookup", async () => {
+  openalex.respond("/works/pmid:77002", 200, {
+    ...oa(102),
+    ids: { pmid: "https://pubmed.ncbi.nlm.nih.gov/77002" },
   });
+  openalex.respondSequence("/works", [
+    { status: 200, body: { results: [oa(104)] } },
+    { status: 200, body: { results: [oa(105), oa(106)] } },
+    { status: 200, body: { results: [oa(107), oa(108)] } },
+  ]);
+  crossref.respond("/works", 200, { message: { items: [] } });
+  const { outcome } = await run({ ...article, PMID: "77002" });
+  const candidates = outcome.candidates
+    .filter((c) => c.source === "openalex")
+    .toSorted((a, b) => a.slot - b.slot);
+  expect(candidates.map((c) => c.origin)).toEqual([
+    "pmid",
+    "combined",
+    "title",
+    "authors-year",
+    "title",
+  ]);
+  expect(candidates.map((c) => c.slot)).toEqual([1, 2, 3, 4, 5]);
+  expect(candidates[0]!.identifiers).toEqual(["pmid:77002"]);
+});
 it("carries unused combined capacity into title results without another request or page", async () => {
   openalex.respondSequence("/works", [
     { status: 200, body: { results: [] } },
@@ -942,6 +932,56 @@ const cr = (doi: string, title = "Synthetic article", author = "Alpha") => ({
   title: [title],
   author: [{ family: author }],
   published: { "date-parts": [[2021]] },
+});
+it("returns a Verdict when the Crossref rate row stays locked past the database transaction timeout", async () => {
+  openalex.respond("/works", 200, { results: [] });
+  crossref.respond("/works", 200, {
+    message: { items: [cr("10.5555/crossref-395")] },
+  });
+  const blocker = new pg.Client({ connectionString: service.appUrl });
+  const observer = new pg.Client({ connectionString: service.appUrl });
+  try {
+    await Promise.all([blocker.connect(), observer.connect()]);
+    await blocker.query(
+      "INSERT INTO verification.source_rates(source) VALUES ('crossref') ON CONFLICT DO NOTHING",
+    );
+    await blocker.query("BEGIN");
+    await blocker.query(
+      "SELECT source FROM verification.source_rates WHERE source='crossref' FOR UPDATE",
+    );
+    const release = async () => {
+      try {
+        await expect
+          .poll(
+            async () => {
+              const result = await observer.query(
+                "SELECT 1 FROM verification.source_waiters WHERE source='crossref'",
+              );
+              return result.rowCount;
+            },
+            { timeout: 8_000, interval: 25 },
+          )
+          .toBe(1);
+        // Hold longer than Prisma's default 5 s, within the 10 s permit wait.
+        await blocker.query("SELECT pg_sleep(6)");
+      } finally {
+        await blocker.query("ROLLBACK");
+      }
+    };
+    const [result, released] = await Promise.allSettled([
+      run(article),
+      release(),
+    ]);
+    if (released.status === "rejected") throw released.reason;
+    if (result.status === "rejected") throw result.reason;
+    const { outcome } = result.value;
+    expect(outcome).toMatchObject({
+      verdict: "correct",
+      failedSources: [],
+    });
+  } finally {
+    await Promise.all([observer.end(), blocker.end()]);
+  }
 });
 it("reaches Mixed citation from independently opposing title and author components", async () => {
   openalex.respondSequence("/works", [
@@ -1049,18 +1089,14 @@ it("keeps mandatory DOI failure ahead of independently received Mixed evidence",
   crossref.respond(`/api/handles/${doi}`, 503, {});
   crossref.respond(`/works/${doi}`, 404, {});
   openalex.respond(`/works/doi:${doi}`, 404, {});
-  openalex.respondSequence("/works", [
-    {
-      status: 200,
-      body: { results: [oa(201, "Synthetic article", "Zzzzzz")] },
+  crossref.respond("/works", 200, {
+    message: {
+      items: [
+        cr("10.5555/title-component", "Synthetic article", "Zzzzzz"),
+        cr("10.5555/author-component", "ZZZZZZZZZZZZZZZZZ", "Alpha"),
+      ],
     },
-    {
-      status: 200,
-      body: { results: [oa(201, "Synthetic article", "Zzzzzz")] },
-    },
-    { status: 200, body: { results: [oa(202, "ZZZZZZZZZZZZZZZZZ", "Alpha")] } },
-  ]);
-  crossref.respond("/works", 200, { message: { items: [] } });
+  });
   const { outcome } = await run({ ...article, DOI: doi });
   expect(outcome.verdict).toBe("not-verifiable");
   expect(outcome.reasons).toEqual(["mandatory-resolution-incomplete"]);
@@ -1075,18 +1111,14 @@ it("keeps confirmed DOI nonexistence ahead of Mixed evidence", async () => {
   });
   crossref.respond(`/works/${doi}`, 404, {});
   openalex.respond(`/works/doi:${doi}`, 404, {});
-  openalex.respondSequence("/works", [
-    {
-      status: 200,
-      body: { results: [oa(201, "Synthetic article", "Zzzzzz")] },
+  crossref.respond("/works", 200, {
+    message: {
+      items: [
+        cr("10.5555/title-component", "Synthetic article", "Zzzzzz"),
+        cr("10.5555/author-component", "ZZZZZZZZZZZZZZZZZ", "Alpha"),
+      ],
     },
-    {
-      status: 200,
-      body: { results: [oa(201, "Synthetic article", "Zzzzzz")] },
-    },
-    { status: 200, body: { results: [oa(202, "ZZZZZZZZZZZZZZZZZ", "Alpha")] } },
-  ]);
-  crossref.respond("/works", 200, { message: { items: [] } });
+  });
   const { outcome } = await run({ ...article, DOI: doi });
   expect(outcome.verdict).toBe("doi-conflict");
   expect(outcome.reasons).toEqual(["doi-nonexistent"]);
@@ -1103,15 +1135,52 @@ it("establishes an intended different Source independently before reporting a fo
     doi,
   });
   crossref.respond(`/works/${doi}`, 404, {});
+  crossref.respond("/works", 200, {
+    message: { items: [cr("10.5555/intended")] },
+  });
+  const { outcome } = await run({ ...article, DOI: doi });
+  expect(outcome.verdict).toBe("doi-conflict");
+  expect(outcome.reasons).toEqual(["foreign-doi"]);
+  expect(outcome.bestMatchId).toBe("crossref:10.5555/intended");
+});
+// DOI first (#390) skips the OpenAlex search only once the DOI lookup has
+// identified the cited work. A foreign or unresolvable DOI still needs the
+// independent search (ADR-0007 identifier-first precedence, ADR-0008 rule 2).
+it("searches OpenAlex for the intended Source when the DOI lookup does not identify the cited work", async () => {
+  const doi = "10.5555/foreign-openalex";
+  crossref.respond(`/api/handles/${doi}`, 200, {
+    responseCode: 1,
+    handle: doi,
+  });
+  openalex.respond(`/works/doi:${doi}`, 404, {});
+  crossref.respond(`/works/${doi}`, 404, {});
   openalex.respond("/works", 200, {
     results: [
       { ...oa(204, "Synthetic article", "Alpha"), doi: "10.5555/intended" },
     ],
   });
+  crossref.respond("/works", 200, { message: { items: [] } });
   const { outcome } = await run({ ...article, DOI: doi });
   expect(outcome.verdict).toBe("doi-conflict");
   expect(outcome.reasons).toEqual(["foreign-doi"]);
   expect(outcome.bestMatchId).toBe("https://openalex.org/W204");
+  expect(outcome.identity).toMatchObject({ kind: "independent-bibliography" });
+});
+it("sends no OpenAlex search once the DOI lookup identifies the cited work", async () => {
+  const doi = "10.5555/identified-by-doi";
+  crossref.respond(`/api/handles/${doi}`, 200, {
+    responseCode: 1,
+    handle: doi,
+  });
+  openalex.respond(`/works/doi:${doi}`, 200, {
+    ...oa(205, "Synthetic article", "Alpha"),
+    doi: `https://doi.org/${doi}`,
+  });
+  const { outcome } = await run({ ...article, DOI: doi });
+  expect(outcome.verdict).toBe("correct");
+  expect(openalex.requests.map((request) => request.path)).toEqual([
+    `/works/doi:${doi}`,
+  ]);
 });
 it("continues to Crossref after an OpenAlex failure and distinguishes that failure from authority loss", async () => {
   openalex.respond("/works", 503, {});
@@ -1148,6 +1217,62 @@ it("requires completed searches in both explicitly enabled development indexes f
   expect(openalex.requests).toHaveLength(3);
   expect(crossref.requests).toHaveLength(3);
 });
+it("shares the OpenAlex daily search cap across worker restarts and names it in Not verifiable", async () => {
+  // The failed first attempt and its retry consume both slots.
+  openalex.respondSequence("/works", [
+    { status: 503, body: {} },
+    {
+      status: 200,
+      body: { results: [oa(77125, "Synthetic article", "Alpha")] },
+    },
+  ]);
+  crossref.respond("/works", 200, { message: { items: [] } });
+  const cappedService = await startTestService(54890, 0, {
+    ...crossref.env,
+    SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+    SOURCE_TASTER_OPENALEX_ENABLED: "true",
+    SOURCE_TASTER_OPENALEX_BASE_URL:
+      openalex.env.SOURCE_TASTER_CROSSREF_BASE_URL,
+    SOURCE_TASTER_SEARCH_SETTINGS: '{"openalexDailySearchCap":2}',
+  });
+  try {
+    const first = await run(article, cappedService);
+    expect(first.outcome.verdict).toBe("correct");
+    expect(openalex.requests).toHaveLength(2);
+    await cappedService.restart();
+    openalex.respond("/works", 200, { results: [] });
+    const capped = await run(article, cappedService);
+    expect(capped.outcome.verdict).toBe("not-verifiable");
+    expect(capped.outcome.failedSources).toEqual(["openalex"]);
+    expect(capped.outcome.evidence).toContainEqual(
+      expect.objectContaining({
+        source: "openalex",
+        outcome: "unavailable",
+        reason: "rate-budget",
+        reasonDetail: "daily-search-cap-reached",
+        attempts: 0,
+      }),
+    );
+    expect(openalex.requests).toHaveLength(2);
+    expect(crossref.requests).toHaveLength(3);
+
+    const doi = "10.5555/openalex-at-cap";
+    crossref.respond(`/api/handles/${doi}`, 200, {
+      responseCode: 1,
+      handle: doi,
+    });
+    openalex.respond(`/works/doi:${doi}`, 200, {
+      ...oa(77126, "Synthetic article", "Alpha"),
+      doi: `https://doi.org/${doi}`,
+    });
+    const identifier = await run({ ...article, DOI: doi }, cappedService);
+    expect(identifier.outcome.verdict).toBe("correct");
+    expect(openalex.requests).toHaveLength(3);
+    expect(openalex.requests.at(-1)?.path).toBe(`/works/doi:${doi}`);
+  } finally {
+    await cappedService.stop();
+  }
+}, 60_000);
 it("does not present malformed completed metadata as a successful empty search", async () => {
   openalex.respond("/works", 200, {
     results: [{ title: "invalid without record ID" }],

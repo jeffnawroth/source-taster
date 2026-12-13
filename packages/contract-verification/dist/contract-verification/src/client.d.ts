@@ -41,6 +41,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -208,6 +209,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -288,6 +290,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -401,6 +404,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -568,6 +572,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -659,6 +664,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -826,6 +832,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -906,6 +913,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -1019,6 +1027,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -1186,6 +1195,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -1277,6 +1287,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -1444,6 +1455,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -1524,6 +1536,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -1637,6 +1650,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -1804,6 +1818,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -1934,6 +1949,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -2101,6 +2117,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -2181,6 +2198,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -2294,6 +2312,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -2461,6 +2480,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -2555,6 +2575,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -2722,6 +2743,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -2802,6 +2824,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -2915,6 +2938,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -3082,6 +3106,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -3200,6 +3225,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -3367,6 +3393,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -3447,6 +3474,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -3560,6 +3588,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -3727,6 +3756,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -3801,6 +3831,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
             structuring: {
                 path: "ai" | "parser" | "user";
                 version: string;
+                fallbackReason?: "monthly-cap-reached" | undefined;
             };
             ai?: {
                 configuration: string;
@@ -3926,6 +3957,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -4093,6 +4125,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -4173,6 +4206,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -4286,6 +4320,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -4453,6 +4488,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -4511,14 +4547,6 @@ export declare function verificationClient(options?: VerificationClientOptions):
         prepared?: {
             text: string;
             result: {
-                rejected: {
-                    originalText: string;
-                    span: {
-                        start: number;
-                        end: number;
-                    };
-                    reason: "no-reference-features";
-                }[];
                 guidance: "no-references" | null;
                 quotaConsumed: 0;
                 referenceLimit: number;
@@ -4574,6 +4602,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -4585,6 +4614,15 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         }[];
                         changedFields: string[];
                     } | undefined;
+                }[];
+                rejected: {
+                    originalText: string;
+                    span: {
+                        start: number;
+                        end: number;
+                    };
+                    reason: "no-reference-features";
+                    aiFallbackReason?: "monthly-cap-reached" | undefined;
                 }[];
                 ai?: {
                     reason: "configuration-unavailable" | "feature-unavailable" | "guest" | null;
@@ -4626,6 +4664,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
             structuring: {
                 path: "ai" | "parser" | "user";
                 version: string;
+                fallbackReason?: "monthly-cap-reached" | undefined;
             };
             ai?: {
                 configuration: string;
@@ -4751,6 +4790,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -4918,6 +4958,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -4998,6 +5039,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -5111,6 +5153,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -5278,6 +5321,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -5369,6 +5413,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -5536,6 +5581,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -5616,6 +5662,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -5729,6 +5776,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -5896,6 +5944,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;
@@ -5987,6 +6036,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -6154,6 +6204,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                     outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                     reason?: string | undefined;
+                    reasonDetail?: "daily-search-cap-reached" | undefined;
                     status?: number | undefined;
                     durationMs: number;
                     attempts: number;
@@ -6234,6 +6285,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     structuring: {
                         path: "ai" | "parser" | "user";
                         version: string;
+                        fallbackReason?: "monthly-cap-reached" | undefined;
                     };
                     ai?: {
                         configuration: string;
@@ -6347,6 +6399,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         structuring: {
                             path: "ai" | "parser" | "user";
                             version: string;
+                            fallbackReason?: "monthly-cap-reached" | undefined;
                         };
                         ai?: {
                             configuration: string;
@@ -6514,6 +6567,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                         operation: "archive" | "arxiv" | "authors-year" | "combined" | "doi" | "isbn" | "pmcid" | "pmid" | "title" | "url";
                         outcome: "candidate" | "disabled" | "exists" | "no-record" | "nonexistent" | "redirect" | "skipped" | "unavailable" | "unsupported";
                         reason?: string | undefined;
+                        reasonDetail?: "daily-search-cap-reached" | undefined;
                         status?: number | undefined;
                         durationMs: number;
                         attempts: number;

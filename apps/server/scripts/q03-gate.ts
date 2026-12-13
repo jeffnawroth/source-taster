@@ -10,7 +10,7 @@
 // Development corpus (#383, ADR-0011): `documents --documents fa-erf-05-dev-documents`
 // scores the same pass criterion on the separate 60-document development set;
 // add `--detail` to print per-entry differences for rule work. `--detail` is
-// refused for the held-out sets `fa-erf-05-v1` and `fa-erf-05-v2`, so rule work
+// refused for the held-out sets `fa-erf-05-v1`, `fa-erf-05-v2` and `fa-erf-05-v3`, so rule work
 // stays blind to them.
 //
 // `--root` may be given as SOURCE_TASTER_QUALIFICATION_ROOT instead. `--out` is
@@ -123,9 +123,16 @@ async function json<T>(path: string) {
 // Normalization of the document comparison, fixed before any gate outcome:
 // NFC, every dash form to "-", typographic quotes to ASCII, all whitespace
 // removed (line wrapping and hanging indent are layout, not content).
+// A leading list label ("[3] ", "(3) ", "3. ", "3) ") is numbering, not the
+// Reference: it is stripped on both sides, so a truth entry kept with its
+// label and a rendering numbered differently compare equal (#418). Added
+// before fa-erf-05-v3 was measured and blind to it.
+const listLabel = /^(?:\[\d+\]|\(\d+\)|\d+[.)])\s+/u;
 function normalizeText(value: string) {
   return value
     .normalize("NFC")
+    .trim()
+    .replace(listLabel, "")
     .replace(/[‐-―−]/gu, "-")
     .replace(/[‘’]/gu, "'")
     .replace(/[“”]/gu, '"')
@@ -133,7 +140,7 @@ function normalizeText(value: string) {
 }
 
 // Held-out sets: rule work never sees their per-entry differences.
-const heldOutTags = new Set(["fa-erf-05-v1", "fa-erf-05-v2"]);
+const heldOutTags = new Set(["fa-erf-05-v1", "fa-erf-05-v2", "fa-erf-05-v3"]);
 type Format = "pdf" | "docx" | "txt";
 interface TruthDocument {
   id: string;

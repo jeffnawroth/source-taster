@@ -276,6 +276,9 @@ importers:
       '@prisma/client':
         specifier: 7.10.1
         version: 7.10.1(@typescript/typescript6@6.0.2)(prisma@7.10.1(@types/node@26.6.11)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@typescript/typescript6@6.0.2)(magicast@0.5.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+      '@source-taster/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@source-taster/contract-common':
         specifier: workspace:*
         version: link:../../packages/contract-common
@@ -530,6 +533,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@source-taster/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@source-taster/contract-service':
         specifier: workspace:*
         version: link:../contract-service

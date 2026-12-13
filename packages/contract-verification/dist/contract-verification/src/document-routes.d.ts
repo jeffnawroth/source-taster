@@ -53,14 +53,6 @@ export declare const structureDocument: {
                                 notice: import("zod").ZodNullable<import("zod").ZodLiteral<"partial-no-text">>;
                             }, import("zod/v4/core").$strip>;
                             structuring: import("zod").ZodObject<{
-                                rejected: import("zod").ZodArray<import("zod").ZodObject<{
-                                    originalText: import("zod").ZodString;
-                                    span: import("zod").ZodObject<{
-                                        start: import("zod").ZodNumber;
-                                        end: import("zod").ZodNumber;
-                                    }, import("zod/v4/core").$strip>;
-                                    reason: import("zod").ZodLiteral<"no-reference-features">;
-                                }, import("zod/v4/core").$strip>>;
                                 guidance: import("zod").ZodNullable<import("zod").ZodLiteral<"no-references">>;
                                 quotaConsumed: import("zod").ZodLiteral<0>;
                                 referenceLimit: import("zod").ZodNumber;
@@ -124,6 +116,7 @@ export declare const structureDocument: {
                                             user: "user";
                                         }>;
                                         version: import("zod").ZodString;
+                                        fallbackReason: import("zod").ZodOptional<import("zod").ZodLiteral<"monthly-cap-reached">>;
                                     }, import("zod/v4/core").$strip>;
                                     ai: import("zod").ZodOptional<import("zod").ZodObject<{
                                         configuration: import("zod").ZodString;
@@ -135,6 +128,15 @@ export declare const structureDocument: {
                                         }, import("zod/v4/core").$strip>>;
                                         changedFields: import("zod").ZodArray<import("zod").ZodString>;
                                     }, import("zod/v4/core").$strip>>;
+                                }, import("zod/v4/core").$strip>>;
+                                rejected: import("zod").ZodArray<import("zod").ZodObject<{
+                                    originalText: import("zod").ZodString;
+                                    span: import("zod").ZodObject<{
+                                        start: import("zod").ZodNumber;
+                                        end: import("zod").ZodNumber;
+                                    }, import("zod/v4/core").$strip>;
+                                    reason: import("zod").ZodLiteral<"no-reference-features">;
+                                    aiFallbackReason: import("zod").ZodOptional<import("zod").ZodLiteral<"monthly-cap-reached">>;
                                 }, import("zod/v4/core").$strip>>;
                                 ai: import("zod").ZodOptional<import("zod").ZodObject<{
                                     reason: import("zod").ZodNullable<import("zod").ZodEnum<{
@@ -539,14 +541,6 @@ export declare const structureText: {
                                 }, import("zod/v4/core").$strip>;
                             }, import("zod/v4/core").$strip>>;
                             structuring: import("zod").ZodObject<{
-                                rejected: import("zod").ZodArray<import("zod").ZodObject<{
-                                    originalText: import("zod").ZodString;
-                                    span: import("zod").ZodObject<{
-                                        start: import("zod").ZodNumber;
-                                        end: import("zod").ZodNumber;
-                                    }, import("zod/v4/core").$strip>;
-                                    reason: import("zod").ZodLiteral<"no-reference-features">;
-                                }, import("zod/v4/core").$strip>>;
                                 guidance: import("zod").ZodNullable<import("zod").ZodLiteral<"no-references">>;
                                 quotaConsumed: import("zod").ZodLiteral<0>;
                                 referenceLimit: import("zod").ZodNumber;
@@ -610,6 +604,7 @@ export declare const structureText: {
                                             user: "user";
                                         }>;
                                         version: import("zod").ZodString;
+                                        fallbackReason: import("zod").ZodOptional<import("zod").ZodLiteral<"monthly-cap-reached">>;
                                     }, import("zod/v4/core").$strip>;
                                     ai: import("zod").ZodOptional<import("zod").ZodObject<{
                                         configuration: import("zod").ZodString;
@@ -621,6 +616,15 @@ export declare const structureText: {
                                         }, import("zod/v4/core").$strip>>;
                                         changedFields: import("zod").ZodArray<import("zod").ZodString>;
                                     }, import("zod/v4/core").$strip>>;
+                                }, import("zod/v4/core").$strip>>;
+                                rejected: import("zod").ZodArray<import("zod").ZodObject<{
+                                    originalText: import("zod").ZodString;
+                                    span: import("zod").ZodObject<{
+                                        start: import("zod").ZodNumber;
+                                        end: import("zod").ZodNumber;
+                                    }, import("zod/v4/core").$strip>;
+                                    reason: import("zod").ZodLiteral<"no-reference-features">;
+                                    aiFallbackReason: import("zod").ZodOptional<import("zod").ZodLiteral<"monthly-cap-reached">>;
                                 }, import("zod/v4/core").$strip>>;
                                 ai: import("zod").ZodOptional<import("zod").ZodObject<{
                                     reason: import("zod").ZodNullable<import("zod").ZodEnum<{
@@ -723,6 +727,25 @@ export declare const structureText: {
             };
         };
         403: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: import("zod").ZodObject<{
+                        type: import("zod").ZodString;
+                        title: import("zod").ZodString;
+                        status: import("zod").ZodNumber;
+                        detail: import("zod").ZodOptional<import("zod").ZodString>;
+                        limit: import("zod").ZodOptional<import("zod").ZodNumber>;
+                        available: import("zod").ZodOptional<import("zod").ZodNumber>;
+                        required: import("zod").ZodOptional<import("zod").ZodNumber>;
+                        retryAt: import("zod").ZodOptional<import("zod").ZodISODateTime>;
+                        code: import("zod").ZodString;
+                        i18nKey: import("zod").ZodString;
+                    }, import("zod/v4/core").$strip>;
+                };
+            };
+        };
+        422: {
             description: string;
             content: {
                 "application/problem+json": {

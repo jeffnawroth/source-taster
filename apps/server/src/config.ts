@@ -18,7 +18,16 @@ import {
   type SearchSettings,
 } from "@source-taster/core";
 import { z } from "zod";
-import { deferredRoutes, previewProfile } from "./quality/public-preview.ts";
+import { previewProfile } from "./quality/public-preview.ts";
+import {
+  contactPlaceholder,
+  contactValid,
+  enabledRoutes,
+  googleBooksRefused,
+  paidPlansFromEnvironment,
+  routesWithoutRights,
+} from "../ops/route-rights.mjs";
+import { openalexOrigin } from "./sources/openalex.ts";
 import { isAbsolute, resolve } from "node:path";
 import {
   assertPreviewAllowed,
@@ -53,16 +62,22 @@ export interface Config {
   webFixtureBase?: string;
   openalexEnabled?: boolean;
   openalexBase?: string;
+  openalexApiKey?: string;
   europepmcEnabled?: boolean;
   europepmcBase?: string;
   semanticscholarEnabled?: boolean;
   semanticscholarBase?: string;
   arxivEnabled?: boolean;
   arxivBase?: string;
+  /** Operator contact for the User-Agent of the routes that ask for it (#481). */
+  userAgentContact?: string;
   openlibraryEnabled?: boolean;
   openlibraryBase?: string;
+  openlibraryContact?: string;
   googlebooksEnabled?: boolean;
   googlebooksBase?: string;
+  googlebooksApiKey?: string;
+  commerceOrigin?: string;
   /** Operator-changeable search operating settings (spec #70, ADR-0007). */
   searchSettings: SearchSettings;
   comparisonProfile: ComparisonProfile;
@@ -111,16 +126,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       "SOURCE_TASTER_LAUNCH_PROFILE must be public-preview or unset.",
     );
   if (publicPreview) {
-    for (const { route, kind } of deferredRoutes) {
-      const enabled =
-        kind === "source"
-          ? env[`SOURCE_TASTER_${route.toUpperCase()}_ENABLED`] === "true"
-          : env.SOURCE_TASTER_AI_EXTRACTION !== undefined;
-      if (enabled)
-        throw new ConfigError(
-          `Public preview cannot enable deferred route ${route} (ADR-0030).`,
-        );
-    }
     // The profile never selects a Measured configuration; a registry or quality
     // extraction module set next to it would be read as active but be ignored.
     for (const name of [
@@ -132,6 +137,28 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
           `Public preview runs without a Measured configuration: unset ${name} (ADR-0030).`,
         );
   }
+  if (mode === "hosted") {
+    // ADR-0030 as amended by #480: a hosted route needs a rights record, and
+    // Google Books needs paid Plans to be explicitly inactive. Standalone
+    // installations run under their own Operator's terms.
+    const routes = enabledRoutes(env);
+    if (googleBooksRefused(routes, paidPlansFromEnvironment(env)))
+      throw new ConfigError(
+        "Google Books is allowed only while no paid Plan is active: set SOURCE_TASTER_PAID_PLANS_ACTIVE=false (ADR-0030).",
+      );
+    const [route] = routesWithoutRights(routes);
+    if (route)
+      throw new ConfigError(
+        `Route ${route} has no rights record and cannot be enabled (ADR-0030).`,
+      );
+  }
+  if (
+    env.SOURCE_TASTER_PAID_PLANS_ACTIVE !== undefined &&
+    !["true", "false"].includes(env.SOURCE_TASTER_PAID_PLANS_ACTIVE)
+  )
+    throw new ConfigError(
+      "SOURCE_TASTER_PAID_PLANS_ACTIVE must be true or false.",
+    );
   const databaseUrl = env.DATABASE_URL;
   if (!databaseUrl) throw new ConfigError("DATABASE_URL is not set.");
   const websiteMode = env.SOURCE_TASTER_WEBSITE_MODE;
@@ -326,9 +353,50 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         "Web fixture replacement is loopback-only in the bibliographic development preview.",
       );
   }
+  // The placeholder stands for the contact the Owner has not chosen (#486):
+  // no contact is sent, and a public release refuses it.
+  const contact = env.SOURCE_TASTER_USER_AGENT_CONTACT?.trim() || undefined;
+  if (contact && contact !== contactPlaceholder && !contactValid(contact))
+    throw new ConfigError(
+      "SOURCE_TASTER_USER_AGENT_CONTACT must be a contact email address.",
+    );
+  const openlibraryContact = env.SOURCE_TASTER_OPENLIBRARY_CONTACT?.trim();
+  if (
+    openlibraryContact &&
+    openlibraryContact !== contactPlaceholder &&
+    !contactValid(openlibraryContact)
+  )
+    throw new ConfigError(
+      "SOURCE_TASTER_OPENLIBRARY_CONTACT must be a contact email.",
+    );
+  let commerceOrigin = hosted && new URL(hosted.serviceOrigin).origin;
+  if (mode === "standalone" && env.SOURCE_TASTER_COMMERCE_ORIGIN) {
+    const origin = z
+      .url()
+      .transform((value) => new URL(value))
+      .safeParse(env.SOURCE_TASTER_COMMERCE_ORIGIN);
+    if (
+      !origin.success ||
+      ![origin.data.origin, origin.data.origin + "/"].includes(
+        env.SOURCE_TASTER_COMMERCE_ORIGIN,
+      ) ||
+      (origin.data.protocol !== "https:" &&
+        !(
+          env.NODE_ENV !== "production" &&
+          origin.data.protocol === "http:" &&
+          ["localhost", "127.0.0.1", "[::1]"].includes(origin.data.hostname)
+        ))
+    )
+      throw new ConfigError(
+        "Commerce requires a trusted HTTPS origin (loopback only in development).",
+      );
+    commerceOrigin = origin.data.origin;
+  }
   return {
     launchProfile: publicPreview ? previewProfile : undefined,
+    userAgentContact: contact === contactPlaceholder ? undefined : contact,
     hosted,
+    commerceOrigin,
     documentImage: env.SOURCE_TASTER_DOCUMENT_IMAGE,
     documentSeccomp: env.SOURCE_TASTER_DOCUMENT_SECCOMP,
     proxySocket: env.SOURCE_TASTER_PROXY_SOCKET,
@@ -345,10 +413,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     bibliographicPreview,
     openalexEnabled:
       bibliographicPreview && env.SOURCE_TASTER_OPENALEX_ENABLED === "true",
-    openalexBase: endpoint(
-      "SOURCE_TASTER_OPENALEX_BASE_URL",
-      "https://api.openalex.org",
-    ),
+    openalexBase: endpoint("SOURCE_TASTER_OPENALEX_BASE_URL", openalexOrigin),
+    openalexApiKey: env.SOURCE_TASTER_OPENALEX_API_KEY?.trim() || undefined,
     europepmcEnabled:
       bibliographicPreview && env.SOURCE_TASTER_EUROPEPMC_ENABLED === "true",
     europepmcBase: endpoint(
@@ -370,12 +436,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ),
     openlibraryEnabled:
       bibliographicPreview && env.SOURCE_TASTER_OPENLIBRARY_ENABLED === "true",
+    openlibraryContact: openlibraryContact || contactPlaceholder,
     openlibraryBase: endpoint(
       "SOURCE_TASTER_OPENLIBRARY_BASE_URL",
       "https://openlibrary.org",
     ),
     googlebooksEnabled:
       bibliographicPreview && env.SOURCE_TASTER_GOOGLEBOOKS_ENABLED === "true",
+    googlebooksApiKey:
+      env.SOURCE_TASTER_GOOGLEBOOKS_API_KEY?.trim() || undefined,
     googlebooksBase: endpoint(
       "SOURCE_TASTER_GOOGLEBOOKS_BASE_URL",
       "https://www.googleapis.com",
@@ -429,7 +498,8 @@ const sourceSettings = z.strictObject({
   concurrency: z.number().int().min(1).max(100).optional(),
   maxWaitMs: z.number().int().min(0).max(referenceDeadlineMs).optional(),
 });
-// Identifier batching only exists for the sources that batch (ADR-0007).
+// Identifier batching only exists for the sources that batch (ADR-0007);
+// providers' terms set floors on some sources' rate settings.
 const batchedSettings = {
   semanticscholar: sourceSettings.extend({
     // API bound: 500 identifiers; ADR-0007: collect for at most 200 ms.
@@ -437,9 +507,16 @@ const batchedSettings = {
     batchWindowMs: z.number().int().min(0).max(200).optional(),
   }),
   arxiv: sourceSettings.extend({
+    // #481 arXiv API terms: one request every 3 s, on a single connection.
+    intervalMs: z.number().int().min(3000).max(60000).optional(),
+    concurrency: z.number().int().min(1).max(1).optional(),
     // API bound: at most 2000 results per request.
     batchSize: z.number().int().min(1).max(2000).optional(),
     batchWindowMs: z.number().int().min(0).max(3000).optional(),
+  }),
+  // #481 Europe PMC terms (ADR-0007 cap): at most 10 requests per second.
+  europepmc: sourceSettings.extend({
+    intervalMs: z.number().int().min(100).max(60000).optional(),
   }),
 } as Record<string, typeof sourceSettings>;
 const searchSettingsPatch = z.strictObject({
@@ -448,6 +525,7 @@ const searchSettingsPatch = z.strictObject({
   retryAfterMaxMs: z.number().int().min(0).max(2000).optional(),
   activeReferencesPerCheck: z.number().int().min(1).max(1000).optional(),
   workerConcurrency: z.number().int().min(1).max(1000).optional(),
+  openalexDailySearchCap: z.number().int().min(0).max(1000).optional(),
   sources: z
     .strictObject(
       Object.fromEntries(

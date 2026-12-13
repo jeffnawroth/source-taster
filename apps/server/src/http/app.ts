@@ -85,6 +85,7 @@ import { selectionDifference } from "../checks/selection.ts";
 import { previewReceipts } from "../ai/receipt.ts";
 import type { ExtractionPort } from "../ai/port.ts";
 import { extractText } from "../ai/structuring.ts";
+import { pastedLinesJoined } from "./pasted-list.ts";
 import { randomUUID } from "node:crypto";
 function librarySizeIssue(issues: readonly ZodIssue[]): boolean {
   return issues.some(
@@ -209,7 +210,8 @@ export function createApp({
   }
   async function aiEligibility(principal: Principal) {
     await guarded(principal, "structuring:create", async () => {});
-    if (principal.guestContextId) return "guest" as const;
+    if (principal.guestContextId)
+      return extractionReady() ? null : ("configuration-unavailable" as const);
     if (entitlements.quota) {
       const quota = await entitlements.quota.snapshot({
         ownerId: principal.ownerId,
@@ -524,6 +526,17 @@ export function createApp({
 
   app.get("/health", (c) => c.json({ status: "ok" }));
 
+  /** #429/#487: structure a pasted Reference list, or refuse joined lines. */
+  async function structurePasted(
+    principal: Principal,
+    text: string,
+    signal: AbortSignal,
+  ) {
+    const structured = await structureCurrent(principal, text, signal);
+    if (pastedLinesJoined(text, structured, structuring))
+      fail("structuring-lines-joined");
+    return structured;
+  }
   async function documentStructure(
     principal: Principal,
     signal: AbortSignal,
@@ -555,21 +568,14 @@ export function createApp({
     app.openapi(structureText, async (c) => {
       const principal = await authorize(c.req.raw, "structuring:create");
       const input = c.req.valid("json");
-      const detected = detectBibliography(input.text, {
-        list: input.document === true,
-      });
-      const isDocument =
-        input.document ||
-        input.regions !== undefined ||
-        detected.regions.length > 0;
-      const selection = {
-        ...detected,
-        regions: selectionRegions(
-          input.text,
-          input.regions ?? detected.regions,
-        ),
+      // #429: pasted text is a Reference list. Only explicit regions, which
+      // come from an uploaded DOCX, keep the document path; Bibliography
+      // detection never runs on pasted text.
+      const selection = input.regions && {
+        version: bibliographyRulesVersion,
+        regions: selectionRegions(input.text, input.regions),
       };
-      const data = isDocument
+      const data = selection
         ? {
             document: { text: input.text, selection },
             ...(await documentStructure(
@@ -581,7 +587,7 @@ export function createApp({
           }
         : {
             document: null,
-            structuring: await structureCurrent(
+            structuring: await structurePasted(
               principal,
               input.text,
               c.req.raw.signal,
@@ -628,14 +634,17 @@ export function createApp({
       const bytes = new Uint8Array(await file.arrayBuffer());
       const format = sniffFormat(bytes);
       if (!format) fail("document-unsupported");
+      // #429: PDF is withdrawn at launch; no product route reaches extractPdf.
+      if (format === "pdf") {
+        documentMetrics.record("pdf-withdrawn");
+        fail("document-pdf-withdrawn");
+      }
       try {
         const extracted = await documentExtractor.extract(
           format,
           bytes,
           c.req.raw.signal,
         );
-        if (format === "pdf" && extracted.partialNoText)
-          documentMetrics.record("pdf-partial-no-text");
         const selection = detectBibliography(extracted.text, { list: true });
         const data = {
           selection,
@@ -658,8 +667,6 @@ export function createApp({
         if (error instanceof ReferenceLimitExceeded)
           fail("reference-limit", undefined, error.limit);
         if (error instanceof ExtractionFailed) {
-          if (format === "pdf" && error.failure === "no-text")
-            documentMetrics.record("pdf-no-text");
           fail(`document-${error.failure}`);
         }
         throw error;
@@ -862,10 +869,6 @@ export function createApp({
           text: input.document.text,
           selection: { version: bibliographyRulesVersion, regions },
         };
-      } else if ("text" in input) {
-        const selection = detectBibliography(input.text);
-        if (selection.regions.length)
-          document = { text: input.text, selection };
       }
       const parsed =
         "extraction" in input
@@ -880,11 +883,7 @@ export function createApp({
             : "library" in input
               ? importLibrary(input.library, referenceLimit())
               : "text" in input
-                ? await structureCurrent(
-                    principal,
-                    input.text,
-                    c.req.raw.signal,
-                  )
+                ? await structurePasted(principal, input.text, c.req.raw.signal)
                 : null;
       if (parsed && parsed.references.length + 0 > referenceLimit())
         fail(

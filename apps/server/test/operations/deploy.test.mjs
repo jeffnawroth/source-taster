@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
-import { writeFileSync } from "node:fs";
+import { copyFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -79,10 +79,13 @@ process.exit(Number(process.env.STUB_EXIT));
   return { root, commit, keys, other };
 })();
 
+after(() => rmSync(fixture.root, { recursive: true, force: true }));
+
 function previewConfig() {
   const environment = { SOURCE_TASTER_LAUNCH_PROFILE: "public-preview" };
   return {
     profile: "public-preview",
+    audience: "non-public",
     program: "verification",
     commit: fixture.commit,
     region: "osc-fr1",
@@ -125,8 +128,9 @@ function run({
   signWith = fixture.keys.privateKey,
   signedBytes,
   releaseExit = 0,
+  guardPath = guard,
 } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "deploy-preview-run-"));
+  const dir = mkdtempSync(join(fixture.root, "run-"));
   const config = previewConfig();
   mutateConfig(config);
   const configBytes = JSON.stringify(config);
@@ -167,7 +171,7 @@ function run({
     STUB_EXIT: String(releaseExit),
   };
   mutateEnv(env);
-  const r = spawnSync(process.execPath, [guard], {
+  const r = spawnSync(process.execPath, [guardPath], {
     cwd: fixture.root,
     env,
     encoding: "utf8",
@@ -176,6 +180,7 @@ function run({
     ...r,
     config,
     configSha256,
+    configFile: files.config,
     packet,
     releaseArgs: existsSync(files.marker)
       ? JSON.parse(readFileSync(files.marker, "utf8"))
@@ -219,6 +224,7 @@ test("public-preview profile emits the publication without a Measured configurat
     activationEvidenceSha256: null,
     configurationDigest: null,
     evidenceDigest: null,
+    audience: "non-public",
     complete: true,
   });
   assert.deepEqual(Object.keys(JSON.parse(r.stdout).gates), previewGates);
@@ -418,8 +424,7 @@ test("public-preview profile requires the launch profile on both runtime process
       );
     for (const [key, value] of [
       ["SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED", "true"],
-      ["SOURCE_TASTER_OPENLIBRARY_ENABLED", "true"],
-      ["SOURCE_TASTER_GOOGLEBOOKS_ENABLED", "true"],
+      // Google Books is refused for paid Plans first; see its own test.
       ["SOURCE_TASTER_URL_ENABLED", "true"],
       ["SOURCE_TASTER_INTERNETARCHIVE_ENABLED", "true"],
       ["SOURCE_TASTER_OPENALEX_ENABLED", "true"],
@@ -429,8 +434,123 @@ test("public-preview profile requires the launch profile on both runtime process
         run({
           config: (c) => (c.processes[name].environment[key] = value),
         }),
-        "deferred-route",
+        "route-without-rights",
       );
+  }
+});
+
+// #480: the profile survives only as a non-public pre-launch mode, and every
+// enabled route needs a rights record in apps/server/ops/route-rights.mjs.
+test("public-preview profile requires the config to declare the non-public audience", () => {
+  for (const audience of [undefined, "public", "Non-Public", "", null, true])
+    assertRefused(
+      run({
+        config: (c) => {
+          if (audience === undefined) delete c.audience;
+          else c.audience = audience;
+        },
+      }),
+      "launch-profile",
+    );
+});
+
+test("Europe PMC and arXiv with rights records are accepted on both processes and both targets", () => {
+  // Non-public: the User-Agent contact may still be the placeholder (#486).
+  for (const contact of [undefined, "contact@example.invalid"]) {
+    const enable = (c) => {
+      for (const name of ["web", "worker"]) {
+        const environment = c.processes[name].environment;
+        environment.SOURCE_TASTER_EUROPEPMC_ENABLED = "true";
+        environment.SOURCE_TASTER_ARXIV_ENABLED = "true";
+        if (contact) environment.SOURCE_TASTER_USER_AGENT_CONTACT = contact;
+      }
+    };
+    for (const r of [
+      run({ config: enable }),
+      runSingleHost({ config: enable }),
+    ])
+      assert.equal(r.status, 0, r.stderr);
+  }
+});
+
+test("Google Books is refused while paid Plans are active or not stated inactive to the runtime", () => {
+  const books = (paidPlansActive, runtime) => (c) => {
+    c.paidPlansActive = paidPlansActive;
+    for (const name of ["web", "worker"]) {
+      const environment = c.processes[name].environment;
+      environment.SOURCE_TASTER_GOOGLEBOOKS_ENABLED = "true";
+      if (runtime !== undefined)
+        environment.SOURCE_TASTER_PAID_PLANS_ACTIVE = runtime;
+    }
+  };
+  for (const [paid, runtime] of [
+    [true, "false"],
+    [true, "true"],
+    [false, undefined],
+    [false, "true"],
+  ])
+    assertRefused(
+      run({ config: books(paid, runtime) }),
+      "googlebooks-paid-plans",
+    );
+  assertRefused(
+    run({
+      config: (c) => {
+        delete c.paidPlansActive;
+        books(false, "false")(c);
+        delete c.paidPlansActive;
+      },
+    }),
+    "googlebooks-paid-plans",
+  );
+  // Free launch: the paid Plans rule holds, so the rights rule decides.
+  const free = run({ config: books(false, "false") });
+  assert.equal(free.status, 0, free.stderr);
+});
+
+test("release and deploy agree on paid Plans from the reviewed configuration", () => {
+  for (const [paid, runtime] of [
+    [false, "false"],
+    [true, "false"],
+    [false, "true"],
+    [undefined, "false"],
+  ]) {
+    const checked = runSingleHost({
+      config: (c) => {
+        if (paid !== undefined) c.paidPlansActive = paid;
+        for (const { environment } of Object.values(c.processes)) {
+          environment.SOURCE_TASTER_GOOGLEBOOKS_ENABLED = "true";
+          environment.SOURCE_TASTER_PAID_PLANS_ACTIVE = runtime;
+        }
+      },
+    });
+    const release = spawnSync(
+      process.execPath,
+      ["apps/server/scripts/release-check.ts", "--profile", "public-preview"],
+      {
+        env: {
+          PATH: process.env.PATH,
+          OPS_DEPLOY_CONFIG: checked.configFile,
+          OPS_CONFIG_SHA256: checked.configSha256,
+          // A contradictory CI flag cannot override the configured status.
+          SOURCE_TASTER_PAID_PLANS_ACTIVE: paid === false ? "true" : "false",
+        },
+        encoding: "utf8",
+      },
+    );
+    const refused = paid !== false || runtime !== "false";
+    assert.equal(
+      checked.stderr.includes("googlebooks-paid-plans"),
+      refused,
+      checked.stderr,
+    );
+    assert.match(release.stderr, /^Release refused \(profile public-preview\)/);
+    assert.equal(
+      release.stderr.includes("googlebooks-with-paid-plans"),
+      refused,
+      release.stderr,
+    );
+    assert.doesNotMatch(release.stderr, /paid-plans-status-mismatch/);
   }
 });
 
@@ -536,6 +656,7 @@ function runNormal({ config = () => {}, packet = () => {} } = {}) {
   return run({
     config: (c) => {
       delete c.profile;
+      delete c.audience;
       delete c.processes;
       c.measuredConfiguration = `sha256:${digest("measured")}`;
       c.configurationDigest = `sha256:${digest("configuration")}`;
@@ -584,6 +705,107 @@ test("the normal profile requires lawyer review before release checks when paid 
       }),
     );
   }
+});
+
+test("the normal profile refuses a non-public audience and an enabled route without rights", () => {
+  assertRefused(
+    runNormal({ config: (c) => (c.audience = "non-public") }),
+    "configuration",
+  );
+  const environment = { SOURCE_TASTER_OPENALEX_ENABLED: "true" };
+  assertRefused(
+    runNormal({
+      config: (c) =>
+        (c.processes = {
+          web: { environment: { ...environment } },
+          worker: { environment: { ...environment } },
+        }),
+    }),
+    "route-without-rights",
+  );
+  assertRefused(
+    runNormal({
+      config: (c) => {
+        c.paidPlansActive = true;
+        c.processes = {
+          web: { environment: { SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true" } },
+          worker: { environment: {} },
+        };
+      },
+    }),
+    "googlebooks-paid-plans",
+  );
+});
+
+test("public deploy refuses placeholder contact and unconfirmed recording permission", () => {
+  const withCatalog = (environment) => (c) => {
+    c.paidPlansActive = false;
+    c.audience = "public";
+    c.processes = { web: { environment }, worker: { environment } };
+  };
+  assertRefused(
+    runNormal({
+      config: withCatalog({
+        SOURCE_TASTER_OPENLIBRARY_ENABLED: "true",
+        SOURCE_TASTER_OPENLIBRARY_CONTACT: "contact@example.invalid",
+      }),
+    }),
+    "openlibrary-contact-unconfirmed",
+  );
+  assertRefused(
+    runNormal({
+      config: withCatalog({
+        SOURCE_TASTER_OPENLIBRARY_ENABLED: "true",
+        SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@catalog-operator.test",
+      }),
+    }),
+    "recording-permission-unconfirmed",
+  );
+  assertRefused(
+    runNormal({
+      config: withCatalog({
+        SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
+        SOURCE_TASTER_PAID_PLANS_ACTIVE: "false",
+      }),
+    }),
+    "recording-permission-unconfirmed",
+  );
+});
+
+const publicArticleSources = (contact) => (c) => {
+  const environment = {
+    SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
+    SOURCE_TASTER_ARXIV_ENABLED: "true",
+    ...(contact === undefined
+      ? {}
+      : { SOURCE_TASTER_USER_AGENT_CONTACT: contact }),
+  };
+  c.audience = "public";
+  c.processes = {
+    web: { environment: { ...environment } },
+    worker: { environment: { ...environment } },
+  };
+};
+
+test("the normal profile reaches the release check with Europe PMC and arXiv enabled and an explicit public audience", () => {
+  assertReachedReleaseCheck(
+    runNormal({ config: publicArticleSources("operator@source-taster.test") }),
+  );
+});
+
+// #481/#486: Europe PMC and arXiv are asked with an identified User-Agent.
+// Until the Owner chooses the contact, a public release is refused.
+test("the normal profile refuses Europe PMC and arXiv without a real User-Agent contact", () => {
+  for (const contact of [
+    undefined,
+    "contact@example.invalid",
+    "someone@example.com",
+    "not an address",
+  ])
+    assertRefused(
+      runNormal({ config: publicArticleSources(contact) }),
+      "user-agent-contact-unconfirmed",
+    );
 });
 
 test("normal profile reaches the release check with an implicit or explicit Scalingo target", () => {
@@ -688,6 +910,7 @@ test("single-host public preview emits the publication with host, location and s
     activationEvidenceSha256: null,
     configurationDigest: null,
     evidenceDigest: null,
+    audience: "non-public",
     complete: true,
   });
   assert.deepEqual(Object.keys(publication).slice(5, 9), [
@@ -844,14 +1067,14 @@ test("single-host public preview keeps the shared checks", () => {
         config: (c) =>
           (c.processes.web.environment.SOURCE_TASTER_OPENALEX_ENABLED = "true"),
       },
-      "deferred-route",
+      "route-without-rights",
     ],
     [
       {
         config: (c) =>
           (c.processes.worker.environment.SOURCE_TASTER_AI_EXTRACTION = ""),
       },
-      "deferred-route",
+      "route-without-rights",
     ],
     [{ config: (c) => delete c.extraction.image }, "isolation"],
     [{ config: (c) => delete c.extraction }, "isolation"],
@@ -880,4 +1103,180 @@ test("normal profile reaches the release check only with a valid single-host tar
     }),
     "location",
   );
+});
+
+test("the public single-host guard requires a passed Measured configuration and publishes the exact binding", () => {
+  // The actual release check recomputes measurement evidence in quality-release.test.ts.
+  // Here the two qualification results are synthetic so we can exercise the
+  // signed config, packet, registry and publication through the preflight CLI.
+  const ops = join(fixture.root, "apps/server/ops");
+  const quality = join(fixture.root, "apps/server/src/quality");
+  mkdirSync(ops, { recursive: true });
+  mkdirSync(quality, { recursive: true });
+  const guardPath = join(ops, "deployment.mjs");
+  copyFileSync(guard, guardPath);
+  symlinkSync(
+    resolve("apps/server/ops/route-rights.mjs"),
+    join(ops, "route-rights.mjs"),
+  );
+  symlinkSync(
+    resolve("apps/server/src/quality/configuration.ts"),
+    join(quality, "configuration.ts"),
+  );
+  const configuration = JSON.stringify({
+    enabledSources: ["arxiv", "europepmc"],
+  });
+  const configurationFile = join(quality, "configuration.json");
+  writeFileSync(configurationFile, configuration);
+  const registry = JSON.stringify([{ configuration: configurationFile }]);
+  const registryFile = join(quality, "registry.json");
+  writeFileSync(registryFile, registry);
+  const measured = `sha256:${digest("measured")}`;
+  const evidence = `sha256:${digest("evidence")}`;
+  const configurationDigest = `sha256:${digest(configuration)}`;
+  writeFileSync(
+    join(quality, "activation.ts"),
+    `
+    // Eligible only when judged against the reviewed configuration's runtime
+    // environments and paid Plans status, never the guard's own (#488).
+    export const measuredConfigurations = (_registry, _clock, runtime) => ({
+      resolve(id, evidence) {
+        if (id !== ${JSON.stringify(measured)} || evidence !== ${JSON.stringify(evidence)})
+          throw new Error("unknown-measured-configuration");
+        const contact = "operator@source-taster.test";
+        return { summary: {
+          eligible:
+            process.env.STUB_ELIGIBLE === "true" &&
+            runtime?.paidPlansActive === false &&
+            runtime.environment?.SOURCE_TASTER_USER_AGENT_CONTACT === contact &&
+            runtime.deploymentEnvironments?.length === 2 &&
+            runtime.deploymentEnvironments.every(
+              (e) => e.SOURCE_TASTER_USER_AGENT_CONTACT === contact,
+            ),
+          codeVersion: process.env.OPS_COMMIT,
+          configurationDigest: ${JSON.stringify(configurationDigest)},
+        } };
+      },
+    });
+  `,
+  );
+
+  function publicDeploy({
+    eligible = false,
+    missing = false,
+    runtimeProfile,
+    releaseExit = 0,
+    contact = "operator@source-taster.test",
+  } = {}) {
+    return run({
+      guardPath,
+      releaseExit,
+      config(c) {
+        singleHostConfig(c);
+        delete c.profile;
+        c.audience = "public";
+        c.paidPlansActive = false;
+        c.configurationDigest = configurationDigest;
+        c.measuredConfiguration = measured;
+        c.measuredConfigurationEvidence = evidence;
+        c.registrySha256 = digest(registry);
+        for (const { environment } of Object.values(c.processes)) {
+          delete environment.SOURCE_TASTER_LAUNCH_PROFILE;
+          if (runtimeProfile)
+            environment.SOURCE_TASTER_LAUNCH_PROFILE = runtimeProfile;
+          environment.SOURCE_TASTER_ARXIV_ENABLED = "true";
+          environment.SOURCE_TASTER_EUROPEPMC_ENABLED = "true";
+          environment.SOURCE_TASTER_USER_AGENT_CONTACT = contact;
+        }
+      },
+      packet(p) {
+        singleHostPacket(p);
+        for (const name of ["quality", "calibration", "active-configuration"])
+          p.gates[name] = { status: "passed", evidenceSha256: digest(name) };
+      },
+      env(e) {
+        if (!missing) e.SOURCE_TASTER_MEASURED_CONFIGURATIONS = registryFile;
+        e.SOURCE_TASTER_QUALITY_CONFIGURATION = configurationFile;
+        e.SOURCE_TASTER_QUALITY_ROOT = quality;
+        e.STUB_ELIGIBLE = String(eligible);
+        // The guard's own environment carries no runtime contact.
+        delete e.SOURCE_TASTER_USER_AGENT_CONTACT;
+      },
+    });
+  }
+  assertRefused(publicDeploy({ missing: true }), "measured-configuration");
+  // #481/#486: the shared placeholder contact never ships publicly.
+  assertRefused(
+    publicDeploy({ eligible: true, contact: "contact@example.invalid" }),
+    "user-agent-contact-unconfirmed",
+  );
+  assertRefused(publicDeploy({ releaseExit: 78 }), "release-not-qualified", {
+    releaseCheckRan: [],
+  });
+  assertRefused(publicDeploy(), "selected-configuration-not-qualified", {
+    releaseCheckRan: [],
+  });
+  assertRefused(
+    publicDeploy({ eligible: true, runtimeProfile: "public-preview" }),
+    "launch-profile",
+  );
+  const publicRelease = publicDeploy({ eligible: true });
+  assert.equal(publicRelease.status, 0, publicRelease.stderr);
+  assert.deepEqual(publicRelease.releaseArgs, []);
+  const publication = JSON.parse(publicRelease.stdout);
+  assert.equal(publication.audience, "public");
+  assert.equal(publication.profile, "normal");
+  assert.equal(publication.configSha256, publicRelease.configSha256);
+  assert.equal(publication.measuredConfiguration, measured);
+  assert.equal(publication.configurationDigest, configurationDigest);
+  assert.equal(publication.evidenceDigest, evidence);
+
+  const previewRelease = runSingleHost();
+  assert.equal(previewRelease.status, 0, previewRelease.stderr);
+  assert.equal(JSON.parse(previewRelease.stdout).audience, "non-public");
+});
+
+// #480: the examples show the two modes. The preview examples are the
+// non-public pre-launch mode; the single-host example is the launch shape,
+// with a Measured configuration and only routes that have rights records.
+test("the deploy examples declare their audience and enable only routes with rights records", async () => {
+  const { enabledRoutes, routesWithoutRights } =
+    await import("../../ops/route-rights.mjs");
+  const example = (name) =>
+    JSON.parse(readFileSync(resolve("deploy", name), "utf8"));
+  for (const name of [
+    "single-host-preview.example.json",
+    "scalingo-preview.example.json",
+  ]) {
+    const c = example(name);
+    assert.equal(c.profile, "public-preview", name);
+    assert.equal(c.audience, "non-public", name);
+  }
+  const launch = example("single-host.example.json");
+  assert.equal(launch.profile, undefined);
+  assert.equal(launch.audience, "public");
+  assert.equal(launch.hostingTarget, "single-host");
+  assert.equal(launch.paidPlansActive, false);
+  for (const field of [
+    "measuredConfiguration",
+    "configurationDigest",
+    "measuredConfigurationEvidence",
+    "registrySha256",
+  ])
+    assert.equal(typeof launch[field], "string", field);
+  for (const name of ["web", "worker"]) {
+    const environment = launch.processes[name].environment;
+    assert.equal(environment.SOURCE_TASTER_LAUNCH_PROFILE, undefined);
+    assert.deepEqual(
+      enabledRoutes(environment).sort(),
+      ["arxiv", "europepmc"],
+      name,
+    );
+    assert.deepEqual(routesWithoutRights(enabledRoutes(environment)), []);
+    // The Owner replaces the placeholder (#486); the guard refuses it.
+    assert.equal(
+      environment.SOURCE_TASTER_USER_AGENT_CONTACT,
+      "contact@example.invalid",
+    );
+  }
 });

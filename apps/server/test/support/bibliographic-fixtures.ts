@@ -35,6 +35,13 @@ export async function startBibliographicFixtures() {
       return;
     }
     const filters = url.searchParams.get("filter") ?? "";
+    // OpenAlex, a source required for absence (ADR-0007 #394 amendment),
+    // fails for the synthetic required-outage witness.
+    if (filters.includes("Synthetic required outage article")) {
+      res.writeHead(503);
+      res.end("{}");
+      return;
+    }
     const authorOnly = !filters.includes("title.search:");
     let results: unknown[] = [];
     if (

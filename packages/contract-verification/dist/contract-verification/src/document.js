@@ -15,12 +15,13 @@ export const BibliographyDocument = z.object({
 });
 /** ADR-0011: "20 MB" means 20 MiB; the message states "20 MB". */
 export const documentSizeLimit = 20_971_520;
+/** "pdf" stays in the enum for compatibility; PDF is withdrawn at launch (#429). */
 export const DocumentFormat = z.enum(["pdf", "docx"]);
 export const DocumentStructuringRequest = z.object({
     file: z
         .any()
         .meta({ type: "string", format: "binary" })
-        .describe("One PDF or DOCX file within the current configured limit (initially 20 MB / 20,971,520 bytes)."),
+        .describe("One DOCX file within the current configured limit (initially 20 MB / 20,971,520 bytes)."),
 });
 export const ExtractedDocument = z
     .object({
@@ -45,7 +46,10 @@ export const DocumentStructuringResponse = envelope(DocumentStructuringResult).m
 export const DocumentSettingsResponse = envelope(z.object({ inputBytes: z.number().int().positive() })).meta({ id: "DocumentSettingsResponse" });
 export const TextStructuringRequest = z.strictObject({
     text: z.string().min(1),
-    /** Uploaded text stays a document even without a detected heading. */
+    /**
+     * Accepted and ignored (#429): pasted text is always a Reference list.
+     * Only `regions`, from an uploaded DOCX, keep the document path.
+     */
     document: z.boolean().optional(),
     regions: z.array(SourceSpan).max(1000).optional(),
 });

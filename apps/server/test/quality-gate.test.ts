@@ -479,6 +479,208 @@ async function cli(args: string[]) {
   return { status, stdout, stderr };
 }
 
+it("reports Development lookalikes and both safety counters without printing Reference details", async () => {
+  const lookalike = {
+    ...withDoi("lookalike-private", "10.5555/st94-correct"),
+    input: correct.input,
+    class: "invented",
+  };
+  const falseAlarm = {
+    ...withDoi("false-alarm-private", "10.5555/st94-invented"),
+    input: invented.input,
+  };
+  const falsified = {
+    ...lookalike,
+    id: "falsified-private",
+    class: "falsified",
+  };
+  await writeReferenceTestSet(
+    [lookalike, falseAlarm, falsified],
+    [],
+    "development-set",
+  );
+  await mkdir(join(root, "reference-test-set"));
+  const configuration = join(root, "configuration.json");
+  await writeFile(configuration, json({ enabledSources: [] }));
+
+  const { status, stdout, stderr } = await cli([
+    "diagnose",
+    "--configuration",
+    configuration,
+  ]);
+  expect(status, stderr).toBe(0);
+  const summary = JSON.parse(stdout) as { bySourceAndPattern: unknown[] };
+  expect(summary).toMatchObject({
+    counts: {
+      invented: { total: 2, notFound: 0, red: 1 },
+      realCorrect: { total: 2, falseAlarms: 1 },
+      falsified: { total: 1, correct: 1 },
+    },
+  });
+  expect(summary.bySourceAndPattern).toEqual(
+    expect.arrayContaining([
+      {
+        class: "invented",
+        verdict: "correct",
+        source: "crossref",
+        pattern: "title-year-author-match",
+        count: 1,
+      },
+      {
+        class: "real-correct",
+        verdict: "doi-conflict",
+        source: "doi.org",
+        pattern: "doi-nonexistent",
+        count: 1,
+      },
+      {
+        class: "falsified",
+        verdict: "correct",
+        source: "crossref",
+        pattern: "title-year-author-match",
+        count: 1,
+      },
+    ]),
+  );
+  expect(summary).toMatchObject({ replayMisses: 0 });
+  const details = (await readdir(root)).filter((file) =>
+    file.startsWith("lookalike-diagnostics-"),
+  );
+  expect(details).toHaveLength(1);
+  const detail = await readFile(join(root, details[0]!), "utf8");
+  const privateReport = JSON.parse(detail) as { references: unknown[] };
+  expect(privateReport.references).toContainEqual({
+    id: lookalike.id,
+    class: "invented",
+    verdict: "correct",
+    patterns: [{ source: "crossref", pattern: "title-year-author-match" }],
+  });
+  expect(stdout + stderr).not.toMatch(
+    /private|st94-|Synthetic witness|lookalike-diagnostics-/,
+  );
+  expect(detail).not.toMatch(/st94-|Synthetic witness/);
+}, 120_000);
+
+it("reports missing metadata, a recorded outage and an exhausted search cap as distinct Development patterns", async () => {
+  const missingYear = {
+    ...withDoi("missing-year", "10.5555/unused"),
+    input:
+      "Alpha, A. (n.d.). Synthetic witness without year. Journal of Synthetic Tests, 7, 11–12.",
+    class: "invented",
+  };
+  const missingCreator = {
+    ...withDoi("missing-creator", "10.5555/unused"),
+    input:
+      "Alpha, A. (2021). Synthetic witness without creator. Journal of Synthetic Tests, 7, 11–12.",
+    class: "invented",
+  };
+  const crossrefSearch = (
+    params: Record<string, string>,
+    items: object[] = [],
+    status = 200,
+  ) => ({
+    source: "crossref",
+    path: `/works?${new URLSearchParams({ ...params, rows: "5" })}`,
+    status,
+    body: json({ message: { items } }),
+    license: "synthetic",
+  });
+  await writeReferenceTestSet(
+    [missingYear, missingCreator],
+    [
+      crossrefSearch({
+        "query.bibliographic": "Synthetic witness without year A. Alpha n.d.",
+      }),
+      crossrefSearch(
+        { "query.title": "Synthetic witness without year" },
+        [],
+        503,
+      ),
+      crossrefSearch({ "query.author": "A. Alpha" }),
+      crossrefSearch(
+        {
+          "query.bibliographic":
+            "Synthetic witness without creator A. Alpha 2021",
+        },
+        [
+          {
+            DOI: "10.5555/st484-no-creator",
+            type: "journal-article",
+            title: ["Synthetic witness without creator"],
+            published: { "date-parts": [[2021]] },
+          },
+        ],
+      ),
+      crossrefSearch({ "query.title": "Synthetic witness without creator" }),
+      crossrefSearch({
+        "query.author": "A. Alpha",
+        filter: "from-pub-date:2021-01-01,until-pub-date:2021-12-31",
+      }),
+    ],
+    "development-set",
+  );
+  const records = join(root, "development-set", "records.json");
+  await writeFile(
+    records,
+    json(
+      (await readJson<{ id: string }[]>(records)).filter((record) =>
+        record.id.startsWith("missing-"),
+      ),
+    ),
+  );
+  const configuration = join(root, "configuration.json");
+  await writeFile(
+    configuration,
+    json({
+      enabledSources: ["openalex"],
+      searchSettings: { openalexDailySearchCap: 0 },
+    }),
+  );
+  const { status, stdout, stderr } = await cli([
+    "diagnose",
+    "--configuration",
+    configuration,
+  ]);
+  expect(status, stderr).toBe(78);
+  const summary = JSON.parse(stdout) as { bySourceAndPattern: unknown[] };
+  expect(summary).toMatchObject({
+    replayMisses: 0,
+    invalidRecords: 2,
+  });
+  expect(summary.bySourceAndPattern).toEqual(
+    expect.arrayContaining([
+      {
+        class: "invented",
+        verdict: "not-verifiable",
+        source: null,
+        pattern: "missing-year-for-negative-coverage",
+        count: 1,
+      },
+      {
+        class: "invented",
+        verdict: "not-verifiable",
+        source: "crossref",
+        pattern: "missing-creator",
+        count: 1,
+      },
+      {
+        class: "invented",
+        verdict: "not-verifiable",
+        source: "crossref",
+        pattern: "source-unavailable",
+        count: 1,
+      },
+      {
+        class: "invented",
+        verdict: "not-verifiable",
+        source: "openalex",
+        pattern: "cap-reached",
+        count: 2,
+      },
+    ]),
+  );
+}, 120_000);
+
 it("exits 78 from the measurement CLI when the measured configuration is non-releasable, preserving its log", async () => {
   await writeReferenceTestSet();
   const configuration = join(root, "configuration.json");

@@ -21,7 +21,7 @@ The baseline is the approved [requirements specification v3.2](../requirements-s
   - a change request for the target;
   - reopening the "no learned parsing method" constraint of ADR-0002.
 
-  Accepted inputs are never restricted silently.
+  Accepted inputs are never restricted silently. An input withdrawn by an explicit recorded decision, such as the Owner rule in [ADR-0030](0030-public-preview-launch.md#consequences) that an input is offered only when it works well, is not a silent restriction.
 - **Development documents.** Detection and splitting rules are tuned only on a separate document corpus, initially 60 documents in PDF, DOCX and plain text, in German and English, with hard layouts. The 20 FA-ERF-05 gate documents never enter rule development. Parser field rules are tuned on the existing Development set (ADR-0006).
 
 ## Owned module

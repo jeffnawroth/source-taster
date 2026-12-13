@@ -29,7 +29,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { ProblemDetails } from "@source-taster/contract-verification";
 import { DocumentStructuringResponse } from "@source-taster/contract-verification/document";
 import { CheckResponse } from "@source-taster/contract-verification";
-import { docx, pdf, upload } from "./support/documents.ts";
+import { docx, upload } from "./support/documents.ts";
 import { startDoiFixtures, physicsReference } from "./support/doi-fixtures.ts";
 import { startTestService } from "./support/service.ts";
 
@@ -342,21 +342,26 @@ it.each([
     "document-unsupported",
   ],
   [
-    "unreadable PDF (rejected after extraction)",
+    "withdrawn PDF (rejected at the format check, #429)",
     (found: Marker) =>
       Buffer.concat([
-        Buffer.from(`%PDF-1.4\nbroken ${found.text}`),
+        Buffer.from(`%PDF-1.4\n${found.text}`),
+        Buffer.from(found.random),
+        randomBytes(3 * MB),
+      ]),
+    415,
+    "document-pdf-withdrawn",
+  ],
+  [
+    "unreadable DOCX (rejected after extraction)",
+    (found: Marker) =>
+      Buffer.concat([
+        Buffer.from(`PK\u0003\u0004broken ${found.text}`),
         Buffer.from(found.random),
         randomBytes(3 * MB),
       ]),
     422,
     "document-unreadable",
-  ],
-  [
-    "encrypted PDF (rejected after extraction)",
-    (found: Marker) => Buffer.from(pdf([[found.text]], { encrypted: true })),
-    422,
-    "document-encrypted",
   ],
 ] as const)(
   "stores no raw bytes of a failed upload: %s",
@@ -367,13 +372,13 @@ it.each([
     const response = await upload(
       service.apiUrl,
       new Uint8Array(bytes),
-      "private-name.pdf",
+      "private-name.docx",
     );
     expect(response.status).toBe(status);
     const body = await response.text();
     expect(ProblemDetails.parse(JSON.parse(body)).code).toBe(code);
     expect(body).not.toContain(found.text);
-    // Large uploads also get the growth bound; a small PDF relies on the scans.
+    // Large uploads also get the growth bound; a small upload relies on the scans.
     await expectNothingStored(
       found,
       before,

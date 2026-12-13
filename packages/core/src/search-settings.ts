@@ -7,6 +7,8 @@
 import type { SourceName } from "./verification.ts";
 /** ADR-0007 hard deadline per running Reference; not an Operator setting. */
 export const referenceDeadlineMs = 30000;
+/** $0.90 of the $1 daily OpenAlex allowance at $0.001 per search. */
+export const defaultOpenAlexDailySearchCap = 900;
 export interface SourceSettings {
   /** Bound of one request, including its complete body (ADR-0007: 3 s). */
   requestTimeoutMs: number;
@@ -38,6 +40,8 @@ export interface SearchSettings {
   activeReferencesPerCheck: number;
   /** Concurrent References one worker process executes. */
   workerConcurrency: number;
+  /** Shared searches per UTC day. Identifier lookups are outside this cap. */
+  openalexDailySearchCap?: number;
   sources: Record<SourceName, SourceSettings>;
 }
 // Initial operating values. Europe PMC, Semantic Scholar, arXiv and Open

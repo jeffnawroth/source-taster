@@ -83,6 +83,9 @@ export const createCheck = createRoute({
       "The input is empty, malformed, or exceeds the configured Reference limit.",
     ),
     402: insufficientResponse,
+    422: problem(
+      "`structuring-lines-joined`: pasted text whose lines were joined outside the offered shapes (one Reference per line, or a blank line between References). No Check is created and no Quota is used.",
+    ),
   },
 });
 export const getQuota = createRoute({
@@ -487,5 +490,8 @@ export const restartHistory = createRoute({
     params: z.object({ checkId: z.uuid() }),
     query: z.object({ maxReferences: MaxReferences.optional() }),
   },
-  responses: createCheck.responses,
+  // A restart replays stored References; it never structures pasted text.
+  responses: (({ 422: _joined, ...responses }) => responses)(
+    createCheck.responses,
+  ),
 });
