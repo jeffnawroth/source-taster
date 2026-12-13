@@ -244,7 +244,11 @@ const journalPatterns: Record<Layout, RegExp> = {
   "early-date":
     /^(?<container>[^,\r\n]+?),?\s+(?<volume>\d+)(?:\s*\((?<issue>[^)]+)\))?[:,]\s*(?:pp\.\s*)?(?<pages>\d+(?:[–-]\d+)?|e\d+)(?=[.,]?\s|[.,]?$)/du,
   mla: /^(?<container>.+?),\s*vol\.\s*(?<volume>\d+),\s*(?:no\.\s*(?<issue>[^,]+),\s*)?(?<issued>[12]\d{3}[a-z]?),\s*pp\.\s*(?<pages>\d+[–-]\d+|e\d+)/du,
-  ieee: /^(?<container>.+?),\s*vol\.\s*(?<volume>\d+),\s*(?:no\.\s*(?<issue>[^,]+),\s*)?pp?\.\s*(?<pages>\d+(?:[–-]\d+)?|e\d+),\s*(?<issued>[12]\d{3}[a-z]?)[.,](?:\s|$)/du,
+  // IEEE may name the month before the year ("Jun. 2014").
+  ieee: new RegExp(
+    `^(?<container>.+?),\\s*vol\\.\\s*(?<volume>\\d+),\\s*(?:no\\.\\s*(?<issue>[^,]+),\\s*)?pp?\\.\\s*(?<pages>\\d+(?:[–-]\\d+)?|e\\d+),\\s*(?:${month}\\s+)?(?<issued>[12]\\d{3}[a-z]?)[.,](?:\\s|$)`,
+    "du",
+  ),
   medical:
     /^(?<container>.+?)\.\s*(?<issued>[12]\d{3}[a-z]?);\s*(?<volume>\d+)(?:\((?<issue>[^)]+)\))?:\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)\.(?:\s|$)/du,
   acs: /^(?<container>.+?)\s+(?<issued>[12]\d{3}[a-z]?),\s*(?<volume>\d+)(?:\s*\((?<issue>[^)]+)\))?,\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)\.(?:\s|$)/du,
@@ -256,6 +260,12 @@ const journalPatterns: Record<Layout, RegExp> = {
 };
 const placePublisher =
   /^(?<place>[^.:\r\n]+):\s*(?<publisher>[^\r\n]+?)\.(?:\s|$)/du;
+// IEEE proceedings: "in Proc. ..., Place, [Mon.] YEAR, pp. X–Y". The place is
+// not a publisher, so only the proceedings, year and pages are taken.
+const ieeeProceedings = new RegExp(
+  `^in:?\\s+(?<container>(?:Proc\\.|Proceedings\\b)[^,\\r\\n]*)(?:,\\s*[^,\\r\\n]+?){0,3},\\s*(?:${month}\\s+(?:\\d{1,2}(?:[–-]\\d{1,2})?,?\\s+)?)?(?<issued>[12]\\d{3}[a-z]?),\\s*pp?\\.\\s*(?<pages>\\d+(?:[–-]\\d+)?)[.,](?:\\s|$)`,
+  "diu",
+);
 const ieeeChapter =
   /^in:?\s+(?<container>[^,\r\n]+),\s*(?<publisher>[^,\r\n]+),\s*(?<issued>[12]\d{3}[a-z]?),\s*pp?\.\s*(?<pages>\d+(?:[–-]\d+)?)[.,](?:\s|$)/diu;
 const paginatedChapter =
@@ -851,7 +861,9 @@ function parse(text: string, span: Span): StructuredReference | null {
       const rest = originalText.slice(restOffset);
       const journal = journalPatterns[layout ?? "early-date"].exec(rest);
       const chapter =
-        (layout === "ieee" ? ieeeChapter.exec(rest) : null) ??
+        (layout === "ieee"
+          ? (ieeeProceedings.exec(rest) ?? ieeeChapter.exec(rest))
+          : null) ??
         paginatedChapter.exec(rest) ??
         markedChapter.exec(rest);
       if (journal) {

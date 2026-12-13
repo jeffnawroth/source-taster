@@ -178,3 +178,30 @@ test("an APA date with a single day keeps author and title", () => {
   assert.equal(csl.title, "Soil carbon in alpine meadows");
   assert.deepEqual(csl.issued, { literal: "2021, March 3" });
 });
+
+test("an IEEE journal ending in month and year keeps its journal details", () => {
+  const csl = parse(
+    '[2] A. Ruiz, "Thermal drift in MEMS gyroscopes," IEEE Sens. J., vol. 14, no. 6, pp. 1203–1211, Jun. 2014.',
+  );
+  assert.equal(csl["container-title-short"], "IEEE Sens. J.");
+  assert.equal(csl.volume, "14");
+  assert.equal(csl.issue, "6");
+  assert.equal(csl.page, "1203–1211");
+  assert.deepEqual(csl.issued, { literal: "2014" });
+  assert.equal(csl.type, "article-journal");
+});
+
+test("IEEE proceedings keep the proceedings, year and pages but no place as publisher", () => {
+  for (const text of [
+    '[6] L. Chen and R. Patel, "Sparse radar imaging," in Proc. Int. Conf. Signal Process., Vienna, Austria, 2018, pp. 77–82.',
+    '[6] L. Chen and R. Patel, "Sparse radar imaging," in Proc. Int. Conf. Signal Process., Vienna, May 2018, pp. 77–82.',
+  ]) {
+    const csl = parse(text);
+    assert.equal(csl["container-title"], "Proc. Int. Conf. Signal Process.", text);
+    assert.deepEqual(csl.issued, { literal: "2018" }, text);
+    assert.equal(csl.page, "77–82", text);
+    assert.equal(csl.publisher, undefined, text);
+    assert.equal(csl["publisher-place"], undefined, text);
+    assert.equal(csl.type, "paper-conference", text);
+  }
+});
