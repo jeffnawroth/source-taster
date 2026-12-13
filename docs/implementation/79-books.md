@@ -63,7 +63,8 @@ lease/cancellation and authority checks apply. Provider limits remain binding.
 
 Under #483, set `SOURCE_TASTER_OPENLIBRARY_CONTACT` to the Owner's chosen
 email for the Open Library User-Agent. Public release and deploy checks
-require a confirmed contact and the rights evidence on #138. The PostgreSQL
+require a confirmed contact; the use terms are recorded in the rights
+register (read 2026-12-13). The PostgreSQL
 budget spaces all Open Library operations at least 334 ms apart, even if a
 faster interval is configured.
 
@@ -76,7 +77,8 @@ missing key closes the route. Release preflight reads `paidPlansActive` from
 `OPS_DEPLOY_CONFIG`, bound by `OPS_CONFIG_SHA256`, as the deploy guard does.
 Positive exact ISBN matches can be reused in memory within the response's
 cache header. Google Books search responses and negative results are never
-cached. These cache rules do not provide durable recording permission.
+cached. Both catalogs are live-only in the Quality gate (ADR-0006 amendment
+of 2026-12-13): nothing from their responses is stored.
 
 Version 1 stays frozen. Version 2 adds the catalog sources, ISBN origin/progress,
 ambiguity evidence, unavailable-source reason and optional field agreement;
@@ -160,6 +162,8 @@ not treat a normal file deletion as removal from existing Git history. If public
 recordings are desired instead, an explicit ADR decision and an adequate rights
 basis are required. The earlier statement that all provider approvals could wait
 until launch was too broad: recording/publication rights must precede those acts.
+
+Superseded for the Quality gate by the [ADR-0006 amendment of 13 December 2026](../adr/0006-reference-test-set-quality-gate.md#amendment-13-december-2026-live-only-data-sources): Open Library and Google Books are queried live and never recorded, so no catalog recordings are collected. Activation receipts that accept live evidence are tracked in [#493](https://github.com/jeffnawroth/source-taster/issues/493).
 
 ### Public-fixture cleanup verification
 

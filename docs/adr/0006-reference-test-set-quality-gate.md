@@ -13,6 +13,22 @@ This ADR fixes the protocol only. Two things are out of scope:
 
 The spec minimums and target values of section 14.4 are frozen input. They are not restated here; this ADR adds floors and rules on top of them.
 
+## Amendment (13 December 2026, live-only Data sources)
+
+The Owner decided on 13 December 2026 that only Data sources with CC0 metadata are recorded. The rest are measured live. The sections below still say that every Data source response is recorded and replayed; where they differ from this amendment, the amendment wins.
+
+- **Recorded Data sources.** doi.org, Crossref, OpenAlex and arXiv return CC0 metadata. Their responses are recorded privately and replayed in the Quality gate, as below.
+- **Live-only Data sources.** Google Books, Open Library, Europe PMC, the Internet Archive and original web pages are queried live at measurement time.
+  - None of their responses is stored. This replaces the private storage of Open Library and Google Books responses under *Storage and rights*.
+  - The measurement log keeps only per-source request and status-code counts for them, next to our own results (Verdicts and aggregates).
+  - They therefore need no recording permission. The rights register records them as live-only, and the release and deployment guards ask for recording permission only for recorded routes.
+- **Variance.** A live-only Data source can change between runs. This narrows the rejected option *Gating against live Data sources* for these sources only:
+  - the gate result names its measurement date;
+  - the three runs per gate already absorb run-to-run variance;
+  - a change of the configuration requires a new measurement before launch anyway.
+- **Activation evidence.** The #114 source receipts still ask for approved recordings of book and web routes. They must accept live measurement evidence for live-only routes instead ([#493](https://github.com/jeffnawroth/source-taster/issues/493)).
+- **Semantic Scholar** stays deferred ([#136](https://github.com/jeffnawroth/source-taster/issues/136)); this amendment does not decide how it is measured.
+
 ## Storage and rights
 
 - **Private dataset repository.** The Reference test set, the Development set, the replay fixtures, the other fixture suites and the measurement logs live in their own private, versioned repository, outside the open-core repository (ADR-0001). This keeps the targets from being tuned against public answers and prevents third parties from optimizing against them.

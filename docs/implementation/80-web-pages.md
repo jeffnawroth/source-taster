@@ -128,6 +128,8 @@ recordings and their successful private replay, and natively blocks activation
 ticket #114. This decision grants no source activation or Internet Archive/content
 storage or redistribution rights.
 
+Superseded for the Quality gate by the [ADR-0006 amendment of 13 December 2026](../adr/0006-reference-test-set-quality-gate.md#amendment-13-december-2026-live-only-data-sources): web pages and the Internet Archive are queried live and never recorded, so no recordings are collected. Activation receipts that accept live evidence are tracked in [#493](https://github.com/jeffnawroth/source-taster/issues/493).
+
 Calibration, frozen private-set Quality gates, live source/load evidence, native
 Safari/Firefox/ESR qualification, the 50-Reference parity set, translation review
 and security/accessibility/legal qualification remain open #70 work. The native
