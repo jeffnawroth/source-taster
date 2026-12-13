@@ -1,4 +1,5 @@
 import { configurationSelection } from "../quality/protocol.ts";
+import { omitLiveResponseData } from "../quality/live-measurement.ts";
 import { measuredConfigurations } from "../quality/activation.ts";
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Injectable composition root, also used by real-PG HTTP/SSE lifecycle tests.
@@ -47,6 +48,7 @@ export async function startWorkerRuntime(
     /** Hosted only: settlement intents are delivered here. */
     quota?: QuotaPort;
     configuration?: ReturnType<typeof configurationSelection>;
+    qualityMeasurement?: boolean;
     /** Report adapter; the runtime retains dispatch/publication authority fences. */
     generateReport?: typeof generateReport;
   } = {},
@@ -242,7 +244,9 @@ export async function startWorkerRuntime(
             attempt,
             outcome.kind === "verdict"
               ? {
-                  ...outcome,
+                  ...(options.qualityMeasurement
+                    ? omitLiveResponseData(outcome)
+                    : outcome),
                   measuredConfigurationId: attempt.measuredConfiguration?.id,
                   searchStrategyVersion: `${outcome.searchStrategyVersion}/lifecycle-4${options.authority ? "/guest-authority-1" : ""}`,
                   searchConfiguration: {
