@@ -291,7 +291,9 @@ export async function checkRelease(
       composition: checkComposition(dataset.records),
       runs,
     });
-    const measurementDigest = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+    const measurementDigest = qualification.liveEvidence.size
+      ? `sha256:${createHash("sha256").update(bytes).digest("hex")}`
+      : undefined;
     const liveReasons = [...qualification.liveEvidence].flatMap(
       ([source, evidence]) =>
         evidence.measurementLog === measurementDigest &&

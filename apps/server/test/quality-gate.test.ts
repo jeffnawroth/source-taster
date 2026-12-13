@@ -15,7 +15,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { bedrockExtraction } from "../src/ai/bedrock.ts";
@@ -204,6 +204,47 @@ it("reports live-only request counts and stores no responses in the measurement 
     sources: { openlibrary: { requests: 0, statusCodes: {} } },
   });
   expect(result.measurementLog).toMatch(/^sha256:[a-f0-9]{64}$/u);
+});
+
+it("counts individual HTTP statuses without writing response content", async () => {
+  const countsPath = join(root, "counts.json");
+  execFileSync(
+    process.execPath,
+    [
+      "--import",
+      new URL("../scripts/quality/live-requests.ts", import.meta.url).href,
+      "--input-type=module",
+      "--eval",
+      `
+        import { createServer, get } from "node:http";
+        import { once } from "node:events";
+        const statuses = [503, 200];
+        const server = createServer((request, response) => {
+          response.writeHead(statuses.shift(), { "x-test": "private header" });
+          response.end("private response");
+        });
+        server.listen(0, "127.0.0.1");
+        await once(server, "listening");
+        for (let i = 0; i < 2; i++) {
+          const request = get(\`http://127.0.0.1:\${server.address().port}/private-path\`);
+          const [response] = await once(request, "response");
+          response.resume();
+          await once(response, "end");
+        }
+        server.close();
+      `,
+    ],
+    {
+      env: {
+        SOURCE_TASTER_QUALITY_LIVE_COUNTS: countsPath,
+        SOURCE_TASTER_QUALITY_LIVE_ROUTES: "url",
+      },
+      timeout: 5000,
+    },
+  );
+  expect(await readJson(countsPath)).toEqual({
+    url: { requests: 2, statusCodes: { "200": 1, "503": 1 } },
+  });
 });
 
 it("refuses an older Reference test set with recordings for a live-only route", async () => {
