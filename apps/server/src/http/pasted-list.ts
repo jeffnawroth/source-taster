@@ -77,8 +77,8 @@ export function pastedLinesJoined(
       .filter((line) => line.block === block)
       .filter(
         (line) =>
-          parser.structure(text.slice(line.start, line.end)).references
-            .length > 0,
+          parser.structure(text.slice(line.start, line.end)).references.length >
+          0,
       );
     if (starts.length > 1) return true;
   }

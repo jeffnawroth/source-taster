@@ -883,11 +883,7 @@ export function createApp({
             : "library" in input
               ? importLibrary(input.library, referenceLimit())
               : "text" in input
-                ? await structurePasted(
-                    principal,
-                    input.text,
-                    c.req.raw.signal,
-                  )
+                ? await structurePasted(principal, input.text, c.req.raw.signal)
                 : null;
       if (parsed && parsed.references.length + 0 > referenceLimit())
         fail(

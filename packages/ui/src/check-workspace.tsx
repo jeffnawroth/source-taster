@@ -1170,9 +1170,7 @@ export function CheckWorkspace({
         </Banner>
       )}
       {documentNotice && (
-        <Banner tone="warning">
-          {m.document_partial_no_text()}
-        </Banner>
+        <Banner tone="warning">{m.document_partial_no_text()}</Banner>
       )}
       {check?.endReason === "lease-expired" && (
         <Banner tone="warning">{m.check_lease_expired()}</Banner>

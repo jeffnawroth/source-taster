@@ -71,7 +71,9 @@ const listed = [
   "Poe, P. (2022). Third source without a closing period. Example Press",
 ];
 
-function originals(data: { structuring: { references: { originalText: string }[] } }) {
+function originals(data: {
+  structuring: { references: { originalText: string }[] };
+}) {
   return data.structuring.references.map((r) => r.originalText);
 }
 
