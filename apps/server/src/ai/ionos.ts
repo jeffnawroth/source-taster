@@ -79,6 +79,8 @@ export function ionosExtraction(options: {
   });
   if (
     configuration.providerPath !== "ionos-ai-model-hub" ||
+    // Refused in live mode on purpose: the served ID is undated until IONOS
+    // confirms a dated pin (docs/research/482-ai-provider-eligibility.md, item 4).
     (configuration.mode === "live" &&
       configuration.modelId === "Qwen/Qwen3.5-9B") ||
     configuration.region !== "de-txl" ||
@@ -190,7 +192,8 @@ export function ionosExtraction(options: {
   };
   if (options.db)
     budgetExtraction(port, options.db, {
-      // The pinned Qwen checkpoint's documented maximum context, including overhead.
+      // The documented maximum context of the Qwen3.5-9B model card, including
+      // overhead. No dated checkpoint is pinned yet (see the live-mode refusal above).
       inputTokens: 262_144,
       outputTokens: maxTokens,
       timeoutMs,

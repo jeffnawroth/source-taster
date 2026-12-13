@@ -146,7 +146,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       throw new ConfigError(
         "Google Books is allowed only while no paid Plan is active: set SOURCE_TASTER_PAID_PLANS_ACTIVE=false (ADR-0030).",
       );
-    for (const route of routesWithoutRights(routes))
+    const [route] = routesWithoutRights(routes);
+    if (route)
       throw new ConfigError(
         `Route ${route} has no rights record and cannot be enabled (ADR-0030).`,
       );

@@ -16,6 +16,7 @@ import {
   type PreviewReleaseInput,
 } from "../src/quality/preview-release.ts";
 import { checkRelease } from "../src/quality/release.ts";
+import { routeRightsReasons } from "../src/quality/route-rights.ts";
 import { completeRights, routeRights } from "../ops/route-rights.mjs";
 import { passingReport, syntheticSha } from "./support/load-reports.ts";
 
@@ -458,6 +459,9 @@ describe("public-preview profile", () => {
         { attribution: "" },
         { rateLimit: undefined },
         { recordingPermission: null },
+        { status: undefined },
+        { status: { use: "confirmed" } },
+        { status: { use: "Confirmed", recording: "unconfirmed" } },
       ])
         expect(completeRights({ ...record, ...change })).toBe(false);
       expect(completeRights(null)).toBe(false);
@@ -560,6 +564,51 @@ describe("public-preview profile", () => {
           "recording-permission-unconfirmed:googlebooks",
         ]),
       );
+    });
+
+    it("reads the release outcome from the record status, never from its prose (#487)", () => {
+      const input = {
+        env: {
+          SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
+          SOURCE_TASTER_ARXIV_ENABLED: "true",
+          SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
+          SOURCE_TASTER_OPENLIBRARY_ENABLED: "true",
+          SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@source-taster.org",
+          SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.org",
+        },
+        paidPlansActive: false,
+        publicRelease: true,
+      };
+      const before = routeRightsReasons(input);
+      expect(before).toEqual([
+        "openlibrary-use-unconfirmed",
+        "recording-permission-unconfirmed:openlibrary",
+        "recording-permission-unconfirmed:googlebooks",
+      ]);
+      const records = routeRights.flatMap(({ rights }) =>
+        rights ? [rights] : [],
+      );
+      const prose = records.map(({ scope, recordingPermission }) => ({
+        scope,
+        recordingPermission,
+      }));
+      try {
+        for (const [index, rights] of records.entries()) {
+          // Swap the wording: confirmed prose reads unconfirmed and back.
+          rights.scope = prose[index]!.scope.includes("Unconfirmed:")
+            ? "Reworded scope."
+            : "Unconfirmed: reworded scope.";
+          rights.recordingPermission = prose[
+            index
+          ]!.recordingPermission.startsWith("Unconfirmed:")
+            ? "Reworded recording permission."
+            : "Unconfirmed: reworded recording permission.";
+        }
+        expect(routeRightsReasons(input)).toEqual(before);
+      } finally {
+        for (const [index, rights] of records.entries())
+          Object.assign(rights, prose[index]);
+      }
     });
 
     it("refuses AI extraction configured in the environment", async () => {

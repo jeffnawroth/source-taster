@@ -66,24 +66,33 @@ export function routeRightsReasons({
   )
     reasons.push("googlebooks-with-paid-plans");
   if (publicRelease) {
-    const openLibraryEnvironments = deploymentEnvironments.filter((e) =>
-      enabledRoutes(e).includes("openlibrary"),
-    );
+    // Every deployment environment that enables a matching route must carry a
+    // real contact; without deployment environments, the release environment.
+    const contactsValid = (
+      needsContact: (routes: string[]) => boolean,
+      setting: string,
+    ) => {
+      const enabling = deploymentEnvironments.filter((e) =>
+        needsContact(enabledRoutes(e)),
+      );
+      return (enabling.length ? enabling : [env]).every((e) =>
+        contactValid(e[setting]),
+      );
+    };
     if (
       all.includes("openlibrary") &&
-      !(openLibraryEnvironments.length ? openLibraryEnvironments : [env]).every(
-        (e) => contactValid(e.SOURCE_TASTER_OPENLIBRARY_CONTACT),
+      !contactsValid(
+        (routes) => routes.includes("openlibrary"),
+        "SOURCE_TASTER_OPENLIBRARY_CONTACT",
       )
     )
       reasons.push("openlibrary-contact-unconfirmed");
     // Europe PMC and arXiv identify the Operator by its contact (#481, #486).
-    const contactEnvironments = deploymentEnvironments.filter(
-      (e) => routesNeedingContact(enabledRoutes(e)).length,
-    );
     if (
       routesNeedingContact(all).length &&
-      !(contactEnvironments.length ? contactEnvironments : [env]).every((e) =>
-        contactValid(e.SOURCE_TASTER_USER_AGENT_CONTACT),
+      !contactsValid(
+        (routes) => routesNeedingContact(routes).length > 0,
+        "SOURCE_TASTER_USER_AGENT_CONTACT",
       )
     )
       reasons.push("user-agent-contact-unconfirmed");

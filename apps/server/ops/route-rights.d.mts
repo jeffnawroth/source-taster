@@ -6,6 +6,11 @@ export interface RightsRecord {
   rateLimit: string;
   recordingPermission: string;
   userAgentContact?: true;
+  status: RightsStatus;
+}
+export interface RightsStatus {
+  use: "confirmed" | "unconfirmed";
+  recording: "confirmed" | "unconfirmed";
 }
 export interface RouteRights {
   route: string;
@@ -21,10 +26,7 @@ export function sourceSetting(route: string): string;
 export function enabledRoutes(
   environment: Record<string, string | undefined>,
 ): string[];
-export function routesWithoutRights(
-  routes: readonly string[],
-  records?: readonly RouteRights[],
-): string[];
+export function routesWithoutRights(routes: readonly string[]): string[];
 export function googleBooksRefused(
   routes: readonly string[],
   paidPlansActive: boolean | undefined,

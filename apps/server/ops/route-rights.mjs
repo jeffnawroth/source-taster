@@ -19,6 +19,15 @@
  * @property {string} rateLimit What the terms or provider documentation limit.
  * @property {string} recordingPermission  Whether recordings for the Quality gate (ADR-0006) are permitted.
  * @property {true} [userAgentContact]  Requests must carry the Operator's contact in the User-Agent.
+ * @property {RightsStatus} status  What the guards read. The prose above is for humans.
+ */
+
+/**
+ * The reviewed state of a record. Only `"confirmed"` counts; anything else,
+ * including a missing field, fails closed.
+ * @typedef {object} RightsStatus
+ * @property {"confirmed" | "unconfirmed"} use        The scope is confirmed for public use.
+ * @property {"confirmed" | "unconfirmed"} recording  Private recordings for the Quality gate are permitted.
  */
 
 /**
@@ -42,6 +51,7 @@ export const routeRights = Object.freeze([
       userAgentContact: true,
       recordingPermission:
         "Unconfirmed: #481 records whether private recordings for the Quality gate are permitted before a Measured configuration uses them.",
+      status: { use: "confirmed", recording: "unconfirmed" },
     },
   },
   {
@@ -59,6 +69,7 @@ export const routeRights = Object.freeze([
       userAgentContact: true,
       recordingPermission:
         "Metadata is CC0; #481 confirms recordings for the Quality gate before a Measured configuration uses them.",
+      status: { use: "confirmed", recording: "unconfirmed" },
     },
   },
   // Deferred by an explicit change request (ADR-0030, #480). Trigger: a
@@ -79,6 +90,7 @@ export const routeRights = Object.freeze([
         "At most 3 identified requests per second, with application name and contact email. No bulk or high-traffic use.",
       recordingPermission:
         "Unconfirmed: the Open Library email answer filed on #138 must cover private recordings for the Quality gate (ADR-0006).",
+      status: { use: "unconfirmed", recording: "unconfirmed" },
     },
   },
   {
@@ -96,6 +108,7 @@ export const routeRights = Object.freeze([
         "ADR-0007 cap of 1 request per second and the Books API key quota, whichever is stricter.",
       recordingPermission:
         "Unconfirmed: the cache header does not grant durable private replay. The Owner asks Google via #486 and files the answer on #138.",
+      status: { use: "confirmed", recording: "unconfirmed" },
     },
   },
   { route: "url", kind: "source", issue: 140, rights: null },
@@ -120,9 +133,16 @@ export const aiEnvironment = Object.freeze([
 
 const text = (value) => typeof value === "string" && value.trim() !== "";
 
-/** True only for a complete record: every field filled, an https link and a real date. */
+const statusValues = ["confirmed", "unconfirmed"];
+
+/** True only for a complete record: every field filled, a status, an https link and a real date. */
 export function completeRights(rights) {
   if (!rights || typeof rights !== "object") return false;
+  if (
+    !statusValues.includes(rights.status?.use) ||
+    !statusValues.includes(rights.status?.recording)
+  )
+    return false;
   const fields = [
     "terms",
     "read",
@@ -167,8 +187,8 @@ export function enabledRoutes(environment) {
  * The listed routes among `routes` that lack a complete rights record.
  * Names that are not optional routes (crossref, doi) are ignored.
  */
-export function routesWithoutRights(routes, records = routeRights) {
-  return records
+export function routesWithoutRights(routes) {
+  return routeRights
     .filter(
       ({ route, rights }) => routes.includes(route) && !completeRights(rights),
     )
@@ -185,7 +205,7 @@ export const googleBooksRefused = (routes, paidPlansActive) =>
 
 /** Reads the runtime paid Plans signal: only the literal "false" means inactive. */
 export const paidPlansFromEnvironment = (environment) =>
-  environment.SOURCE_TASTER_PAID_PLANS_ACTIVE === "false" ? false : true;
+  environment.SOURCE_TASTER_PAID_PLANS_ACTIVE !== "false";
 
 // The SHA-bound paid Plans status governs preflight. A runtime that enables
 // Google Books must also receive the explicit inactive status at startup.
@@ -216,7 +236,7 @@ export function openLibraryUseUnconfirmed(routes) {
     routes.includes("openlibrary") &&
     routeRights.some(
       ({ route, rights }) =>
-        route === "openlibrary" && rights?.scope.includes("Unconfirmed:"),
+        route === "openlibrary" && rights?.status?.use !== "confirmed",
     )
   );
 }
@@ -228,7 +248,7 @@ export function catalogRecordingUnconfirmed(routes) {
       ({ route, rights }) =>
         (route === "openlibrary" || route === "googlebooks") &&
         routes.includes(route) &&
-        rights?.recordingPermission.startsWith("Unconfirmed:"),
+        rights?.status?.recording !== "confirmed",
     )
     .map(({ route }) => route);
 }
