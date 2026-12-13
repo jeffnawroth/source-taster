@@ -137,6 +137,23 @@ it("identifies a book by its exact ISBN from the synthetic Open Library edition 
   expect(oa.requests).toHaveLength(0);
   expect(cr.requests).toHaveLength(0);
 });
+it("keeps live-only response data out of persisted Quality gate Verdicts", async () => {
+  await service.restart({ SOURCE_TASTER_QUALITY_LIVE_ROUTES: "openlibrary" });
+  try {
+    ol.respond("/api/books", 200, isbnFixture);
+    const result = await run(book);
+    expect(result.verdict).toBe("correct");
+    expect(result.candidates).toMatchObject([
+      {
+        source: "openlibrary",
+        raw: null,
+        csl: { title: "Catalog routing witness" },
+      },
+    ]);
+  } finally {
+    await service.restart({ SOURCE_TASTER_QUALITY_LIVE_ROUTES: "" });
+  }
+});
 // Independently authored synthetic protocol witnesses, never live recordings.
 const googleVolume = {
   id: "book79",

@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { ReleaseInput } from "./release.ts";
 import {
+  needsSourceReceipt,
   qualificationDirectory,
   qualificationArtifact,
 } from "./source-qualification.ts";
@@ -128,16 +129,7 @@ export async function evidenceDigest(
     for (const source of [
       ...(input.expected?.configuration.enabledSources ?? []),
     ].sort())
-      if (
-        [
-          "openlibrary",
-          "googlebooks",
-          "url",
-          "internetarchive",
-          "semanticscholar",
-        ].includes(source)
-      )
-        await approval(`${source}.json`);
+      if (needsSourceReceipt(source)) await approval(`${source}.json`);
   }
   if (input.loadReport) await file(input.loadReport, "load-report");
   return `sha256:${hash.digest("hex")}`;

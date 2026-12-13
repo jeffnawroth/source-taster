@@ -12,6 +12,7 @@ import { readFile, realpath } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { recordingStatus } from "./live-measurement.ts";
 import type { GateRecord } from "./targets.ts";
 
 export type DatasetKind = "reference-test-set" | "development-set";
@@ -27,6 +28,13 @@ export const replaySources = [
   "web",
 ] as const;
 export type ReplaySource = (typeof replaySources)[number];
+
+/** Legacy web fixtures share one transport for original pages and archive calls. */
+export function liveOnlyFixtureSource(source: ReplaySource) {
+  return (source === "web" ? ["url", "internetarchive"] : [source]).some(
+    (route) => recordingStatus(route) === "live-only",
+  );
+}
 
 const Verdict = z.enum([
   "correct",
@@ -195,6 +203,13 @@ export async function loadDataset(
     `${kind}/fixtures.json`,
     fixtureBytes,
   )) as z.infer<typeof Fixtures>;
+  if (kind === "reference-test-set") {
+    const liveRecording = fixtures.entries.find(({ source }) =>
+      liveOnlyFixtureSource(source),
+    );
+    if (liveRecording)
+      throw new Error(`live-only-recording:${liveRecording.source}`);
+  }
   return {
     kind,
     version: manifest.version,

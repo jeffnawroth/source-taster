@@ -9,6 +9,7 @@ import { createDevelopmentProfile, normalizeIsbn } from "@source-taster/core";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { recordingStatus, LiveMeasurementCounts } from "./live-measurement.ts";
 export const qualificationDirectory = (
   root: string,
   configurationDigest?: string,
@@ -19,6 +20,20 @@ export const qualificationDirectory = (
     configurationDigest?.replace(/^sha256:/, "") ?? "unbound",
   );
 const digest = z.string().regex(/^sha256:[a-f0-9]{64}$/);
+const CaseKind = z.enum([
+  "isbn",
+  "bibliographic-search",
+  "original-page",
+  "availability",
+  "capture",
+  "batch",
+  "search",
+]);
+const ReviewedExpectation = z.strictObject({
+  identifier: z.string().min(1),
+  title: z.string().min(1),
+  timestamp: z.string().optional(),
+});
 const Receipt = z.strictObject({
   format: z.literal("source-taster-source-qualification/1"),
   source: z.string(),
@@ -28,8 +43,10 @@ const Receipt = z.strictObject({
   reviewedBy: z.string().min(1),
   rightsRecord: digest,
   serviceUse: z.literal("approved"),
-  storage: z.literal("approved"),
   expiresAt: z.iso.datetime(),
+});
+const ReplayReceipt = Receipt.extend({
+  storage: z.literal("approved"),
   replay: z.strictObject({
     provenance: z.literal("rights-cleared-private-recordings"),
     recordings: digest,
@@ -37,15 +54,7 @@ const Receipt = z.strictObject({
     adapterVersion: z.string().min(1),
     cases: z.array(
       z.strictObject({
-        kind: z.enum([
-          "isbn",
-          "bibliographic-search",
-          "original-page",
-          "availability",
-          "capture",
-          "batch",
-          "search",
-        ]),
+        kind: CaseKind,
         requests: z.number().int().positive(),
         matched: z.number().int().positive(),
         schemaErrors: z.number().int().nonnegative(),
@@ -54,13 +63,31 @@ const Receipt = z.strictObject({
     ),
   }),
 });
-const required: Record<string, string[]> = {
+const LiveReceipt = Receipt.extend({
+  live: LiveMeasurementCounts.extend({
+    measuredOn: z.iso.date(),
+    responsesStored: z.literal(false),
+    measurementLog: digest,
+    cases: z.array(
+      z.strictObject({
+        kind: CaseKind,
+        expected: ReviewedExpectation,
+        verdict: z.enum(["correct", "exists-with-deviations"]),
+        matched: z.literal(true),
+      }),
+    ),
+  }),
+});
+const required: Partial<Record<string, z.infer<typeof CaseKind>[]>> = {
   openlibrary: ["isbn", "bibliographic-search"],
   googlebooks: ["isbn", "bibliographic-search"],
   url: ["original-page"],
   internetarchive: ["original-page", "availability", "capture"],
   semanticscholar: ["batch", "search"],
 };
+export const needsSourceReceipt = (source: string) =>
+  recordingStatus(source) === "live-only" || Object.hasOwn(required, source);
+
 /** Content-addressed protected artifacts: an unknown hash is never evidence. */
 export async function qualificationArtifact(root: string, digest: string) {
   if (!/^sha256:[a-f0-9]{64}$/.test(digest))
@@ -82,12 +109,8 @@ const ReplayReport = z.strictObject({
   cases: z
     .array(
       z.strictObject({
-        kind: Receipt.shape.replay.shape.cases.element.shape.kind,
-        expected: z.strictObject({
-          identifier: z.string().min(1),
-          title: z.string().min(1),
-          timestamp: z.string().optional(),
-        }),
+        kind: CaseKind,
+        expected: ReviewedExpectation,
         outcome: ReferenceOutcome,
       }),
     )
@@ -103,7 +126,7 @@ const ApprovedRecordings = z.strictObject({
   entries: z
     .array(
       z.strictObject({
-        kind: Receipt.shape.replay.shape.cases.element.shape.kind,
+        kind: CaseKind,
         request: z.string().min(1),
         response: z.unknown(),
       }),
@@ -112,7 +135,7 @@ const ApprovedRecordings = z.strictObject({
 });
 async function replayMatches(
   root: string,
-  receipt: z.infer<typeof Receipt>,
+  receipt: z.infer<typeof ReplayReceipt>,
   parameters?: Record<string, number>,
 ) {
   // Approval and recording bytes must still exist and retain their approved hash.
@@ -225,8 +248,12 @@ export async function sourceQualification(input: {
   now?: number;
 }) {
   const reasons: string[] = [];
-  for (const source of input.sources) {
-    if (!required[source]) continue;
+  const liveEvidence = new Map<string, z.infer<typeof LiveReceipt>["live"]>();
+  const now = input.now ?? Date.now();
+  for (const source of new Set(input.sources)) {
+    if (!needsSourceReceipt(source)) continue;
+    const mode = recordingStatus(source);
+    const cases = required[source] ?? [];
     let value: unknown;
     try {
       value = JSON.parse(
@@ -242,46 +269,68 @@ export async function sourceQualification(input: {
       reasons.push(`source-qualification-missing:${source}`);
       continue;
     }
-    const parsed = Receipt.safeParse(value);
+    const parsed =
+      mode === "live-only"
+        ? LiveReceipt.safeParse(value)
+        : ReplayReceipt.safeParse(value);
     if (!parsed.success) {
       reasons.push(`source-qualification-invalid:${source}`);
       continue;
     }
     const receipt = parsed.data;
-    let replayValid = false;
+    let valid = false;
     try {
-      if (input.root)
-        replayValid = await replayMatches(
-          input.root,
-          receipt,
-          input.comparisonParameters,
-        );
+      if (
+        input.root &&
+        receipt.measuredConfigurationId === input.configurationId &&
+        receipt.source === source &&
+        receipt.codeVersion === input.codeVersion &&
+        receipt.configurationDigest === input.configurationDigest &&
+        Date.parse(receipt.expiresAt) > now
+      ) {
+        if ("live" in receipt) {
+          const { live } = receipt;
+          await qualificationArtifact(input.root, receipt.rightsRecord);
+          valid =
+            Date.parse(live.measuredOn) <= now &&
+            live.requests > 0 &&
+            Object.keys(live.statusCodes).length > 0 &&
+            cases.every((kind) =>
+              live.cases.some(
+                (entry) =>
+                  entry.kind === kind &&
+                  (kind !== "capture" || Boolean(entry.expected.timestamp)) &&
+                  (kind !== "isbn" ||
+                    Boolean(normalizeIsbn(entry.expected.identifier))),
+              ),
+            );
+          if (valid) liveEvidence.set(source, live);
+        } else if (mode === "confirmed" || source === "semanticscholar") {
+          valid =
+            cases.every((kind) => {
+              const declared = receipt.replay.cases.filter(
+                (c) => c.kind === kind,
+              );
+              return (
+                declared.length === 1 &&
+                declared[0]!.requests === declared[0]!.matched &&
+                declared[0]!.schemaErrors === 0 &&
+                declared[0]!.identityErrors === 0
+              );
+            }) &&
+            (await replayMatches(
+              input.root,
+              receipt,
+              input.comparisonParameters,
+            ));
+        }
+      }
     } catch {
       /* Missing, synthetic, malformed or mismatched evidence refuses. */
     }
-    if (
-      !replayValid ||
-      !input.root ||
-      !input.configurationDigest ||
-      !input.configurationId ||
-      receipt.measuredConfigurationId !== input.configurationId ||
-      receipt.source !== source ||
-      receipt.codeVersion !== input.codeVersion ||
-      receipt.configurationDigest !== input.configurationDigest ||
-      Date.parse(receipt.expiresAt) <= (input.now ?? Date.now()) ||
-      required[source].some((kind) => {
-        const cases = receipt.replay.cases.filter((c) => c.kind === kind);
-        return (
-          cases.length !== 1 ||
-          cases[0]!.requests !== cases[0]!.matched ||
-          cases[0]!.schemaErrors !== 0 ||
-          cases[0]!.identityErrors !== 0
-        );
-      })
-    )
-      reasons.push(`source-qualification-invalid:${source}`);
+    if (!valid) reasons.push(`source-qualification-invalid:${source}`);
   }
-  return reasons;
+  return { reasons, liveEvidence };
 }
 
 const ProviderApproval = z.strictObject({

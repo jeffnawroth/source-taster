@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { measuredConfigurationId } from "../src/quality/configuration.ts";
 import { checkRelease } from "../scripts/quality/release.ts";
+import type { OptionalSource } from "../src/quality/configuration-types.ts";
 import type { GateRecord, RecordOutcome } from "../scripts/quality/targets.ts";
 import {
   launchSizedRecords,
@@ -72,6 +73,9 @@ async function writeMeasured(
     aiConfiguration?: unknown;
     logDirty?: boolean;
     parserOnly?: boolean;
+    enabledSources?: OptionalSource[];
+    replayMisses?: number;
+    liveMeasurement?: unknown;
   } = {},
 ) {
   // Controlled source-only evidence for validator regressions; no qualification.
@@ -141,7 +145,7 @@ async function writeMeasured(
       run: Number(run),
       valid: true,
       invalidRecords: [],
-      replayMisses: 0,
+      replayMisses: options.replayMisses ?? 0,
       // A log's own target claims are ignored: they say everything passed.
       targets: [{ target: "correctness", met: true, hits: 1, n: 1 }],
       outcomes: Object.fromEntries(
@@ -182,13 +186,14 @@ async function writeMeasured(
           : options.aiConfiguration === undefined
             ? syntheticAiConfiguration
             : options.aiConfiguration,
-        enabledSources: [],
+        enabledSources: options.enabledSources ?? [],
         comparisonParameters: { lead: 1 },
         searchSettings: null,
         calibration: { record: "synthetic-calibration", selected: { lead: 1 } },
         scoringRules: { calibration: "calibrated" },
       },
       runs,
+      liveMeasurement: options.liveMeasurement,
       decision: { releasable: true, reasons: [] },
     }),
   );
@@ -498,7 +503,7 @@ it("names the missing replay when the release check runs without it", () => {
   expect(unreadable.stderr).toMatch(/^- load-report-unreadable$/m);
 });
 
-it("refuses source activation without #138/#140/#136 rights and approved recording replay despite claimed qualification", async () => {
+it("refuses live-only and deferred source activation without the applicable source receipt", async () => {
   await writeMeasured();
   for (const source of [
     "openlibrary",
@@ -521,6 +526,178 @@ it("refuses source activation without #138/#140/#136 rights and approved recordi
     expect(result.releasable).toBe(false);
     expect(result.reasons).toContain(`source-qualification-missing:${source}`);
   }
+});
+
+const measurementDate = "2026-12-13";
+const counts = { requests: 2, statusCodes: { "200": 2 } };
+const liveMeasurement = {
+  measuredOn: measurementDate,
+  responsesStored: false,
+};
+const artifactHash = (bytes: string | Buffer) =>
+  `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+
+async function measuredSource(source: OptionalSource, replayMisses = 0) {
+  await writeMeasured({
+    parserOnly: true,
+    enabledSources: [source],
+    replayMisses,
+    liveMeasurement:
+      source === "googlebooks" || source === "openlibrary"
+        ? { ...liveMeasurement, sources: { [source]: counts } }
+        : undefined,
+  });
+  const expected = {
+    configuration: {
+      ...calibratedCode.expected.configuration,
+      enabledSources: [source],
+    },
+    aiModel: null,
+    aiConfiguration: null,
+  };
+  await writeFile(
+    calibratedCode.loadReport!,
+    JSON.stringify(
+      passingReport({
+        enabledSources: [source],
+        reviewedConfiguration: { digest: calibratedCode.configurationDigest },
+      }),
+    ),
+  );
+  return {
+    root,
+    ...calibratedCode,
+    expected,
+    paidPlansActive: false,
+    env: { SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@source-taster.org" },
+    now: Date.parse("2026-12-14T00:00:00Z"),
+  };
+}
+
+async function liveReceipt(input: Awaited<ReturnType<typeof measuredSource>>) {
+  const { code, configurationDigest, expected } = input;
+  const rights = "CONTROLLED TEST ONLY: live use approval";
+  const rightsRecord = artifactHash(rights);
+  await writeFile(
+    join(root, "qualification-artifacts", rightsRecord.slice(7)),
+    rights,
+  );
+  const log = await readFile(
+    join(
+      root,
+      "measurement-logs",
+      "synthetic-rts-1",
+      "synthetic-configuration.json",
+    ),
+  );
+  return {
+    format: "source-taster-source-qualification/1",
+    source: expected.configuration.enabledSources[0],
+    codeVersion: sha,
+    configurationDigest,
+    measuredConfigurationId: measuredConfigurationId(
+      code,
+      configurationDigest,
+      expected.configuration,
+      null,
+      null,
+    ),
+    reviewedBy: "controlled-test-only",
+    rightsRecord,
+    serviceUse: "approved",
+    expiresAt: "2099-01-01T00:00:00.000Z",
+    live: {
+      measuredOn: measurementDate,
+      responsesStored: false,
+      ...counts,
+      measurementLog: artifactHash(log),
+      cases: ["isbn", "bibliographic-search"].map((kind) => ({
+        kind,
+        expected: { identifier: "9780140328721", title: "Synthetic book" },
+        verdict: "correct",
+        matched: true,
+      })),
+    },
+  };
+}
+
+async function writeLiveReceipt(receipt: unknown, source = "googlebooks") {
+  await writeFile(
+    join(root, "qualifications", "d".repeat(64), `${source}.json`),
+    JSON.stringify(receipt),
+  );
+}
+
+it.each(["googlebooks", "openlibrary"] as const)(
+  "allows a Measured configuration with live-only %s and reviewed live evidence",
+  async (source) => {
+    const input = await measuredSource(source);
+    await writeLiveReceipt(await liveReceipt(input), source);
+    expect(await checkRelease(input)).toMatchObject({
+      releasable: true,
+      reasons: [],
+    });
+  },
+);
+
+it("refuses a live-only receipt without live evidence", async () => {
+  const input = await measuredSource("googlebooks");
+  const { live: _live, ...receipt } = await liveReceipt(input);
+  await writeLiveReceipt(receipt);
+  expect((await checkRelease(input)).reasons).toContain(
+    "source-qualification-invalid:googlebooks",
+  );
+});
+
+it("refuses recording claims even alongside valid live evidence", async () => {
+  const input = await measuredSource("googlebooks");
+  const receipt = await liveReceipt(input);
+  await writeLiveReceipt({
+    ...receipt,
+    storage: "approved",
+    replay: {
+      recordings: `sha256:${"a".repeat(64)}`,
+    },
+  });
+  expect((await checkRelease(input)).reasons).toContain(
+    "source-qualification-invalid:googlebooks",
+  );
+});
+
+it("requires the live counts, no-storage marker and reviewed cases to agree with the receipt format and log", async () => {
+  const input = await measuredSource("googlebooks");
+  const receipt = await liveReceipt(input);
+  for (const change of [
+    { measuredOn: "2026-12-12" },
+    { requests: 3 },
+    { statusCodes: { "404": 2 } },
+    { responsesStored: true },
+    { measurementLog: `sha256:${"0".repeat(64)}` },
+    { cases: receipt.live.cases.slice(0, 1) },
+  ]) {
+    await writeLiveReceipt({
+      ...receipt,
+      live: { ...receipt.live, ...change },
+    });
+    expect((await checkRelease(input)).reasons).toContain(
+      "source-qualification-invalid:googlebooks",
+    );
+  }
+});
+
+it("keeps doi.org, Crossref and OpenAlex on replay without a live source receipt", async () => {
+  const input = await measuredSource("openalex");
+  expect(await checkRelease(input)).toMatchObject({
+    releasable: true,
+    reasons: [],
+  });
+});
+
+it("still refuses when the recorded OpenAlex route has a replay miss", async () => {
+  const input = await measuredSource("openalex", 1);
+  const result = await checkRelease(input);
+  expect(result.releasable).toBe(false);
+  expect(result.reasons).toContain("invalid-run:parser-1");
 });
 
 it("requires current provider approval beyond an adapter's EU and zero-retention declaration", async () => {

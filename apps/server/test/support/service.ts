@@ -55,7 +55,11 @@ export async function startTestService(
   port: number,
   delayMs = 50,
   extraEnv: Record<string, string> = {},
-  options: { webScript?: string; quiet?: boolean } = {},
+  options: {
+    webScript?: string;
+    quiet?: boolean;
+    workerEnv?: Record<string, string>;
+  } = {},
 ) {
   const { adminUrl, appUrl } = testDatabase();
   const owned = new URL(appUrl);
@@ -93,7 +97,9 @@ export async function startTestService(
   const launchWeb = () =>
     startProcess("web", env, { script: options.webScript });
   let web = launchWeb();
-  let worker = startProcess("worker", env);
+  const launchWorker = () =>
+    startProcess("worker", { ...env, ...options.workerEnv });
+  let worker = launchWorker();
   const stopProcesses = () => Promise.all([web.stop(), worker.stop()]);
   const stop = async () => {
     await stopProcesses();
@@ -114,7 +120,7 @@ export async function startTestService(
         env.SOURCE_TASTER_PORT = String(await freePort());
         apiUrl = `http://127.0.0.1:${env.SOURCE_TASTER_PORT}`;
         web = startProcess("web", env);
-        worker = startProcess("worker", env);
+        worker = launchWorker();
       }
     }
   } catch (error) {
@@ -134,7 +140,7 @@ export async function startTestService(
       await Promise.all([web.stop(), worker.stop()]);
       Object.assign(env, changes);
       web = launchWeb();
-      worker = startProcess("worker", env);
+      worker = launchWorker();
       await waitForHealth(apiUrl);
     },
   };

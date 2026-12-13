@@ -22,6 +22,9 @@ await runMain(async (config) => {
   const runtime = await startWorkerRuntime(config, db, boss, {
     authority: authority?.work,
     quota: authority?.quota,
+    qualityMeasurement:
+      process.env.NODE_ENV === "test" &&
+      Boolean(process.env.SOURCE_TASTER_QUALITY_LIVE_ROUTES),
   });
   const health = await operationalHealth(config.databaseUrl);
   const stopPulse = health.pulse();
