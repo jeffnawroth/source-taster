@@ -407,6 +407,40 @@ const bookPatterns: Record<Layout, RegExp> = {
     /^\((?<place>[^():]+):\s*(?<publisher>[^()]+?),\s*(?<issued>[12]\d{3}[a-z]?)\)\.(?:\s|$)/du,
 };
 
+// A sentence ends inside a container or imprint: a lower-case word or a number
+// before ". " and a capital ("urban memory. Journal", "1990. Journal").
+// Abbreviated journal words ("J. Urban Hist.") are capitalised or short.
+const sentenceBreak = /(?:(?<!\p{L})\p{Ll}{4,}|\d)\.\s+\p{Lu}/u;
+// A bare publisher name ends on a capitalised word ("Oxford University Press").
+const publisherName = (name: string) =>
+  !sentenceBreak.test(name) && /(?:^|\s)\p{Lu}\S*$/u.test(name);
+const editionStatement =
+  /^(?:\d+(?:st|nd|rd|th|\.)?|\p{L}+)\s+(?:edn|ed|edition|Aufl|Auflage)$/iu;
+const identifierStart =/^(?:https?:\/\/|doi:|10\.\d{4,9}\/)/iu;
+/**
+ * The remainder after an APA title (#479): a journal with volume, issue or
+ * pages, an "In" chapter, a place and publisher, a bare publisher, a
+ * publisher before a link, or a link alone. None of its names spans a sentence.
+ */
+function apaTail(rest: string): boolean {
+  if (identifierStart.test(rest)) return true;
+  const journal = journalPatterns["early-date"].exec(rest);
+  if (journal) return !sentenceBreak.test(journal.groups!.container!);
+  if (/^In\s/u.test(rest))
+    return (paginatedChapter.exec(rest) ?? markedChapter.exec(rest)) !== null;
+  const imprint = placePublisher.exec(rest)?.groups;
+  if (imprint)
+    return (
+      imprint.place!.length <= 40 &&
+      !sentenceBreak.test(imprint.place!) &&
+      !sentenceBreak.test(imprint.publisher!)
+    );
+  const publisher = /^([^,:\r\n]+?)\.(?:\s*$|\s+(?=https?:\/\/|doi:))/u.exec(
+    rest,
+  );
+  return publisher !== null && publisherName(publisher[1]!);
+}
+
 /** A line that is only a publisher imprint: its place and publisher are short. */
 function publisherTail(line: string): boolean {
   return Object.values(bookPatterns).some((pattern) => {
@@ -982,14 +1016,33 @@ function parse(text: string, span: Span): StructuredReference | null {
           ? /^(.+?)[.;](?:\s+|$)/du.exec(body)
           : /^(.+?)\.(?:\s+|$)/du.exec(body);
     // A known abbreviation or an initial is not a safe sentence delimiter.
-    const ambiguous =
-      plain?.[1] &&
-      /(?:^|\s)(?:Dr|Prof|Mr|Mrs|Ms|St|Sr|Jr|\p{Lu})$/u.test(plain[1]);
+    const abbreviated = (title: string) =>
+      /(?:^|\s)(?:Dr|Prof|Mr|Mrs|Ms|St|Sr|Jr|\p{Lu})$/u.test(title);
+    const ambiguous = plain?.[1] && abbreviated(plain[1]);
+    // An APA title may hold a subtitle or an abbreviation after a period: the
+    // first of up to four sentence breaks whose remainder is a known tail
+    // ends it. With none, the first break ends it as before (#479).
+    let apaTitle: RegExpExecArray | null = null;
+    if (layout === "early-date" && !closingQuotes[body[0] ?? ""]) {
+      const breaks = [...body.matchAll(/\.(?:\s+|$)/gu)].slice(0, 4);
+      let sentenceStart = 0;
+      for (const boundary of breaks) {
+        const candidate = body.slice(0, boundary.index);
+        // An edition statement ("3rd edn.") follows the title, never is it.
+        if (editionStatement.test(candidate.slice(sentenceStart))) break;
+        sentenceStart = boundary.index + boundary[0].length;
+        if (!candidate || abbreviated(candidate)) continue;
+        if (!apaTail(body.slice(boundary.index + boundary[0].length))) continue;
+        apaTitle = new RegExp(
+          `^([\\s\\S]{${candidate.length}})\\.(?:\\s+|$)`,
+          "du",
+        ).exec(body);
+        break;
+      }
+    }
     const title = closingQuotes[body[0] ?? ""]
       ? quoted
-      : ambiguous
-        ? null
-        : plain;
+      : (apaTitle ?? (ambiguous ? null : plain));
     if (title?.[1]) {
       take("title", title, 1, bodyOffset);
       const restOffset = bodyOffset + title[0].length;
