@@ -124,10 +124,15 @@ const reportLabel =
 // proceedings volume. Journals named "Proceedings of ..." are never introduced by "In".
 const conferenceCue =
   /\bin:?\s+(?:Proc\.|Proceedings\b)|\[(?:Paper|Poster|Conference)\s+presentation\]|\b(?:paper|abstract|poster)\s+presented\s+at\b|\bTagungsband\b/iu;
+// A year after the title that no tail pattern placed: never part of a page
+// range, a volume, issue or page label, a word or an identifier.
+const freeYear =
+  /(?<![\p{L}\d./–-])(?<!\b(?:vol|no|nr|bd|pp?|s|art)\.?\s*)(?:1[5-9]|20)\d{2}[a-z]?(?![\p{L}\d–-])(?!\s*[–-]\s*\d)/giu;
+const isbnOrIssn = /\bIS[BS]N(?:-1[03])?:?\s*[\dX][\dX -]*[\dX]/giu;
 const entryMarker =
   /^(?:(?:\[\d+\]|\(\d+\)|\d+[.)])\s+|[¹²³⁴⁵⁶⁷⁸⁹⁰]+\s*|[*†‡]+\s*)/u;
 const ieeeAuthors =
-  /^((?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+(?:(?:,\s*(?:(?:and|&)\s+)?|\s+(?:and|&)\s+)(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)*(?:,?\s+et al\.)?),\s+/du;
+  /^((?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+(?:(?:,\s*(?:(?:and|und|&)\s+)?|\s+(?:and|und|&)\s+)(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)*(?:,?\s+et al\.)?),\s+/du;
 const acsAuthors =
   /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)*\p{Lu}\.(?:;\s*[\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)*\p{Lu}\.)*)\s+/du;
 const springerAuthors =
@@ -135,7 +140,7 @@ const springerAuthors =
 const compactAuthors =
   /^([\p{L}\p{M}’' -]+? \p{Lu}{1,4}(?:,\s*[\p{L}\p{M}’' -]+? \p{Lu}{1,4})*)(?:\.\s+|,\s*et al\.\s+)/du;
 const mlaInitialsAuthors =
-  /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)+,\s*and\s+(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)\.\s+(?=[“"‘'])/du;
+  /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)+,\s*and\s+(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)\.\s+(?=[“„"‘'])/du;
 const heading =
   /^(?:references|bibliography|works cited|literatur(?:verzeichnis)?|quellen(?:verzeichnis)?)\s*:?$/iu;
 
@@ -159,7 +164,7 @@ const authorSyntaxes: Record<
     givenGroup: 2,
   },
   "initial-first": {
-    split: (raw) => raw.split(/,?\s+(?:and|&)\s+|,\s*/u),
+    split: (raw) => raw.split(/,?\s+(?:and|und|&)\s+|,\s*/u),
     person: /^((?:\p{Lu}\.\s*)+)([\p{L}\p{M}’' -]+)$/du,
     familyGroup: 2,
     givenGroup: 1,
@@ -174,11 +179,11 @@ const authorSyntaxes: Record<
 
 function oxfordOpening(text: string) {
   const match =
-    /^([\p{L}\p{M}.’' -]+(?:,\s*(?!(?:and|&)\s)[\p{L}\p{M}.’' -]+)?(?:,?\s+(?:and|&)\s+[\p{L}\p{M}.’' -]+)?(?:,?\s+et al\.)?),\s+/du.exec(
+    /^([\p{L}\p{M}.’' -]+(?:,\s*(?!(?:and|und|&)\s)[\p{L}\p{M}.’' -]+)?(?:,?\s+(?:and|und|&)\s+[\p{L}\p{M}.’' -]+)?(?:,?\s+et al\.)?),\s+/du.exec(
       text,
     );
   return match?.[1] &&
-    (/^[“"‘']/u.test(text.slice(match[0].length)) ||
+    (/^[“„"‘']/u.test(text.slice(match[0].length)) ||
       /\([^():]+:\s*[^()]+,\s*[12]\d{3}[a-z]?\)/u.test(text))
     ? match
     : null;
@@ -186,6 +191,8 @@ function oxfordOpening(text: string) {
 
 const closingQuotes: Record<string, string> = {
   "“": "”",
+  // German low-high quotes: „Titel“.
+  "„": "“",
   '"': '"',
   "‘": "’",
   "'": "'",
@@ -629,7 +636,8 @@ function parse(text: string, span: Span): StructuredReference | null {
     accessDate.exec(yearText) ??
     retrievedLink.exec(originalText) ??
     /\[Internet\]/u.exec(originalText);
-  const year = date.exec(yearText.replace(accessDate, mask));
+  const datedText = yearText.replace(accessDate, mask);
+  const year = date.exec(datedText);
   if (year) {
     csl.issued = { literal: year[0] };
     evidence("issued", year[0], year.index);
@@ -792,7 +800,7 @@ function parse(text: string, span: Span): StructuredReference | null {
   if (bodyOffset === undefined) {
     const opening =
       mlaInitialsAuthors.exec(originalText) ??
-      /^([\p{L}\p{M}'’ -]+,\s*[\p{L}\p{M}.'’ -]+?)\.\s+(?=[“"‘']|[^,]+\.(?:\s|$))/du.exec(
+      /^([\p{L}\p{M}'’ -]+,\s*[\p{L}\p{M}.'’ -]+?(?:,\s+(?:and|und)\s+\p{Lu}[\p{L}\p{M}.'’-]*(?:\s+\p{Lu}[\p{L}\p{M}.'’-]*){0,3})?)\.\s+(?=[“„"‘']|[^,]+\.(?:\s|$))/du.exec(
         originalText,
       );
     if (opening?.[1]) {
@@ -809,11 +817,15 @@ function parse(text: string, span: Span): StructuredReference | null {
       evidence("issued", value, base + indices[0]);
     }
   }
-  if (layout && !["early-date", "iso", "mla"].includes(layout)) {
-    // Dates in a title are not publication dates. Only the matched tail supplies one.
+  // Dates in a title are not publication dates. Only the text after the title
+  // supplies one: a matched tail, or else the last free year there.
+  const tailDated =
+    layout !== undefined && !["early-date", "iso", "mla"].includes(layout);
+  if (tailDated) {
     delete csl.issued;
     delete fieldSources.issued;
   }
+  let tailOffset: number | undefined;
   if (bodyOffset !== undefined) {
     const body = originalText.slice(bodyOffset);
     const quoted = quotedTitle(body, layout === "medical");
@@ -835,6 +847,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     if (title?.[1]) {
       take("title", title, 1, bodyOffset);
       const restOffset = bodyOffset + title[0].length;
+      tailOffset = restOffset;
       const rest = originalText.slice(restOffset);
       const journal = journalPatterns[layout ?? "early-date"].exec(rest);
       const chapter =
@@ -897,6 +910,14 @@ function parse(text: string, span: Span): StructuredReference | null {
             take("publisher", publisher, 1, restOffset);
         }
       }
+    }
+  }
+  if (tailDated && tailOffset !== undefined && !csl.issued) {
+    const tail = datedText.slice(tailOffset).replace(isbnOrIssn, mask);
+    const free = [...tail.matchAll(freeYear)].at(-1);
+    if (free) {
+      csl.issued = { literal: free[0] };
+      evidence("issued", free[0], tailOffset + free.index);
     }
   }
   if (!year && !doi && !url && !isbn && !issn && !pmid && !pmcid && !csl.author)

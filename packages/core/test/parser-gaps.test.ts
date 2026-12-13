@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Constructed citations in common styles for the parser gaps of #392. No text
+// here is taken from a measurement record.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createParser } from "../src/structuring.ts";
+
+const parser = createParser();
+
+function parse(text: string) {
+  const { references } = parser.structure(text);
+  assert.equal(references.length, 1);
+  const reference = references[0]!;
+  for (const { raw, span } of Object.values(reference.fieldSources)) {
+    assert.ok(span);
+    assert.equal(text.slice(span.start, span.end), raw);
+  }
+  return reference.csl;
+}
+
+test("an IEEE technical report keeps the year after its report number", () => {
+  const csl = parse(
+    '[9] M. Ito, "Flood risk mapping," Coastal Res. Inst., Tokyo, Japan, Tech. Rep. CRI-TR-12, 2016.',
+  );
+  assert.equal(csl.title, "Flood risk mapping");
+  assert.deepEqual(csl.issued, { literal: "2016" });
+});
+
+test("an IEEE chapter after an editor keeps the year before its pages", () => {
+  const csl = parse(
+    '[11] H. Varga, "Grid-aware scheduling," in Energy Systems Handbook, 2nd ed., O. Lind, Ed. Cham, Switzerland: Springer, 2019, pp. 201–230.',
+  );
+  assert.deepEqual(csl.issued, { literal: "2019" });
+  assert.equal(csl.publisher, undefined);
+});
+
+test("a Vancouver presentation keeps the year of its event", () => {
+  const csl = parse(
+    "Okafor N, Lind P. Sleep timing in shift nurses. Abstract presented at: Nordic Sleep Congress; May 4–6, 2019; Oslo, Norway.",
+  );
+  assert.equal(csl.title, "Sleep timing in shift nurses");
+  assert.deepEqual(csl.issued, { literal: "2019" });
+});
+
+test("a year-shaped page range is never read as the year", () => {
+  const csl = parse(
+    '[6] L. Chen and R. Patel, "Sparse radar imaging," in Proc. Int. Conf. Signal Process., Vienna, Austria, 2018, pp. 1077–1082.',
+  );
+  assert.deepEqual(csl.issued, { literal: "2018" });
+});
+
+test("a year-shaped page, volume or report number alone gives no year", () => {
+  for (const text of [
+    '[3] K. Berg, "Ice sheet dynamics," Polar Notes, vol. 1998, p. 1203.',
+    '[3] K. Berg, "Ice sheet dynamics," Polar Inst., Oslo, Norway, Report No. 2015.',
+    '[3] K. Berg, "Ice sheet dynamics," Polar Notes, pp. 1203–1211.',
+  ]) {
+    const { references } = parser.structure(text);
+    assert.equal(references[0]?.csl.issued, undefined, text);
+  }
+});
+
+test("a year inside the title is still not the publication year", () => {
+  const { references } = parser.structure(
+    '[3] K. Berg, "The 1998 ice storm revisited," Polar Notes, Oslo, Norway.',
+  );
+  assert.equal(references[0]?.csl.title, "The 1998 ice storm revisited");
+  assert.equal(references[0]?.csl.issued, undefined);
+});
+
+test("an access date is not the publication year", () => {
+  const { references } = parser.structure(
+    '[3] K. Berg, "Ice sheet dynamics," Polar Notes. Accessed: May 1, 2022. [Online]. Available: https://example.org/ice',
+  );
+  assert.equal(references[0]?.csl.issued, undefined);
+});
+
+test("Chicago with German low-high quotes keeps author, title and year", () => {
+  const csl = parse(
+    "Hartmann, Lena. „Stadtklima im Wandel.“ Geografische Rundschau 61, no. 2 (2018): 22–29.",
+  );
+  assert.deepEqual(csl.author, [{ family: "Hartmann", given: "Lena" }]);
+  assert.equal(csl.title, "Stadtklima im Wandel");
+  assert.deepEqual(csl.issued, { literal: "2018" });
+});
+
+test("MLA with German low-high quotes keeps author, title and journal", () => {
+  const csl = parse(
+    "Hartmann, Lena. „Stadtklima im Wandel.“ Geografische Rundschau, vol. 61, no. 2, 2018, pp. 22–29.",
+  );
+  assert.deepEqual(csl.author, [{ family: "Hartmann", given: "Lena" }]);
+  assert.equal(csl.title, "Stadtklima im Wandel");
+  assert.equal(csl["container-title"], "Geografische Rundschau");
+  assert.deepEqual(csl.issued, { literal: "2018" });
+});
+
+test("IEEE with German low-high quotes keeps the title, journal and year", () => {
+  const csl = parse(
+    "[5] L. Hartmann, „Stadtklima im Wandel,“ Geogr. Rundsch., vol. 61, no. 2, pp. 22–29, 2018.",
+  );
+  assert.deepEqual(csl.author, [{ family: "Hartmann", given: "L." }]);
+  assert.equal(csl.title, "Stadtklima im Wandel");
+  assert.equal(csl["container-title"], "Geogr. Rundsch.");
+  assert.equal(csl.page, "22–29");
+  assert.deepEqual(csl.issued, { literal: "2018" });
+});
+
+test("DIN 1505 with German low-high quotes keeps author, title and year", () => {
+  const csl = parse(
+    "Hartmann, L., „Stadtklima im Wandel“, Geografische Rundschau, 61 (2018), 22–29.",
+  );
+  assert.deepEqual(csl.author, [{ family: "Hartmann", given: "L." }]);
+  assert.equal(csl.title, "Stadtklima im Wandel");
+  assert.deepEqual(csl.issued, { literal: "2018" });
+});
+
+test("English curly quotes still close on the right double quote", () => {
+  const csl = parse(
+    "Hartmann, Lena. “Urban climate in change.” Geographical Review, vol. 61, no. 2, 2018, pp. 22–29.",
+  );
+  assert.equal(csl.title, "Urban climate in change");
+});
+
+test("a German low-high quote inside a plain title is not a title", () => {
+  const csl = parse(
+    "Hartmann, L. (2018). Das „Klima“ der Stadt. Geografische Rundschau, 61(2), 22–29.",
+  );
+  assert.equal(csl.title, "Das „Klima“ der Stadt");
+  assert.equal(csl["container-title"], "Geografische Rundschau");
+});
+
+test("IEEE authors joined by und are split into persons", () => {
+  const csl = parse(
+    '[4] P. Novak und T. Weiss, "Robust control of small drones," IEEE Trans. Robot., vol. 9, no. 1, pp. 1–9, 2020.',
+  );
+  assert.deepEqual(csl.author, [
+    { family: "Novak", given: "P." },
+    { family: "Weiss", given: "T." },
+  ]);
+  assert.equal(csl.title, "Robust control of small drones");
+  assert.equal(csl.volume, "9");
+  assert.deepEqual(csl.issued, { literal: "2020" });
+});
+
+test("Chicago authors joined by und with German quotes keep both persons", () => {
+  const csl = parse(
+    "Novak, Petra, und Tom Weiss. „Drohnen im Einsatz.“ Technik heute 9, Nr. 1 (2020): 1–9.",
+  );
+  assert.equal(csl.title, "Drohnen im Einsatz");
+  assert.deepEqual(csl.issued, { literal: "2020" });
+  assert.equal(csl.author?.length, 2);
+  assert.deepEqual(csl.author?.[0], { family: "Novak", given: "Petra" });
+});
+
+test("und inside a title never becomes an author separator", () => {
+  const csl = parse(
+    "Weiss, T. (2020). Wasser und Boden im Wandel. Technik heute, 9(1), 1–9.",
+  );
+  assert.deepEqual(csl.author, [{ family: "Weiss", given: "T." }]);
+  assert.equal(csl.title, "Wasser und Boden im Wandel");
+});
