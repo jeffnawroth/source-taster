@@ -114,7 +114,7 @@ export const articleSearchConfiguration = Object.freeze({
 // Article Verdict derivation (identity groups, missing comparisons and
 // counterevidence, tie and Mixed citation precedence) beyond the shared #75
 // comparison rules. Every outcome-changing edit needs a new value.
-export const articleVerdictRules = "article-verdict-484-1";
+export const articleVerdictRules = "article-verdict-479-1";
 // ADR-0007 per-call rule: an HTTP error or unreachable source is retried at
 // most once per call, and later operations of that source still run. Only a
 // timeout or an exhausted rate budget makes a Data source unavailable for the
@@ -280,6 +280,9 @@ export function createBibliographicVerification(ports: {
       (execution?.startedAt ?? ports.now()) +
       doiTracerLimits.referenceDeadlineMs;
     const book = isBookReference(reference.csl.type);
+    const wholeBook = ["book", "classic", "pamphlet"].includes(
+      reference.csl.type ?? "",
+    );
     const web = ["webpage", "post-weblog", "post"].includes(
       reference.csl.type ?? "",
     );
@@ -333,7 +336,7 @@ export function createBibliographicVerification(ports: {
     }
     if (book) {
       result.scoringRules.version += `-${bookVerdictRules}`;
-      result.searchStrategyVersion = `book-search-79-6-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
+      result.searchStrategyVersion = `book-search-79-7-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
       Object.assign(result.searchConfiguration, bookSearchConfiguration);
     }
     if (web && reference.csl.DOI) {
@@ -454,10 +457,7 @@ export function createBibliographicVerification(ports: {
     const incompatibleBookType = (c: Candidate) =>
       book &&
       c.csl.type !== undefined &&
-      c.csl.type !==
-        (["book", "classic", "pamphlet"].includes(reference.csl.type ?? "")
-          ? "book"
-          : "chapter");
+      c.csl.type !== (wholeBook ? "book" : "chapter");
     const strong = (c: Candidate) =>
       !unsafe(c) &&
       !incompatibleBookType(c) &&
@@ -515,26 +515,47 @@ export function createBibliographicVerification(ports: {
         return group.conflicting ? members.some(open) : members.every(open);
       };
     const unresolvedComparison = unresolvedBy(unsettled);
+    const partialTitle = (c: Candidate) => {
+      const title = fieldScore(c, "title");
+      return title !== undefined && title < profile.strongField;
+    };
     // ADR-0008 (#484): for absence only, a creator-less record whose title
     // matches only partly is a lookalike once its container contradicts the
     // citation, unless the Reference carries a URL this route never checks.
     // Competitor checks during identification keep the plain rule.
     const contradictedContainerLookalike = (c: Candidate) => {
-      const title = fieldScore(c, "title"),
-        container = fieldScore(c, "container-title");
+      const container = fieldScore(c, "container-title");
       return (
         !reference.csl.URL &&
         c.fields.find((f) => f.field === "author")?.reason ===
           "missing-candidate" &&
-        title !== undefined &&
-        title < profile.strongField &&
+        partialTitle(c) &&
         container !== undefined &&
         container < profile.counterevidence
       );
     };
-    const unresolvedForAbsence = unresolvedBy(
-      (c) => unsettled(c) && !contradictedContainerLookalike(c),
-    );
+    // A chapter's enclosing book can contradict a whole-book Reference.
+    // Compare to the cited title only for the Not found decision.
+    const contradictedChapterLookalike = (c: Candidate) => {
+      const title = reference.csl.title;
+      const container = c.csl["container-title"]?.trim();
+      if (
+        (c.csl.type !== "chapter" && c.csl.type !== "book-chapter") ||
+        !partialTitle(c) ||
+        !title ||
+        !container
+      )
+        return false;
+      const { score } = compare(
+        { ...reference, csl: { title } },
+        { title: container },
+        profile,
+      );
+      return score !== null && score.value < profile.counterevidence;
+    };
+    const unsettledForAbsence = (c: Candidate) =>
+      unsettled(c) && !contradictedContainerLookalike(c);
+    const unresolvedForAbsence = unresolvedBy(unsettledForAbsence);
     function identity(): Candidate | undefined {
       const top = result.candidates[0];
       if (!top || result.candidates.some(unsafe) || ports.now() >= deadline)
@@ -975,6 +996,67 @@ export function createBibliographicVerification(ports: {
       result.reasons = ["ambiguous-identity"];
       return finish();
     }
+    // Mixed components must be distinct, consistently identified Sources.
+    const consistent = (c: Candidate) =>
+      !incompatibleBookType(c) &&
+      !identityGroup(c, result.candidates).conflicting;
+    const mixed = () =>
+      result.candidates.some((a) =>
+        result.candidates.some(
+          (b) =>
+            !identityGroup(a, result.candidates).members.has(b) &&
+            consistent(a) &&
+            consistent(b) &&
+            !unsafe(a) &&
+            !unsafe(b) &&
+            (fieldScore(a, "title") ?? -1) >= profile.mixedComponent &&
+            (fieldScore(b, "author") ?? -1) >= profile.mixedComponent &&
+            fieldScore(a, "author") !== undefined &&
+            fieldScore(a, "author")! < profile.contradiction &&
+            fieldScore(b, "title") !== undefined &&
+            fieldScore(b, "title")! < profile.contradiction,
+        ),
+      );
+    const completedAbsenceSearch = () =>
+      !unsupportedIdentifier &&
+      absenceSources.every(
+        (name) => typeof states.get(name)?.source.search === "function",
+      ) &&
+      ![...states.values()].some((state) => state.blocksAbsence) &&
+      reference.csl.title &&
+      reference.csl.author?.length &&
+      issuedYear(reference.csl);
+    const blocksAbsence = (c: Candidate) =>
+      unsafe(c) || identityGroup(c, result.candidates).conflicting;
+    const absentDespiteChapterLookalikes = () => {
+      if (
+        !wholeBook ||
+        reference.csl.URL ||
+        chosen ||
+        (doi && resolution?.outcome === "exists") ||
+        !completedAbsenceSearch()
+      )
+        return false;
+      const lookalikes = new Set(
+        result.candidates.filter(contradictedChapterLookalike),
+      );
+      return (
+        lookalikes.size > 0 &&
+        !matchingTopTieAcrossSources() &&
+        !result.candidates.some(
+          unresolvedBy((c) => unsettledForAbsence(c) && !lookalikes.has(c)),
+        ) &&
+        !result.candidates.some(
+          (c) => blocksAbsence(c) || (!lookalikes.has(c) && matching(c)),
+        ) &&
+        !mixed()
+      );
+    };
+    if (absentDespiteChapterLookalikes()) {
+      result.verdict = "not-found";
+      result.reasons = ["search-completed"];
+      return finish();
+    }
     if (
       !chosen &&
       !matchingTopTieAcrossSources() &&
@@ -983,27 +1065,7 @@ export function createBibliographicVerification(ports: {
       result.reasons = ["insufficient-search"];
       return finish();
     }
-    // Mixed components must be distinct, consistently identified Sources.
-    const consistent = (c: Candidate) =>
-      !incompatibleBookType(c) &&
-      !identityGroup(c, result.candidates).conflicting;
-    const mixed = result.candidates.some((a) =>
-      result.candidates.some(
-        (b) =>
-          !identityGroup(a, result.candidates).members.has(b) &&
-          consistent(a) &&
-          consistent(b) &&
-          !unsafe(a) &&
-          !unsafe(b) &&
-          (fieldScore(a, "title") ?? -1) >= profile.mixedComponent &&
-          (fieldScore(b, "author") ?? -1) >= profile.mixedComponent &&
-          fieldScore(a, "author") !== undefined &&
-          fieldScore(a, "author")! < profile.contradiction &&
-          fieldScore(b, "title") !== undefined &&
-          fieldScore(b, "title")! < profile.contradiction,
-      ),
-    );
-    if ((article || book) && mixed) {
+    if ((article || book) && mixed()) {
       result.verdict = "mixed-citation";
       result.reasons = ["mixed-components"];
     } else if ((article || book) && chosen) {
@@ -1013,25 +1075,9 @@ export function createBibliographicVerification(ports: {
       result.reasons = ["identity-unresolved"];
     else if (!(article || book) || (!book && reference.csl.ISBN))
       result.reasons = ["development-route-incomplete"];
-    else if (
-      result.candidates.some(
-        (c) =>
-          unsafe(c) ||
-          matching(c) ||
-          identityGroup(c, result.candidates).conflicting,
-      )
-    )
+    else if (result.candidates.some((c) => matching(c) || blocksAbsence(c)))
       result.reasons = ["ambiguous-identity"];
-    else if (
-      !unsupportedIdentifier &&
-      absenceSources.every(
-        (name) => typeof states.get(name)?.source.search === "function",
-      ) &&
-      ![...states.values()].some((state) => state.blocksAbsence) &&
-      reference.csl.title &&
-      reference.csl.author?.length &&
-      issuedYear(reference.csl)
-    ) {
+    else if (completedAbsenceSearch()) {
       result.verdict = "not-found";
       result.reasons = ["search-completed"];
     }

@@ -183,7 +183,7 @@ it.each([
     expect(outcome.verdict).toBe(verdict);
     expect(outcome.searchStrategyVersion).toContain("article-search-394-3-");
     // Article Verdict derivation is part of the recorded Scoring rules version.
-    expect(outcome.scoringRules.version).toMatch(/-article-verdict-484-1$/u);
+    expect(outcome.scoringRules.version).toMatch(/-article-verdict-479-1$/u);
     expect(outcome.candidates[0]!.score).toEqual({
       value: 100000000,
       fullAgreement: true,
