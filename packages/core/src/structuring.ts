@@ -919,12 +919,7 @@ function parse(text: string, span: Span): StructuredReference | null {
       evidence("type", report[0], report.index, csl.type);
     } else if (csl.URL && webCue && !imprint) {
       csl.type = "webpage";
-      evidence(
-        "type",
-        webCue[0].trimEnd(),
-        webCue.index,
-        csl.type,
-      );
+      evidence("type", webCue[0].trimEnd(), webCue.index, csl.type);
     } else if (csl["container-title"] || csl["container-title-short"])
       typeFrom(
         "article",
