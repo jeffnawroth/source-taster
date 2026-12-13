@@ -257,7 +257,7 @@ const organisationTail =
 const heading =
   /^(?:references|bibliography|works cited|literatur(?:verzeichnis)?|quellen(?:verzeichnis)?)\s*:?$/iu;
 
-type AuthorSyntax = "family-given" | "initial-first" | "compact";
+type AuthorSyntax = "family-given" | "initial-first" | "compact" | "list";
 const authorSyntaxes: Record<
   AuthorSyntax,
   {
@@ -282,6 +282,13 @@ const authorSyntaxes: Record<
     familyGroup: 2,
     givenGroup: 1,
   },
+  // Given-first names in a list: each stays one literal name.
+  list: {
+    split: (raw) => raw.split(/,?\s+(?:and|und|&)\s+|,\s*/u),
+    person: /(?!)/du,
+    familyGroup: 1,
+    givenGroup: 2,
+  },
   compact: {
     split: (raw) => raw.split(/,\s*/u),
     person: /^(.+?) (\p{Lu}{1,4})$/du,
@@ -290,16 +297,29 @@ const authorSyntaxes: Record<
   },
 };
 
-function oxfordOpening(text: string) {
-  const match =
-    /^([\p{L}\p{M}.’' -]+(?:,\s*(?!(?:and|und|&)\s)[\p{L}\p{M}.’' -]+)?(?:,?\s+(?:and|und|&)\s+[\p{L}\p{M}.’' -]+)?(?:,?\s+et al\.)?),\s+/du.exec(
-      text,
-    );
-  return match?.[1] &&
+// A given-first name of two to four capitalised words, with name particles.
+const givenFirstName =
+  "\\p{Lu}[\\p{L}\\p{M}.’'-]*(?:\\s+(?:(?:van|von|de|der|den|du|da|di|la|le|zu|zur)\\s+)*\\p{Lu}[\\p{L}\\p{M}.’'-]*){1,3}";
+// Three or more given-first names, the last joined by "and" (#479).
+const oxfordList = new RegExp(
+  `^(${givenFirstName}(?:,\\s*${givenFirstName})+,?\\s+(?:and|und|&)\\s+${givenFirstName}),\\s+`,
+  "du",
+);
+const oxfordNames =
+  /^([\p{L}\p{M}.’' -]+(?:,\s*(?!(?:and|und|&)\s)[\p{L}\p{M}.’' -]+)?(?:,?\s+(?:and|und|&)\s+[\p{L}\p{M}.’' -]+)?(?:,?\s+et al\.)?),\s+/du;
+/** An Oxford opening: its names, and whether they are a given-first list. */
+function oxfordOpening(
+  text: string,
+): { match: RegExpExecArray; list: boolean } | null {
+  // The names are followed by a quoted title or the entry has an Oxford imprint.
+  const opens = (match: RegExpExecArray | null): match is RegExpExecArray =>
+    !!match?.[1] &&
     (/^[“„"‘']/u.test(text.slice(match[0].length)) ||
-      /\([^():]+:\s*[^()]+,\s*[12]\d{3}[a-z]?\)/u.test(text))
-    ? match
-    : null;
+      /\([^():]+:\s*[^()]+,\s*[12]\d{3}[a-z]?\)/u.test(text));
+  const list = oxfordList.exec(text);
+  if (opens(list)) return { match: list, list: true };
+  const names = oxfordNames.exec(text);
+  return opens(names) ? { match: names, list: false } : null;
 }
 
 const closingQuotes: Record<string, string> = {
@@ -388,9 +408,16 @@ const ieeeProceedings = new RegExp(
 // followed by the chapter pages.
 const acsImprint =
   /;\s*[^:;\r\n]+:\s*[^,;\r\n]+(?:,\s*\p{Lu}{2})?,\s*[12]\d{3}[a-z]?(?:\.|;\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*\d)/u;
-// ACS chapter: "In Book; Editor, E., Ed.; Publisher: Place, YEAR; pp X–Y."
+// An ACS imprint may also name its publisher without a place: "; Wiley, 2018."
+// Only read after ACS authors, so no other layout sees it (#479).
+const acsPlacelessImprint =
+  /;\s*\p{Lu}[^:;,\r\n]*,\s*[12]\d{3}[a-z]?(?:\.|;\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*\d)/u;
+// ACS book after the title: "Publisher[: Place[, ST]], YEAR."
+const acsBook =
+  /^(?<publisher>\p{Lu}[^:;,\r\n]*)(?::\s*(?<place>[^,;\r\n]+(?:,\s*\p{Lu}{2})?))?,\s*(?<issued>[12]\d{3}[a-z]?)\.(?:\s|$)/du;
+// ACS chapter: "In Book; Editor, E., Ed.; Publisher[: Place], YEAR; pp X–Y."
 const acsChapter =
-  /^In\s+(?<container>[^;\r\n]+);\s*(?:[^;\r\n]+?,\s*(?:Eds?\.|Hrsg\.);\s*)?(?<publisher>[^:;\r\n]+):\s*(?<place>[^,;\r\n]+(?:,\s*\p{Lu}{2})?),\s*(?<issued>[12]\d{3}[a-z]?);\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*(?<pages>\d+(?:[–-]\d+)?)\.(?:\s|$)/du;
+  /^In\s+(?<container>[^;\r\n]+);\s*(?:[^;\r\n]+?,\s*(?:Eds?\.|Hrsg\.);\s*)?(?:(?<publisher>[^:;\r\n]+):\s*(?<place>[^,;\r\n]+(?:,\s*\p{Lu}{2})?)|(?<placeless>\p{Lu}[^:;,\r\n]*)),\s*(?<issued>[12]\d{3}[a-z]?);\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*(?<pages>\d+(?:[–-]\d+)?)\.(?:\s|$)/du;
 const ieeeChapter =
   /^in:?\s+(?<container>[^,\r\n]+),\s*(?<publisher>[^,\r\n]+),\s*(?<issued>[12]\d{3}[a-z]?),\s*pp?\.\s*(?<pages>\d+(?:[–-]\d+)?)[.,](?:\s|$)/diu;
 const paginatedChapter =
@@ -919,7 +946,8 @@ function parse(text: string, span: Span): StructuredReference | null {
     (/\b[12]\d{3}[a-z]?,\s*\d+(?:\s*\([^)]+\))?,\s*(?:\d|e\d)/u.test(
       originalText,
     ) ||
-      acsImprint.test(originalText))
+      acsImprint.test(originalText) ||
+      acsPlacelessImprint.test(originalText))
   ) {
     authors(acs[1], 0);
     bodyOffset = acs[0].length;
@@ -932,9 +960,9 @@ function parse(text: string, span: Span): StructuredReference | null {
     layout = "springer";
   }
   const oxford = oxfordOpening(originalText);
-  if (bodyOffset === undefined && oxford?.[1]) {
-    authors(oxford[1], 0);
-    bodyOffset = oxford[0].length;
+  if (bodyOffset === undefined && oxford) {
+    authors(oxford.match[1]!, 0, oxford.list ? "list" : undefined);
+    bodyOffset = oxford.match[0].length;
     layout = "oxford";
   }
   if (bodyOffset === undefined && year) {
@@ -1091,6 +1119,7 @@ function parse(text: string, span: Span): StructuredReference | null {
         publicationDate(chapter, restOffset);
         take("container-title", chapter, "container", restOffset);
         take("publisher", chapter, "publisher", restOffset);
+        take("publisher", chapter, "placeless", restOffset);
         take("publisher-place", chapter, "place", restOffset);
         take("page", chapter, "pages", restOffset);
         csl.type = "chapter";
@@ -1100,7 +1129,8 @@ function parse(text: string, span: Span): StructuredReference | null {
       } else {
         const book = /^(?:https?:\/\/|doi:)/iu.test(rest)
           ? null
-          : bookPatterns[layout ?? "early-date"].exec(rest);
+          : (bookPatterns[layout ?? "early-date"].exec(rest) ??
+            (layout === "acs" ? acsBook.exec(rest) : null));
         const mlaPublisher =
           layout === "mla"
             ? /^(.+?),\s*[12]\d{3}[a-z]?\.(?:\s|$)/du.exec(rest)

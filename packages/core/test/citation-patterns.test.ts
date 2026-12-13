@@ -140,3 +140,85 @@ test("an MLA et al. entry opens its own Reference among adjacent lines", () => {
     { family: "Garcia", given: "M." },
   ]);
 });
+
+// Class 3: an ACS book imprint may name its publisher without a place.
+
+test("an ACS book imprint without a place keeps publisher and year", () => {
+  const csl = parse("Lee, J.; Park, K. Chemistry of Rings; Wiley, 2018.");
+  assert.deepEqual(csl.author, [
+    { family: "Lee", given: "J." },
+    { family: "Park", given: "K." },
+  ]);
+  assert.equal(csl.title, "Chemistry of Rings");
+  assert.equal(csl.publisher, "Wiley");
+  assert.equal(csl["publisher-place"], undefined);
+  assert.deepEqual(csl.issued, { literal: "2018" });
+  assert.equal(csl.type, "book");
+});
+
+test("an ACS chapter imprint without a place keeps its pages", () => {
+  const csl = parse(
+    "Lee, J.; Park, K. Ring strain. In Chemistry of Rings; Kim, S., Ed.; Wiley, 2018; pp 12–30.",
+  );
+  assert.equal(csl.title, "Ring strain");
+  assert.equal(csl["container-title"], "Chemistry of Rings");
+  assert.equal(csl.publisher, "Wiley");
+  assert.equal(csl["publisher-place"], undefined);
+  assert.equal(csl.page, "12–30");
+  assert.equal(csl.type, "chapter");
+});
+
+test("an ACS imprint with a place still reads it", () => {
+  const csl = parse(
+    "Lee, J.; Park, K. Chemistry of Rings; Wiley: Hoboken, NJ, 2018.",
+  );
+  assert.equal(csl.publisher, "Wiley");
+  assert.equal(csl["publisher-place"], "Hoboken, NJ");
+});
+
+test("an ACS journal entry is not read as a placeless imprint", () => {
+  const csl = parse(
+    "Lee, J.; Park, K. Ring strain in small rings. J. Org. Chem. 2018, 83 (2), 12–30.",
+  );
+  assert.equal(csl.publisher, undefined);
+  assert.equal(csl["container-title-short"], "J. Org. Chem.");
+  assert.equal(csl.type, "article-journal");
+});
+
+// Class 4: an Oxford/humanities author list may name three or more persons.
+
+test("an Oxford book keeps three authors apart from the title", () => {
+  const csl = parse(
+    "Jane Smith, Tom Lee, and Ann Park, Ruins of the City (Oxford: Clarendon Press, 2004).",
+  );
+  assert.deepEqual(csl.author, [
+    { literal: "Jane Smith" },
+    { literal: "Tom Lee" },
+    { literal: "Ann Park" },
+  ]);
+  assert.equal(csl.title, "Ruins of the City");
+  assert.equal(csl.publisher, "Clarendon Press");
+});
+
+test("an Oxford article keeps four authors joined by and", () => {
+  const csl = parse(
+    "Jane Smith, Tom Lee, Ann Park and Ole Berg, 'Ruins of the city', Urban History, 12 (2004), 45–67.",
+  );
+  assert.deepEqual(csl.author, [
+    { literal: "Jane Smith" },
+    { literal: "Tom Lee" },
+    { literal: "Ann Park" },
+    { literal: "Ole Berg" },
+  ]);
+  assert.equal(csl.title, "Ruins of the city");
+  assert.equal(csl["container-title"], "Urban History");
+});
+
+test("an Oxford two-author and inverted single-author opening is unchanged", () => {
+  assert.deepEqual(
+    parse(
+      "Jane Smith and Tom Lee, Ruins of the City (Oxford: Clarendon Press, 2004).",
+    ).author,
+    [{ literal: "Jane Smith" }, { literal: "Tom Lee" }],
+  );
+});
