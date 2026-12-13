@@ -379,6 +379,13 @@ and 10 German. Dry runs before it: development corpora 60 / 60 (`dev-v1`) and
 72 / 72 (`dev-v2`). `fa-erf-05-v3` is now spent. Only aggregates are published
 here; no document id and no document text.
 
+The code that ships differs from the measured commit in one Structuring
+change only: `citation-styles/5` types a Reference with a journal container as
+CSL `article-journal` instead of `article` (#392). The q03 gate reads no CSL
+type, and Bibliography detection, entry splitting and DOCX extraction are
+byte-identical to `00bf8559`; the development dry runs at the new code still
+pass 60 / 60 and 72 / 72.
+
 FA-ERF-05 is measured per input against the 19-of-20 bound:
 
 | Input                   | Documents passed | Bound       | Outcome            |
