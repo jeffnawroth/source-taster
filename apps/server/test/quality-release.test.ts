@@ -209,7 +209,13 @@ const calibratedCode = {
   },
 };
 
-it("allows a release for a clean, calibrated parser-only configuration with an eligible measurement", async () => {
+it("refuses a public release until the exact parser-only Measured configuration passes", async () => {
+  const { reasons } = await checkRelease({
+    root,
+    ...calibratedCode,
+    expected: undefined,
+  });
+  expect(reasons).toContain("no-measured-configuration");
   await writeMeasured({ parserOnly: true });
   await expect(
     checkRelease({

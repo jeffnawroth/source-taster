@@ -9,8 +9,7 @@ import {
   enabledRoutes,
   contactValid,
   openLibraryUseUnconfirmed,
-  paidPlansFromEnvironment,
-  googleBooksRefused,
+  googleBooksDeploymentRefused,
   routesWithoutRights,
 } from "./route-rights.mjs";
 // Every refusal names the first failing check (D4, spec #458). Anything else
@@ -81,10 +80,7 @@ const measuredEnvironment = [
 function checkRoutes(c, environments, publicRelease = false) {
   for (const environment of environments) {
     const routes = enabledRoutes(environment);
-    if (
-      googleBooksRefused(routes, c.paidPlansActive) ||
-      googleBooksRefused(routes, paidPlansFromEnvironment(environment))
-    )
+    if (googleBooksDeploymentRefused(routes, c.paidPlansActive, environment))
       refuse("googlebooks-paid-plans");
     if (routesWithoutRights(routes).length) refuse("route-without-rights");
     if (publicRelease) {
@@ -317,13 +313,14 @@ try {
       (Object.hasOwn(c, "audience") && c.audience !== "public")
     )
       refuse("configuration");
-    // Normal configs name process environments only when they set any.
-    if (c.processes !== undefined)
-      checkRoutes(
-        c,
-        ["web", "worker"].map((name) => c.processes?.[name]?.environment ?? {}),
-        true,
-      );
+    const environments = ["web", "worker"].map(
+      (name) => c.processes?.[name]?.environment ?? {},
+    );
+    if (
+      environments.some((env) => env.SOURCE_TASTER_LAUNCH_PROFILE !== undefined)
+    )
+      refuse("launch-profile");
+    checkRoutes(c, environments, true);
     // Approval packet is signed outside the repository by the Operator/deputy.
     // It does not replace recomputation of release/quality/load/CI checks.
     const packet = await readSignedPacket(c, sha);
@@ -364,10 +361,16 @@ try {
       async () => {
         const { measuredConfigurations } =
           await import("../src/quality/activation.ts");
-        return measuredConfigurations().resolve(
-          c.measuredConfiguration,
-          c.measuredConfigurationEvidence,
-        );
+        // Judge the runtime this configuration deploys, not this runner (#488).
+        return measuredConfigurations(
+          process.env.SOURCE_TASTER_MEASURED_CONFIGURATIONS,
+          undefined,
+          {
+            paidPlansActive: c.paidPlansActive,
+            environment: environments[0],
+            deploymentEnvironments: environments,
+          },
+        ).resolve(c.measuredConfiguration, c.measuredConfigurationEvidence);
       },
     );
     if (

@@ -147,6 +147,15 @@ before(async () => {
     { mode: 0o644 },
   );
   await writeFile(
+    join(dir, "program.env"),
+    [
+      "SOURCE_TASTER_LAUNCH_PROFILE=public-preview",
+      "SOURCE_TASTER_DOI_PREVIEW=uncalibrated",
+      "SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW=uncalibrated",
+      "",
+    ].join("\n"),
+  );
+  await writeFile(
     join(dir, "stack.env"),
     [
       `SOURCE_TASTER_APP_IMAGE=${process.env.SOURCE_TASTER_APP_IMAGE}`,

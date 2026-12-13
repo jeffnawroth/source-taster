@@ -133,48 +133,13 @@ jobs:
           APPROVAL: ${{ secrets.DEPLOY_APPROVAL_JSON }}
           APPROVAL_SIGNATURE: ${{ secrets.DEPLOY_APPROVAL_SIGNATURE }}
           APPROVAL_KEY: ${{ vars.DEPLOY_APPROVAL_PUBLIC_KEY }}
+          MEASURED_REGISTRY: ${{ secrets.MEASURED_CONFIGURATIONS_JSON }}
+          QUALITY_EXTRACTION: ${{ vars.QUALITY_EXTRACTION }}
+          QUALITY_ROOT: ${{ vars.QUALITY_ROOT }}
           QUALITY_CONFIGURATION_FILE: ${{ vars.QUALITY_CONFIGURATION_FILE }}
           LOAD_REPORT: ${{ vars.LOAD_REPORT }}
         shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          test -n "$CONFIG"
-          test -n "$APPROVAL"
-          test -n "$APPROVAL_SIGNATURE"
-          test -n "$APPROVAL_KEY"
-          printf '%s' "$CONFIG" > "$RUNNER_TEMP/deploy.json"
-          node --input-type=module <<'JS'
-          import { readFileSync } from "node:fs";
-          import { createHash } from "node:crypto";
-          function refuse(reason) {
-            console.error(JSON.stringify({code: "deployment-refused", reason}));
-            process.exit(78);
-          }
-          const bytes = readFileSync(process.env.RUNNER_TEMP + "/deploy.json");
-          if (createHash("sha256").update(bytes).digest("hex") !== process.env.OPS_CONFIG_SHA256) refuse("configuration");
-          let config;
-          try { config = JSON.parse(bytes); } catch { refuse("unreadable"); }
-          if (config?.hostingTarget !== "single-host") refuse("hosting-target");
-          if (config.profile !== "public-preview") refuse("launch-profile");
-          JS
-          [[ "$LOAD_REPORT" == .qualification/* ]]
-          test -f "$LOAD_REPORT"
-          [[ "$(realpath "$LOAD_REPORT")" == "$PWD/.qualification/"* ]]
-          if [[ -n "$QUALITY_CONFIGURATION_FILE" ]]; then
-            [[ "$QUALITY_CONFIGURATION_FILE" == .qualification/* ]]
-            test -f "$QUALITY_CONFIGURATION_FILE"
-            [[ "$(realpath "$QUALITY_CONFIGURATION_FILE")" == "$PWD/.qualification/"* ]]
-            echo "SOURCE_TASTER_QUALITY_CONFIGURATION=$QUALITY_CONFIGURATION_FILE" >> "$GITHUB_ENV"
-          fi
-          printf '%s' "$APPROVAL" > "$RUNNER_TEMP/approval.json"
-          printf '%s' "$APPROVAL_SIGNATURE" > "$RUNNER_TEMP/approval.sig"
-          printf '%s' "$APPROVAL_KEY" > "$RUNNER_TEMP/approval.pem"
-          echo "OPS_DEPLOY_CONFIG=$RUNNER_TEMP/deploy.json" >> "$GITHUB_ENV"
-          echo "OPS_APPROVAL_PACKET=$RUNNER_TEMP/approval.json" >> "$GITHUB_ENV"
-          echo "OPS_APPROVAL_SIGNATURE=$RUNNER_TEMP/approval.sig" >> "$GITHUB_ENV"
-          echo "OPS_APPROVAL_PUBLIC_KEY=$RUNNER_TEMP/approval.pem" >> "$GITHUB_ENV"
-          echo "SOURCE_TASTER_LOAD_REPORT=$LOAD_REPORT" >> "$GITHUB_ENV"
+        run: bash apps/server/ops/load-deploy-evidence.sh single-host
       - name: Recompute exact release and all approval fences
         run: node apps/server/ops/deployment.mjs > "$RUNNER_TEMP/deployment-receipt.json"
       - name: Download the saved images for this exact commit
@@ -213,4 +178,4 @@ jobs:
         shell: bash
         run: |
           rm -rf .qualification
-          rm -f "$RUNNER_TEMP/deploy.json" "$RUNNER_TEMP/approval.json" "$RUNNER_TEMP/approval.sig" "$RUNNER_TEMP/approval.pem"
+          rm -f "$RUNNER_TEMP/deploy.json" "$RUNNER_TEMP/approval.json" "$RUNNER_TEMP/approval.sig" "$RUNNER_TEMP/approval.pem" "$RUNNER_TEMP/registry.json"
