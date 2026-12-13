@@ -109,3 +109,34 @@ test("with no known tail the APA title keeps its first sentence", () => {
   );
   assert.equal(csl.title, "Reading the city");
 });
+
+// Class 2: an MLA author list may end in "et al.".
+
+test("an MLA author list ending in et al. keeps its first author only", () => {
+  const { references } = parser.structure(
+    'Garcia, Maria, et al. "Reading the city." Journal of Things, vol. 3, no. 2, 2019, pp. 1–9.',
+  );
+  const [reference] = references;
+  assert.deepEqual(reference?.csl.author, [
+    { family: "Garcia", given: "Maria" },
+  ]);
+  assert.equal(reference?.authorsTruncated, true);
+  assert.equal(reference?.csl.title, "Reading the city");
+  assert.equal(reference?.csl["container-title"], "Journal of Things");
+  assert.equal(reference?.csl.volume, "3");
+  assert.equal(reference?.csl.issue, "2");
+  assert.equal(reference?.csl.page, "1–9");
+});
+
+test("an MLA et al. entry opens its own Reference among adjacent lines", () => {
+  const { references } = parser.structure(
+    [
+      'Lee, Ann. "Another work." Journal of Things, vol. 4, no. 1, 2020, pp. 10–19.',
+      'Garcia, M., et al. "Reading the city." Journal of Things, vol. 3, no. 2, 2019, pp. 1–9.',
+    ].join("\n"),
+  );
+  assert.equal(references.length, 2);
+  assert.deepEqual(references[1]?.csl.author, [
+    { family: "Garcia", given: "M." },
+  ]);
+});

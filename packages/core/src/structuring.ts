@@ -234,6 +234,10 @@ const compactAuthors =
   /^([\p{L}\p{M}’' -]+? \p{Lu}{1,4}(?:,\s*[\p{L}\p{M}’' -]+? \p{Lu}{1,4})*)(?:\.\s+|,\s*et al\.\s+)/du;
 const mlaInitialsAuthors =
   /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)+,\s*and\s+(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)\.\s+(?=[“„"‘'])/du;
+// "Family, Given, et al." before a quoted or one-sentence MLA title: "et al."
+// ends the list and no further author is read (#479).
+const mlaTruncatedAuthors =
+  /^([\p{L}\p{M}’' -]+,\s*[\p{L}\p{M}.’' -]+?,\s+et al\.)\s+(?=[“„"‘']|[^,]+\.(?:\s|$))/du;
 // An AMA/Vancouver organisation author: a first sentence of capitalised words
 // (with lower-case joining words) that names an institution, before the title.
 // The institution word heads the name: it ends it ("World Health Organization")
@@ -965,6 +969,7 @@ function parse(text: string, span: Span): StructuredReference | null {
   if (bodyOffset === undefined) {
     const opening =
       mlaInitialsAuthors.exec(originalText) ??
+      mlaTruncatedAuthors.exec(originalText) ??
       /^([\p{L}\p{M}'’ -]+,\s*[\p{L}\p{M}.'’ -]+?(?:,\s+(?:and|und)\s+\p{Lu}[\p{L}\p{M}.'’-]*(?:\s+\p{Lu}[\p{L}\p{M}.'’-]*){0,3})?)\.\s+(?=[“„"‘']|[^,]+\.(?:\s|$))/du.exec(
         originalText,
       );
