@@ -234,6 +234,10 @@ const compactAuthors =
   /^([\p{L}\p{M}’' -]+? \p{Lu}{1,4}(?:,\s*[\p{L}\p{M}’' -]+? \p{Lu}{1,4})*)(?:\.\s+|,\s*et al\.\s+)/du;
 const mlaInitialsAuthors =
   /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)+,\s*and\s+(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)\.\s+(?=[“„"‘'])/du;
+// "Family, Given, et al." before a quoted or one-sentence MLA title: "et al."
+// ends the list and no further author is read (#479).
+const mlaTruncatedAuthors =
+  /^([\p{L}\p{M}’' -]+,\s*[\p{L}\p{M}.’' -]+?,\s+et al\.)\s+(?=[“„"‘']|[^,]+\.(?:\s|$))/du;
 // An AMA/Vancouver organisation author: a first sentence of capitalised words
 // (with lower-case joining words) that names an institution, before the title.
 // The institution word heads the name: it ends it ("World Health Organization")
@@ -241,19 +245,32 @@ const mlaInitialsAuthors =
 // merely opens with such a word ("Foundation Design Methods") is not a name.
 const joiningWord = "(?:of|for|on|the|and|&|für|und|der|die|des|de|du|la|del)";
 const capitalisedWord = "\\p{Lu}[\\p{L}\\p{M}’'&-]*";
+// A German registered association ends on "e.V.", whose dot ends the sentence.
 const organisationOpening = new RegExp(
-  `^(${capitalisedWord}(?:\\s+(?:${capitalisedWord}|${joiningWord})){1,9})\\.\\s+(?=\\p{Lu})`,
+  `^(${capitalisedWord}(?:\\s+(?:${capitalisedWord}|${joiningWord})){1,9}(?:\\s+e\\.\\s?V\\.(?=\\s)|(?=\\.)))\\.?\\s+(?=\\p{Lu})`,
   "du",
 );
-const institutionHead =
-  /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|Agency|Agentur|Department|Ministry|Ministerium|Office|Commission|Committee|Foundation|Stiftung|Bureau|Centre|Center|Network|Authority|Behörde|Board|Federation|Consortium|Verband|Bundesamt|Landesamt)(?=$|\s+(?:of|for|on|für|der|des|de|du|del)\s)/u;
+// Plural institutional nouns ("Ministries of …") name an organisation, never a person.
+const institutionPlurals =
+  "(?:Association|Ministrie|Institute|Council|Agencie|Federation|Commission|Committee|Universitie|Department)s";
+const institutionHead = new RegExp(
+  String.raw`\be\.\s?V\.$|\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|Agency|Agentur|Department|Ministry|Ministerium|Office|Commission|Committee|Foundation|Stiftung|Bureau|Centre|Center|Network|Authority|Behörde|Board|Federation|Consortium|Verband|Bundesamt|Landesamt|${institutionPlurals})(?=$|\s+(?:of|for|on|für|der|des|de|du|del)\s)`,
+  "u",
+);
+// A name that holds an institutional keyword or "e.V." is one organisation.
+const organisationName = new RegExp(
+  String.raw`\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|GmbH|Inc|Ltd|${institutionPlurals})\b|\be\.\s?V\.`,
+  "u",
+);
+// An APA title tries at most this many sentence breaks before its tail.
+const maxTitleBreaks = 4;
 // The title sentence after an organisation is followed by a date or an identifier.
 const organisationTail =
   /^[^.\r\n]+\.\s+[^\r\n]*?(?:(?<!\d)(?:1[5-9]|20)\d{2}(?!\d)|https?:\/\/|10\.\d{4,9}\/)/u;
 const heading =
   /^(?:references|bibliography|works cited|literatur(?:verzeichnis)?|quellen(?:verzeichnis)?)\s*:?$/iu;
 
-type AuthorSyntax = "family-given" | "initial-first" | "compact";
+type AuthorSyntax = "family-given" | "initial-first" | "compact" | "list";
 const authorSyntaxes: Record<
   AuthorSyntax,
   {
@@ -278,6 +295,13 @@ const authorSyntaxes: Record<
     familyGroup: 2,
     givenGroup: 1,
   },
+  // Given-first names in a list: each stays one literal name.
+  list: {
+    split: (raw) => raw.split(/,?\s+(?:and|und|&)\s+|,\s*/u),
+    person: /(?!)/du,
+    familyGroup: 1,
+    givenGroup: 2,
+  },
   compact: {
     split: (raw) => raw.split(/,\s*/u),
     person: /^(.+?) (\p{Lu}{1,4})$/du,
@@ -286,16 +310,31 @@ const authorSyntaxes: Record<
   },
 };
 
-function oxfordOpening(text: string) {
-  const match =
-    /^([\p{L}\p{M}.’' -]+(?:,\s*(?!(?:and|und|&)\s)[\p{L}\p{M}.’' -]+)?(?:,?\s+(?:and|und|&)\s+[\p{L}\p{M}.’' -]+)?(?:,?\s+et al\.)?),\s+/du.exec(
-      text,
-    );
-  return match?.[1] &&
+// A given-first name of two to four capitalised words, with name particles.
+const givenFirstName =
+  "\\p{Lu}[\\p{L}\\p{M}.’'-]*(?:\\s+(?:(?:van|von|de|der|den|du|da|di|la|le|zu|zur)\\s+)*\\p{Lu}[\\p{L}\\p{M}.’'-]*){1,3}";
+// Three or more given-first names, the last joined by "and" (#479).
+const oxfordList = new RegExp(
+  `^(${givenFirstName}(?:,\\s*${givenFirstName})+,?\\s+(?:and|und|&)\\s+${givenFirstName}),\\s+`,
+  "du",
+);
+const oxfordNames =
+  /^([\p{L}\p{M}.’' -]+(?:,\s*(?!(?:and|und|&)\s)[\p{L}\p{M}.’' -]+)?(?:,?\s+(?:and|und|&)\s+[\p{L}\p{M}.’' -]+)?(?:,?\s+et al\.)?),\s+/du;
+/** An Oxford opening: its names, and whether they are a given-first list. */
+function oxfordOpening(
+  text: string,
+): { match: RegExpExecArray; list: boolean } | null {
+  // The names are followed by a quoted title or the entry has an Oxford imprint.
+  const opensWithTitleOrImprint = (
+    match: RegExpExecArray | null,
+  ): match is RegExpExecArray =>
+    !!match?.[1] &&
     (/^[“„"‘']/u.test(text.slice(match[0].length)) ||
-      /\([^():]+:\s*[^()]+,\s*[12]\d{3}[a-z]?\)/u.test(text))
-    ? match
-    : null;
+      /\([^():]+:\s*[^()]+,\s*[12]\d{3}[a-z]?\)/u.test(text));
+  const list = oxfordList.exec(text);
+  if (opensWithTitleOrImprint(list)) return { match: list, list: true };
+  const names = oxfordNames.exec(text);
+  return opensWithTitleOrImprint(names) ? { match: names, list: false } : null;
 }
 
 const closingQuotes: Record<string, string> = {
@@ -384,9 +423,16 @@ const ieeeProceedings = new RegExp(
 // followed by the chapter pages.
 const acsImprint =
   /;\s*[^:;\r\n]+:\s*[^,;\r\n]+(?:,\s*\p{Lu}{2})?,\s*[12]\d{3}[a-z]?(?:\.|;\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*\d)/u;
-// ACS chapter: "In Book; Editor, E., Ed.; Publisher: Place, YEAR; pp X–Y."
+// An ACS imprint may also name its publisher without a place: "; Wiley, 2018."
+// Only read after ACS authors, so no other layout sees it (#479).
+const acsPlacelessImprint =
+  /;\s*\p{Lu}[^:;,\r\n]*,\s*[12]\d{3}[a-z]?(?:\.|;\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*\d)/u;
+// ACS book after the title: "Publisher[: Place[, ST]], YEAR."
+const acsBook =
+  /^(?<publisher>\p{Lu}[^:;,\r\n]*)(?::\s*(?<place>[^,;\r\n]+(?:,\s*\p{Lu}{2})?))?,\s*(?<issued>[12]\d{3}[a-z]?)\.(?:\s|$)/du;
+// ACS chapter: "In Book; Editor, E., Ed.; Publisher[: Place], YEAR; pp X–Y."
 const acsChapter =
-  /^In\s+(?<container>[^;\r\n]+);\s*(?:[^;\r\n]+?,\s*(?:Eds?\.|Hrsg\.);\s*)?(?<publisher>[^:;\r\n]+):\s*(?<place>[^,;\r\n]+(?:,\s*\p{Lu}{2})?),\s*(?<issued>[12]\d{3}[a-z]?);\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*(?<pages>\d+(?:[–-]\d+)?)\.(?:\s|$)/du;
+  /^In\s+(?<container>[^;\r\n]+);\s*(?:[^;\r\n]+?,\s*(?:Eds?\.|Hrsg\.);\s*)?(?:(?<publisher>[^:;\r\n]+):\s*(?<place>[^,;\r\n]+(?:,\s*\p{Lu}{2})?)|(?<placeless>\p{Lu}[^:;,\r\n]*)),\s*(?<issued>[12]\d{3}[a-z]?);\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*(?<pages>\d+(?:[–-]\d+)?)\.(?:\s|$)/du;
 const ieeeChapter =
   /^in:?\s+(?<container>[^,\r\n]+),\s*(?<publisher>[^,\r\n]+),\s*(?<issued>[12]\d{3}[a-z]?),\s*pp?\.\s*(?<pages>\d+(?:[–-]\d+)?)[.,](?:\s|$)/diu;
 const paginatedChapter =
@@ -406,6 +452,40 @@ const bookPatterns: Record<Layout, RegExp> = {
   oxford:
     /^\((?<place>[^():]+):\s*(?<publisher>[^()]+?),\s*(?<issued>[12]\d{3}[a-z]?)\)\.(?:\s|$)/du,
 };
+
+// A sentence ends inside a container or imprint: a lower-case word or a number
+// before ". " and a capital ("urban memory. Journal", "1990. Journal").
+// Abbreviated journal words ("J. Urban Hist.") are capitalised or short.
+const sentenceBreak = /(?:(?<!\p{L})\p{Ll}{4,}|\d)\.\s+\p{Lu}/u;
+// A bare publisher name ends on a capitalised word ("Oxford University Press").
+const publisherName = (name: string) =>
+  !sentenceBreak.test(name) && /(?:^|\s)\p{Lu}\S*$/u.test(name);
+const editionStatement =
+  /^(?:\d+(?:st|nd|rd|th|\.)?|\p{L}+)\s+(?:edn|ed|edition|Aufl|Auflage)$/iu;
+const identifierStart = /^(?:https?:\/\/|doi:|10\.\d{4,9}\/)/iu;
+/**
+ * The remainder after an APA title (#479): a journal with volume, issue or
+ * pages, an "In" chapter, a place and publisher, a bare publisher, a
+ * publisher before a link, or a link alone. None of its names spans a sentence.
+ */
+function apaTail(rest: string): boolean {
+  if (identifierStart.test(rest)) return true;
+  const journal = journalPatterns["early-date"].exec(rest);
+  if (journal) return !sentenceBreak.test(journal.groups!.container!);
+  if (/^In\s/u.test(rest))
+    return (paginatedChapter.exec(rest) ?? markedChapter.exec(rest)) !== null;
+  const imprint = placePublisher.exec(rest)?.groups;
+  if (imprint)
+    return (
+      imprint.place!.length <= 40 &&
+      !sentenceBreak.test(imprint.place!) &&
+      !sentenceBreak.test(imprint.publisher!)
+    );
+  const publisher = /^([^,:\r\n]+?)\.(?:\s*$|\s+(?=https?:\/\/|doi:))/u.exec(
+    rest,
+  );
+  return publisher !== null && publisherName(publisher[1]!);
+}
 
 /** A line that is only a publisher imprint: its place and publisher are short. */
 function publisherTail(line: string): boolean {
@@ -792,12 +872,16 @@ function parse(text: string, span: Span): StructuredReference | null {
     )
       raw += ".";
     if (!raw.trim()) return;
+    // An all-caps acronym alone ("WHO."): its sentence dot is no part of it.
+    const acronym = /^\p{Lu}{2,6}(?=\.?$)/u.exec(raw);
+    if (acronym) {
+      csl.author = [{ literal: acronym[0] }];
+      evidence("author", acronym[0], offset);
+      evidence("author.0.literal", acronym[0], offset);
+      return;
+    }
     evidence("author", raw, offset);
-    if (
-      /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|GmbH|Inc|Ltd)\b/u.test(
-        raw,
-      )
-    ) {
+    if (organisationName.test(raw)) {
       csl.author = [{ literal: raw }];
       evidence("author.0.literal", raw, offset);
       return;
@@ -881,7 +965,8 @@ function parse(text: string, span: Span): StructuredReference | null {
     (/\b[12]\d{3}[a-z]?,\s*\d+(?:\s*\([^)]+\))?,\s*(?:\d|e\d)/u.test(
       originalText,
     ) ||
-      acsImprint.test(originalText))
+      acsImprint.test(originalText) ||
+      acsPlacelessImprint.test(originalText))
   ) {
     authors(acs[1], 0);
     bodyOffset = acs[0].length;
@@ -894,12 +979,25 @@ function parse(text: string, span: Span): StructuredReference | null {
     layout = "springer";
   }
   const oxford = oxfordOpening(originalText);
-  if (bodyOffset === undefined && oxford?.[1]) {
-    authors(oxford[1], 0);
-    bodyOffset = oxford[0].length;
+  if (bodyOffset === undefined && oxford) {
+    authors(oxford.match[1]!, 0, oxford.list ? "list" : undefined);
+    bodyOffset = oxford.match[0].length;
     layout = "oxford";
   }
-  if (bodyOffset === undefined && year) {
+  // An organisation sentence before a title sentence opens the entry even when
+  // the date follows the title: the organisation is never read with the title.
+  const organisation = organisationOpening.exec(originalText);
+  const organisationAuthor =
+    organisation?.[1] &&
+    institutionHead.test(organisation[1]) &&
+    organisationTail.test(originalText.slice(organisation[0].length))
+      ? organisation
+      : null;
+  if (
+    bodyOffset === undefined &&
+    year &&
+    !(organisationAuthor && organisationAuthor[0].length <= year.index)
+  ) {
     const prefix = originalText.slice(0, year.index);
     const suffix = originalText.slice(year.index + year[0].length);
     const authorLike = /^[\p{L}\p{M}\s.,’'&-]+$/u.test(
@@ -921,8 +1019,14 @@ function parse(text: string, span: Span): StructuredReference | null {
       bodyOffset =
         year.index + year[0].length + /^\.\s+/u.exec(suffix)![0].length;
       layout = "iso";
-    } else if (authorLike && /\.\s+$/u.test(prefix) && /^\.\s+/u.test(suffix)) {
-      authors(prefix.replace(/\.\s+$/u, ""), 0);
+    } else if (
+      authorLike &&
+      // "Family, I. 2020." or an acronym author with no dot: "OECD 2019." Two
+      // capitals may be a surname ("LI 2019."), so an acronym needs three.
+      (/\.\s+$/u.test(prefix) || /^\p{Lu}{3,6}\s+$/u.test(prefix)) &&
+      /^\.\s+/u.test(suffix)
+    ) {
+      authors(prefix.replace(/\.?\s+$/u, ""), 0);
       bodyOffset =
         year.index + year[0].length + /^\.\s+/u.exec(suffix)![0].length;
       layout = "early-date";
@@ -931,6 +1035,7 @@ function parse(text: string, span: Span): StructuredReference | null {
   if (bodyOffset === undefined) {
     const opening =
       mlaInitialsAuthors.exec(originalText) ??
+      mlaTruncatedAuthors.exec(originalText) ??
       /^([\p{L}\p{M}'’ -]+,\s*[\p{L}\p{M}.'’ -]+?(?:,\s+(?:and|und)\s+\p{Lu}[\p{L}\p{M}.'’-]*(?:\s+\p{Lu}[\p{L}\p{M}.'’-]*){0,3})?)\.\s+(?=[“„"‘']|[^,]+\.(?:\s|$))/du.exec(
         originalText,
       );
@@ -941,12 +1046,8 @@ function parse(text: string, span: Span): StructuredReference | null {
     }
   }
   if (bodyOffset === undefined) {
-    const organisation = organisationOpening.exec(originalText);
-    if (
-      organisation?.[1] &&
-      institutionHead.test(organisation[1]) &&
-      organisationTail.test(originalText.slice(organisation[0].length))
-    ) {
+    const organisation = organisationAuthor;
+    if (organisation?.[1]) {
       // One literal name: "and" inside it never splits it into persons.
       csl.author = [{ literal: organisation[1] }];
       evidence("author", organisation[1], 0);
@@ -982,14 +1083,36 @@ function parse(text: string, span: Span): StructuredReference | null {
           ? /^(.+?)[.;](?:\s+|$)/du.exec(body)
           : /^(.+?)\.(?:\s+|$)/du.exec(body);
     // A known abbreviation or an initial is not a safe sentence delimiter.
-    const ambiguous =
-      plain?.[1] &&
-      /(?:^|\s)(?:Dr|Prof|Mr|Mrs|Ms|St|Sr|Jr|\p{Lu})$/u.test(plain[1]);
+    const abbreviated = (title: string) =>
+      /(?:^|\s)(?:Dr|Prof|Mr|Mrs|Ms|St|Sr|Jr|\p{Lu})$/u.test(title);
+    const ambiguous = plain?.[1] && abbreviated(plain[1]);
+    // An APA title may hold a subtitle or an abbreviation after a period: the
+    // first of up to four sentence breaks whose remainder is a known tail
+    // ends it. With none, the first break ends it as before (#479).
+    let apaTitle: RegExpExecArray | null = null;
+    if (layout === "early-date" && !closingQuotes[body[0] ?? ""]) {
+      const breaks = [...body.matchAll(/\.(?:\s+|$)/gu)].slice(
+        0,
+        maxTitleBreaks,
+      );
+      let sentenceStart = 0;
+      for (const boundary of breaks) {
+        const candidate = body.slice(0, boundary.index);
+        // An edition statement ("3rd edn.") follows the title, never is it.
+        if (editionStatement.test(candidate.slice(sentenceStart))) break;
+        sentenceStart = boundary.index + boundary[0].length;
+        if (!candidate || abbreviated(candidate)) continue;
+        if (!apaTail(body.slice(boundary.index + boundary[0].length))) continue;
+        apaTitle = new RegExp(
+          `^([\\s\\S]{${candidate.length}})\\.(?:\\s+|$)`,
+          "du",
+        ).exec(body);
+        break;
+      }
+    }
     const title = closingQuotes[body[0] ?? ""]
       ? quoted
-      : ambiguous
-        ? null
-        : plain;
+      : (apaTitle ?? (ambiguous ? null : plain));
     if (title?.[1]) {
       take("title", title, 1, bodyOffset);
       const restOffset = bodyOffset + title[0].length;
@@ -1033,6 +1156,7 @@ function parse(text: string, span: Span): StructuredReference | null {
         publicationDate(chapter, restOffset);
         take("container-title", chapter, "container", restOffset);
         take("publisher", chapter, "publisher", restOffset);
+        take("publisher", chapter, "placeless", restOffset);
         take("publisher-place", chapter, "place", restOffset);
         take("page", chapter, "pages", restOffset);
         csl.type = "chapter";
@@ -1042,7 +1166,8 @@ function parse(text: string, span: Span): StructuredReference | null {
       } else {
         const book = /^(?:https?:\/\/|doi:)/iu.test(rest)
           ? null
-          : bookPatterns[layout ?? "early-date"].exec(rest);
+          : (bookPatterns[layout ?? "early-date"].exec(rest) ??
+            (layout === "acs" ? acsBook.exec(rest) : null));
         const mlaPublisher =
           layout === "mla"
             ? /^(.+?),\s*[12]\d{3}[a-z]?\.(?:\s|$)/du.exec(rest)
@@ -1150,7 +1275,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl,
     fieldSources,
     ...(authorsTruncated ? { authorsTruncated } : {}),
-    structuring: { path: "parser", version: "citation-styles/7" },
+    structuring: { path: "parser", version: "citation-styles/8" },
   };
 }
 
