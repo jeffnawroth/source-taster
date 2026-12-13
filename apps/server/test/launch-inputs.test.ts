@@ -120,6 +120,22 @@ it("keeps a pasted list that separates wrapped References by blank lines, one Re
   expect(originals(data)).toEqual(wrapped);
 });
 
+// A continuation line that carries only identifiers, a date or a publisher
+// parses alone into a Reference too, but it starts no entry.
+const wrappedWithIdentifiers = [
+  "Doe, J. (2020). A study of things.\nJournal of Studies, 12(3), 45–67. https://doi.org/10.1234/EXAMPLE",
+  "1. García EL, de Vries AB. Coastal records.\n  J Test Med. 2020;12(3):45-67. PMID: 12345678",
+  "[1] A. Roe, Careful Systems.\n  Berlin: Example Press, 2019.",
+];
+
+it.each(wrappedWithIdentifiers)(
+  "keeps a wrapped Reference whose continuation line carries only identifiers or a date: %s",
+  async (entry) => {
+    const data = await structured({ text: entry });
+    expect(originals(data)).toEqual([entry]);
+  },
+);
+
 async function expectLinesJoined(response: Response) {
   expect(response.status).toBe(422);
   const problem = ProblemDetails.parse(await response.json());

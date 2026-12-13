@@ -21,6 +21,21 @@ function structure(text: string) {
   });
 }
 
+// A list that wraps several References without blank lines is refused as a
+// paste (#487, `structuring-lines-joined`) but still reaches the parser as a
+// document Bibliography selection. These tests read the parser through it.
+function structureSelection(text: string) {
+  return fetch(`${api}/v1/structurings`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      text,
+      document: true,
+      regions: [{ start: 0, end: text.length }],
+    }),
+  });
+}
+
 it("keeps every Oxford book author separate from the title", async () => {
   const text =
     "Doe, Jane, and Alex Roe, Careful Systems (Oxford: Example Press, 2019).";
@@ -228,7 +243,7 @@ it("answers whitespace-only input with no References and actionable guidance", a
 it("joins unindented continuations before rejecting, keeps author-title References without dates and preserves Unicode spans", async () => {
   const text =
     "Darwin, C. (1859). On the origin of species.\r\nJohn Murray.\r\nSmith, Jane. “A careful 🧪 title.”\r\nJournal of Testing, vol. 12, no. 3, 2020, pp. 45–67.\r\n\r\nMorrison, Toni. Beloved.\r\n\r\nA heading";
-  const response = await structure(text);
+  const response = await structureSelection(text);
   const { data } = StructuringResponse.parse(await response.json());
   expect(data.references.map((reference) => reference.csl)).toEqual([
     {
@@ -421,7 +436,7 @@ it.each([
         "utf8",
       ),
     ) as { text: string; expected: unknown[] };
-    const response = await structure(fixture.text);
+    const response = await structureSelection(fixture.text);
     expect(response.status).toBe(200);
     const { data } = StructuringResponse.parse(await response.json());
     expect(data.references.map((reference) => reference.csl)).toEqual(
@@ -503,7 +518,7 @@ it("splits all eleven styles in one list without cross-contaminating fields or s
   );
   const text = fixtures.map((fixture) => fixture.text.trim()).join("\r\n");
   const { data } = StructuringResponse.parse(
-    await (await structure(text)).json(),
+    await (await structureSelection(text)).json(),
   );
   expect(data.references.map((reference) => reference.csl)).toEqual(
     fixtures.flatMap((fixture) => fixture.expected),
@@ -709,7 +724,7 @@ it.each([
     ) as { text: string; expected: unknown[] };
     const text = fixture.text.replace(delimiter, wrapped);
     const { data } = StructuringResponse.parse(
-      await (await structure(text)).json(),
+      await (await structureSelection(text)).json(),
     );
     expect(data.references.map((reference) => reference.csl)).toEqual(
       fixture.expected,
@@ -809,7 +824,7 @@ it("keeps wrapped late-date book publishers with their Reference", async () => {
   const text =
     "[1] A. Roe, Careful Systems.\r\n  Berlin: Example Press, 2019.\r\nDoe, J.: Open archives.\r\n  Another Press, London (2020).\r\n2. Ng A. Coastal records.\r\n  East Press; 2021.";
   const { data } = StructuringResponse.parse(
-    await (await structure(text)).json(),
+    await (await structureSelection(text)).json(),
   );
   expect(data.references.map((reference) => reference.csl)).toEqual([
     {

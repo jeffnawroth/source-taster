@@ -72,13 +72,15 @@ export function pastedLinesJoined(
     );
     if (shared.length > 1) return true;
     // A block of stand-alone References that the parser joined into one is
-    // not a wrapped entry: only its first line starts a Reference.
+    // not a wrapped entry: only its first line starts a Reference. A line
+    // starts one when, structured alone, it names an author or a title; a
+    // continuation carrying only identifiers, a date or a publisher does not.
     const starts = lines
       .filter((line) => line.block === block)
-      .filter(
-        (line) =>
-          parser.structure(text.slice(line.start, line.end)).references.length >
-          0,
+      .filter((line) =>
+        parser
+          .structure(text.slice(line.start, line.end))
+          .references.some(({ csl }) => csl.author || csl.title),
       );
     if (starts.length > 1) return true;
   }
