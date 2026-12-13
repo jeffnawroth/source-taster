@@ -411,8 +411,14 @@ const chicagoJournal = new RegExp(
   `^(?<container>[^,.\\r\\n][^\\r\\n]*?),?\\s+(?<volume>\\d+)(?:,\\s*(?:no|Nr|Heft)\\.?\\s*(?<issue>[^\\s(]+))?\\s+\\((?:${month}\\s+)?(?<issued>[12]\\d{3}[a-z]?)\\):\\s*(?<pages>\\d+(?:[–-]\\d+)?|e\\d+)\\.(?:\\s|$)`,
   "du",
 );
-const placePublisher =
-  /^(?<place>[^.:\r\n]+):\s*(?<publisher>[^\r\n]+?)\.(?:\s|$)/du;
+// Web-link text ("Available at: https://…", "Retrieved from …") or a bare
+// link is never a place and publisher (#479).
+const webLinkLabel =
+  "(?:[Aa]vailable\\s+(?:at|from|online)|[Rr]etrieved\\s+from|[Aa]bgerufen\\s+(?:von|unter)|[Vv]erfügbar\\s+unter|[Oo]nline\\s+verfügbar|URL)(?=[\\s:])|https?:|www\\.";
+const placePublisher = new RegExp(
+  `^(?!${webLinkLabel})(?<place>[^.:\\r\\n]+):(?!\\/\\/)\\s*(?<publisher>(?:(?!:\\/\\/)[^\\r\\n])+?)\\.(?:\\s|$)`,
+  "du",
+);
 // IEEE proceedings: "in Proc. ..., Place, [Mon.] YEAR, pp. X–Y". The place is
 // not a publisher, so only the proceedings, year and pages are taken.
 const ieeeProceedings = new RegExp(
@@ -463,6 +469,22 @@ const publisherName = (name: string) =>
 const editionStatement =
   /^(?:\d+(?:st|nd|rd|th|\.)?|\p{L}+)\s+(?:edn|ed|edition|Aufl|Auflage)$/iu;
 const identifierStart = /^(?:https?:\/\/|doi:|10\.\d{4,9}\/)/iu;
+// An APA journal whose name holds commas: "Name, VOLUME(ISSUE), PAGES".
+const commaJournal =
+  /^(?<container>[^\r\n]+?),\s+(?<volume>\d+)(?:\s*\((?<issue>[^)]+)\))?,\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)(?=[.,]?\s|[.,]?$)/du;
+/** An APA journal at the start of a remainder, its name one sentence. */
+function apaJournal(rest: string): RegExpExecArray | null {
+  const journal =
+    journalPatterns["early-date"].exec(rest) ?? commaJournal.exec(rest);
+  const container = journal?.groups?.container ?? "";
+  return journal && !sentenceBreak.test(container) && !container.includes("://")
+    ? journal
+    : null;
+}
+// Journal syntax ("12(3)", ", 12, 45–67", a final ", 12") or a link: text
+// past the first sentence break that holds it is a tail, never a subtitle.
+const tailSyntax =
+  /\d+\s*\([^)]*\)(?=[,.:]|$)|,\s*\d+,\s*\d+(?:[–-]\d+)?|,\s+\d+$|:\/\//u;
 /**
  * The remainder after an APA title (#479): a journal with volume, issue or
  * pages, an "In" chapter, a place and publisher, a bare publisher, a
@@ -470,8 +492,8 @@ const identifierStart = /^(?:https?:\/\/|doi:|10\.\d{4,9}\/)/iu;
  */
 function apaTail(rest: string): boolean {
   if (identifierStart.test(rest)) return true;
-  const journal = journalPatterns["early-date"].exec(rest);
-  if (journal) return !sentenceBreak.test(journal.groups!.container!);
+  if (journalPatterns["early-date"].test(rest) || commaJournal.test(rest))
+    return apaJournal(rest) !== null;
   if (/^In\s/u.test(rest))
     return (paginatedChapter.exec(rest) ?? markedChapter.exec(rest)) !== null;
   const imprint = placePublisher.exec(rest)?.groups;
@@ -481,9 +503,11 @@ function apaTail(rest: string): boolean {
       !sentenceBreak.test(imprint.place!) &&
       !sentenceBreak.test(imprint.publisher!)
     );
-  const publisher = /^([^,:\r\n]+?)\.(?:\s*$|\s+(?=https?:\/\/|doi:))/u.exec(
-    rest,
-  );
+  // A name before a link may hold commas ("Journal of Law, Economics, and
+  // Organization. https://…"); a final name may not.
+  const publisher =
+    /^([^,:\r\n]+?)\.\s*$/u.exec(rest) ??
+    /^([^:\r\n]+?)\.\s+(?=https?:\/\/|doi:)/u.exec(rest);
   return publisher !== null && publisherName(publisher[1]!);
 }
 
@@ -1102,6 +1126,13 @@ function parse(text: string, span: Span): StructuredReference | null {
         if (editionStatement.test(candidate.slice(sentenceStart))) break;
         sentenceStart = boundary.index + boundary[0].length;
         if (!candidate || abbreviated(candidate)) continue;
+        // Text past the first break with journal syntax or a link is a tail
+        // the title must not swallow: the first break ends it as before.
+        if (
+          boundary !== breaks[0] &&
+          tailSyntax.test(body.slice(breaks[0]!.index, boundary.index))
+        )
+          break;
         if (!apaTail(body.slice(boundary.index + boundary[0].length))) continue;
         apaTitle = new RegExp(
           `^([\\s\\S]{${candidate.length}})\\.(?:\\s+|$)`,
@@ -1120,7 +1151,8 @@ function parse(text: string, span: Span): StructuredReference | null {
       const rest = originalText.slice(restOffset);
       const journal =
         journalPatterns[layout ?? "early-date"].exec(rest) ??
-        (layout === "mla" ? chicagoJournal.exec(rest) : null);
+        (layout === "mla" ? chicagoJournal.exec(rest) : null) ??
+        (layout === "early-date" && !quoted ? apaJournal(rest) : null);
       const chapter =
         (layout === "ieee"
           ? (ieeeProceedings.exec(rest) ?? ieeeChapter.exec(rest))
@@ -1275,7 +1307,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl,
     fieldSources,
     ...(authorsTruncated ? { authorsTruncated } : {}),
-    structuring: { path: "parser", version: "citation-styles/8" },
+    structuring: { path: "parser", version: "citation-styles/9" },
   };
 }
 

@@ -110,6 +110,101 @@ test("with no known tail the APA title keeps its first sentence", () => {
   assert.equal(csl.title, "Reading the city");
 });
 
+// Class 1 regressions of citation-styles/8: a later sentence break ends the
+// title only when no earlier remainder is a known tail.
+
+test("an APA journal name with commas ends the title at the first break", () => {
+  const csl = parse(
+    "Smith, J. (2020). Title of the work. Journal of Law, Economics, and Organization, 12(3), 45–67. https://doi.org/10.1234/x",
+  );
+  assert.equal(csl.title, "Title of the work");
+  assert.equal(
+    csl["container-title"],
+    "Journal of Law, Economics, and Organization",
+  );
+  assert.equal(csl.volume, "12");
+  assert.equal(csl.issue, "3");
+  assert.equal(csl.page, "45–67");
+  assert.equal(csl.DOI, "10.1234/x");
+  const ampersand = parse(
+    "Smith, J. (2020). Title of the work. Law, Economics & Organization, 12(3), 45–67. https://doi.org/10.1234/x",
+  );
+  assert.equal(ampersand.title, "Title of the work");
+  assert.equal(ampersand["container-title"], "Law, Economics & Organization");
+  const plain = parse(
+    "Smith, J. (2020). Title of the work. Law & Society Review, 12(3), 45–67.",
+  );
+  assert.equal(plain.title, "Title of the work");
+  assert.equal(plain["container-title"], "Law & Society Review");
+});
+
+test("an APA subtitle still reaches a journal name with commas", () => {
+  const csl = parse(
+    "Smith, J. (2020). Reading the city. Notes on urban memory. Journal of Law, Economics, and Organization, 12(3), 45–67.",
+  );
+  assert.equal(csl.title, "Reading the city. Notes on urban memory");
+  assert.equal(
+    csl["container-title"],
+    "Journal of Law, Economics, and Organization",
+  );
+});
+
+test("journal syntax past the first break never joins the title", () => {
+  const csl = parse(
+    "Smith, J. (2020). Title of the work. Journal of Law, Economics, and Organization, 12(3). https://doi.org/10.1234/x",
+  );
+  assert.equal(csl.title, "Title of the work");
+  const unpaged = parse(
+    "Smith, J. (2020). Title of the work. Journal of Law, Economics, and Organization, 12. https://doi.org/10.1234/x",
+  );
+  assert.equal(unpaged.title, "Title of the work");
+  const bare = parse(
+    "Smith, J. (2020). Title of the work. Journal of Law, Economics, and Organization. https://doi.org/10.1234/x",
+  );
+  assert.equal(bare.title, "Title of the work");
+});
+
+test("an APA subtitle reaches a place and publisher", () => {
+  const csl = parse(
+    "Smith, J. (2020). Reading the city. Notes on urban memory. London: Routledge.",
+  );
+  assert.equal(csl.title, "Reading the city. Notes on urban memory");
+  assert.equal(csl["publisher-place"], "London");
+  assert.equal(csl.publisher, "Routledge");
+});
+
+test("web-link text after a title is no place and publisher", () => {
+  for (const link of [
+    "Available at: https://example.org/x (Accessed: 1 May 2021).",
+    "Available from: https://example.org/x.",
+    "Retrieved from https://example.org/x.",
+    "Abgerufen von https://example.org/x.",
+    "URL: https://example.org/x.",
+    "Verfügbar unter: https://example.org/x (Zugriff: 1. Mai 2021).",
+  ]) {
+    const csl = parse(
+      `Smith, J. (2020) Title of the work. Publisher Name. ${link}`,
+    );
+    assert.equal(csl.title, "Title of the work", link);
+    assert.equal(csl["publisher-place"], undefined, link);
+  }
+  const harvard = parse(
+    "Smith, J. (2020) Title of the work. London: Routledge. Available at: https://example.org/x (Accessed: 1 May 2021).",
+  );
+  assert.equal(harvard.title, "Title of the work");
+  assert.equal(harvard["publisher-place"], "London");
+  assert.equal(harvard.publisher, "Routledge");
+});
+
+test("a web-link label is never read as a book imprint", () => {
+  const csl = parse(
+    "Smith, J. (2020). Title of the work. Available from: British Library.",
+  );
+  assert.equal(csl.title, "Title of the work");
+  assert.equal(csl["publisher-place"], undefined);
+  assert.equal(csl.publisher, undefined);
+});
+
 // Class 2: an MLA author list may end in "et al.".
 
 test("an MLA author list ending in et al. keeps its first author only", () => {
@@ -313,6 +408,6 @@ test("the parser names its rule version", () => {
   );
   assert.deepEqual(references[0]?.structuring, {
     path: "parser",
-    version: "citation-styles/8",
+    version: "citation-styles/9",
   });
 });
