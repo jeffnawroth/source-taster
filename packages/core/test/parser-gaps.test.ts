@@ -328,3 +328,30 @@ test("two different free years after the title give no year", () => {
     assert.equal(references[0]?.csl.issued, undefined, text);
   }
 });
+
+test("a Chicago journal tail is read as a journal, never as an imprint", () => {
+  for (const text of [
+    "Müller, Hans, und Anna Klein. „Titel hier.“ Zeitschrift 3 (2001): 5–9.",
+    "Müller, Hans. “Title here.” Journal of Things 3, no. 2 (2001): 5–9.",
+  ]) {
+    const csl = parse(text);
+    assert.equal(csl.publisher, undefined, text);
+    assert.equal(csl["publisher-place"], undefined, text);
+    assert.deepEqual(csl.issued, { literal: "2001" }, text);
+    assert.equal(csl.page, "5–9", text);
+    assert.equal(csl.volume, "3", text);
+    assert.equal(csl.type, "article-journal", text);
+  }
+});
+
+test("an institution word opening a title never makes the title an author", () => {
+  for (const text of [
+    "Foundation Design Methods. Wiley, 2010.",
+    "Center Parcs Holiday Guide. Tourist Office 2015. Leaflet.",
+    "Network Science Basics. Graduate Texts. Springer, 2016.",
+    "Global Water Network. Annual drought outlook.",
+  ]) {
+    const { references } = parser.structure(text);
+    assert.equal(references[0]?.csl.author, undefined, text);
+  }
+});

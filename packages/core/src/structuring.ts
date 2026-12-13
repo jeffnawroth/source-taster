@@ -147,17 +147,22 @@ const compactAuthors =
   /^([\p{L}\p{M}’' -]+? \p{Lu}{1,4}(?:,\s*[\p{L}\p{M}’' -]+? \p{Lu}{1,4})*)(?:\.\s+|,\s*et al\.\s+)/du;
 const mlaInitialsAuthors =
   /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)+,\s*and\s+(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)\.\s+(?=[“„"‘'])/du;
-// A word that names an institution, never a person.
-const institution =
-  /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|Agency|Agentur|Department|Ministry|Ministerium|Office|Commission|Committee|Foundation|Stiftung|Bureau|Centre|Center|Network|Authority|Behörde|Board|Federation|Consortium|Verband|Bundesamt|Landesamt|GmbH|Inc|Ltd)\b/u;
 // An AMA/Vancouver organisation author: a first sentence of capitalised words
 // (with lower-case joining words) that names an institution, before the title.
+// The institution word heads the name: it ends it ("World Health Organization")
+// or a prepositional phrase follows ("Department of Health"), so a title that
+// merely opens with such a word ("Foundation Design Methods") is not a name.
 const joiningWord = "(?:of|for|on|the|and|&|für|und|der|die|des|de|du|la|del)";
 const capitalisedWord = "\\p{Lu}[\\p{L}\\p{M}’'&-]*";
 const organisationOpening = new RegExp(
   `^(${capitalisedWord}(?:\\s+(?:${capitalisedWord}|${joiningWord})){1,9})\\.\\s+(?=\\p{Lu})`,
   "du",
 );
+const institutionHead =
+  /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|Agency|Agentur|Department|Ministry|Ministerium|Office|Commission|Committee|Foundation|Stiftung|Bureau|Centre|Center|Network|Authority|Behörde|Board|Federation|Consortium|Verband|Bundesamt|Landesamt)(?=$|\s+(?:of|for|on|für|der|des|de|du|del)\s)/u;
+// The title sentence after an organisation is followed by a date or an identifier.
+const organisationTail =
+  /^[^.\r\n]+\.\s+[^\r\n]*?(?:(?<!\d)(?:1[5-9]|20)\d{2}(?!\d)|https?:\/\/|10\.\d{4,9}\/)/u;
 const heading =
   /^(?:references|bibliography|works cited|literatur(?:verzeichnis)?|quellen(?:verzeichnis)?)\s*:?$/iu;
 
@@ -275,6 +280,11 @@ const journalPatterns: Record<Layout, RegExp> = {
     /^(?<container>[^,\r\n]+),\s*(?<volume>\d+)(?:\/(?<issue>\d+))?\s+\((?<issued>[12]\d{3}[a-z]?)\),\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)[.,](?:\s|$)/du,
   iso: /^In:\s*(?<container>.+?)\.\s*Bd\.\s*(?<volume>\d+),\s*(?:Nr\.\s*(?<issue>[^,]+),\s*)?S\.\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)\.(?:\s|$)/du,
 };
+// Chicago journal: "Journal 61, no. 2 (2018): 22–29." after an MLA-style head.
+const chicagoJournal = new RegExp(
+  `^(?<container>[^,.\\r\\n][^\\r\\n]*?),?\\s+(?<volume>\\d+)(?:,\\s*(?:no|Nr|Heft)\\.?\\s*(?<issue>[^\\s(]+))?\\s+\\((?:${month}\\s+)?(?<issued>[12]\\d{3}[a-z]?)\\):\\s*(?<pages>\\d+(?:[–-]\\d+)?|e\\d+)\\.(?:\\s|$)`,
+  "du",
+);
 const placePublisher =
   /^(?<place>[^.:\r\n]+):\s*(?<publisher>[^\r\n]+?)\.(?:\s|$)/du;
 // IEEE proceedings: "in Proc. ..., Place, [Mon.] YEAR, pp. X–Y". The place is
@@ -696,7 +706,11 @@ function parse(text: string, span: Span): StructuredReference | null {
       raw += ".";
     if (!raw.trim()) return;
     evidence("author", raw, offset);
-    if (institution.test(raw)) {
+    if (
+      /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|GmbH|Inc|Ltd)\b/u.test(
+        raw,
+      )
+    ) {
       csl.author = [{ literal: raw }];
       evidence("author.0.literal", raw, offset);
       return;
@@ -841,8 +855,15 @@ function parse(text: string, span: Span): StructuredReference | null {
   }
   if (bodyOffset === undefined) {
     const organisation = organisationOpening.exec(originalText);
-    if (organisation?.[1] && institution.test(organisation[1])) {
-      authors(organisation[1], 0);
+    if (
+      organisation?.[1] &&
+      institutionHead.test(organisation[1]) &&
+      organisationTail.test(originalText.slice(organisation[0].length))
+    ) {
+      // One literal name: "and" inside it never splits it into persons.
+      csl.author = [{ literal: organisation[1] }];
+      evidence("author", organisation[1], 0);
+      evidence("author.0.literal", organisation[1], 0);
       bodyOffset = organisation[0].length;
       layout = "medical";
     }
@@ -887,7 +908,9 @@ function parse(text: string, span: Span): StructuredReference | null {
       const restOffset = bodyOffset + title[0].length;
       tailOffset = restOffset;
       const rest = originalText.slice(restOffset);
-      const journal = journalPatterns[layout ?? "early-date"].exec(rest);
+      const journal =
+        journalPatterns[layout ?? "early-date"].exec(rest) ??
+        (layout === "mla" ? chicagoJournal.exec(rest) : null);
       const chapter =
         (layout === "ieee"
           ? (ieeeProceedings.exec(rest) ?? ieeeChapter.exec(rest))
@@ -959,11 +982,12 @@ function parse(text: string, span: Span): StructuredReference | null {
       .slice(tailOffset)
       .replace(isbnOrIssn, mask)
       .replace(laterDate, mask);
-    const free = [...tail.matchAll(freeYear)];
+    const freeYears = [...tail.matchAll(freeYear)];
     // Two different years ("2020 or 2021", a reprint year) are a guess: none.
-    if (free[0] && new Set(free.map((match) => match[0])).size === 1) {
-      csl.issued = { literal: free[0][0] };
-      evidence("issued", free[0][0], tailOffset + free[0].index);
+    const [only] = freeYears;
+    if (only && new Set(freeYears.map((match) => match[0])).size === 1) {
+      csl.issued = { literal: only[0] };
+      evidence("issued", only[0], tailOffset + only.index);
     }
   }
   if (!year && !doi && !url && !isbn && !issn && !pmid && !pmcid && !csl.author)
