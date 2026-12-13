@@ -108,6 +108,12 @@ Two general identity rules widen the margin before the one-time Reference test s
 
 The Scoring rules version moves to `article-verdict-484-1`, and the article, book and web-DOI Search strategy versions advance by one.
 
+## Amendment (13 December 2026, #479)
+
+For the Not found decision on a whole-book Reference without a URL, a chapter Candidate can be ruled out when its title scores below the strong-field threshold and its container title scores below the counterevidence threshold against the cited book title. This uses the existing Comparison profile thresholds. An agreeing, missing or undeterminable container leaves the existing identity checks in place.
+
+Not found still requires completed negative coverage and no other unresolved identity evidence. Identification and Verdict precedence use the existing rules. The Scoring rules version moves to `article-verdict-479-1` and the book Search strategy version moves to `book-search-79-7`.
+
 ## Rejected shortcuts
 
 - **Score or shared-field count as identity:** a title-only 100% Score has no independent identity proof.

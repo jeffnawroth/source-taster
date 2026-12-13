@@ -336,6 +336,7 @@ it("scores a journal abbreviation attested only by Semantic Scholar search publi
   );
   expect(arxiv.requests).toHaveLength(0);
   expect(outcome.scoringRules.version).toContain("journal-76-2-");
+  expect(outcome.scoringRules.version).toMatch(/-article-verdict-479-1$/u);
   expect(outcome.searchStrategyVersion).toContain("article-search-394-3-");
 });
 
