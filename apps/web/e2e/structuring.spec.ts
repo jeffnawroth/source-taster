@@ -107,11 +107,9 @@ for (const language of ["en", "de"] as const) {
       language === "en"
         ? "Put one reference on each line, or a blank line between references."
         : "Setzen Sie jede Referenz in eine eigene Zeile oder eine Leerzeile zwischen Referenzen.";
-    await page
-      .getByRole("textbox")
-      .fill(
-        "Doe, J. (2020). A careful title that wraps\nacross lines. Journal of Testing, 12(3),\n45–67.",
-      );
+    const wrapped =
+      "Doe, J. (2020). A careful title that wraps\nacross lines. Journal of Testing, 12(3),\n45–67.";
+    await page.getByRole("textbox").fill(wrapped);
     await structureReferences(page);
     await closeStructuringPreview(page);
     await expect(page.getByText(hint)).toBeVisible();
@@ -126,5 +124,14 @@ for (const language of ["en", "de"] as const) {
     await structureReferences(page);
     await closeStructuringPreview(page);
     await expect(page.getByText(hint)).toHaveCount(0);
+    // Checking straight away keeps the hint next to the started Check.
+    await page.getByRole("textbox").fill(wrapped);
+    await page
+      .getByRole("button", {
+        name: language === "en" ? "Check reference" : "Referenz prüfen",
+        exact: true,
+      })
+      .click();
+    await expect(page.getByText(hint)).toBeVisible();
   });
 }

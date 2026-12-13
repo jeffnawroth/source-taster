@@ -31,7 +31,7 @@
   "structuring_summary": "{count} references recognised. Structuring consumes no quota.",
   "structuring_summary_one": "1 reference recognised. Structuring consumes no quota.",
   "structuring_summary_label": "Recognised references",
-  "structuring_no_references": "No references recognised. Paste a bibliography with an author, title and year, or an identifier such as a DOI. Put each reference on a new line.",
+  "structuring_no_references": "No references recognised. Paste a reference list with an author, title and year, or an identifier such as a DOI. Put each reference on a new line.",
   "structuring_exact_notice": "Fields are shown exactly as written. Uncertain fields stay empty. Sources have not been verified.",
   "structuring_original": "Original text",
   "structuring_rejected": "Not recognised as a reference",

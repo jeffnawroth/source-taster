@@ -31,7 +31,7 @@
   "structuring_summary": "{count} Referenzen erkannt. Strukturieren verbraucht kein Kontingent.",
   "structuring_summary_one": "1 Referenz erkannt. Strukturieren verbraucht kein Kontingent.",
   "structuring_summary_label": "Erkannte Referenzen",
-  "structuring_no_references": "Keine Referenzen erkannt. Fügen Sie ein Literaturverzeichnis mit Autor, Titel und Jahr oder einer Kennung wie einer DOI ein. Beginnen Sie jede Referenz in einer neuen Zeile.",
+  "structuring_no_references": "Keine Referenzen erkannt. Fügen Sie eine Referenzliste mit Autor, Titel und Jahr oder einer Kennung wie einer DOI ein. Beginnen Sie jede Referenz in einer neuen Zeile.",
   "structuring_exact_notice": "Felder werden genau wie eingegeben angezeigt. Unsichere Felder bleiben leer. Die Quellen wurden noch nicht geprüft.",
   "structuring_original": "Originaltext",
   "structuring_rejected": "Nicht als Referenz erkannt",

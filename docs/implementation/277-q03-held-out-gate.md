@@ -9,6 +9,10 @@ only.
 
 ## Result
 
+This section records the first run (`fa-erf-05-v1`). The current FA-ERF-05
+outcome is the per-input [held-out run v3](#held-out-run-v3-per-input-429):
+DOCX passes; PDF and full-text paste are withdrawn at launch.
+
 | Check                                       | Result                  | Bound      |
 | ------------------------------------------- | ----------------------- | ---------- |
 | FA-ERF-05 gate (documents passed)           | **0 / 20, failed**      | at least 19 |
@@ -291,6 +295,10 @@ says so wherever the user reviews the Bibliography selection, and ADR-0030
 records it. Accepted input is not narrowed, and no low-confidence Verdict is
 added (ADR-0008, ADR-0011). Passing FA-ERF-05 needs a new rules state and a
 fresh held-out set.
+
+Superseded by the [held-out run v3](#held-out-run-v3-per-input-429) (#429): the
+named limitation is replaced by withdrawing PDF upload and full-text paste
+detection, and `selection_help` no longer states a limitation.
 
 No cause is stated here, because a cause could only be inferred from the
 held-out set. The aggregate result did guide one development-only probe: TXT
