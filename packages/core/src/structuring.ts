@@ -102,7 +102,7 @@ export class ReferenceLimitExceeded extends Error {
 }
 
 const date =
-  /(?<![\d./])\b(?:[12]\d{3}[a-z]?(?!\d)(?:,?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Januar|Februar|März|Mai|Juni|Juli|Oktober|Dezember)(?:\s+\d{1,2})?)?|n\.d\.|o\.\s*J\.)/u;
+  /(?<![\d./])\b(?:[12]\d{3}[a-z]?(?!\d)(?:,?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Januar|Februar|März|Mai|Juni|Juli|Oktober|Dezember)(?:\s+\d{1,2}(?:[–-]\d{1,2})?)?)?|n\.d\.|o\.\s*J\.)/u;
 const month =
   "(?:Jan(?:uary|uar)?|Feb(?:ruary|ruar)?|Mar(?:ch)?|März|Apr(?:il)?|May|Mai|Jun(?:e|i)?|Jul(?:y|i)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Dez(?:ember)?)\\.?";
 const calendarDate =
@@ -124,10 +124,21 @@ const reportLabel =
 // proceedings volume. Journals named "Proceedings of ..." are never introduced by "In".
 const conferenceCue =
   /\bin:?\s+(?:Proc\.|Proceedings\b)|\[(?:Paper|Poster|Conference)\s+presentation\]|\b(?:paper|abstract|poster)\s+presented\s+at\b|\bTagungsband\b/iu;
+// A year after the title that no tail pattern placed: never part of a page
+// range, a volume, issue or page label, a word or an identifier.
+const freeYear =
+  /(?<![\p{L}\d./–-])(?<!\b(?:vol|no|nr|bd|pp?|s|art)\.?\s*)(?:1[5-9]|20)\d{2}[a-z]?(?![\p{L}\d–-])(?!\s*[–-]\s*\d)/giu;
+// A citation or update date, never the publication date: "[cited 2022 May 1]",
+// "Updated May 3, 2022".
+const laterDate = new RegExp(
+  `\\[(?:cited|zitiert|accessed)\\b[^\\]]*\\]|\\b(?:updated|revised|aktualisiert)(?:\\s+(?:am|on))?:?\\s*(?:${calendarDate}|${month}\\s+[12]\\d{3}|[12]\\d{3})`,
+  "giu",
+);
+const isbnOrIssn = /\bIS[BS]N(?:-1[03])?:?\s*[\dX][\dX -]*[\dX]/giu;
 const entryMarker =
   /^(?:(?:\[\d+\]|\(\d+\)|\d+[.)])\s+|[¹²³⁴⁵⁶⁷⁸⁹⁰]+\s*|[*†‡]+\s*)/u;
 const ieeeAuthors =
-  /^((?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+(?:(?:,\s*(?:(?:and|&)\s+)?|\s+(?:and|&)\s+)(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)*(?:,?\s+et al\.)?),\s+/du;
+  /^((?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+(?:(?:,\s*(?:(?:and|und|&)\s+)?|\s+(?:and|und|&)\s+)(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)*(?:,?\s+et al\.)?),\s+/du;
 const acsAuthors =
   /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)*\p{Lu}\.(?:;\s*[\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)*\p{Lu}\.)*)\s+/du;
 const springerAuthors =
@@ -135,7 +146,23 @@ const springerAuthors =
 const compactAuthors =
   /^([\p{L}\p{M}’' -]+? \p{Lu}{1,4}(?:,\s*[\p{L}\p{M}’' -]+? \p{Lu}{1,4})*)(?:\.\s+|,\s*et al\.\s+)/du;
 const mlaInitialsAuthors =
-  /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)+,\s*and\s+(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)\.\s+(?=[“"‘'])/du;
+  /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)+,\s*and\s+(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)\.\s+(?=[“„"‘'])/du;
+// An AMA/Vancouver organisation author: a first sentence of capitalised words
+// (with lower-case joining words) that names an institution, before the title.
+// The institution word heads the name: it ends it ("World Health Organization")
+// or a prepositional phrase follows ("Department of Health"), so a title that
+// merely opens with such a word ("Foundation Design Methods") is not a name.
+const joiningWord = "(?:of|for|on|the|and|&|für|und|der|die|des|de|du|la|del)";
+const capitalisedWord = "\\p{Lu}[\\p{L}\\p{M}’'&-]*";
+const organisationOpening = new RegExp(
+  `^(${capitalisedWord}(?:\\s+(?:${capitalisedWord}|${joiningWord})){1,9})\\.\\s+(?=\\p{Lu})`,
+  "du",
+);
+const institutionHead =
+  /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|Agency|Agentur|Department|Ministry|Ministerium|Office|Commission|Committee|Foundation|Stiftung|Bureau|Centre|Center|Network|Authority|Behörde|Board|Federation|Consortium|Verband|Bundesamt|Landesamt)(?=$|\s+(?:of|for|on|für|der|des|de|du|del)\s)/u;
+// The title sentence after an organisation is followed by a date or an identifier.
+const organisationTail =
+  /^[^.\r\n]+\.\s+[^\r\n]*?(?:(?<!\d)(?:1[5-9]|20)\d{2}(?!\d)|https?:\/\/|10\.\d{4,9}\/)/u;
 const heading =
   /^(?:references|bibliography|works cited|literatur(?:verzeichnis)?|quellen(?:verzeichnis)?)\s*:?$/iu;
 
@@ -159,7 +186,7 @@ const authorSyntaxes: Record<
     givenGroup: 2,
   },
   "initial-first": {
-    split: (raw) => raw.split(/,?\s+(?:and|&)\s+|,\s*/u),
+    split: (raw) => raw.split(/,?\s+(?:and|und|&)\s+|,\s*/u),
     person: /^((?:\p{Lu}\.\s*)+)([\p{L}\p{M}’' -]+)$/du,
     familyGroup: 2,
     givenGroup: 1,
@@ -174,11 +201,11 @@ const authorSyntaxes: Record<
 
 function oxfordOpening(text: string) {
   const match =
-    /^([\p{L}\p{M}.’' -]+(?:,\s*(?!(?:and|&)\s)[\p{L}\p{M}.’' -]+)?(?:,?\s+(?:and|&)\s+[\p{L}\p{M}.’' -]+)?(?:,?\s+et al\.)?),\s+/du.exec(
+    /^([\p{L}\p{M}.’' -]+(?:,\s*(?!(?:and|und|&)\s)[\p{L}\p{M}.’' -]+)?(?:,?\s+(?:and|und|&)\s+[\p{L}\p{M}.’' -]+)?(?:,?\s+et al\.)?),\s+/du.exec(
       text,
     );
   return match?.[1] &&
-    (/^[“"‘']/u.test(text.slice(match[0].length)) ||
+    (/^[“„"‘']/u.test(text.slice(match[0].length)) ||
       /\([^():]+:\s*[^()]+,\s*[12]\d{3}[a-z]?\)/u.test(text))
     ? match
     : null;
@@ -186,6 +213,8 @@ function oxfordOpening(text: string) {
 
 const closingQuotes: Record<string, string> = {
   "“": "”",
+  // German low-high quotes: „Titel“.
+  "„": "“",
   '"': '"',
   "‘": "’",
   "'": "'",
@@ -237,7 +266,11 @@ const journalPatterns: Record<Layout, RegExp> = {
   "early-date":
     /^(?<container>[^,\r\n]+?),?\s+(?<volume>\d+)(?:\s*\((?<issue>[^)]+)\))?[:,]\s*(?:pp\.\s*)?(?<pages>\d+(?:[–-]\d+)?|e\d+)(?=[.,]?\s|[.,]?$)/du,
   mla: /^(?<container>.+?),\s*vol\.\s*(?<volume>\d+),\s*(?:no\.\s*(?<issue>[^,]+),\s*)?(?<issued>[12]\d{3}[a-z]?),\s*pp\.\s*(?<pages>\d+[–-]\d+|e\d+)/du,
-  ieee: /^(?<container>.+?),\s*vol\.\s*(?<volume>\d+),\s*(?:no\.\s*(?<issue>[^,]+),\s*)?pp?\.\s*(?<pages>\d+(?:[–-]\d+)?|e\d+),\s*(?<issued>[12]\d{3}[a-z]?)[.,](?:\s|$)/du,
+  // IEEE may name the month before the year ("Jun. 2014").
+  ieee: new RegExp(
+    `^(?<container>.+?),\\s*vol\\.\\s*(?<volume>\\d+),\\s*(?:no\\.\\s*(?<issue>[^,]+),\\s*)?pp?\\.\\s*(?<pages>\\d+(?:[–-]\\d+)?|e\\d+),\\s*(?:${month}\\s+)?(?<issued>[12]\\d{3}[a-z]?)[.,](?:\\s|$)`,
+    "du",
+  ),
   medical:
     /^(?<container>.+?)\.\s*(?<issued>[12]\d{3}[a-z]?);\s*(?<volume>\d+)(?:\((?<issue>[^)]+)\))?:\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)\.(?:\s|$)/du,
   acs: /^(?<container>.+?)\s+(?<issued>[12]\d{3}[a-z]?),\s*(?<volume>\d+)(?:\s*\((?<issue>[^)]+)\))?,\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)\.(?:\s|$)/du,
@@ -247,8 +280,26 @@ const journalPatterns: Record<Layout, RegExp> = {
     /^(?<container>[^,\r\n]+),\s*(?<volume>\d+)(?:\/(?<issue>\d+))?\s+\((?<issued>[12]\d{3}[a-z]?)\),\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)[.,](?:\s|$)/du,
   iso: /^In:\s*(?<container>.+?)\.\s*Bd\.\s*(?<volume>\d+),\s*(?:Nr\.\s*(?<issue>[^,]+),\s*)?S\.\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)\.(?:\s|$)/du,
 };
+// Chicago journal: "Journal 61, no. 2 (2018): 22–29." after an MLA-style head.
+const chicagoJournal = new RegExp(
+  `^(?<container>[^,.\\r\\n][^\\r\\n]*?),?\\s+(?<volume>\\d+)(?:,\\s*(?:no|Nr|Heft)\\.?\\s*(?<issue>[^\\s(]+))?\\s+\\((?:${month}\\s+)?(?<issued>[12]\\d{3}[a-z]?)\\):\\s*(?<pages>\\d+(?:[–-]\\d+)?|e\\d+)\\.(?:\\s|$)`,
+  "du",
+);
 const placePublisher =
   /^(?<place>[^.:\r\n]+):\s*(?<publisher>[^\r\n]+?)\.(?:\s|$)/du;
+// IEEE proceedings: "in Proc. ..., Place, [Mon.] YEAR, pp. X–Y". The place is
+// not a publisher, so only the proceedings, year and pages are taken.
+const ieeeProceedings = new RegExp(
+  `^in:?\\s+(?<container>(?:Proc\\.|Proceedings\\b)[^,\\r\\n]*)(?:,\\s*[^,\\r\\n]+?){0,3},\\s*(?:${month}\\s+(?:\\d{1,2}(?:[–-]\\d{1,2})?,?\\s+)?)?(?<issued>[12]\\d{3}[a-z]?),\\s*pp?\\.\\s*(?<pages>\\d+(?:[–-]\\d+)?)[.,](?:\\s|$)`,
+  "diu",
+);
+// ACS book imprint "; Publisher: Place[, ST], YEAR" ending the entry or
+// followed by the chapter pages.
+const acsImprint =
+  /;\s*[^:;\r\n]+:\s*[^,;\r\n]+(?:,\s*\p{Lu}{2})?,\s*[12]\d{3}[a-z]?(?:\.|;\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*\d)/u;
+// ACS chapter: "In Book; Editor, E., Ed.; Publisher: Place, YEAR; pp X–Y."
+const acsChapter =
+  /^In\s+(?<container>[^;\r\n]+);\s*(?:[^;\r\n]+?,\s*(?:Eds?\.|Hrsg\.);\s*)?(?<publisher>[^:;\r\n]+):\s*(?<place>[^,;\r\n]+(?:,\s*\p{Lu}{2})?),\s*(?<issued>[12]\d{3}[a-z]?);\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*(?<pages>\d+(?:[–-]\d+)?)\.(?:\s|$)/du;
 const ieeeChapter =
   /^in:?\s+(?<container>[^,\r\n]+),\s*(?<publisher>[^,\r\n]+),\s*(?<issued>[12]\d{3}[a-z]?),\s*pp?\.\s*(?<pages>\d+(?:[–-]\d+)?)[.,](?:\s|$)/diu;
 const paginatedChapter =
@@ -629,7 +680,8 @@ function parse(text: string, span: Span): StructuredReference | null {
     accessDate.exec(yearText) ??
     retrievedLink.exec(originalText) ??
     /\[Internet\]/u.exec(originalText);
-  const year = date.exec(yearText.replace(accessDate, mask));
+  const datedText = yearText.replace(accessDate, mask);
+  const year = date.exec(datedText);
   if (year) {
     csl.issued = { literal: year[0] };
     evidence("issued", year[0], year.index);
@@ -742,7 +794,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     (/\b[12]\d{3}[a-z]?,\s*\d+(?:\s*\([^)]+\))?,\s*(?:\d|e\d)/u.test(
       originalText,
     ) ||
-      /;\s*[^:;]+:\s*[^,;]+,\s*[12]\d{3}[a-z]?\./u.test(originalText))
+      acsImprint.test(originalText))
   ) {
     authors(acs[1], 0);
     bodyOffset = acs[0].length;
@@ -792,13 +844,28 @@ function parse(text: string, span: Span): StructuredReference | null {
   if (bodyOffset === undefined) {
     const opening =
       mlaInitialsAuthors.exec(originalText) ??
-      /^([\p{L}\p{M}'’ -]+,\s*[\p{L}\p{M}.'’ -]+?)\.\s+(?=[“"‘']|[^,]+\.(?:\s|$))/du.exec(
+      /^([\p{L}\p{M}'’ -]+,\s*[\p{L}\p{M}.'’ -]+?(?:,\s+(?:and|und)\s+\p{Lu}[\p{L}\p{M}.'’-]*(?:\s+\p{Lu}[\p{L}\p{M}.'’-]*){0,3})?)\.\s+(?=[“„"‘']|[^,]+\.(?:\s|$))/du.exec(
         originalText,
       );
     if (opening?.[1]) {
       authors(opening[1], 0);
       bodyOffset = opening[0].length;
       layout = "mla";
+    }
+  }
+  if (bodyOffset === undefined) {
+    const organisation = organisationOpening.exec(originalText);
+    if (
+      organisation?.[1] &&
+      institutionHead.test(organisation[1]) &&
+      organisationTail.test(originalText.slice(organisation[0].length))
+    ) {
+      // One literal name: "and" inside it never splits it into persons.
+      csl.author = [{ literal: organisation[1] }];
+      evidence("author", organisation[1], 0);
+      evidence("author.0.literal", organisation[1], 0);
+      bodyOffset = organisation[0].length;
+      layout = "medical";
     }
   }
   function publicationDate(match: RegExpExecArray, base: number) {
@@ -809,11 +876,15 @@ function parse(text: string, span: Span): StructuredReference | null {
       evidence("issued", value, base + indices[0]);
     }
   }
-  if (layout && !["early-date", "iso", "mla"].includes(layout)) {
-    // Dates in a title are not publication dates. Only the matched tail supplies one.
+  // Dates in a title are not publication dates. Only the text after the title
+  // supplies one: a matched tail, or else its only free year.
+  const tailDated =
+    layout !== undefined && !["early-date", "iso", "mla"].includes(layout);
+  if (tailDated) {
     delete csl.issued;
     delete fieldSources.issued;
   }
+  let tailOffset: number | undefined;
   if (bodyOffset !== undefined) {
     const body = originalText.slice(bodyOffset);
     const quoted = quotedTitle(body, layout === "medical");
@@ -835,10 +906,16 @@ function parse(text: string, span: Span): StructuredReference | null {
     if (title?.[1]) {
       take("title", title, 1, bodyOffset);
       const restOffset = bodyOffset + title[0].length;
+      tailOffset = restOffset;
       const rest = originalText.slice(restOffset);
-      const journal = journalPatterns[layout ?? "early-date"].exec(rest);
+      const journal =
+        journalPatterns[layout ?? "early-date"].exec(rest) ??
+        (layout === "mla" ? chicagoJournal.exec(rest) : null);
       const chapter =
-        (layout === "ieee" ? ieeeChapter.exec(rest) : null) ??
+        (layout === "ieee"
+          ? (ieeeProceedings.exec(rest) ?? ieeeChapter.exec(rest))
+          : null) ??
+        (layout === "acs" ? acsChapter.exec(rest) : null) ??
         paginatedChapter.exec(rest) ??
         markedChapter.exec(rest);
       if (journal) {
@@ -869,6 +946,7 @@ function parse(text: string, span: Span): StructuredReference | null {
         publicationDate(chapter, restOffset);
         take("container-title", chapter, "container", restOffset);
         take("publisher", chapter, "publisher", restOffset);
+        take("publisher-place", chapter, "place", restOffset);
         take("page", chapter, "pages", restOffset);
         csl.type = "chapter";
         const containerEnd = chapter.indices?.groups?.container?.[1];
@@ -897,6 +975,19 @@ function parse(text: string, span: Span): StructuredReference | null {
             take("publisher", publisher, 1, restOffset);
         }
       }
+    }
+  }
+  if (tailDated && tailOffset !== undefined && !csl.issued) {
+    const tail = datedText
+      .slice(tailOffset)
+      .replace(isbnOrIssn, mask)
+      .replace(laterDate, mask);
+    const freeYears = [...tail.matchAll(freeYear)];
+    // Two different years ("2020 or 2021", a reprint year) are a guess: none.
+    const [only] = freeYears;
+    if (only && new Set(freeYears.map((match) => match[0])).size === 1) {
+      csl.issued = { literal: only[0] };
+      evidence("issued", only[0], tailOffset + only.index);
     }
   }
   if (!year && !doi && !url && !isbn && !issn && !pmid && !pmcid && !csl.author)
@@ -936,7 +1027,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl,
     fieldSources,
     ...(authorsTruncated ? { authorsTruncated } : {}),
-    structuring: { path: "parser", version: "citation-styles/5" },
+    structuring: { path: "parser", version: "citation-styles/6" },
   };
 }
 
