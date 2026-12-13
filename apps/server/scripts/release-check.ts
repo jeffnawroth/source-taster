@@ -51,7 +51,8 @@ if ("error" in profile) {
   process.exit(78);
 }
 
-// Use the very deployment configuration bound by the deployment guard.
+// Use the very deployment configuration bound by the deployment guard. The
+// ambient SOURCE_TASTER_PAID_PLANS_ACTIVE is not an override for this evidence.
 const processEnvironment = z.object({
   environment: z.record(z.string(), z.string()).optional(),
 });

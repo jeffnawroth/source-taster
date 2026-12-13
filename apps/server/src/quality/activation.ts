@@ -41,7 +41,22 @@ export const configurationDigest = (value: unknown) =>
 export function measuredConfigurations(
   registry = process.env.SOURCE_TASTER_MEASURED_CONFIGURATIONS,
   clock = { now: Date.now },
+  runtime: {
+    paidPlansActive?: boolean;
+    /**
+     * The environment of the runtime being judged. The deployment guard
+     * passes the reviewed configuration's process environment (#488); a
+     * running program judges its own.
+     */
+    environment?: Record<string, string | undefined>;
+    deploymentEnvironments?: readonly Record<string, string | undefined>[];
+  } = {},
 ) {
+  const environment = runtime.environment ?? process.env;
+  const paidPlansActive =
+    "paidPlansActive" in runtime
+      ? runtime.paidPlansActive
+      : paidPlansFromEnvironment(environment);
   async function load() {
     if (!registry) return [];
     return Registry.parse(JSON.parse(await readFile(registry, "utf8")));
@@ -95,21 +110,22 @@ export function measuredConfigurations(
       configurationDigest: file.digest,
       now: clock.now(),
       runtimeCalibration: scoringRulesCalibration,
-      paidPlansActive: paidPlansFromEnvironment(process.env),
+      paidPlansActive,
+      deploymentEnvironments: runtime.deploymentEnvironments,
       env: {
         SOURCE_TASTER_OPENLIBRARY_CONTACT:
-          process.env.SOURCE_TASTER_OPENLIBRARY_CONTACT,
+          environment.SOURCE_TASTER_OPENLIBRARY_CONTACT,
         // The activated runtime is public: its sources need the real contact.
         SOURCE_TASTER_USER_AGENT_CONTACT:
-          process.env.SOURCE_TASTER_USER_AGENT_CONTACT,
+          environment.SOURCE_TASTER_USER_AGENT_CONTACT,
       },
       expected,
     });
     const reasons = [...release.reasons];
     if (
-      process.env.SOURCE_TASTER_DOI_PREVIEW !== "uncalibrated" ||
+      environment.SOURCE_TASTER_DOI_PREVIEW !== "uncalibrated" ||
       (configuration.enabledSources.length > 0 &&
-        process.env.SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW !== "uncalibrated")
+        environment.SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW !== "uncalibrated")
     )
       reasons.push("runtime-route-unavailable");
     if (!qualifiedAi(port?.model ?? null, port?.configuration))
@@ -125,7 +141,7 @@ export function measuredConfigurations(
     // Process-wide dispatch settings cannot be switched per Check or silently
     // replaced by the currently running pool. Require deployment compatibility.
     const deployed = parseSearchSettings(
-      process.env.SOURCE_TASTER_SEARCH_SETTINGS,
+      environment.SOURCE_TASTER_SEARCH_SETTINGS,
     );
     if (
       searchSettings.workerConcurrency !== deployed.workerConcurrency ||

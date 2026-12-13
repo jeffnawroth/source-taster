@@ -220,7 +220,7 @@ describe("public-preview profile", () => {
             aiModel: null,
             aiConfiguration: null,
           },
-        } as Parameters<typeof checkRelease>[0])
+        })
       ).reasons;
     expect(
       await reasons(
@@ -521,7 +521,7 @@ describe("public-preview profile", () => {
       expect(free.reasons).toEqual(["googlebooks-with-paid-plans"]);
     });
 
-    it("uses reviewed paid Plans status and refuses a disagreeing preflight flag", async () => {
+    it("uses reviewed paid Plans status regardless of the preflight flag", async () => {
       const env = { SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true" };
       expect((await preview({ env, paidPlansActive: false })).reasons).toEqual(
         [],
@@ -536,7 +536,7 @@ describe("public-preview profile", () => {
             paidPlansActive: false,
           })
         ).reasons,
-      ).toContain("paid-plans-status-mismatch");
+      ).not.toContain("paid-plans-status-mismatch");
     });
 
     it("refuses public catalog releases while Owner evidence is outstanding", async () => {
@@ -695,7 +695,7 @@ describe("release-check command", () => {
     expect(run(args, env).stderr).not.toContain("googlebooks-with-paid-plans");
     expect(
       run(args, { ...env, SOURCE_TASTER_PAID_PLANS_ACTIVE: "true" }).stderr,
-    ).toContain("paid-plans-status-mismatch");
+    ).not.toContain("paid-plans-status-mismatch");
     await writeFile(file, JSON.stringify({ paidPlansActive: true }));
     expect(run(args, env).stderr).toContain(
       "invalid reviewed deployment configuration",
