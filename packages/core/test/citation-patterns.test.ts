@@ -222,3 +222,91 @@ test("an Oxford two-author and inverted single-author opening is unchanged", () 
     [{ literal: "Jane Smith" }, { literal: "Tom Lee" }],
   );
 });
+
+// Class 5: conservative organisation authors. A personal name never becomes
+// an organisation; in doubt the author stays as before or empty.
+
+test("an all-caps acronym author before the date is one organisation", () => {
+  assert.deepEqual(
+    parse("WHO. (2020). Global report on health. World Health Organization.")
+      .author,
+    [{ literal: "WHO" }],
+  );
+  const csl = parse(
+    "OECD 2019. Education at a glance. Paris: OECD Publishing.",
+  );
+  assert.deepEqual(csl.author, [{ literal: "OECD" }]);
+  assert.equal(csl.title, "Education at a glance");
+  assert.deepEqual(csl.issued, { literal: "2019" });
+});
+
+test("a plural institution author is one organisation", () => {
+  assert.deepEqual(
+    parse(
+      "National Ministries of Health and Education. (2020). Joint report on schools. Ministry Press.",
+    ).author,
+    [{ literal: "National Ministries of Health and Education." }],
+  );
+  const csl = parse(
+    "Associations of Regional Archives. Guide to archival practice. Berlin: Archive Press; 2019.",
+  );
+  assert.deepEqual(csl.author, [
+    { literal: "Associations of Regional Archives" },
+  ]);
+  assert.equal(csl.title, "Guide to archival practice");
+});
+
+test("a German e.V. author is one organisation before its title", () => {
+  const csl = parse(
+    "Deutsche Gesellschaft für Ernährung e.V. Referenzwerte für die Nährstoffzufuhr. Bonn; 2019.",
+  );
+  assert.deepEqual(csl.author, [
+    { literal: "Deutsche Gesellschaft für Ernährung e.V." },
+  ]);
+  assert.equal(csl.title, "Referenzwerte für die Nährstoffzufuhr");
+  const linked = parse(
+    "Deutsche Gesellschaft für Ernährung e.V. Referenzwerte für die Nährstoffzufuhr. 2019. https://example.org/dge",
+  );
+  assert.deepEqual(linked.author, [
+    { literal: "Deutsche Gesellschaft für Ernährung e.V." },
+  ]);
+  assert.equal(linked.title, "Referenzwerte für die Nährstoffzufuhr");
+  assert.deepEqual(linked.issued, { literal: "2019" });
+});
+
+test("a personal name stays a person next to organisation words", () => {
+  assert.deepEqual(
+    parse("SMITH, J. (2020). A study. Journal of Testing, 1(1), 1–2.").author,
+    [{ family: "SMITH", given: "J." }],
+  );
+  const csl = parse(
+    "Smith, J. (2020). Associations of memory. Journal of Testing, 1(1), 1–2.",
+  );
+  assert.deepEqual(csl.author, [{ family: "Smith", given: "J." }]);
+  assert.equal(csl.title, "Associations of memory");
+});
+
+test("a title opening with a plural noun is no organisation author", () => {
+  const { references } = parser.structure(
+    "Foundations of Statistics. Berlin: Springer; 2019.",
+  );
+  assert.equal(references[0]?.csl.author, undefined);
+});
+
+test("an organisation sentence is never read together with the title", () => {
+  const csl = parse(
+    "World Health Organization. Global report on health. 2020. https://example.org/report",
+  );
+  assert.deepEqual(csl.author, [{ literal: "World Health Organization" }]);
+  assert.equal(csl.title, "Global report on health");
+});
+
+test("the parser names its rule version", () => {
+  const { references } = parser.structure(
+    "Smith, J. (2020). A study. Journal of Testing, 1(1), 1–2.",
+  );
+  assert.deepEqual(references[0]?.structuring, {
+    path: "parser",
+    version: "citation-styles/8",
+  });
+});

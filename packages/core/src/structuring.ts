@@ -245,12 +245,13 @@ const mlaTruncatedAuthors =
 // merely opens with such a word ("Foundation Design Methods") is not a name.
 const joiningWord = "(?:of|for|on|the|and|&|für|und|der|die|des|de|du|la|del)";
 const capitalisedWord = "\\p{Lu}[\\p{L}\\p{M}’'&-]*";
+// A German registered association ends on "e.V.", whose dot ends the sentence.
 const organisationOpening = new RegExp(
-  `^(${capitalisedWord}(?:\\s+(?:${capitalisedWord}|${joiningWord})){1,9})\\.\\s+(?=\\p{Lu})`,
+  `^(${capitalisedWord}(?:\\s+(?:${capitalisedWord}|${joiningWord})){1,9}(?:\\s+e\\.\\s?V\\.(?=\\s)|(?=\\.)))\\.?\\s+(?=\\p{Lu})`,
   "du",
 );
 const institutionHead =
-  /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|Agency|Agentur|Department|Ministry|Ministerium|Office|Commission|Committee|Foundation|Stiftung|Bureau|Centre|Center|Network|Authority|Behörde|Board|Federation|Consortium|Verband|Bundesamt|Landesamt)(?=$|\s+(?:of|for|on|für|der|des|de|du|del)\s)/u;
+  /\be\.\s?V\.$|\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|Agency|Agentur|Department|Ministry|Ministerium|Office|Commission|Committee|Foundation|Stiftung|Bureau|Centre|Center|Network|Authority|Behörde|Board|Federation|Consortium|Verband|Bundesamt|Landesamt|(?:Association|Ministrie|Institute|Council|Agencie|Federation|Commission|Committee|Universitie|Department)s)(?=$|\s+(?:of|for|on|für|der|des|de|du|del)\s)/u;
 // The title sentence after an organisation is followed by a date or an identifier.
 const organisationTail =
   /^[^.\r\n]+\.\s+[^\r\n]*?(?:(?<!\d)(?:1[5-9]|20)\d{2}(?!\d)|https?:\/\/|10\.\d{4,9}\/)/u;
@@ -447,7 +448,7 @@ const publisherName = (name: string) =>
   !sentenceBreak.test(name) && /(?:^|\s)\p{Lu}\S*$/u.test(name);
 const editionStatement =
   /^(?:\d+(?:st|nd|rd|th|\.)?|\p{L}+)\s+(?:edn|ed|edition|Aufl|Auflage)$/iu;
-const identifierStart =/^(?:https?:\/\/|doi:|10\.\d{4,9}\/)/iu;
+const identifierStart = /^(?:https?:\/\/|doi:|10\.\d{4,9}\/)/iu;
 /**
  * The remainder after an APA title (#479): a journal with volume, issue or
  * pages, an "In" chapter, a place and publisher, a bare publisher, a
@@ -857,9 +858,17 @@ function parse(text: string, span: Span): StructuredReference | null {
     )
       raw += ".";
     if (!raw.trim()) return;
+    // An all-caps acronym alone ("WHO."): its sentence dot is no part of it.
+    const acronym = /^\p{Lu}{2,6}(?=\.?$)/u.exec(raw);
+    if (acronym) {
+      csl.author = [{ literal: acronym[0] }];
+      evidence("author", acronym[0], offset);
+      evidence("author.0.literal", acronym[0], offset);
+      return;
+    }
     evidence("author", raw, offset);
     if (
-      /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|GmbH|Inc|Ltd)\b/u.test(
+      /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|GmbH|Inc|Ltd|(?:Association|Ministrie|Institute|Council|Agencie|Federation|Commission|Committee|Universitie|Department)s)\b|\be\.\s?V\./u.test(
         raw,
       )
     ) {
@@ -965,7 +974,20 @@ function parse(text: string, span: Span): StructuredReference | null {
     bodyOffset = oxford.match[0].length;
     layout = "oxford";
   }
-  if (bodyOffset === undefined && year) {
+  // An organisation sentence before a title sentence opens the entry even when
+  // the date follows the title: the organisation is never read with the title.
+  const organisation = organisationOpening.exec(originalText);
+  const organisationAuthor =
+    organisation?.[1] &&
+    institutionHead.test(organisation[1]) &&
+    organisationTail.test(originalText.slice(organisation[0].length))
+      ? organisation
+      : null;
+  if (
+    bodyOffset === undefined &&
+    year &&
+    !(organisationAuthor && organisationAuthor[0].length <= year.index)
+  ) {
     const prefix = originalText.slice(0, year.index);
     const suffix = originalText.slice(year.index + year[0].length);
     const authorLike = /^[\p{L}\p{M}\s.,’'&-]+$/u.test(
@@ -987,8 +1009,13 @@ function parse(text: string, span: Span): StructuredReference | null {
       bodyOffset =
         year.index + year[0].length + /^\.\s+/u.exec(suffix)![0].length;
       layout = "iso";
-    } else if (authorLike && /\.\s+$/u.test(prefix) && /^\.\s+/u.test(suffix)) {
-      authors(prefix.replace(/\.\s+$/u, ""), 0);
+    } else if (
+      authorLike &&
+      // "Family, I. 2020." or an acronym author with no dot: "OECD 2019."
+      (/\.\s+$/u.test(prefix) || /^\p{Lu}{2,6}\s+$/u.test(prefix)) &&
+      /^\.\s+/u.test(suffix)
+    ) {
+      authors(prefix.replace(/\.?\s+$/u, ""), 0);
       bodyOffset =
         year.index + year[0].length + /^\.\s+/u.exec(suffix)![0].length;
       layout = "early-date";
@@ -1008,12 +1035,8 @@ function parse(text: string, span: Span): StructuredReference | null {
     }
   }
   if (bodyOffset === undefined) {
-    const organisation = organisationOpening.exec(originalText);
-    if (
-      organisation?.[1] &&
-      institutionHead.test(organisation[1]) &&
-      organisationTail.test(originalText.slice(organisation[0].length))
-    ) {
+    const organisation = organisationAuthor;
+    if (organisation?.[1]) {
       // One literal name: "and" inside it never splits it into persons.
       csl.author = [{ literal: organisation[1] }];
       evidence("author", organisation[1], 0);
@@ -1238,7 +1261,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl,
     fieldSources,
     ...(authorsTruncated ? { authorsTruncated } : {}),
-    structuring: { path: "parser", version: "citation-styles/7" },
+    structuring: { path: "parser", version: "citation-styles/8" },
   };
 }
 

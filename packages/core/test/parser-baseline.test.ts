@@ -10,7 +10,10 @@ import { test } from "node:test";
 import { createParser, type Csl } from "../src/structuring.ts";
 
 const baseline = JSON.parse(
-  readFileSync(new URL("fixtures/parser-baseline.json", import.meta.url), "utf8"),
+  readFileSync(
+    new URL("fixtures/parser-baseline.json", import.meta.url),
+    "utf8",
+  ),
 ) as { text: string; references: Csl[] }[];
 
 // Fields a citation-styles/8 rule deliberately reads better, pinned to their
