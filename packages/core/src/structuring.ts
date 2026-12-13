@@ -574,7 +574,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl[key] = raw;
     evidence(key, raw, offset, normalized);
   }
-  function typeFrom(type: "article" | "book", key: string) {
+  function typeFrom(type: "article-journal" | "book", key: string) {
     const source = fieldSources[key];
     if (source) {
       csl.type = type;
@@ -921,8 +921,10 @@ function parse(text: string, span: Span): StructuredReference | null {
       csl.type = "webpage";
       evidence("type", webCue[0].trimEnd(), webCue.index, csl.type);
     } else if (csl["container-title"] || csl["container-title-short"])
+      // A container is a journal: CSL "article" is the preprint type, which
+      // citation styles render without the container.
       typeFrom(
-        "article",
+        "article-journal",
         csl["container-title"] ? "container-title" : "container-title-short",
       );
     else if (csl.ISBN || csl.publisher)
@@ -934,7 +936,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl,
     fieldSources,
     ...(authorsTruncated ? { authorsTruncated } : {}),
-    structuring: { path: "parser", version: "citation-styles/4" },
+    structuring: { path: "parser", version: "citation-styles/5" },
   };
 }
 

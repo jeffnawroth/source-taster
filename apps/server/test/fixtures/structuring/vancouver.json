@@ -14,7 +14,7 @@
         }
       ],
       "title": "Coastal 🧪 records",
-      "type": "article",
+      "type": "article-journal",
       "container-title-short": "J Test Med",
       "issued": {
         "literal": "2020"
@@ -32,7 +32,7 @@
         }
       ],
       "title": "Open archives",
-      "type": "article",
+      "type": "article-journal",
       "container-title-short": "Arch Med",
       "issued": {
         "literal": "2021"

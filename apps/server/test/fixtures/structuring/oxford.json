@@ -10,7 +10,7 @@
         }
       ],
       "title": "Signal maps",
-      "type": "article",
+      "type": "article-journal",
       "container-title": "Journal of Testing",
       "issued": {
         "literal": "2020"
@@ -41,7 +41,7 @@
         }
       ],
       "title": "Open archives",
-      "type": "article",
+      "type": "article-journal",
       "container-title": "Archives Quarterly",
       "issued": {
         "literal": "2021"

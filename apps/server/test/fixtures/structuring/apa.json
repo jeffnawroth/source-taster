@@ -6,7 +6,7 @@
       "author": [{ "family": "Doe", "given": "J." }],
       "issued": { "literal": "2020" },
       "title": "A study of things",
-      "type": "article",
+      "type": "article-journal",
       "container-title": "Journal of Studies",
       "volume": "12",
       "issue": "3",

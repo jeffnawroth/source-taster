@@ -53,7 +53,7 @@ it.each([" et al.", ", et al."])(
       {
         author: [{ given: "J.", family: "Doe" }],
         title: "Signal maps",
-        type: "article",
+        type: "article-journal",
         "container-title-short": "IEEE Trans. Signal Process.",
         volume: "12",
         issue: "3",
@@ -95,7 +95,7 @@ it("structures the recorded APA bibliography through HTTP, preserving text and e
       title: { raw: "A study of things", span: { start: 18, end: 35 } },
       DOI: { raw: "10.1234/EXAMPLE", normalized: "10.1234/example" },
     },
-    structuring: { path: "parser", version: "citation-styles/4" },
+    structuring: { path: "parser", version: "citation-styles/5" },
   });
   for (const reference of data.references) {
     expect(fixture.text.slice(reference.span.start, reference.span.end)).toBe(
@@ -242,7 +242,7 @@ it("joins unindented continuations before rejecting, keeps author-title Referenc
       author: [{ family: "Smith", given: "Jane" }],
       issued: { literal: "2020" },
       title: "A careful 🧪 title",
-      type: "article",
+      type: "article-journal",
       "container-title": "Journal of Testing",
       volume: "12",
       issue: "3",
@@ -273,7 +273,7 @@ it("retains identifier-only References without manufacturing dates and preserves
       author: [{ family: "Doe", given: "J." }],
       issued: { literal: "2020, March" },
       title: "A title",
-      type: "article",
+      type: "article-journal",
       "container-title-short": "J. Test.",
       volume: "12",
       issue: "3",
@@ -350,7 +350,7 @@ it("structures author-date articles whose journal supplies no issue", async () =
       author: [{ family: "Doe", given: "J." }],
       issued: { literal: "2020" },
       title: "A title",
-      type: "article",
+      type: "article-journal",
       "container-title": "Journal of Testing",
       volume: "12",
       page: "45–67",
@@ -359,7 +359,7 @@ it("structures author-date articles whose journal supplies no issue", async () =
       author: [{ family: "Smith", given: "Jane" }],
       issued: { literal: "2021" },
       title: "A title",
-      type: "article",
+      type: "article-journal",
       "container-title": "Journal of Testing",
       volume: "12",
       "article-number": "e1234",
@@ -368,7 +368,7 @@ it("structures author-date articles whose journal supplies no issue", async () =
       author: [{ family: "Roe", given: "Jane" }],
       issued: { literal: "2022" },
       title: "A title",
-      type: "article",
+      type: "article-journal",
       "container-title": "Journal of Testing",
       volume: "12",
       page: "45–67",
@@ -432,7 +432,7 @@ it.each([
     for (const reference of data.references) {
       expect(reference.structuring).toEqual({
         path: "parser",
-        version: "citation-styles/4",
+        version: "citation-styles/5",
       });
       expect(fixture.text.slice(reference.span.start, reference.span.end)).toBe(
         reference.originalText,
@@ -656,7 +656,7 @@ it("splits unnumbered numeric-style References and preserves ordered comma-separ
         { given: "B.", family: "Ng" },
       ],
       title: "An exact title",
-      type: "article",
+      type: "article-journal",
       "container-title-short": "J. Test.",
       volume: "2",
       page: "10–12",
@@ -668,7 +668,7 @@ it("splits unnumbered numeric-style References and preserves ordered comma-separ
         { family: "Chen", given: "B." },
       ],
       title: "More maps",
-      type: "article",
+      type: "article-journal",
       "container-title-short": "J. Chem.",
       volume: "3",
       page: "20–21",
@@ -680,7 +680,7 @@ it("splits unnumbered numeric-style References and preserves ordered comma-separ
         { family: "Roe", given: "AB" },
       ],
       title: "Last maps",
-      type: "article",
+      type: "article-journal",
       "container-title-short": "J Med",
       volume: "4",
       page: "22–23",
@@ -780,7 +780,7 @@ it("removes attached superscript and symbol note markers while keeping their ori
     {
       author: [{ literal: "Jane Doe" }],
       title: "Open archives",
-      type: "article",
+      type: "article-journal",
       "container-title": "Archives Quarterly",
       volume: "8",
       issued: { literal: "2021" },
@@ -789,7 +789,7 @@ it("removes attached superscript and symbol note markers while keeping their ori
     {
       author: [{ literal: "Jane Roe" }],
       title: "Coastal records",
-      type: "article",
+      type: "article-journal",
       "container-title": "Archives Quarterly",
       volume: "9",
       issued: { literal: "2022" },
