@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Quality gate operator entry (#94, ADR-0006/0025). Reads the private dataset
-// location, replays recorded Data source responses, writes a write-once
-// measurement log or calibration record there and publishes nothing.
+// location, measures recorded and live-only Data sources, and writes a private
+// write-once measurement log or calibration record.
 //
 //   pnpm quality:gate measure --root <private> --configuration <file.json> [--extraction <module>] [--port 4202]
 //   pnpm quality:gate calibrate --root <private> --grid <file.json> [--configuration <file.json>] [--extraction <module>] [--port 4202]

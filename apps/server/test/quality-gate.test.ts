@@ -188,6 +188,46 @@ interface LogFile {
   }[];
   decision: { releasable: boolean; reasons: string[] };
 }
+it("reports live-only request counts and stores no responses in the measurement log", async () => {
+  await writeReferenceTestSet();
+  const result = await measureConfiguration({
+    root,
+    configuration: { enabledSources: ["openlibrary"] },
+    port,
+  });
+  const log = await readJson<{ liveMeasurement: { measuredOn: string } }>(
+    result.logPath,
+  );
+  expect(log.liveMeasurement?.measuredOn).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+  expect(log.liveMeasurement).toMatchObject({
+    responsesStored: false,
+    sources: { openlibrary: { requests: 0, statusCodes: {} } },
+  });
+  expect(result.measurementLog).toMatch(/^sha256:[a-f0-9]{64}$/u);
+});
+
+it("refuses an older Reference test set with recordings for a live-only route", async () => {
+  await writeReferenceTestSet(
+    [],
+    [
+      {
+        source: "openlibrary",
+        path: "/search.json",
+        status: 200,
+        body: "{}",
+        license: "synthetic",
+      },
+    ],
+  );
+  await expect(
+    measureConfiguration({
+      root,
+      configuration: { enabledSources: ["openlibrary"] },
+      port,
+    }),
+  ).rejects.toThrow("live-only-recording:openlibrary");
+});
+
 interface CalibrationFile {
   grid: unknown;
   developmentSetVersion: string;

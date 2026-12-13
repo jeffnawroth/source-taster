@@ -37,11 +37,15 @@ function canonical(path: string) {
 const key = (method: string, path: string, body?: string) =>
   JSON.stringify([method.toUpperCase(), canonical(path), body ?? null]);
 
-export async function startReplay(entries: FixtureEntry[]) {
+export async function startReplay(
+  entries: FixtureEntry[],
+  exclude?: (source: ReplaySource) => boolean,
+) {
   const misses: ReplayMiss[] = [];
   const servers: Server[] = [];
   const env: Record<string, string> = {};
   for (const source of replaySources) {
+    if (exclude?.(source)) continue;
     const recorded = new Map<string, FixtureEntry>();
     const withBody = new Set<string>();
     for (const entry of entries.filter((e) => e.source === source)) {

@@ -12,6 +12,8 @@ import { measuredConfigurationId } from "./configuration.ts";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { createHash } from "node:crypto";
+import { LiveMeasurement } from "./live-measurement.ts";
 import { isDeepStrictEqual } from "node:util";
 import { loadDataset } from "./dataset.ts";
 import { measureStructuring } from "./structuring.ts";
@@ -77,6 +79,7 @@ const MeasurementLog = z.object({
       .nullable(),
   }),
   runs: z.array(LoggedRun),
+  liveMeasurement: LiveMeasurement.optional(),
 });
 
 export interface ReleaseInput {
@@ -139,6 +142,15 @@ export async function checkRelease(
           input.expected.extractionCodeDigest ?? null,
         )
       : undefined;
+  const qualification = await sourceQualification({
+    root: input.root,
+    configurationId,
+    comparisonParameters: input.expected?.configuration.comparisonParameters,
+    sources: input.expected?.configuration.enabledSources ?? [],
+    codeVersion: input.code.sha,
+    configurationDigest: input.configurationDigest,
+    now: input.now,
+  });
   const codeReasons = [
     ...(await providerQualification({
       root: input.root,
@@ -149,15 +161,7 @@ export async function checkRelease(
       codeVersion: input.code.sha,
       now: input.now,
     })),
-    ...(await sourceQualification({
-      root: input.root,
-      configurationId,
-      comparisonParameters: input.expected?.configuration.comparisonParameters,
-      sources: input.expected?.configuration.enabledSources ?? [],
-      codeVersion: input.code.sha,
-      configurationDigest: input.configurationDigest,
-      now: input.now,
-    })),
+    ...qualification.reasons,
     ...replay.reasons,
     ...routeRightsReasons({
       paidPlansActive: input.paidPlansActive,
@@ -197,8 +201,10 @@ export async function checkRelease(
   const measurements: NonNullable<ReleaseResult["measurements"]> = [];
   for (const file of files) {
     let value: unknown;
+    let bytes: Buffer;
     try {
-      value = JSON.parse(await readFile(join(directory, file), "utf8"));
+      bytes = await readFile(join(directory, file));
+      value = JSON.parse(bytes.toString("utf8"));
     } catch {
       measurements.push({
         log: file,
@@ -285,7 +291,23 @@ export async function checkRelease(
       composition: checkComposition(dataset.records),
       runs,
     });
-    measurements.push({ log: file, ...decision });
+    const measurementDigest = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+    const liveReasons = [...qualification.liveEvidence].flatMap(
+      ([source, evidence]) =>
+        evidence.measurementLog === measurementDigest &&
+        evidence.measuredOn === log.liveMeasurement?.measuredOn &&
+        isDeepStrictEqual(log.liveMeasurement.sources[source], {
+          requests: evidence.requests,
+          statusCodes: evidence.statusCodes,
+        })
+          ? []
+          : [`source-qualification-invalid:${source}`],
+    );
+    measurements.push({
+      log: file,
+      releasable: decision.releasable && liveReasons.length === 0,
+      reasons: [...decision.reasons, ...liveReasons],
+    });
   }
   if (measurements.some((m) => m.releasable) && codeReasons.length === 0)
     return { releasable: true, reasons: [], measurements };

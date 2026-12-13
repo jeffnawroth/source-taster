@@ -336,7 +336,8 @@ try {
       !process.env.SOURCE_TASTER_LOAD_REPORT
     )
       refuse("measured-configuration");
-    // Existing release guard recomputes the frozen quality/calibration/load report.
+    // The release guard recomputes Quality gate and load evidence, including
+    // receipt bindings to the exact measurement log for live-only Data sources.
     const release = spawnSync(
       process.execPath,
       ["apps/server/scripts/release-check.ts"],

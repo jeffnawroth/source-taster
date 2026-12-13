@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // #94 Quality gate runner (ADR-0006). Measures one configuration on the
 // frozen Reference test set: the real web and worker processes run against
-// replayed Data source responses, the parser path runs once and AI extraction
+// replayed or live Data sources, the parser path runs once and AI extraction
 // runs live three times, and a write-once measurement log is kept in the
 // private location. Nothing is published.
 import { createHash, randomUUID } from "node:crypto";
 import { createParser } from "@source-taster/core";
 import { extractText } from "../../src/ai/structuring.ts";
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { textStructuringClient } from "@source-taster/contract-verification/document-client";
@@ -27,11 +35,16 @@ import {
 import {
   diagnosticRoot,
   loadDataset,
+  liveOnlyFixtureSource,
   privateLocation,
   type Dataset,
 } from "./dataset.ts";
 import { resolveConfiguration } from "./configuration.ts";
 import { verdictPatterns } from "./diagnostics.ts";
+import {
+  LiveMeasurement,
+  recordingStatus,
+} from "../../src/quality/live-measurement.ts";
 import { startReplay, type ReplayMiss } from "./replay.ts";
 import { measureStructuring } from "./structuring.ts";
 import { qualifiedAi } from "./extraction.ts";
@@ -260,21 +273,26 @@ type LoggedRun = PathRun & {
   structuring: ReturnType<typeof measureStructuring>;
 };
 
-/** Real web and worker processes against replayed Data sources only. */
+/** Reference measurements replace only recorded Data sources with replay. */
 async function withSession<T>(
   dataset: Dataset,
   configuration: GateConfiguration,
   port: number,
   work: (session: Session) => Promise<T>,
   quiet = false,
+  workerEnv?: Record<string, string>,
 ) {
-  const replay = await startReplay(dataset.fixtures);
+  const referenceMeasurement = dataset.kind === "reference-test-set";
+  const replay = await startReplay(
+    dataset.fixtures,
+    referenceMeasurement ? liveOnlyFixtureSource : undefined,
+  );
   try {
     const service = await startTestService(
       port,
       0,
       serviceEnvironment(configuration, replay.env),
-      { quiet },
+      { quiet, workerEnv },
     );
     try {
       return await work({
@@ -550,6 +568,63 @@ export interface MeasureOptions {
   port: number;
 }
 
+async function measureRuns(options: MeasureOptions, dataset: Dataset) {
+  const liveRoutes = [...new Set(options.configuration.enabledSources)].filter(
+    (source) => recordingStatus(source) === "live-only",
+  );
+  const directory = liveRoutes.length
+    ? await mkdtemp(join(tmpdir(), "st-quality-live-"))
+    : undefined;
+  const countsPath = directory && join(directory, "counts.json");
+  const measuredOn = new Date().toISOString().slice(0, 10);
+  const workerEnv = countsPath
+    ? {
+        NODE_OPTIONS: `--import=${new URL("./live-requests.ts", import.meta.url).href}`,
+        SOURCE_TASTER_QUALITY_LIVE_COUNTS: countsPath,
+        SOURCE_TASTER_QUALITY_LIVE_ROUTES: liveRoutes.join(","),
+        ...Object.fromEntries(
+          [
+            "SOURCE_TASTER_USER_AGENT_CONTACT",
+            "SOURCE_TASTER_OPENLIBRARY_CONTACT",
+            "SOURCE_TASTER_GOOGLEBOOKS_API_KEY",
+            "SOURCE_TASTER_COMMERCE_ORIGIN",
+          ].flatMap((key) =>
+            process.env[key] ? [[key, process.env[key]]] : [],
+          ),
+        ),
+      }
+    : undefined;
+  try {
+    const verification = await withSession(
+      dataset,
+      options.configuration,
+      options.port,
+      async (session) =>
+        verifyAll(
+          session,
+          dataset.records,
+          await structureAll(
+            session.apiUrl,
+            dataset.records,
+            options.extraction,
+          ),
+        ),
+      false,
+      workerEnv,
+    );
+    const liveMeasurement = countsPath
+      ? LiveMeasurement.parse({
+          measuredOn,
+          responsesStored: false,
+          sources: JSON.parse(await readFile(countsPath, "utf8")) as unknown,
+        })
+      : undefined;
+    return { ...verification, liveMeasurement };
+  } finally {
+    if (directory) await rm(directory, { recursive: true, force: true });
+  }
+}
+
 export async function measureConfiguration(options: MeasureOptions) {
   const root = await privateLocation(options.root);
   const dataset = await loadDataset(root, "reference-test-set");
@@ -571,16 +646,9 @@ export async function measureConfiguration(options: MeasureOptions) {
   const configurationId = digest(identity);
   const logDirectory = join(root, "measurement-logs", dataset.version);
   await refuseExisting(logDirectory, `${configurationId}.json`);
-  const { runs, observed } = await withSession(
+  const { runs, observed, liveMeasurement } = await measureRuns(
+    options,
     dataset,
-    options.configuration,
-    options.port,
-    async (session) =>
-      verifyAll(
-        session,
-        dataset.records,
-        await structureAll(session.apiUrl, dataset.records, options.extraction),
-      ),
   );
   const measured = {
     ...identity,
@@ -603,11 +671,22 @@ export async function measureConfiguration(options: MeasureOptions) {
     format: "source-taster-quality-gate/1",
     configurationId,
     configuration: measured,
+    liveMeasurement,
     composition: measurement.composition,
     runs,
     decision,
   });
-  return { logPath, decision, configurationId };
+  return {
+    logPath,
+    decision,
+    configurationId,
+    ...(liveMeasurement && {
+      liveMeasurement,
+      measurementLog: `sha256:${createHash("sha256")
+        .update(await readFile(logPath))
+        .digest("hex")}`,
+    }),
+  };
 }
 
 export interface CalibrateOptions {
