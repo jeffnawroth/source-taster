@@ -14,6 +14,7 @@
         }
       ],
       "title": "Signal maps",
+      "type": "article",
       "container-title-short": "J. Test.",
       "issued": {
         "literal": "2020"
@@ -31,6 +32,7 @@
         }
       ],
       "title": "Ein sorgfältiges Buch",
+      "type": "book",
       "publisher": "Beispielverlag",
       "publisher-place": "Berlin",
       "issued": {

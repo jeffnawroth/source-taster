@@ -455,14 +455,22 @@ test("public-preview profile requires the config to declare the non-public audie
 });
 
 test("Europe PMC and arXiv with rights records are accepted on both processes and both targets", () => {
-  const enable = (c) => {
-    for (const name of ["web", "worker"]) {
-      c.processes[name].environment.SOURCE_TASTER_EUROPEPMC_ENABLED = "true";
-      c.processes[name].environment.SOURCE_TASTER_ARXIV_ENABLED = "true";
-    }
-  };
-  for (const r of [run({ config: enable }), runSingleHost({ config: enable })])
-    assert.equal(r.status, 0, r.stderr);
+  // Non-public: the User-Agent contact may still be the placeholder (#486).
+  for (const contact of [undefined, "contact@example.invalid"]) {
+    const enable = (c) => {
+      for (const name of ["web", "worker"]) {
+        const environment = c.processes[name].environment;
+        environment.SOURCE_TASTER_EUROPEPMC_ENABLED = "true";
+        environment.SOURCE_TASTER_ARXIV_ENABLED = "true";
+        if (contact) environment.SOURCE_TASTER_USER_AGENT_CONTACT = contact;
+      }
+    };
+    for (const r of [
+      run({ config: enable }),
+      runSingleHost({ config: enable }),
+    ])
+      assert.equal(r.status, 0, r.stderr);
+  }
 });
 
 test("Google Books is refused while paid Plans are active or not stated inactive to the runtime", () => {
@@ -764,22 +772,40 @@ test("public deploy refuses placeholder contact and unconfirmed recording permis
   );
 });
 
-test("the normal profile reaches the release check with Europe PMC and arXiv enabled and an explicit public audience", () => {
+const publicArticleSources = (contact) => (c) => {
   const environment = {
     SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
     SOURCE_TASTER_ARXIV_ENABLED: "true",
+    ...(contact === undefined
+      ? {}
+      : { SOURCE_TASTER_USER_AGENT_CONTACT: contact }),
   };
+  c.audience = "public";
+  c.processes = {
+    web: { environment: { ...environment } },
+    worker: { environment: { ...environment } },
+  };
+};
+
+test("the normal profile reaches the release check with Europe PMC and arXiv enabled and an explicit public audience", () => {
   assertReachedReleaseCheck(
-    runNormal({
-      config: (c) => {
-        c.audience = "public";
-        c.processes = {
-          web: { environment: { ...environment } },
-          worker: { environment: { ...environment } },
-        };
-      },
-    }),
+    runNormal({ config: publicArticleSources("operator@source-taster.test") }),
   );
+});
+
+// #481/#486: Europe PMC and arXiv are asked with an identified User-Agent.
+// Until the Owner chooses the contact, a public release is refused.
+test("the normal profile refuses Europe PMC and arXiv without a real User-Agent contact", () => {
+  for (const contact of [
+    undefined,
+    "contact@example.invalid",
+    "someone@example.com",
+    "not an address",
+  ])
+    assertRefused(
+      runNormal({ config: publicArticleSources(contact) }),
+      "user-agent-contact-unconfirmed",
+    );
 });
 
 test("normal profile reaches the release check with an implicit or explicit Scalingo target", () => {
@@ -1130,6 +1156,7 @@ test("the public single-host guard requires a passed Measured configuration and 
     missing = false,
     runtimeProfile,
     releaseExit = 0,
+    contact = "operator@source-taster.test",
   } = {}) {
     return run({
       guardPath,
@@ -1148,6 +1175,7 @@ test("the public single-host guard requires a passed Measured configuration and 
             environment.SOURCE_TASTER_LAUNCH_PROFILE = runtimeProfile;
           environment.SOURCE_TASTER_ARXIV_ENABLED = "true";
           environment.SOURCE_TASTER_EUROPEPMC_ENABLED = "true";
+          environment.SOURCE_TASTER_USER_AGENT_CONTACT = contact;
         }
       },
       packet(p) {
@@ -1164,6 +1192,11 @@ test("the public single-host guard requires a passed Measured configuration and 
     });
   }
   assertRefused(publicDeploy({ missing: true }), "measured-configuration");
+  // #481/#486: the shared placeholder contact never ships publicly.
+  assertRefused(
+    publicDeploy({ eligible: true, contact: "contact@example.invalid" }),
+    "user-agent-contact-unconfirmed",
+  );
   assertRefused(publicDeploy({ releaseExit: 78 }), "release-not-qualified", {
     releaseCheckRan: [],
   });
@@ -1227,5 +1260,10 @@ test("the deploy examples declare their audience and enable only routes with rig
       name,
     );
     assert.deepEqual(routesWithoutRights(enabledRoutes(environment)), []);
+    // The Owner replaces the placeholder (#486); the guard refuses it.
+    assert.equal(
+      environment.SOURCE_TASTER_USER_AGENT_CONTACT,
+      "contact@example.invalid",
+    );
   }
 });

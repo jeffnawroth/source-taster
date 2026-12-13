@@ -6,6 +6,7 @@
       "author": [{ "family": "Smith", "given": "Jane" }],
       "issued": { "literal": "2020" },
       "title": "A careful title",
+      "type": "article",
       "container-title": "Journal of Testing",
       "volume": "12",
       "issue": "3",
@@ -16,6 +17,7 @@
       "author": [{ "family": "Morrison", "given": "Toni" }],
       "issued": { "literal": "1987" },
       "title": "Beloved",
+      "type": "book",
       "publisher": "Alfred A. Knopf"
     }
   ]

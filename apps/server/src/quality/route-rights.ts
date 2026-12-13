@@ -5,7 +5,8 @@
 import {
   catalogRecordingUnconfirmed,
   enabledRoutes,
-  openLibraryContactValid,
+  contactValid,
+  routesNeedingContact,
   openLibraryUseUnconfirmed,
   googleBooksDeploymentRefused,
   googleBooksRefused,
@@ -17,17 +18,19 @@ export interface RouteRightsInput {
   env: Record<string, string | undefined>;
   paidPlansActive?: boolean;
   deploymentEnvironments?: readonly Record<string, string | undefined>[];
-  publicRelease?: boolean;
   /** Sources of the reviewed configuration, when one is given. */
   configured?: readonly string[];
   /** Sources the replay report says it measured. */
   replayed?: readonly string[];
+  /** A public release also needs the real User-Agent contact (#481, #486). */
+  publicRelease?: boolean;
 }
 
 /**
  * One reason per route and place that enables a route without a rights
  * record, plus `googlebooks-with-paid-plans` while paid Plans are not
- * explicitly inactive.
+ * explicitly inactive, plus `user-agent-contact-unconfirmed` when a public
+ * release enables a route that asks for the contact without a real one.
  */
 export function routeRightsReasons({
   env,
@@ -69,10 +72,21 @@ export function routeRightsReasons({
     if (
       all.includes("openlibrary") &&
       !(openLibraryEnvironments.length ? openLibraryEnvironments : [env]).every(
-        (e) => openLibraryContactValid(e.SOURCE_TASTER_OPENLIBRARY_CONTACT),
+        (e) => contactValid(e.SOURCE_TASTER_OPENLIBRARY_CONTACT),
       )
     )
       reasons.push("openlibrary-contact-unconfirmed");
+    // Europe PMC and arXiv identify the Operator by its contact (#481, #486).
+    const contactEnvironments = deploymentEnvironments.filter(
+      (e) => routesNeedingContact(enabledRoutes(e)).length,
+    );
+    if (
+      routesNeedingContact(all).length &&
+      !(contactEnvironments.length ? contactEnvironments : [env]).every((e) =>
+        contactValid(e.SOURCE_TASTER_USER_AGENT_CONTACT),
+      )
+    )
+      reasons.push("user-agent-contact-unconfirmed");
     if (openLibraryUseUnconfirmed(all))
       reasons.push("openlibrary-use-unconfirmed");
     reasons.push(

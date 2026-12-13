@@ -15,6 +15,7 @@ import type {
 } from "@source-taster/core";
 import { z } from "zod";
 import { identifierBatches, type IdentifierBatches } from "./batch.ts";
+import { routesNeedingContact } from "../../ops/route-rights.mjs";
 /** A request target; a JSON body makes it a POST. */
 export interface SourceTarget {
   url: URL;
@@ -153,6 +154,8 @@ export function createDoiAdapters(options: {
   dispatch?: (
     send: () => Promise<SourceDispatch | null>,
   ) => Promise<SourceDispatch | null>;
+  /** Operator contact, sent only to the routes whose terms ask for it (#481). */
+  userAgentContact?: string;
   googleBooksAllowed?: (deadline: number) => Promise<boolean>;
   googlebooksApiKey?: string;
   openlibraryContact?: string;
@@ -270,10 +273,14 @@ export function createDoiAdapters(options: {
               ...(source === "googlebooks" && options.googlebooksApiKey
                 ? { "x-goog-api-key": options.googlebooksApiKey }
                 : {}),
-              "user-agent":
+              "user-agent": `Source-Taster/0.0.0 (${
                 source === "openlibrary" && options.openlibraryContact
-                  ? `Source-Taster/0.0.0 (${options.openlibraryContact})`
-                  : "Source-Taster/0.0.0 (uncalibrated development preview)",
+                  ? options.openlibraryContact
+                  : options.userAgentContact &&
+                      routesNeedingContact([source]).length
+                    ? options.userAgentContact
+                    : "uncalibrated development preview"
+              })`,
             },
             redirect: "error",
             signal: requestAbort.signal,

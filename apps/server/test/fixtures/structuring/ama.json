@@ -14,6 +14,7 @@
         }
       ],
       "title": "Rivers and cities",
+      "type": "article",
       "container-title-short": "J Urban Med",
       "issued": {
         "literal": "2018"
@@ -31,6 +32,7 @@
         }
       ],
       "title": "A short report",
+      "type": "article",
       "container-title": "Clinical Reports",
       "issued": {
         "literal": "2023"
