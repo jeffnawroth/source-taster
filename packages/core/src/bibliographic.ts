@@ -6,6 +6,7 @@ import {
   comparisonLimits,
   normalizeDoi,
   type ComparisonProfile,
+  type FieldComparison,
 } from "./comparison.ts";
 import type { StructuredReference, Csl } from "./structuring.ts";
 import {
@@ -106,12 +107,14 @@ export const articleSearchConfiguration = Object.freeze({
   nameProjection: "openalex-display-name-last-token-family-1",
   receivedEvidence: "normalized-pmcid-arxiv-affirmative-retraction-2",
   identityEvidence:
-    "consistent-connected-groups-inclusive-title-counterevidence-391-5",
+    "consistent-connected-groups-inclusive-title-counterevidence-391-5;creatorless-partial-title-contradicted-container-lookalike-484-1",
+  secondRecordCheck:
+    "same-doi-route-lookup-for-cited-fields-the-identifying-record-lacks-484-1",
 });
 // Article Verdict derivation (identity groups, missing comparisons and
 // counterevidence, tie and Mixed citation precedence) beyond the shared #75
 // comparison rules. Every outcome-changing edit needs a new value.
-export const articleVerdictRules = "article-verdict-394-1";
+export const articleVerdictRules = "article-verdict-484-1";
 // ADR-0007 per-call rule: an HTTP error or unreachable source is retried at
 // most once per call, and later operations of that source still run. Only a
 // timeout or an exhausted rate budget makes a Data source unavailable for the
@@ -239,6 +242,19 @@ const fieldScore = (c: Candidate, field: string) =>
   c.fields.find((f) => f.field === field)?.score?.value;
 const incompleteIdentity = (c: Candidate) =>
   ["title", "author"].some((field) => fieldScore(c, field) === undefined);
+// Cited fields a second record of the same DOI can confirm or contradict.
+const secondRecordFields: ReadonlySet<string> = new Set([
+  "title",
+  "author",
+  "issued",
+  "container-title",
+  "DOI",
+  "volume",
+  "page",
+  "issue",
+  "PMID",
+  "PMCID",
+]);
 const unsafe = (c: Candidate) =>
   c.fields.some(
     (f) =>
@@ -283,7 +299,7 @@ export function createBibliographicVerification(ports: {
         ...ports.rules,
         version: `${ports.rules.version}-${articleVerdictRules}`,
       },
-      searchStrategyVersion: `article-search-394-2-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`,
+      searchStrategyVersion: `article-search-394-3-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`,
       searchConfiguration: {
         ...articleSearchConfiguration,
         ...flattenSearchSettings(ports.settings),
@@ -317,11 +333,11 @@ export function createBibliographicVerification(ports: {
     }
     if (book) {
       result.scoringRules.version += `-${bookVerdictRules}`;
-      result.searchStrategyVersion = `book-search-79-5-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
+      result.searchStrategyVersion = `book-search-79-6-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
       Object.assign(result.searchConfiguration, bookSearchConfiguration);
     }
     if (web && reference.csl.DOI) {
-      result.searchStrategyVersion = `web-doi-search-80-2-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
+      result.searchStrategyVersion = `web-doi-search-80-3-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
       Object.assign(result.searchConfiguration, {
         route: "web-doi",
         providerOrder: "openalex,crossref",
@@ -492,13 +508,33 @@ export function createBibliographicVerification(ports: {
     // each one must be settled on its own.
     const unsettled = (c: Candidate) =>
       !hasCounterevidence(c) && incompleteIdentity(c);
-    const unresolvedComparison = (candidate: Candidate) => {
-      const group = identityGroup(candidate, result.candidates);
-      const members = [...group.members];
-      return group.conflicting
-        ? members.some(unsettled)
-        : members.every(unsettled);
+    const unresolvedBy =
+      (open: (c: Candidate) => boolean) => (candidate: Candidate) => {
+        const group = identityGroup(candidate, result.candidates);
+        const members = [...group.members];
+        return group.conflicting ? members.some(open) : members.every(open);
+      };
+    const unresolvedComparison = unresolvedBy(unsettled);
+    // ADR-0008 (#484): for absence only, a creator-less record whose title
+    // matches only partly is a lookalike once its container contradicts the
+    // citation, unless the Reference carries a URL this route never checks.
+    // Competitor checks during identification keep the plain rule.
+    const contradictedContainerLookalike = (c: Candidate) => {
+      const title = fieldScore(c, "title"),
+        container = fieldScore(c, "container-title");
+      return (
+        !reference.csl.URL &&
+        c.fields.find((f) => f.field === "author")?.reason ===
+          "missing-candidate" &&
+        title !== undefined &&
+        title < profile.strongField &&
+        container !== undefined &&
+        container < profile.counterevidence
+      );
     };
+    const unresolvedForAbsence = unresolvedBy(
+      (c) => unsettled(c) && !contradictedContainerLookalike(c),
+    );
     function identity(): Candidate | undefined {
       const top = result.candidates[0];
       if (!top || result.candidates.some(unsafe) || ports.now() >= deadline)
@@ -545,6 +581,20 @@ export function createBibliographicVerification(ports: {
         return;
       return representative;
     }
+    const fieldDiffers = (f: FieldComparison) =>
+      f.agreement === false ||
+      (!!f.score && !f.score.fullAgreement) ||
+      (f.reason === "unweighted" &&
+        typeof f.reference === "string" &&
+        typeof f.candidate === "string" &&
+        (f.field === "PMID"
+          ? normalizePmid(f.reference) !== normalizePmid(f.candidate)
+          : f.field === "PMCID"
+            ? normalizePmcid(f.reference) !== normalizePmcid(f.candidate)
+            : book && f.field === "ISBN"
+              ? (normalizeIsbn(f.reference) ?? f.reference) !==
+                (normalizeIsbn(f.candidate) ?? f.candidate)
+              : f.reference !== f.candidate));
     function identified(candidate: Candidate) {
       result.bestMatchId = candidate.id;
       result.identity = {
@@ -570,35 +620,83 @@ export function createBibliographicVerification(ports: {
         result.reasons = ["url-verification-incomplete"];
         return;
       }
-      const differs = candidate.fields.some(
-        (f) =>
-          f.agreement === false ||
-          (f.score && !f.score.fullAgreement) ||
-          (f.reason === "unweighted" &&
-            f.reference !== null &&
-            f.candidate !== null &&
-            typeof f.reference === "string" &&
-            typeof f.candidate === "string" &&
-            (f.field === "PMID"
-              ? normalizePmid(f.reference) !== normalizePmid(f.candidate)
-              : f.field === "PMCID"
-                ? normalizePmcid(f.reference) !== normalizePmcid(f.candidate)
-                : book && f.field === "ISBN"
-                  ? (normalizeIsbn(f.reference) ?? f.reference) !==
-                    (normalizeIsbn(f.candidate) ?? f.candidate)
-                  : f.reference !== f.candidate)),
-      );
+      const differs = candidate.fields.some(fieldDiffers);
       result.verdict = differs ? "exists-with-deviations" : "correct";
       result.reasons = [differs ? "fields-differ" : "identified"];
     }
-    const stop = () => {
+    // ADR-0008 amendment (#484): a Correct is final only after each cited
+    // field that the identifying record lacks has been compared against a
+    // second record of the same DOI, if one is at hand or one DOI lookup away.
+    // Fields the identifying record holds are never second-guessed.
+    async function confirmCorrect(candidate: Candidate) {
+      if (result.verdict !== "correct" || !candidate.csl.DOI) return;
+      const lacking = candidate.fields.filter(
+        (f) =>
+          secondRecordFields.has(f.field) &&
+          f.reference !== null &&
+          (f.reason === "missing-candidate" ||
+            (f.reason === "unweighted" && f.candidate === null)),
+      );
+      if (!lacking.length) return;
+      const key = normalizeDoi(candidate.csl.DOI);
+      // Only records of the DOI route count as a second record.
+      const sameDoi = (c: RetrievedCandidate) =>
+        c.source !== candidate.source &&
+        identifierRoutes.doi.includes(c.source) &&
+        !c.identityAmbiguous &&
+        !!c.csl.DOI &&
+        normalizeDoi(c.csl.DOI) === key;
+      let second: RetrievedCandidate | undefined =
+        result.candidates.find(sameDoi);
+      if (!second) {
+        // One lookup on the DOI route, never a search, and never a source
+        // that already answered a DOI lookup, failed or spent its budget.
+        const state = identifierRoutes.doi
+          .map((name) => states.get(name))
+          .find(
+            (s) =>
+              s &&
+              s.source.name !== candidate.source &&
+              s.source.identifiers.includes("doi") &&
+              !s.exhausted &&
+              s.candidates.length < 5 &&
+              !result.evidence.some(
+                (e) => e.source === s.source.name && e.operation === "doi",
+              ),
+          );
+        if (!state || ports.now() >= deadline) return;
+        const response = await state.source.lookup("doi", key, deadline);
+        attempted(state, response.evidence);
+        if (response.candidate && sameDoi(response.candidate))
+          second = response.candidate;
+      }
+      if (!second) return;
+      const fields = compare(reference, second.csl, profile, second).fields;
+      const contradicted = lacking.filter((f) => {
+        const other = fields.find((o) => o.field === f.field);
+        return !!other && fieldDiffers(other);
+      });
+      if (!contradicted.length) return;
+      // The contradicting record stays visible as evidence; the identifying
+      // record remains the Best match and names the deviating field.
+      if (!result.candidates.some((c) => c === second))
+        add(second, key === doi ? [`doi:${key}`] : []);
+      result.bestMatchId = candidate.id;
+      for (const f of contradicted) f.agreement = false;
+      result.verdict = "exists-with-deviations";
+      result.reasons = ["fields-differ"];
+    }
+    const stop = async () => {
       const candidate = identity();
       if (!candidate || !mandatoryComplete() || !(article || book))
         return false;
       if (resolution?.outcome === "nonexistent") {
         result.verdict = "doi-conflict";
         result.reasons = ["doi-nonexistent"];
-      } else identified(candidate);
+      } else {
+        identified(candidate);
+        await confirmCorrect(candidate);
+      }
       return true;
     };
     function finish(early = false) {
@@ -740,7 +838,7 @@ export function createBibliographicVerification(ports: {
             response.evidence.skippedDuplicates = [retrieved.id];
           add(retrieved, [`${kind}:${value}`]);
         }
-        if (stop()) return finish(true);
+        if (await stop()) return finish(true);
       }
       if (!routed) unsupportedIdentifier = true;
     }
@@ -808,7 +906,7 @@ export function createBibliographicVerification(ports: {
             }
             add(retrieved);
             filled++;
-            if (stop()) {
+            if (await stop()) {
               received.evidence.unusedSlots = requested - filled;
               return finish(true);
             }
@@ -880,7 +978,7 @@ export function createBibliographicVerification(ports: {
     if (
       !chosen &&
       !matchingTopTieAcrossSources() &&
-      result.candidates.some(unresolvedComparison)
+      result.candidates.some(unresolvedForAbsence)
     ) {
       result.reasons = ["insufficient-search"];
       return finish();
@@ -908,8 +1006,10 @@ export function createBibliographicVerification(ports: {
     if ((article || book) && mixed) {
       result.verdict = "mixed-citation";
       result.reasons = ["mixed-components"];
-    } else if ((article || book) && chosen) identified(chosen);
-    else if (doi && resolution?.outcome === "exists")
+    } else if ((article || book) && chosen) {
+      identified(chosen);
+      await confirmCorrect(chosen);
+    } else if (doi && resolution?.outcome === "exists")
       result.reasons = ["identity-unresolved"];
     else if (!(article || book) || (!book && reference.csl.ISBN))
       result.reasons = ["development-route-incomplete"];

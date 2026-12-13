@@ -88,6 +88,26 @@ Expanded Not verifiable is **not** permission to remove records from quality den
 - **[Non-AI structuring approach](https://github.com/jeffnawroth/source-taster/issues/20):** retain ordered names, explicit truncation provenance, partial date components, identifier/edition relationships, page/article-number formats and raw versus normalized metadata; select and qualify CSL rendering.
 - **[Hosting and operations](https://github.com/jeffnawroth/source-taster/issues/22)** and **[Operator tools](https://github.com/jeffnawroth/source-taster/issues/24):** preserve failure/mandatory-work classification, versioned configuration and activation gates; capture enough evidence for replay without moving Check content into operational logs.
 
+## Amendment (13 December 2026, #484)
+
+Two general identity rules widen the margin before the one-time Reference test set measurement. Neither adds a threshold: both use the existing counterevidence and strong-field thresholds of the Comparison profile ([ADR-0025](0025-comparison-profile.md)).
+
+- **Creator-less lookalikes and absence.** A Candidate without creators whose title neither reaches the strong-field threshold nor falls to counterevidence normally leaves identity open, so Not found is withheld (insufficient search). For the Not found decision only, such a Candidate no longer withholds absence when:
+  - its container (journal or edited volume) is compared and scores below the counterevidence threshold, and
+  - the Reference carries no URL. The bibliographic route never checks a cited URL, so a URL always keeps absence open.
+
+  A missing or undeterminable container is not a contradiction, and a container that agrees keeps the Candidate blocking. The plain rule still applies when a Candidate competes with an identified Best match, so this amendment cannot create a Correct or Exists, with deviations.
+- **Second record before Correct.** *Missing fields are explained, not inferred to be correct* now also holds for the identifying record. Before a Correct is final, every cited field that the identifying record lacks is compared against a second record of the same DOI:
+  - The compared fields are the weighted fields plus issue, PMID and PMCID. URLs keep their own rule.
+  - An already retrieved Candidate of another Data source on the DOI route with the same DOI is used first. Otherwise one DOI lookup goes to the next Data source of the DOI route that has not answered a DOI lookup for this Reference, has budget left and has not failed. It is never a search.
+  - If the second record contradicts such a field, the Verdict is Exists, with deviations. The identifying record stays the Best match. Its field is marked as differing, and the contradicting record is kept as a Candidate for the explanation.
+  - Fields that the identifying record holds are never re-judged by the second record.
+  - Without a second record (no record, an outage, a spent budget or a disabled Data source), the Verdict stays as before. A failed lookup is still named as a failed Data source.
+
+  This bounded lookup is an exception to *No speculative later source is queried … after termination*: it can only lower a Correct, never extend the search or add retraction evidence.
+
+The Scoring rules version moves to `article-verdict-484-1`, and the article, book and web-DOI Search strategy versions advance by one.
+
 ## Rejected shortcuts
 
 - **Score or shared-field count as identity:** a title-only 100% Score has no independent identity proof.
