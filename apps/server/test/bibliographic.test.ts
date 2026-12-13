@@ -181,7 +181,7 @@ it.each([
       issued: { literal: "2021" },
     });
     expect(outcome.verdict).toBe(verdict);
-    expect(outcome.searchStrategyVersion).toContain("article-search-394-1-");
+    expect(outcome.searchStrategyVersion).toContain("article-search-394-2-");
     // Article Verdict derivation is part of the recorded Scoring rules version.
     expect(outcome.scoringRules.version).toMatch(/-article-verdict-394-1$/u);
     expect(outcome.candidates[0]!.score).toEqual({
@@ -198,7 +198,7 @@ it.each([
       score: null,
     });
     expect(openalex.requests).toHaveLength(1);
-    expect(crossref.requests).toHaveLength(1);
+    expect(crossref.requests).toHaveLength(2);
   },
 );
 it("retains an affirmative OpenAlex retraction on the Best match independently of a Correct Verdict", async () => {
@@ -1124,25 +1124,36 @@ it("keeps confirmed DOI nonexistence ahead of Mixed evidence", async () => {
   expect(outcome.reasons).toEqual(["doi-nonexistent"]);
   expect(outcome.candidates).toHaveLength(2);
 });
-it("establishes an intended different Source independently before reporting a foreign DOI", async () => {
-  const doi = "10.5555/foreign";
-  crossref.respond(`/api/handles/${doi}`, 200, {
-    responseCode: 1,
-    handle: doi,
-  });
-  openalex.respond(`/works/doi:${doi}`, 200, {
-    ...oa(203, "ZZZZZZZZZZZZZZZZZ", "Zzzzzz"),
-    doi,
-  });
-  crossref.respond(`/works/${doi}`, 404, {});
-  crossref.respond("/works", 200, {
-    message: { items: [cr("10.5555/intended")] },
-  });
-  const { outcome } = await run({ ...article, DOI: doi });
-  expect(outcome.verdict).toBe("doi-conflict");
-  expect(outcome.reasons).toEqual(["foreign-doi"]);
-  expect(outcome.bestMatchId).toBe("crossref:10.5555/intended");
-});
+it.each(["openalex", "crossref"] as const)(
+  "independently establishes the intended Source when %s returns a foreign DOI record",
+  async (source) => {
+    const doi = "10.5555/foreign";
+    crossref.respond(`/api/handles/${doi}`, 200, {
+      responseCode: 1,
+      handle: doi,
+    });
+    if (source === "openalex") {
+      openalex.respond(`/works/doi:${doi}`, 200, {
+        ...oa(203, "ZZZZZZZZZZZZZZZZZ", "Zzzzzz"),
+        doi,
+      });
+      crossref.respond(`/works/${doi}`, 404, {});
+    } else {
+      crossref.respond(`/works/${doi}`, 200, {
+        message: cr(doi, "ZZZZZZZZZZZZZZZZZ", "Zzzzzz"),
+      });
+      openalex.respond(`/works/doi:${doi}`, 404, {});
+    }
+    crossref.respond("/works", 200, {
+      message: { items: [cr("10.5555/intended")] },
+    });
+    const { outcome } = await run({ ...article, DOI: doi });
+    expect(outcome.verdict).toBe("doi-conflict");
+    expect(outcome.reasons).toEqual(["foreign-doi"]);
+    expect(outcome.bestMatchId).toBe("crossref:10.5555/intended");
+    expect(openalex.requests[0]?.path).toBe(`/works/doi:${doi}`);
+  },
+);
 // DOI first (#390) skips the OpenAlex search only once the DOI lookup has
 // identified the cited work. A foreign or unresolvable DOI still needs the
 // independent search (ADR-0007 identifier-first precedence, ADR-0008 rule 2).
@@ -1166,18 +1177,51 @@ it("searches OpenAlex for the intended Source when the DOI lookup does not ident
   expect(outcome.bestMatchId).toBe("https://openalex.org/W204");
   expect(outcome.identity).toMatchObject({ kind: "independent-bibliography" });
 });
-it("sends no OpenAlex search once the DOI lookup identifies the cited work", async () => {
+it("uses Crossref metadata for an identified DOI without asking OpenAlex", async () => {
+  const doi = "10.5555/crossref-doi-first";
+  crossref.respond(`/api/handles/${doi}`, 200, {
+    responseCode: 1,
+    handle: doi,
+  });
+  crossref.respond(`/works/${doi}`, 200, { message: cr(doi) });
+  openalex.respond(`/works/doi:${doi}`, 200, {
+    ...oa(205, "Synthetic article", "Alpha"),
+    doi,
+    publication_year: 2020,
+  });
+  const { outcome } = await run({ ...article, DOI: doi });
+  expect(outcome).toMatchObject({
+    verdict: "correct",
+    bestMatchId: `crossref:${doi}`,
+    identity: { kind: "supplied-doi" },
+  });
+  expect(crossref.requests.map((request) => request.path)).toEqual([
+    `/api/handles/${doi}`,
+    `/works/${doi}`,
+  ]);
+  expect(openalex.requests).toHaveLength(0);
+});
+it("falls back to the OpenAlex DOI lookup when Crossref has no record", async () => {
   const doi = "10.5555/identified-by-doi";
   crossref.respond(`/api/handles/${doi}`, 200, {
     responseCode: 1,
     handle: doi,
   });
+  crossref.respond(`/works/${doi}`, 404, {});
   openalex.respond(`/works/doi:${doi}`, 200, {
     ...oa(205, "Synthetic article", "Alpha"),
     doi: `https://doi.org/${doi}`,
   });
   const { outcome } = await run({ ...article, DOI: doi });
-  expect(outcome.verdict).toBe("correct");
+  expect(outcome).toMatchObject({
+    verdict: "correct",
+    bestMatchId: "https://openalex.org/W205",
+    identity: { kind: "supplied-doi" },
+  });
+  expect(crossref.requests.map((request) => request.path)).toEqual([
+    `/api/handles/${doi}`,
+    `/works/${doi}`,
+  ]);
   expect(openalex.requests.map((request) => request.path)).toEqual([
     `/works/doi:${doi}`,
   ]);
@@ -1205,18 +1249,30 @@ it("continues to Crossref after an OpenAlex failure and distinguishes that failu
       .every((e) => e.outcome === "unavailable" && e.attempts === 2),
   ).toBe(true);
 });
-it("requires completed searches in both explicitly enabled development indexes for Not found", async () => {
-  openalex.respond("/works", 200, { results: [] });
-  crossref.respond("/works", 200, { message: { items: [] } });
-  const { outcome } = await run(article);
-  expect(outcome.verdict).toBe("not-found");
-  expect(outcome.reasons).toEqual(["search-completed"]);
-  expect(
-    outcome.evidence.filter((e) => e.outcome === "no-record"),
-  ).toHaveLength(6);
-  expect(openalex.requests).toHaveLength(3);
-  expect(crossref.requests).toHaveLength(3);
-});
+it.each(["neither", "openalex", "crossref"] as const)(
+  "requires both searches for Not found when %s is unavailable",
+  async (unavailable) => {
+    openalex.respond("/works", 200, { results: [] });
+    crossref.respond("/works", 200, { message: { items: [] } });
+    if (unavailable !== "neither") {
+      const source = unavailable === "openalex" ? openalex : crossref;
+      source.respond("/works", 503, {});
+    }
+    const { outcome } = await run(article);
+    if (unavailable !== "neither") {
+      expect(outcome.verdict).toBe("not-verifiable");
+      expect(outcome.failedSources).toEqual([unavailable]);
+      return;
+    }
+    expect(outcome.verdict).toBe("not-found");
+    expect(outcome.reasons).toEqual(["search-completed"]);
+    expect(
+      outcome.evidence.filter((e) => e.outcome === "no-record"),
+    ).toHaveLength(6);
+    expect(openalex.requests).toHaveLength(3);
+    expect(crossref.requests).toHaveLength(3);
+  },
+);
 it("shares the OpenAlex daily search cap across worker restarts and names it in Not verifiable", async () => {
   // The failed first attempt and its retry consume both slots.
   openalex.respondSequence("/works", [
@@ -1375,7 +1431,7 @@ it("does not contact another source when exact identifier identity is settled, a
   expect(outcome.verdict).toBe("exists-with-deviations");
   expect(outcome.identity.kind).toBe("supplied-doi");
   expect(openalex.requests).toHaveLength(1);
-  expect(crossref.requests).toHaveLength(1);
+  expect(crossref.requests).toHaveLength(2);
   expect(
     outcome.candidates[0]!.fields.find((f) => f.field === "PMID"),
   ).toMatchObject({ reference: "999", candidate: "123", reason: "unweighted" });

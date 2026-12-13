@@ -51,12 +51,11 @@ export interface BibliographicSource {
     deadline: number,
   ): Promise<{ candidates: RetrievedCandidate[]; evidence: Evidence }>;
 }
-// ADR-0007 article route. Each identifier goes to its responsible sources in
-// order; a later source is asked only while no earlier one supplied the record.
+// ADR-0007 identifier routes. Ask the responsible Data sources in order.
 export const identifierRoutes: Readonly<
   Record<IdentifierKind, readonly CandidateDataSource[]>
 > = Object.freeze({
-  doi: ["openalex", "crossref"],
+  doi: ["crossref", "openalex"],
   pmid: ["openalex", "europepmc"],
   pmcid: ["openalex", "europepmc"],
   arxiv: ["semanticscholar", "arxiv"],
@@ -94,8 +93,7 @@ export const articleSearchConfiguration = Object.freeze({
   candidateAllocation:
     "identifier(0-3),combined,title,authors-year,title,authors-year;carry-forward-received-only",
   identifierOrder: "DOI,PMID,PMCID,arXiv",
-  identifierRoutes:
-    "DOI:openalex,crossref;PMID:openalex,europepmc;PMCID:openalex,europepmc;arXiv:semanticscholar,arxiv",
+  identifierRoutes: `DOI:${identifierRoutes.doi.join(",")};PMID:openalex,europepmc;PMCID:openalex,europepmc;arXiv:semanticscholar,arxiv`,
   implementedIdentifierRoutes:
     "openalex:DOI,PMID;crossref:DOI;europepmc:PMID,PMCID;semanticscholar:arXiv;arxiv:arXiv",
   unimplementedCapabilities: "ISBN,book,web,cross-process-identifier-batching",
@@ -137,7 +135,7 @@ const failed = (e: Evidence) =>
 export const bookSearchConfiguration = Object.freeze({
   route: "book",
   identifierOrder: "DOI,ISBN",
-  identifierRoutes: "DOI:openalex,crossref;ISBN:openlibrary,googlebooks",
+  identifierRoutes: `DOI:${identifierRoutes.doi.join(",")};ISBN:openlibrary,googlebooks`,
   identifierSources: "openlibrary,googlebooks",
   providerOrder: bookSearchOrder.join(","),
   implementedIdentifierRoutes:
@@ -285,7 +283,7 @@ export function createBibliographicVerification(ports: {
         ...ports.rules,
         version: `${ports.rules.version}-${articleVerdictRules}`,
       },
-      searchStrategyVersion: `article-search-394-1-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`,
+      searchStrategyVersion: `article-search-394-2-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`,
       searchConfiguration: {
         ...articleSearchConfiguration,
         ...flattenSearchSettings(ports.settings),
@@ -319,11 +317,11 @@ export function createBibliographicVerification(ports: {
     }
     if (book) {
       result.scoringRules.version += `-${bookVerdictRules}`;
-      result.searchStrategyVersion = `book-search-79-4-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
+      result.searchStrategyVersion = `book-search-79-5-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
       Object.assign(result.searchConfiguration, bookSearchConfiguration);
     }
     if (web && reference.csl.DOI) {
-      result.searchStrategyVersion = `web-doi-search-80-1-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
+      result.searchStrategyVersion = `web-doi-search-80-2-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
       Object.assign(result.searchConfiguration, {
         route: "web-doi",
         providerOrder: "openalex,crossref",
@@ -716,9 +714,13 @@ export function createBibliographicVerification(ports: {
         }
         routed = true;
         if (state.candidates.length >= 3) continue;
-        const carried = result.candidates.find(
-          (c) => c.csl[key] && normalizers[key](c.csl[key]) === value,
-        );
+        // A DOI record that failed to identify the work must not block fallback.
+        const carried =
+          kind === "doi"
+            ? undefined
+            : result.candidates.find(
+                (c) => c.csl[key] && normalizers[key](c.csl[key]) === value,
+              );
         if (carried) {
           carried.identifiers = [
             ...new Set([...(carried.identifiers ?? []), `${kind}:${value}`]),
