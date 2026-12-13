@@ -97,7 +97,7 @@ test("DIN journal volume syntax takes the article route despite its In: marker",
   const csl = parse(
     "Finn, Eve, 2019. Flow over a shallow bed. In: River Studies. Bd. 14, Nr. 2, S. 6–9.",
   );
-  assert.equal(csl.type, "article");
+  assert.equal(csl.type, "article-journal");
   assert.equal(csl["container-title"], "River Studies");
 });
 
@@ -117,7 +117,7 @@ test("an abbreviated journal name still supplies article evidence", () => {
   const csl = parse(
     'E. Finn, "Flow over a shallow bed," J. River Stud., vol. 14, pp. 6–9, 2019.',
   );
-  assert.equal(csl.type, "article");
+  assert.equal(csl.type, "article-journal");
   assert.equal(csl["container-title-short"], "J. River Stud.");
 });
 
@@ -146,7 +146,7 @@ test("an early-date article with a single locator uses journal syntax", () => {
   const csl = parse(
     "Finn, Eve. 2019. Flow over a shallow bed. River Studies 14 (2): 12035. https://doi.org/10.1234/river.",
   );
-  assert.equal(csl.type, "article");
+  assert.equal(csl.type, "article-journal");
   assert.equal(csl["container-title"], "River Studies");
   assert.equal(csl.page, "12035");
 });
@@ -185,7 +185,7 @@ test("an access date does not make a journal article or an imprint a web page", 
     parse(
       "Finn E. Flow over a shallow bed. River Studies. 2019;14(2):6–9. Accessed May 12, 2024. https://example.org/river",
     ).type,
-    "article",
+    "article-journal",
   );
   assert.equal(
     parse(
@@ -206,7 +206,7 @@ test("the NLM Internet medium marks a web page only without a container", () => 
     parse(
       "Finn E. Flow over a shallow bed. River Studies [Internet]. 2019;14(2):6–9. Available from: https://example.org/river",
     ).type,
-    "article",
+    "article-journal",
   );
 });
 
@@ -222,7 +222,7 @@ test("a numbered report label identifies a report before its imprint", () => {
     parse(
       "Finn, E. (2019). A technical report on flow. River Studies, 14(2), 6–9.",
     ).type,
-    "article",
+    "article-journal",
   );
 });
 
@@ -239,6 +239,14 @@ test("proceedings and presentation phrases identify a conference paper", () => {
     parse(
       "Finn, E. (2019). Flow over a shallow bed. Proceedings of the National Academy of Sciences, 116(2), 6–9.",
     ).type,
-    "article",
+    "article-journal",
   );
+});
+
+test("a journal container types the Reference as a journal article, not as CSL's preprint type", () => {
+  const csl = parse(
+    "Aspelmeyer, M. (2009). Measured measurement. Nature Physics, 5, 11–12. https://doi.org/10.1038/nphys1170",
+  );
+  assert.equal(csl.type, "article-journal");
+  assert.equal(csl["container-title"], "Nature Physics");
 });

@@ -6,7 +6,7 @@
       "author": [{ "family": "Smith", "given": "John" }],
       "issued": { "literal": "2020" },
       "title": "A measured title",
-      "type": "article",
+      "type": "article-journal",
       "container-title": "Journal of Testing",
       "volume": "12",
       "issue": "3",
