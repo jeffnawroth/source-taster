@@ -101,8 +101,14 @@ export class ReferenceLimitExceeded extends Error {
   }
 }
 
-const date =
-  /(?<![\d./])\b(?:[12]\d{3}[a-z]?(?!\d)(?:,?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Januar|Februar|März|Mai|Juni|Juli|Oktober|Dezember)(?:\s+\d{1,2}(?:[–-]\d{1,2})?)?)?|n\.d\.|o\.\s*J\.)/u;
+const monthName =
+  "(?:January|February|March|April|May|June|July|August|September|October|November|December|Januar|Februar|März|Mai|Juni|Juli|Oktober|Dezember)";
+// "2021, March 12", "2021, March 12–14" or, day first, "2021, 12. März",
+// "2021, 3.–5. März", "2021, 12 March". A day is only read with a month name.
+const date = new RegExp(
+  `(?<![\\d./])\\b(?:[12]\\d{3}[a-z]?(?!\\d)(?:,?\\s+${monthName}(?:\\s+\\d{1,2}(?:[–-]\\d{1,2})?)?|,\\s+\\d{1,2}\\.?(?:\\s*[–-]\\s*\\d{1,2}\\.?)?\\s+${monthName})?|n\\.d\\.|o\\.\\s*J\\.)`,
+  "u",
+);
 const month =
   "(?:Jan(?:uary|uar)?|Feb(?:ruary|ruar)?|Mar(?:ch)?|März|Apr(?:il)?|May|Mai|Jun(?:e|i)?|Jul(?:y|i)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Dez(?:ember)?)\\.?";
 const calendarDate =
@@ -135,6 +141,34 @@ const laterDate = new RegExp(
   "giu",
 );
 const isbnOrIssn = /\bIS[BS]N(?:-1[03])?:?\s*[\dX][\dX -]*[\dX]/giu;
+// A legal instrument's own designation: "Regulation (EU) 2016/679",
+// "Council Directive 93/13/EEC", "Verordnung (EU) 2016/679".
+const legalInstrument =
+  /\b(?:(?:Regulation|Directive|Decision)\s+(?:\((?:EU|EC|EEC|Euratom)\)|(?:No\s+)?\d+\/\d+\/(?:EU|EC|EEC)\b)|(?:Verordnung|Richtlinie|Beschluss)\s+(?:\((?:EU|EG|EWG|Euratom)\)|(?:Nr\.\s*)?\d+\/\d+\/(?:EU|EG|EWG)\b))/u;
+// Where a legal text is published or how it is cited: an official journal,
+// a CELEX number or EUR-Lex link, the German Federal Law Gazette, a section of
+// a German statute ("§ 823 Abs. 1 BGB"), the US Code or a Public Law, and a UK
+// Act with its chapter number ("Act 2018, c. 12").
+const legalSource = new RegExp(
+  [
+    legalInstrument.source,
+    /\bOfficial\s+Journal\s+of\s+the\s+European\s+(?:Union|Communities)\b|\bOJ\s+[LC]\s*\d/u
+      .source,
+    /\bAmtsblatt\s+der\s+Europäischen\s+(?:Union|Gemeinschaften)\b|\bABl\.\s*(?:EU\s+)?[LC]\s*\d/u
+      .source,
+    /\bCELEX(?::|\s+(?:number|no\.|Nr\.))?\s*\d{5}[A-Z]{1,2}\d{4}\b|\beur-lex\.europa\.eu\//u
+      .source,
+    /\bBGBl\.\s*(?:I{1,3}\b|\d)/u.source,
+    /§§?\s*\d+[a-z]?(?:\s+(?:Abs\.|Satz|S\.|Nr\.)\s*\d+)*\s+\p{Lu}\p{L}*\p{Lu}\b/u
+      .source,
+    /\bU\.S\.C\.(?:A\.)?\s*(?:§|[Ss]ec\.)|\bPub\.\s*L\.\s*(?:No\.\s*)?\d+[–-]\d+/u
+      .source,
+    /\bAct\s+(?:1[5-9]|20)\d{2},?\s*\(?c\.\s*\d+/u.source,
+  ].join("|"),
+  "u",
+);
+// A European Case Law Identifier names a court decision and nothing else.
+const courtDecision = /\bECLI:[A-Z]{2}:[A-Z\d.]+:\d{4}:[A-Z\d.]+/u;
 const entryMarker =
   /^(?:(?:\[\d+\]|\(\d+\)|\d+[.)])\s+|[¹²³⁴⁵⁶⁷⁸⁹⁰]+\s*|[*†‡]+\s*)/u;
 const ieeeAuthors =
@@ -990,9 +1024,57 @@ function parse(text: string, span: Span): StructuredReference | null {
       evidence("issued", only[0], tailOffset + only.index);
     }
   }
-  if (!year && !doi && !url && !isbn && !issn && !pmid && !pmcid && !csl.author)
+  // A legal text: a legal signal outside the title, or a title that is itself
+  // a legal instrument, from an institution or nobody, with no journal or
+  // imprint after it. A title that only mentions a law ("Consent under
+  // Regulation (EU) 2016/679") is no signal.
+  const titleStart =
+    fieldSources.title?.span &&
+    fieldSources.title.span.start - span.start - contentOffset;
+  const untitled =
+    titleStart === undefined || csl.title === undefined
+      ? originalText
+      : originalText.slice(0, titleStart) +
+        mask(csl.title) +
+        originalText.slice(titleStart + csl.title.length);
+  const titleInstrument =
+    csl.title !== undefined &&
+    titleStart !== undefined &&
+    !csl["container-title"] &&
+    !csl["container-title-short"] &&
+    !csl.publisher &&
+    !csl.ISBN &&
+    !csl.author?.some((name) => name.family !== undefined)
+      ? legalInstrument.exec(csl.title)
+      : null;
+  // An identifier, never title prose: it counts wherever it stands.
+  const court = courtDecision.exec(originalText);
+  const legal =
+    court ??
+    legalSource.exec(untitled) ??
+    (titleInstrument?.index === 0
+      ? Object.assign(titleInstrument, {
+          index: titleStart! + titleInstrument.index,
+        })
+      : null);
+  if (
+    !year &&
+    !doi &&
+    !url &&
+    !isbn &&
+    !issn &&
+    !pmid &&
+    !pmcid &&
+    !csl.author &&
+    !legal
+  )
     return null;
-  const conference = conferenceCue.exec(originalText);
+  if (legal) {
+    // Outside every Data source's coverage (ADR-0011): Not verifiable.
+    csl.type = court ? "legal_case" : "legislation";
+    evidence("type", legal[0], legal.index, csl.type);
+  }
+  const conference = legal ? null : conferenceCue.exec(originalText);
   if (conference && (!csl.type || csl.type === "chapter")) {
     csl.type = "paper-conference";
     evidence("type", conference[0], conference.index, csl.type);
@@ -1027,7 +1109,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl,
     fieldSources,
     ...(authorsTruncated ? { authorsTruncated } : {}),
-    structuring: { path: "parser", version: "citation-styles/6" },
+    structuring: { path: "parser", version: "citation-styles/7" },
   };
 }
 
