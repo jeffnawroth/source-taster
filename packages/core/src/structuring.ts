@@ -266,6 +266,13 @@ const ieeeProceedings = new RegExp(
   `^in:?\\s+(?<container>(?:Proc\\.|Proceedings\\b)[^,\\r\\n]*)(?:,\\s*[^,\\r\\n]+?){0,3},\\s*(?:${month}\\s+(?:\\d{1,2}(?:[–-]\\d{1,2})?,?\\s+)?)?(?<issued>[12]\\d{3}[a-z]?),\\s*pp?\\.\\s*(?<pages>\\d+(?:[–-]\\d+)?)[.,](?:\\s|$)`,
   "diu",
 );
+// ACS book imprint "; Publisher: Place[, ST], YEAR" ending the entry or
+// followed by the chapter pages.
+const acsImprint =
+  /;\s*[^:;\r\n]+:\s*[^,;\r\n]+(?:,\s*\p{Lu}{2})?,\s*[12]\d{3}[a-z]?(?:\.|;\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*\d)/u;
+// ACS chapter: "In Book; Editor, E., Ed.; Publisher: Place, YEAR; pp X–Y."
+const acsChapter =
+  /^In\s+(?<container>[^;\r\n]+);\s*(?:[^;\r\n]+?,\s*(?:Eds?\.|Hrsg\.);\s*)?(?<publisher>[^:;\r\n]+):\s*(?<place>[^,;\r\n]+(?:,\s*\p{Lu}{2})?),\s*(?<issued>[12]\d{3}[a-z]?);\s*(?:(?:Vol|Bd)\.\s*\d+,?\s*)?(?:pp?|S)\.?\s*(?<pages>\d+(?:[–-]\d+)?)\.(?:\s|$)/du;
 const ieeeChapter =
   /^in:?\s+(?<container>[^,\r\n]+),\s*(?<publisher>[^,\r\n]+),\s*(?<issued>[12]\d{3}[a-z]?),\s*pp?\.\s*(?<pages>\d+(?:[–-]\d+)?)[.,](?:\s|$)/diu;
 const paginatedChapter =
@@ -760,7 +767,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     (/\b[12]\d{3}[a-z]?,\s*\d+(?:\s*\([^)]+\))?,\s*(?:\d|e\d)/u.test(
       originalText,
     ) ||
-      /;\s*[^:;]+:\s*[^,;]+,\s*[12]\d{3}[a-z]?\./u.test(originalText))
+      acsImprint.test(originalText))
   ) {
     authors(acs[1], 0);
     bodyOffset = acs[0].length;
@@ -864,6 +871,7 @@ function parse(text: string, span: Span): StructuredReference | null {
         (layout === "ieee"
           ? (ieeeProceedings.exec(rest) ?? ieeeChapter.exec(rest))
           : null) ??
+        (layout === "acs" ? acsChapter.exec(rest) : null) ??
         paginatedChapter.exec(rest) ??
         markedChapter.exec(rest);
       if (journal) {
@@ -894,6 +902,7 @@ function parse(text: string, span: Span): StructuredReference | null {
         publicationDate(chapter, restOffset);
         take("container-title", chapter, "container", restOffset);
         take("publisher", chapter, "publisher", restOffset);
+        take("publisher-place", chapter, "place", restOffset);
         take("page", chapter, "pages", restOffset);
         csl.type = "chapter";
         const containerEnd = chapter.indices?.groups?.container?.[1];

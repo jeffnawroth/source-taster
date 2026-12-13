@@ -205,3 +205,46 @@ test("IEEE proceedings keep the proceedings, year and pages but no place as publ
     assert.equal(csl.type, "paper-conference", text);
   }
 });
+
+test("an ACS chapter with pages after the year keeps its book details", () => {
+  for (const [text, container, publisher, place] of [
+    [
+      "Keller, B.; Roth, S. Proteinfaltung im Modell. In Biochemie heute; Weber, U., Hrsg.; Thieme: Stuttgart, 2017; S. 101–120.",
+      "Biochemie heute",
+      "Thieme",
+      "Stuttgart",
+    ],
+    [
+      "Keller, B.; Roth, S. Protein folding in models. In Modern Biochemistry; Weber, U., Ed.; Wiley: Hoboken, NJ, 2017; pp 101–120.",
+      "Modern Biochemistry",
+      "Wiley",
+      "Hoboken, NJ",
+    ],
+  ] as const) {
+    const csl = parse(text);
+    assert.deepEqual(
+      csl.author,
+      [
+        { family: "Keller", given: "B." },
+        { family: "Roth", given: "S." },
+      ],
+      text,
+    );
+    assert.equal(csl["container-title"], container, text);
+    assert.equal(csl.publisher, publisher, text);
+    assert.equal(csl["publisher-place"], place, text);
+    assert.deepEqual(csl.issued, { literal: "2017" }, text);
+    assert.equal(csl.page, "101–120", text);
+    assert.equal(csl.type, "chapter", text);
+  }
+});
+
+test("an ACS book without pages is unchanged", () => {
+  const csl = parse(
+    "Keller, B.; Roth, S. Protein Folding in Models; Wiley: Hoboken, 2017.",
+  );
+  assert.equal(csl.title, "Protein Folding in Models");
+  assert.equal(csl.publisher, "Wiley");
+  assert.deepEqual(csl.issued, { literal: "2017" });
+  assert.equal(csl.type, "book");
+});
