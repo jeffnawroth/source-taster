@@ -424,10 +424,8 @@ test("public-preview profile requires the launch profile on both runtime process
       );
     for (const [key, value] of [
       ["SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED", "true"],
-      // Google Books is refused for paid Plans first; see its own test.
-      ["SOURCE_TASTER_URL_ENABLED", "true"],
-      ["SOURCE_TASTER_INTERNETARCHIVE_ENABLED", "true"],
-      ["SOURCE_TASTER_OPENALEX_ENABLED", "true"],
+      // Google Books and the Internet Archive are refused for paid Plans
+      // first; see their own test.
       ["SOURCE_TASTER_AI_EXTRACTION", ""],
     ])
       assertRefused(
@@ -505,6 +503,31 @@ test("Google Books is refused while paid Plans are active or not stated inactive
   );
   // Free launch: the paid Plans rule holds, so the rights rule decides.
   const free = run({ config: books(false, "false") });
+  assert.equal(free.status, 0, free.stderr);
+});
+
+// #140: the Internet Archive grants access for scholarship and research only,
+// so it closes through the same SHA-bound paid Plans gate.
+test("the Internet Archive is refused while paid Plans are active or not stated inactive to the runtime", () => {
+  const archive = (paidPlansActive, runtime) => (c) => {
+    c.paidPlansActive = paidPlansActive;
+    for (const name of ["web", "worker"]) {
+      const environment = c.processes[name].environment;
+      environment.SOURCE_TASTER_INTERNETARCHIVE_ENABLED = "true";
+      if (runtime !== undefined)
+        environment.SOURCE_TASTER_PAID_PLANS_ACTIVE = runtime;
+    }
+  };
+  for (const [paid, runtime] of [
+    [true, "false"],
+    [false, undefined],
+    [false, "true"],
+  ])
+    assertRefused(
+      run({ config: archive(paid, runtime) }),
+      "internetarchive-paid-plans",
+    );
+  const free = run({ config: archive(false, "false") });
   assert.equal(free.status, 0, free.stderr);
 });
 
@@ -712,7 +735,7 @@ test("the normal profile refuses a non-public audience and an enabled route with
     runNormal({ config: (c) => (c.audience = "non-public") }),
     "configuration",
   );
-  const environment = { SOURCE_TASTER_OPENALEX_ENABLED: "true" };
+  const environment = { SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED: "true" };
   assertRefused(
     runNormal({
       config: (c) =>
@@ -737,7 +760,7 @@ test("the normal profile refuses a non-public audience and an enabled route with
   );
 });
 
-test("public deploy refuses placeholder contact and unconfirmed recording permission", () => {
+test("public deploy refuses a placeholder contact; live-only catalogs need no recording permission", () => {
   const withCatalog = (environment) => (c) => {
     c.paidPlansActive = false;
     c.audience = "public";
@@ -752,23 +775,17 @@ test("public deploy refuses placeholder contact and unconfirmed recording permis
     }),
     "openlibrary-contact-unconfirmed",
   );
-  assertRefused(
+  // Both catalogs are queried live (ADR-0006 amendment), so with a real
+  // contact the guard reaches the release check.
+  assertReachedReleaseCheck(
     runNormal({
       config: withCatalog({
         SOURCE_TASTER_OPENLIBRARY_ENABLED: "true",
         SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@catalog-operator.test",
-      }),
-    }),
-    "recording-permission-unconfirmed",
-  );
-  assertRefused(
-    runNormal({
-      config: withCatalog({
         SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
         SOURCE_TASTER_PAID_PLANS_ACTIVE: "false",
       }),
     }),
-    "recording-permission-unconfirmed",
   );
 });
 
@@ -1065,7 +1082,8 @@ test("single-host public preview keeps the shared checks", () => {
     [
       {
         config: (c) =>
-          (c.processes.web.environment.SOURCE_TASTER_OPENALEX_ENABLED = "true"),
+          (c.processes.web.environment.SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED =
+            "true"),
       },
       "route-without-rights",
     ],

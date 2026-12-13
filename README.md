@@ -69,8 +69,8 @@ and bibliographic preview flags, explicitly enable
 `SOURCE_TASTER_OPENLIBRARY_ENABLED=true`, `SOURCE_TASTER_GOOGLEBOOKS_ENABLED=true`
 and `SOURCE_TASTER_OPENALEX_ENABLED=true` in both server processes. See
 [the implementation and fixture qualification](docs/implementation/79-books.md)
-for routing, edition ambiguity and the outstanding rights-cleared private catalog
-recordings. Catalog budgets, timeouts and failure handling follow the shared
+for routing and edition ambiguity. The catalogs are measured live in the
+Quality gate and never recorded (ADR-0006 amendment of 13 December 2026). Catalog budgets, timeouts and failure handling follow the shared
 ADR-0007 search operating settings (`SOURCE_TASTER_SEARCH_SETTINGS`, see
 [#78](docs/implementation/78-article-sources.md)). The existing
 development/activation gates apply.

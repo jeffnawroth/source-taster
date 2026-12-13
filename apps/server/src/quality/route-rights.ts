@@ -3,13 +3,14 @@
 // #480). The records and the rules live in `ops/route-rights.mjs`, which the
 // deployment guard and the runtime read too.
 import {
-  catalogRecordingUnconfirmed,
+  routesWithoutRecordingPermission,
   enabledRoutes,
   contactValid,
+  freeLaunchRoutes,
   routesNeedingContact,
   openLibraryUseUnconfirmed,
-  googleBooksDeploymentRefused,
-  googleBooksRefused,
+  paidPlansDeploymentRefused,
+  paidPlansRefused,
   routesWithoutRights,
 } from "../../ops/route-rights.mjs";
 
@@ -28,8 +29,8 @@ export interface RouteRightsInput {
 
 /**
  * One reason per route and place that enables a route without a rights
- * record, plus `googlebooks-with-paid-plans` while paid Plans are not
- * explicitly inactive, plus `user-agent-contact-unconfirmed` when a public
+ * record, plus `<route>-with-paid-plans` for Google Books and the Internet
+ * Archive while paid Plans are not explicitly inactive, plus `user-agent-contact-unconfirmed` when a public
  * release enables a route that asks for the contact without a real one.
  */
 export function routeRightsReasons({
@@ -54,17 +55,18 @@ export function routeRightsReasons({
     ),
   );
   const all = places.flatMap(([, routes]) => routes);
-  if (
-    googleBooksRefused(all, paidPlansActive) ||
-    deploymentEnvironments.some((environment) =>
-      googleBooksDeploymentRefused(
+  const refused = new Set([
+    ...paidPlansRefused(all, paidPlansActive),
+    ...deploymentEnvironments.flatMap((environment) =>
+      paidPlansDeploymentRefused(
         enabledRoutes(environment),
         paidPlansActive,
         environment,
       ),
-    )
-  )
-    reasons.push("googlebooks-with-paid-plans");
+    ),
+  ]);
+  for (const route of freeLaunchRoutes)
+    if (refused.has(route)) reasons.push(`${route}-with-paid-plans`);
   if (publicRelease) {
     // Every deployment environment that enables a matching route must carry a
     // real contact; without deployment environments, the release environment.
@@ -99,7 +101,7 @@ export function routeRightsReasons({
     if (openLibraryUseUnconfirmed(all))
       reasons.push("openlibrary-use-unconfirmed");
     reasons.push(
-      ...catalogRecordingUnconfirmed(all).map(
+      ...routesWithoutRecordingPermission(all).map(
         (route) => `recording-permission-unconfirmed:${route}`,
       ),
     );

@@ -16,4 +16,4 @@ Each Reference contributes at most one count to each source and pattern pair. Se
 
 Keep `lookalike-diagnostics-*.json` in the private root. It contains the dataset record IDs, Verdicts and pattern labels, with the run's code and input digests. Share only the aggregates. Exit 78 indicates a replay miss or an outcome that would invalidate a gate run, such as a persistent source failure. The diagnostic keeps those outcomes visible in the report. Resolve missing recordings before using the counts for a before-and-after comparison. Use the same Development data, recordings and configuration on both sides.
 
-Real-response measurement still needs Development recordings for OpenAlex (key from #486), Europe PMC and arXiv (record after #481), Google Books (key from #486) and Open Library (contact via #138).
+Real-response measurement still needs Development recordings for OpenAlex (key from #486) and arXiv. Under the [ADR-0006 amendment of 2026-12-13](../adr/0006-reference-test-set-quality-gate.md#amendment-13-december-2026-live-only-data-sources), Europe PMC, Google Books (key from #486) and Open Library are queried live and never recorded.

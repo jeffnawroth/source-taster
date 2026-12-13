@@ -250,13 +250,13 @@ describe("public-preview profile", () => {
       code,
       runtimeCalibration: "uncalibrated",
       env: {
-        SOURCE_TASTER_OPENALEX_ENABLED: "true",
+        SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED: "true",
         SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
       },
     });
     expect(normal.reasons).toEqual(
       expect.arrayContaining([
-        "route-without-rights:openalex:environment",
+        "route-without-rights:semanticscholar:environment",
         "googlebooks-with-paid-plans",
       ]),
     );
@@ -462,16 +462,45 @@ describe("public-preview profile", () => {
         { status: undefined },
         { status: { use: "confirmed" } },
         { status: { use: "Confirmed", recording: "unconfirmed" } },
+        { status: { use: "live-only", recording: "confirmed" } },
       ])
         expect(completeRights({ ...record, ...change })).toBe(false);
       expect(completeRights(null)).toBe(false);
+      for (const recording of ["confirmed", "unconfirmed", "live-only"])
+        expect(
+          completeRights({
+            ...record,
+            status: { use: "confirmed", recording },
+          }),
+        ).toBe(true);
+    });
+
+    it("requires recording permission only for a replayed route (ADR-0006 amendment)", () => {
+      const input = {
+        env: {
+          SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
+          SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.org",
+        },
+        publicRelease: true,
+      };
+      const record = routeRights.find((r) => r.route === "europepmc")!.rights!;
+      const status = record.status;
+      try {
+        for (const [recording, reasons] of [
+          ["unconfirmed", ["recording-permission-unconfirmed:europepmc"]],
+          ["confirmed", []],
+          ["live-only", []],
+        ] as const) {
+          record.status = { ...status, recording };
+          expect(routeRightsReasons(input)).toEqual(reasons);
+        }
+      } finally {
+        record.status = status;
+      }
     });
 
     for (const [name, route] of [
       ["SEMANTICSCHOLAR", "semanticscholar"],
-      ["URL", "url"],
-      ["INTERNETARCHIVE", "internetarchive"],
-      ["OPENALEX", "openalex"],
     ] as const) {
       it(`refuses ${route} enabled in the environment without a rights record`, async () => {
         const result = await preview({
@@ -525,6 +554,17 @@ describe("public-preview profile", () => {
       expect(free.reasons).toEqual(["googlebooks-with-paid-plans"]);
     });
 
+    it("closes the Internet Archive with the same paid Plans gate as Google Books (#140)", async () => {
+      const env = { SOURCE_TASTER_INTERNETARCHIVE_ENABLED: "true" };
+      for (const paidPlansActive of [undefined, true])
+        expect((await preview({ env, paidPlansActive })).reasons).toEqual([
+          "internetarchive-with-paid-plans",
+        ]);
+      expect((await preview({ env, paidPlansActive: false })).reasons).toEqual(
+        [],
+      );
+    });
+
     it("uses reviewed paid Plans status regardless of the preflight flag", async () => {
       const env = { SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true" };
       expect((await preview({ env, paidPlansActive: false })).reasons).toEqual(
@@ -543,7 +583,7 @@ describe("public-preview profile", () => {
       ).not.toContain("paid-plans-status-mismatch");
     });
 
-    it("refuses public catalog releases while Owner evidence is outstanding", async () => {
+    it("refuses a public catalog release only for its placeholder contact (#138)", async () => {
       const result = await checkRelease({
         root: undefined,
         loadReport,
@@ -556,14 +596,13 @@ describe("public-preview profile", () => {
           SOURCE_TASTER_OPENLIBRARY_CONTACT: "contact@example.invalid",
         },
       });
-      expect(result.reasons).toEqual(
-        expect.arrayContaining([
-          "openlibrary-contact-unconfirmed",
-          "openlibrary-use-unconfirmed",
-          "recording-permission-unconfirmed:openlibrary",
-          "recording-permission-unconfirmed:googlebooks",
-        ]),
-      );
+      expect(result.reasons).toContain("openlibrary-contact-unconfirmed");
+      for (const reason of [
+        "openlibrary-use-unconfirmed",
+        "recording-permission-unconfirmed:openlibrary",
+        "recording-permission-unconfirmed:googlebooks",
+      ])
+        expect(result.reasons).not.toContain(reason);
     });
 
     it("reads the release outcome from the record status, never from its prose (#487)", () => {
@@ -579,20 +618,31 @@ describe("public-preview profile", () => {
         paidPlansActive: false,
         publicRelease: true,
       };
-      const before = routeRightsReasons(input);
-      expect(before).toEqual([
-        "openlibrary-use-unconfirmed",
-        "recording-permission-unconfirmed:openlibrary",
-        "recording-permission-unconfirmed:googlebooks",
-      ]);
       const records = routeRights.flatMap(({ rights }) =>
         rights ? [rights] : [],
       );
-      const prose = records.map(({ scope, recordingPermission }) => ({
+      const prose = records.map(({ scope, recordingPermission, status }) => ({
         scope,
         recordingPermission,
+        status,
       }));
+      const rightsOf = (name: string) =>
+        routeRights.find(({ route }) => route === name)!.rights!;
       try {
+        // Force a refusing status, so the comparison has an outcome to keep.
+        rightsOf("openlibrary").status = {
+          use: "unconfirmed",
+          recording: "live-only",
+        };
+        rightsOf("googlebooks").status = {
+          use: "confirmed",
+          recording: "unconfirmed",
+        };
+        const before = routeRightsReasons(input);
+        expect(before).toEqual([
+          "openlibrary-use-unconfirmed",
+          "recording-permission-unconfirmed:googlebooks",
+        ]);
         for (const [index, rights] of records.entries()) {
           // Swap the wording: confirmed prose reads unconfirmed and back.
           rights.scope = prose[index]!.scope.includes("Unconfirmed:")
@@ -626,12 +676,12 @@ describe("public-preview profile", () => {
     it("refuses a source without rights in the reviewed configuration", async () => {
       const result = await preview({
         expected: {
-          enabledSources: ["openalex", "europepmc"],
+          enabledSources: ["semanticscholar", "europepmc"],
           searchSettings: null,
         },
       });
       expect(result.reasons).toContain(
-        "route-without-rights:openalex:configuration",
+        "route-without-rights:semanticscholar:configuration",
       );
       expect(result.reasons).not.toContain(
         "route-without-rights:europepmc:configuration",
@@ -654,14 +704,14 @@ describe("public-preview profile", () => {
       const result = await preview({
         loadReport: undefined,
         code: { ...code, dirty: true },
-        env: { SOURCE_TASTER_OPENALEX_ENABLED: "true" },
+        env: { SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED: "true" },
       });
       expect(result.reasons).toEqual(
         expect.arrayContaining([
           "no-load-report",
           "code-version-dirty",
           "notice-not-rendered:skeleton_notice",
-          "route-without-rights:openalex:environment",
+          "route-without-rights:semanticscholar:environment",
         ]),
       );
     });

@@ -81,16 +81,16 @@ What each adapter sends, from `apps/server/src/sources/*.ts` and
 
 | #   | Data source                           | Host contacted                                    | Sent in the request                                                          | Reference types               | Operator location (public information, confirm)  | Rights state                             |
 | --- | ------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------ | ---------------------------------------- |
-| 17  | OpenAlex                              | `api.openalex.org`                                | Title, author names (`raw_author_name.search`), year, DOI                    | Articles, books               | United States (non-profit)                       | open licence; usage terms to confirm     |
+| 17  | OpenAlex                              | `api.openalex.org`                                | Title, author names (`raw_author_name.search`), year, DOI                    | Articles, books               | United States (non-profit)                       | Terms read 2026-12-13 (#390); see note   |
 | 18  | Crossref                              | `api.crossref.org`                                | `query.bibliographic`, `query.title`, `query.author`, DOI                    | Articles, books               | United States (non-profit)                       | open metadata; usage terms to confirm    |
 | 19  | Europe PMC                            | `www.ebi.ac.uk`                                   | Quoted title, author, year terms, identifiers                                | Articles                      | EMBL-EBI, United Kingdom                         | Terms read 2026-12-12 (#481); see note   |
 | 20  | Semantic Scholar                      | `api.semanticscholar.org`                         | Title and author family names, identifiers                                   | Articles                      | United States (Allen Institute for AI)           | #136 open: commercial use and storage    |
 | 21  | arXiv                                 | `export.arxiv.org`                                | Identifier only                                                              | Articles                      | United States                                    | Terms read 2026-12-12 (#481); see note   |
 | 22  | doi.org                               | `doi.org`                                         | Identifier only                                                              | Any with DOI                  | DOI Foundation resolver                          | confirm terms                            |
-| 23  | Open Library                          | `openlibrary.org`                                 | Title, author, ISBN                                                          | Books                         | Internet Archive, United States                  | #138 open                                |
-| 24  | Google Books                          | `www.googleapis.com`                              | `q` with title, author, plain year term, ISBN                                | Books                         | Google, United States                            | #138 open                                |
-| 25  | Web pages cited by a Reference        | The cited host, resolved and fetched server-side  | A GET request to the user's URL. User-Agent `Source-Taster/0.0.0 (uncalibrated development preview)`. HTTP and HTTPS only, at most 5 redirects, 5 MiB. | Web references                | Any host in the world                            | No agreement possible. Disclose.         |
-| 26  | Internet Archive (Wayback)            | `archive.org` and `web.archive.org`               | The cited URL, for the availability lookup and the snapshot fetch            | Web references                | United States                                    | confirm terms                            |
+| 23  | Open Library                          | `openlibrary.org`                                 | Title, author, ISBN                                                          | Books                         | Internet Archive, United States                  | Terms read 2026-12-13 (#138); see note   |
+| 24  | Google Books                          | `www.googleapis.com`                              | `q` with title, author, plain year term, ISBN                                | Books                         | Google, United States                            | Free launch only (#483); see note        |
+| 25  | Web pages cited by a Reference        | The cited host, resolved and fetched server-side  | A GET request to the user's URL. User-Agent `Source-Taster/0.0.0 (uncalibrated development preview)`. HTTP and HTTPS only, at most 5 redirects, 5 MiB. | Web references                | Any host in the world                            | Live-only, nothing stored (#140); note   |
+| 26  | Internet Archive (Wayback)            | `archive.org` and `web.archive.org`               | The cited URL, for the availability lookup and the snapshot fetch            | Web references                | United States                                    | Free launch only (#140); see note        |
 | 27  | NLM J_Medline list                    | none at run time                                  | Nothing. A dated snapshot is bundled with the core.                          | Journal abbreviations         | United States                                    | NLM terms honoured in `NOTICE.md`        |
 
 The request is sent from the program's own server address. Some of these
@@ -102,8 +102,8 @@ names the real mailbox (#486), the configs hold the placeholder
 release check refuse a public release of those sources. Open Library requests
 carry `SOURCE_TASTER_OPENLIBRARY_CONTACT` (#483) under the same placeholder and
 validation. Other requests carry no contact address. Choosing the mailbox
-needs the real domain, so it is part of #258 and the rights requests #136 and
-#138.
+needs the real domain, so it is part of #258 and the Semantic Scholar rights
+request #136.
 
 Rows 19 and 21: the rights records live in `apps/server/ops/route-rights.mjs`
 and are read by the deploy guard, the release check and the runtime.
@@ -111,14 +111,41 @@ and are read by the deploy guard, the release check and the runtime.
 - Europe PMC: [terms of use](https://www.ebi.ac.uk/about/terms-of-use/), read
   2026-12-12. At most 10 requests per second (ADR-0007 cap), no bulk
   harvesting; the search settings refuse anything faster. Name Europe PMC as
-  the Data source. Whether private test recordings are allowed is still
-  unconfirmed.
+  the Data source. Live-only in the Quality gate (see below), so no
+  recording permission is needed.
 - arXiv: [API terms of use](https://info.arxiv.org/help/api/tou.html), read
   2026-12-12. Identifier lookups only, on the article route. One request every
   3 seconds on a single connection; the search settings refuse anything
   faster. Metadata is CC0. Credit only as data attribution, for example
   "Metadata from arXiv (CC0)", and never imply that arXiv endorses Source
   Taster.
+- OpenAlex: [pricing](https://help.openalex.org/access/pricing/) and
+  [terms of service](https://openalex.org/OpenAlex_termsofservice.pdf), read
+  2026-12-13. Data is CC0. One free API key with a $1/day free allowance; we
+  buy nothing. The key stays server-side in `SOURCE_TASTER_OPENALEX_API_KEY`.
+  Attribution as recommended: "Data from OpenAlex (openalex.org), CC0". The
+  launch settings send at most 1 request per second and 900 searches a day.
+- Open Library: [developer API page](https://openlibrary.org/developers/api),
+  read 2026-12-13. Free use with an identified User-Agent (application name
+  and contact email), at most 3 requests per second, no bulk use. Name Open
+  Library as the Data source.
+- Google Books: allowed only while no paid Plan or Check pack is offered
+  (#483, ADR-0030).
+- Original web pages: fetched live through the safe-HTTP proxy, one request
+  per cited page, no crawling; the body is never stored (#140).
+- Internet Archive: [terms of use](https://archive.org/about/terms.php)
+  (version of 31 December 2014), read 2026-12-13. Access is granted for
+  scholarship and research purposes only, collects no personal data, and must
+  be noninfringing or fair use. Reference checking for a free service is used
+  under that grant, so the route closes with the same paid-Plans gate as
+  Google Books. Asking the Internet Archive for commercial permission is part
+  of the Activate paid Plans Trigger (#140).
+
+Recording: under the [ADR-0006 amendment of 2026-12-13](../adr/0006-reference-test-set-quality-gate.md#amendment-13-december-2026-live-only-data-sources),
+only CC0 sources (doi.org, Crossref, OpenAlex, arXiv) are recorded for the
+Quality gate. Europe PMC, Open Library, Google Books, web pages and the
+Internet Archive are queried live and nothing from their responses is stored,
+so they need no recording permission.
 
 ## 5. Client-side storage (no processor, but required in the privacy text)
 
