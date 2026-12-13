@@ -102,7 +102,7 @@ export class ReferenceLimitExceeded extends Error {
 }
 
 const date =
-  /(?<![\d./])\b(?:[12]\d{3}[a-z]?(?!\d)(?:,?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Januar|Februar|März|Mai|Juni|Juli|Oktober|Dezember)(?:\s+\d{1,2})?)?|n\.d\.|o\.\s*J\.)/u;
+  /(?<![\d./])\b(?:[12]\d{3}[a-z]?(?!\d)(?:,?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Januar|Februar|März|Mai|Juni|Juli|Oktober|Dezember)(?:\s+\d{1,2}(?:[–-]\d{1,2})?)?)?|n\.d\.|o\.\s*J\.)/u;
 const month =
   "(?:Jan(?:uary|uar)?|Feb(?:ruary|ruar)?|Mar(?:ch)?|März|Apr(?:il)?|May|Mai|Jun(?:e|i)?|Jul(?:y|i)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Dez(?:ember)?)\\.?";
 const calendarDate =

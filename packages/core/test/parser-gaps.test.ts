@@ -159,3 +159,22 @@ test("und inside a title never becomes an author separator", () => {
   assert.deepEqual(csl.author, [{ family: "Weiss", given: "T." }]);
   assert.equal(csl.title, "Wasser und Boden im Wandel");
 });
+
+test("an APA date with a day range keeps author, title and date", () => {
+  const csl = parse(
+    "Moreau, C. (2021, March 3–5). Soil carbon in alpine meadows [Paper presentation]. Alpine Ecology Meeting, Grenoble, France.",
+  );
+  assert.deepEqual(csl.author, [{ family: "Moreau", given: "C." }]);
+  assert.equal(csl.title, "Soil carbon in alpine meadows [Paper presentation]");
+  assert.deepEqual(csl.issued, { literal: "2021, March 3–5" });
+  assert.equal(csl.type, "paper-conference");
+});
+
+test("an APA date with a single day keeps author and title", () => {
+  const csl = parse(
+    "Moreau, C. (2021, March 3). Soil carbon in alpine meadows. Alpine News.",
+  );
+  assert.deepEqual(csl.author, [{ family: "Moreau", given: "C." }]);
+  assert.equal(csl.title, "Soil carbon in alpine meadows");
+  assert.deepEqual(csl.issued, { literal: "2021, March 3" });
+});
