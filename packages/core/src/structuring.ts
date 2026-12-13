@@ -128,6 +128,12 @@ const conferenceCue =
 // range, a volume, issue or page label, a word or an identifier.
 const freeYear =
   /(?<![\p{L}\d./–-])(?<!\b(?:vol|no|nr|bd|pp?|s|art)\.?\s*)(?:1[5-9]|20)\d{2}[a-z]?(?![\p{L}\d–-])(?!\s*[–-]\s*\d)/giu;
+// A citation or update date, never the publication date: "[cited 2022 May 1]",
+// "Updated May 3, 2022".
+const laterDate = new RegExp(
+  `\\[(?:cited|zitiert|accessed)\\b[^\\]]*\\]|\\b(?:updated|revised|aktualisiert)(?:\\s+(?:am|on))?:?\\s*(?:${calendarDate}|${month}\\s+[12]\\d{3}|[12]\\d{3})`,
+  "giu",
+);
 const isbnOrIssn = /\bIS[BS]N(?:-1[03])?:?\s*[\dX][\dX -]*[\dX]/giu;
 const entryMarker =
   /^(?:(?:\[\d+\]|\(\d+\)|\d+[.)])\s+|[¹²³⁴⁵⁶⁷⁸⁹⁰]+\s*|[*†‡]+\s*)/u;
@@ -850,7 +856,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     }
   }
   // Dates in a title are not publication dates. Only the text after the title
-  // supplies one: a matched tail, or else the last free year there.
+  // supplies one: a matched tail, or else its only free year.
   const tailDated =
     layout !== undefined && !["early-date", "iso", "mla"].includes(layout);
   if (tailDated) {
@@ -949,11 +955,15 @@ function parse(text: string, span: Span): StructuredReference | null {
     }
   }
   if (tailDated && tailOffset !== undefined && !csl.issued) {
-    const tail = datedText.slice(tailOffset).replace(isbnOrIssn, mask);
-    const free = [...tail.matchAll(freeYear)].at(-1);
-    if (free) {
-      csl.issued = { literal: free[0] };
-      evidence("issued", free[0], tailOffset + free.index);
+    const tail = datedText
+      .slice(tailOffset)
+      .replace(isbnOrIssn, mask)
+      .replace(laterDate, mask);
+    const free = [...tail.matchAll(freeYear)];
+    // Two different years ("2020 or 2021", a reprint year) are a guess: none.
+    if (free[0] && new Set(free.map((match) => match[0])).size === 1) {
+      csl.issued = { literal: free[0][0] };
+      evidence("issued", free[0][0], tailOffset + free[0].index);
     }
   }
   if (!year && !doi && !url && !isbn && !issn && !pmid && !pmcid && !csl.author)
@@ -993,7 +1003,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl,
     fieldSources,
     ...(authorsTruncated ? { authorsTruncated } : {}),
-    structuring: { path: "parser", version: "citation-styles/5" },
+    structuring: { path: "parser", version: "citation-styles/6" },
   };
 }
 

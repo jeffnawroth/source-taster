@@ -197,7 +197,11 @@ test("IEEE proceedings keep the proceedings, year and pages but no place as publ
     '[6] L. Chen and R. Patel, "Sparse radar imaging," in Proc. Int. Conf. Signal Process., Vienna, May 2018, pp. 77–82.',
   ]) {
     const csl = parse(text);
-    assert.equal(csl["container-title"], "Proc. Int. Conf. Signal Process.", text);
+    assert.equal(
+      csl["container-title"],
+      "Proc. Int. Conf. Signal Process.",
+      text,
+    );
     assert.deepEqual(csl.issued, { literal: "2018" }, text);
     assert.equal(csl.page, "77–82", text);
     assert.equal(csl.publisher, undefined, text);
@@ -283,5 +287,44 @@ test("a title-first entry never turns its title into an author", () => {
   ]) {
     const { references } = parser.structure(text);
     assert.equal(references[0]?.csl.author, undefined, text);
+  }
+});
+
+test("cited and updated dates are not the publication year", () => {
+  for (const text of [
+    "Okafor N, Lind P. Sleep timing in shift nurses [Internet]. Oslo: Nordic Press [cited 2022 May 1]. Available from: https://example.org/sleep",
+    "Okafor N, Lind P. Sleep timing in shift nurses. Nordic Sleep Network. Updated Jan. 3, 2022. https://example.org/sleep",
+  ]) {
+    const { references } = parser.structure(text);
+    assert.equal(references[0]?.csl.issued, undefined, text);
+  }
+  const csl = parse(
+    "Okafor N, Lind P. Sleep timing in shift nurses [Internet]. Oslo: Nordic Press; 2020 [cited 2022 May 1]. Available from: https://example.org/sleep",
+  );
+  assert.deepEqual(csl.issued, { literal: "2020" });
+});
+
+test("a one-per-line list of these forms keeps one Reference per line", () => {
+  const lines = [
+    "Hartmann, Lena. „Stadtklima im Wandel.“ Geografische Rundschau 61, no. 2 (2018): 22–29.",
+    "Moreau, C. (2021, March 3–5). Soil carbon in alpine meadows [Paper presentation]. Alpine Ecology Meeting, Grenoble, France.",
+    "Northern Coast Water Network. Annual drought outlook. Published March 2, 2021. Accessed May 1, 2022. https://example.org/outlook",
+    "Keller, B.; Roth, S. Proteinfaltung im Modell. In Biochemie heute; Weber, U., Hrsg.; Thieme: Stuttgart, 2017; S. 101–120.",
+    '[4] P. Novak und T. Weiss, "Robust control of small drones," IEEE Trans. Robot., vol. 9, no. 1, pp. 1–9, 2020.',
+  ];
+  for (const separator of ["\n", "\n\n"]) {
+    const { references, rejected } = parser.structure(lines.join(separator));
+    assert.equal(references.length, lines.length);
+    assert.equal(rejected.length, 0);
+  }
+});
+
+test("two different free years after the title give no year", () => {
+  for (const text of [
+    "[1] J. Doe, “A safe title,” uncertain tail 2020 or 2021.",
+    '[9] M. Ito, "Flood risk mapping," Coastal Res. Inst., Tokyo, Japan, Tech. Rep. CRI-TR-12, 2016. Reprinted 2019.',
+  ]) {
+    const { references } = parser.structure(text);
+    assert.equal(references[0]?.csl.issued, undefined, text);
   }
 });

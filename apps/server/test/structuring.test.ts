@@ -110,7 +110,7 @@ it("structures the recorded APA bibliography through HTTP, preserving text and e
       title: { raw: "A study of things", span: { start: 18, end: 35 } },
       DOI: { raw: "10.1234/EXAMPLE", normalized: "10.1234/example" },
     },
-    structuring: { path: "parser", version: "citation-styles/5" },
+    structuring: { path: "parser", version: "citation-styles/6" },
   });
   for (const reference of data.references) {
     expect(fixture.text.slice(reference.span.start, reference.span.end)).toBe(
@@ -447,7 +447,7 @@ it.each([
     for (const reference of data.references) {
       expect(reference.structuring).toEqual({
         path: "parser",
-        version: "citation-styles/5",
+        version: "citation-styles/6",
       });
       expect(fixture.text.slice(reference.span.start, reference.span.end)).toBe(
         reference.originalText,
