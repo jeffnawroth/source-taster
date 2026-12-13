@@ -220,7 +220,7 @@ describe("public-preview profile", () => {
             aiModel: null,
             aiConfiguration: null,
           },
-        } as Parameters<typeof checkRelease>[0])
+        })
       ).reasons;
     expect(
       await reasons(
