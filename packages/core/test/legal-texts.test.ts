@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Constructed legal citations (#479). Legal texts are outside every Data
-// source's coverage (ADR-0007, ADR-0011), so they end Not verifiable and are
+// source's coverage (ADR-0007, ADR-0011), so they end Not verifiable with the
+// reason outside-coverage (ADR-0006 class, ADR-0008 "Coverage first") and are
 // never searched. No text here is taken from a measurement record.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -152,4 +153,34 @@ test("a title that is a legal instrument counts only from an institution, with n
     structure("Kim, J. (2020). Regulation (EU) 2016/679 explained.").csl.type,
     undefined,
   );
+});
+
+test("a UK Act with a spelled-out chapter is legislation", () => {
+  assert.equal(
+    structure("Companies Act 2006, chapter 46.").csl.type,
+    "legislation",
+  );
+});
+
+test("instrument, section and page numbers of a legal text are never its year", () => {
+  for (const [text, year] of [
+    [
+      "Council Regulation (EEC) No 2658/87 of 23 July 1987 on the tariff and statistical nomenclature. OJ L 256, 7.9.1987, p. 1–675.",
+      "1987",
+    ],
+    [
+      "Regulation (EC) No 1907/2006 concerning chemicals. Official Journal of the European Union, L 396, 1–849.",
+      undefined,
+    ],
+    ["18 U.S.C. § 1030.", undefined],
+    ["Bundesdatenschutzgesetz vom 30. Juni 2017, BGBl. I S. 2097.", "2017"],
+  ] as const) {
+    const reference = structure(text);
+    assert.equal(reference.csl.type, "legislation", text);
+    assert.deepEqual(
+      reference.csl.issued,
+      year === undefined ? undefined : { literal: year },
+      text,
+    );
+  }
 });

@@ -103,14 +103,20 @@ export class ReferenceLimitExceeded extends Error {
 
 const monthName =
   "(?:January|February|March|April|May|June|July|August|September|October|November|December|Januar|Februar|März|Mai|Juni|Juli|Oktober|Dezember)";
-// "2021, March 12", "2021, March 12–14" or, day first, "2021, 12. März",
-// "2021, 3.–5. März", "2021, 12 March". A day is only read with a month name.
-const date = new RegExp(
-  `(?<![\\d./])\\b(?:[12]\\d{3}[a-z]?(?!\\d)(?:,?\\s+${monthName}(?:\\s+\\d{1,2}(?:[–-]\\d{1,2})?)?|,\\s+\\d{1,2}\\.?(?:\\s*[–-]\\s*\\d{1,2}\\.?)?\\s+${monthName})?|n\\.d\\.|o\\.\\s*J\\.)`,
-  "u",
-);
 const month =
   "(?:Jan(?:uary|uar)?|Feb(?:ruary|ruar)?|Mar(?:ch)?|März|Apr(?:il)?|May|Mai|Jun(?:e|i)?|Jul(?:y|i)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Okt(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Dez(?:ember)?)\\.?";
+// A day before its month: "12. März", "3.–5. März", "12 March", "12th March",
+// "12 Mar.". A full month name is preferred, so its sentence dot stays outside.
+const dayFirst =
+  "\\d{1,2}(?:\\.|st|nd|rd|th)?(?:\\s*[–-]\\s*\\d{1,2}(?:\\.|st|nd|rd|th)?)?\\s+" +
+  `(?:${monthName}|${month})(?!\\p{L})`;
+// "2021, March 12", "2021, March 12–14" or, day first, "2021, 12. März". A day
+// is only read with a month name, and a word that only opens with one
+// ("Maintenance") is no month.
+const date = new RegExp(
+  `(?<![\\d./])\\b(?:[12]\\d{3}[a-z]?(?!\\d)(?:,?\\s+${monthName}(?!\\p{L})(?:\\s+\\d{1,2}(?:[–-]\\d{1,2})?)?|,\\s+${dayFirst})?|n\\.d\\.|o\\.\\s*J\\.)`,
+  "u",
+);
 const calendarDate =
   `(?:\\d{1,2}\\.?\\s+${month}\\s+[12]\\d{3}|${month}\\s+\\d{1,2},?\\s+[12]\\d{3}|` +
   "\\d{1,2}[./]\\d{1,2}[./][12]\\d{3}|[12]\\d{3}-\\d{2}-\\d{2})";
@@ -145,30 +151,77 @@ const isbnOrIssn = /\bIS[BS]N(?:-1[03])?:?\s*[\dX][\dX -]*[\dX]/giu;
 // "Council Directive 93/13/EEC", "Verordnung (EU) 2016/679".
 const legalInstrument =
   /\b(?:(?:Regulation|Directive|Decision)\s+(?:\((?:EU|EC|EEC|Euratom)\)|(?:No\s+)?\d+\/\d+\/(?:EU|EC|EEC)\b)|(?:Verordnung|Richtlinie|Beschluss)\s+(?:\((?:EU|EG|EWG|Euratom)\)|(?:Nr\.\s*)?\d+\/\d+\/(?:EU|EG|EWG)\b))/u;
-// Where a legal text is published or how it is cited: an official journal,
-// a CELEX number or EUR-Lex link, the German Federal Law Gazette, a section of
-// a German statute ("§ 823 Abs. 1 BGB"), the US Code or a Public Law, and a UK
-// Act with its chapter number ("Act 2018, c. 12").
+// Where a legal text is published or how it is cited (#479).
+const officialJournal =
+  /\bOfficial\s+Journal\s+of\s+the\s+European\s+(?:Union|Communities)\b|\bOJ\s+[LC]\s*\d|\bAmtsblatt\s+der\s+Europäischen\s+(?:Union|Gemeinschaften)\b|\bABl\.\s*(?:EU\s+)?[LC]\s*\d/u;
+const eurLex =
+  /\bCELEX(?::|\s+(?:number|no\.|Nr\.))?\s*\d{5}[A-Z]{1,2}\d{4}\b|\beur-lex\.europa\.eu\//u;
+const federalLawGazette = /\bBGBl\.\s*(?:I{1,3}\b|\d)/u;
+// "§ 823 Abs. 1 BGB": a section of a statute named by its abbreviation.
+const statuteSection =
+  /§§?\s*\d+[a-z]?(?:\s+(?:Abs\.|Satz|S\.|Nr\.)\s*\d+)*\s+\p{Lu}\p{L}*\p{Lu}\b/u;
+const usCode =
+  /\bU\.S\.C\.(?:A\.)?\s*(?:§|[Ss]ec\.)|\bPub\.\s*L\.\s*(?:No\.\s*)?\d+[–-]\d+/u;
+// "Data Protection Act 2018, c. 12", "Companies Act 2006, chapter 46".
+const ukAct = /\bAct\s+(?:1[5-9]|20)\d{2},?\s*\(?(?:c\.|chapter)\s*\d+/u;
 const legalSource = new RegExp(
   [
-    legalInstrument.source,
-    /\bOfficial\s+Journal\s+of\s+the\s+European\s+(?:Union|Communities)\b|\bOJ\s+[LC]\s*\d/u
-      .source,
-    /\bAmtsblatt\s+der\s+Europäischen\s+(?:Union|Gemeinschaften)\b|\bABl\.\s*(?:EU\s+)?[LC]\s*\d/u
-      .source,
-    /\bCELEX(?::|\s+(?:number|no\.|Nr\.))?\s*\d{5}[A-Z]{1,2}\d{4}\b|\beur-lex\.europa\.eu\//u
-      .source,
-    /\bBGBl\.\s*(?:I{1,3}\b|\d)/u.source,
-    /§§?\s*\d+[a-z]?(?:\s+(?:Abs\.|Satz|S\.|Nr\.)\s*\d+)*\s+\p{Lu}\p{L}*\p{Lu}\b/u
-      .source,
-    /\bU\.S\.C\.(?:A\.)?\s*(?:§|[Ss]ec\.)|\bPub\.\s*L\.\s*(?:No\.\s*)?\d+[–-]\d+/u
-      .source,
-    /\bAct\s+(?:1[5-9]|20)\d{2},?\s*\(?c\.\s*\d+/u.source,
-  ].join("|"),
+    legalInstrument,
+    officialJournal,
+    eurLex,
+    federalLawGazette,
+    statuteSection,
+    usCode,
+    ukAct,
+  ]
+    .map((signal) => signal.source)
+    .join("|"),
   "u",
 );
 // A European Case Law Identifier names a court decision and nothing else.
 const courtDecision = /\bECLI:[A-Z]{2}:[A-Z\d.]+:\d{4}:[A-Z\d.]+/u;
+// Numbers in a legal citation that look like years but never are: instrument
+// numbers ("No 1907/2006"), sections ("§ 1030") and pages ("BGBl. I S. 2097").
+const legalNumber = /\d+\/\d+|§§?\s*\d+|\b(?:S|p|pp)\.\s*\d+/gu;
+
+/**
+ * A legal text's signal: a court decision identifier anywhere, a legal signal
+ * outside the title, or a title that is itself a legal instrument, from an
+ * institution or nobody, with no journal or imprint. A title that only
+ * mentions a law ("Consent under Regulation (EU) 2016/679") is no signal.
+ */
+function legalSignal(
+  text: string,
+  csl: Csl,
+  titleStart: number | undefined,
+): { type: "legal_case" | "legislation"; raw: string; index: number } | null {
+  // An identifier, never title prose: it counts wherever it stands.
+  const court = courtDecision.exec(text);
+  if (court) return { type: "legal_case", raw: court[0], index: court.index };
+  const title = titleStart === undefined ? undefined : csl.title;
+  const untitled =
+    title === undefined
+      ? text
+      : text.slice(0, titleStart) +
+        " ".repeat(title.length) +
+        text.slice(titleStart! + title.length);
+  const source = legalSource.exec(untitled);
+  if (source)
+    return { type: "legislation", raw: source[0], index: source.index };
+  const venue =
+    csl["container-title"] ??
+    csl["container-title-short"] ??
+    csl.publisher ??
+    csl.ISBN;
+  const person = csl.author?.some((name) => name.family !== undefined);
+  const instrument =
+    title !== undefined && !venue && !person
+      ? legalInstrument.exec(title)
+      : null;
+  return instrument?.index === 0
+    ? { type: "legislation", raw: instrument[0], index: titleStart! }
+    : null;
+}
 const entryMarker =
   /^(?:(?:\[\d+\]|\(\d+\)|\d+[.)])\s+|[¹²³⁴⁵⁶⁷⁸⁹⁰]+\s*|[*†‡]+\s*)/u;
 const ieeeAuthors =
@@ -1024,39 +1077,10 @@ function parse(text: string, span: Span): StructuredReference | null {
       evidence("issued", only[0], tailOffset + only.index);
     }
   }
-  // A legal text: a legal signal outside the title, or a title that is itself
-  // a legal instrument, from an institution or nobody, with no journal or
-  // imprint after it. A title that only mentions a law ("Consent under
-  // Regulation (EU) 2016/679") is no signal.
   const titleStart =
     fieldSources.title?.span &&
     fieldSources.title.span.start - span.start - contentOffset;
-  const untitled =
-    titleStart === undefined || csl.title === undefined
-      ? originalText
-      : originalText.slice(0, titleStart) +
-        mask(csl.title) +
-        originalText.slice(titleStart + csl.title.length);
-  const titleInstrument =
-    csl.title !== undefined &&
-    titleStart !== undefined &&
-    !csl["container-title"] &&
-    !csl["container-title-short"] &&
-    !csl.publisher &&
-    !csl.ISBN &&
-    !csl.author?.some((name) => name.family !== undefined)
-      ? legalInstrument.exec(csl.title)
-      : null;
-  // An identifier, never title prose: it counts wherever it stands.
-  const court = courtDecision.exec(originalText);
-  const legal =
-    court ??
-    legalSource.exec(untitled) ??
-    (titleInstrument?.index === 0
-      ? Object.assign(titleInstrument, {
-          index: titleStart! + titleInstrument.index,
-        })
-      : null);
+  const legal = legalSignal(originalText, csl, titleStart);
   if (
     !year &&
     !doi &&
@@ -1071,8 +1095,25 @@ function parse(text: string, span: Span): StructuredReference | null {
     return null;
   if (legal) {
     // Outside every Data source's coverage (ADR-0011): Not verifiable.
-    csl.type = court ? "legal_case" : "legislation";
-    evidence("type", legal[0], legal.index, csl.type);
+    csl.type = legal.type;
+    evidence("type", legal.raw, legal.index, csl.type);
+    // An instrument, section or page number read as the year is replaced by
+    // the first real year, or by none.
+    const issued = fieldSources.issued?.span;
+    const legalDated = datedText.replace(legalNumber, mask);
+    if (issued) {
+      const start = issued.start - span.start - contentOffset;
+      const end = issued.end - span.start - contentOffset;
+      if (legalDated.slice(start, end) !== datedText.slice(start, end)) {
+        delete csl.issued;
+        delete fieldSources.issued;
+        const year = date.exec(legalDated);
+        if (year) {
+          csl.issued = { literal: year[0] };
+          evidence("issued", year[0], year.index);
+        }
+      }
+    }
   }
   const conference = legal ? null : conferenceCue.exec(originalText);
   if (conference && (!csl.type || csl.type === "chapter")) {

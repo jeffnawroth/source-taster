@@ -77,3 +77,18 @@ test("a day-first date inside a title is not the publication date", () => {
   assert.deepEqual(ieee.issued, { literal: "2019" });
   assert.equal(ieee.title, "Diaries of 1914, 3. August");
 });
+
+test("abbreviated months and English ordinals read day first", () => {
+  for (const date of ["2021, 12 Mar.", "2021, 12th March", "2021, 1. Okt."]) {
+    const csl = parse(`Brandt, L. (${date}). Harbour levels rise. Coast News.`);
+    assert.deepEqual(csl.issued, { literal: date });
+    assert.equal(csl.title, "Harbour levels rise");
+  }
+});
+
+test("a word that only opens with a month name is not a month", () => {
+  const { references } = parser.structure(
+    "Brandt, L. (2021, 5 Maintenance). Harbour levels rise. Coast News.",
+  );
+  assert.deepEqual(references[0]?.csl.issued, { literal: "2021" });
+});
