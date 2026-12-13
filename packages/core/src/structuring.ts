@@ -141,6 +141,17 @@ const compactAuthors =
   /^([\p{L}\p{M}’' -]+? \p{Lu}{1,4}(?:,\s*[\p{L}\p{M}’' -]+? \p{Lu}{1,4})*)(?:\.\s+|,\s*et al\.\s+)/du;
 const mlaInitialsAuthors =
   /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)+,\s*and\s+(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)\.\s+(?=[“„"‘'])/du;
+// A word that names an institution, never a person.
+const institution =
+  /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|Agency|Agentur|Department|Ministry|Ministerium|Office|Commission|Committee|Foundation|Stiftung|Bureau|Centre|Center|Network|Authority|Behörde|Board|Federation|Consortium|Verband|Bundesamt|Landesamt|GmbH|Inc|Ltd)\b/u;
+// An AMA/Vancouver organisation author: a first sentence of capitalised words
+// (with lower-case joining words) that names an institution, before the title.
+const joiningWord = "(?:of|for|on|the|and|&|für|und|der|die|des|de|du|la|del)";
+const capitalisedWord = "\\p{Lu}[\\p{L}\\p{M}’'&-]*";
+const organisationOpening = new RegExp(
+  `^(${capitalisedWord}(?:\\s+(?:${capitalisedWord}|${joiningWord})){1,9})\\.\\s+(?=\\p{Lu})`,
+  "du",
+);
 const heading =
   /^(?:references|bibliography|works cited|literatur(?:verzeichnis)?|quellen(?:verzeichnis)?)\s*:?$/iu;
 
@@ -679,11 +690,7 @@ function parse(text: string, span: Span): StructuredReference | null {
       raw += ".";
     if (!raw.trim()) return;
     evidence("author", raw, offset);
-    if (
-      /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|GmbH|Inc|Ltd)\b/u.test(
-        raw,
-      )
-    ) {
+    if (institution.test(raw)) {
       csl.author = [{ literal: raw }];
       evidence("author.0.literal", raw, offset);
       return;
@@ -824,6 +831,14 @@ function parse(text: string, span: Span): StructuredReference | null {
       authors(opening[1], 0);
       bodyOffset = opening[0].length;
       layout = "mla";
+    }
+  }
+  if (bodyOffset === undefined) {
+    const organisation = organisationOpening.exec(originalText);
+    if (organisation?.[1] && institution.test(organisation[1])) {
+      authors(organisation[1], 0);
+      bodyOffset = organisation[0].length;
+      layout = "medical";
     }
   }
   function publicationDate(match: RegExpExecArray, base: number) {

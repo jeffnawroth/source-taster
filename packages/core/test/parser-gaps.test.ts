@@ -248,3 +248,40 @@ test("an ACS book without pages is unchanged", () => {
   assert.deepEqual(csl.issued, { literal: "2017" });
   assert.equal(csl.type, "book");
 });
+
+test("an AMA organisation author opens a web page or journal entry", () => {
+  const web = parse(
+    "Northern Coast Water Network. Annual drought outlook. Published March 2, 2021. Accessed May 1, 2022. https://example.org/outlook",
+  );
+  assert.deepEqual(web.author, [{ literal: "Northern Coast Water Network" }]);
+  assert.equal(web.title, "Annual drought outlook");
+  assert.deepEqual(web.issued, { literal: "2021" });
+  assert.equal(web.URL, "https://example.org/outlook");
+
+  const journal = parse(
+    "World Health Organization. Global health report. Bull Health Policy. 2020;98(3):45-67.",
+  );
+  assert.deepEqual(journal.author, [{ literal: "World Health Organization" }]);
+  assert.equal(journal.title, "Global health report");
+  assert.equal(journal["container-title"], "Bull Health Policy");
+  assert.deepEqual(journal.issued, { literal: "2020" });
+  assert.equal(journal.page, "45-67");
+
+  const german = parse(
+    "Bundesamt für Gewässerkunde. Hochwasserbericht 2020. Veröffentlicht 2021. https://example.org/bericht",
+  );
+  assert.deepEqual(german.author, [{ literal: "Bundesamt für Gewässerkunde" }]);
+  assert.equal(german.title, "Hochwasserbericht 2020");
+  assert.deepEqual(german.issued, { literal: "2021" });
+});
+
+test("a title-first entry never turns its title into an author", () => {
+  for (const text of [
+    "Annual drought outlook. Northern Coast Water Network; 2021. https://example.org/outlook",
+    "Graph neural networks for flood agencies. Hydrol Rev. 2020;12(3):45-67.",
+    "Deep Learning for Water. Hydrol Rev. 2020;12(3):45-67.",
+  ]) {
+    const { references } = parser.structure(text);
+    assert.equal(references[0]?.csl.author, undefined, text);
+  }
+});
