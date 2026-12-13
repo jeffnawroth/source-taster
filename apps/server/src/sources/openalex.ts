@@ -59,6 +59,10 @@ function project(
   const parsed = record.safeParse(body);
   if (!parsed.success) return;
   const m = parsed.data;
+  const hostName = m.primary_location?.source?.display_name;
+  const ebookHost =
+    (m.type === "book" || m.type === "book-chapter") &&
+    /\s+ebooks\s*$/iu.test(hostName ?? "");
   return {
     id: m.id,
     source: "openalex",
@@ -96,9 +100,7 @@ function project(
             ),
           }
         : {}),
-      ...(m.primary_location?.source?.display_name
-        ? { "container-title": m.primary_location.source.display_name }
-        : {}),
+      ...(hostName && !ebookHost ? { "container-title": hostName } : {}),
       ...(m.publication_date || m.publication_year
         ? {
             issued: {

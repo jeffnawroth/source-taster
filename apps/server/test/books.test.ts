@@ -623,7 +623,6 @@ it("shares five deduplicated Candidate slots across each source's bibliographic 
 it("resolves a supplied DOI before the book's ISBN and stops after its unambiguous metadata", async () => {
   const doi = "10.5555/doi-book79";
   cr.respond(`/api/handles/${doi}`, 200, { responseCode: 1, handle: doi });
-  oa.respond(`/works/doi:${doi}`, 404, {});
   cr.respond(`/works/${doi}`, 200, {
     message: {
       DOI: doi,
@@ -643,9 +642,9 @@ it("resolves a supplied DOI before the book's ISBN and stops after its unambiguo
       .map((e) => [e.source, e.operation]),
   ).toEqual([
     ["doi.org", "doi"],
-    ["openalex", "doi"],
     ["crossref", "doi"],
   ]);
+  expect(oa.requests).toHaveLength(0);
   expect(ol.requests).toHaveLength(0);
   expect(gb.requests).toHaveLength(0);
 });
@@ -805,6 +804,34 @@ it("does not identify an article as a book merely because title and authors agre
   expect(result.verdict).toBe("not-verifiable");
   expect(result.identity.kind).toBe("unresolved");
 });
+it.each([
+  ["book", "book", "Example Press eBooks", undefined],
+  ["book-chapter", "chapter", "Example Press eBooks", undefined],
+  ["book-chapter", "chapter", "Studies in Publishing", "Studies in Publishing"],
+])(
+  "projects an OpenAlex %s as a CSL %s with host %s",
+  async (openalexType, type, host, container) => {
+    oa.respond("/works", 200, {
+      results: [
+        {
+          id: "https://openalex.org/W79002",
+          type: openalexType,
+          title: book.title,
+          publication_year: 1988,
+          authorships: [
+            { author: { display_name: "Ada Example" } },
+            { author: { display_name: "Ben Witness" } },
+          ],
+          primary_location: { source: { display_name: host } },
+        },
+      ],
+    });
+    const { ISBN: _isbn, ...fields } = book;
+    const result = await run({ ...fields, type });
+    expect(result.bestMatchId).toBe("https://openalex.org/W79002");
+    expect(result.candidates[0]!.csl["container-title"]).toBe(container);
+  },
+);
 it("compares a known edition deviation without changing weighted Scores", async () => {
   const doi = "10.5555/edition-book79";
   cr.respond(`/api/handles/${doi}`, 200, { responseCode: 1, handle: doi });
