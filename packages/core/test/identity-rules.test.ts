@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  bookSearchOrder,
   createBibliographicVerification,
   type BibliographicSource,
 } from "../src/bibliographic.ts";
@@ -24,7 +25,7 @@ const reference: StructuredReference = {
 };
 async function verify(csl: Csl, supplied = reference) {
   const evidence = (
-    source: "openalex" | "crossref",
+    source: BibliographicSource["name"],
     operation: "combined" | "title" | "authors-year",
   ) => ({
     source,
@@ -42,9 +43,7 @@ async function verify(csl: Csl, supplied = reference) {
     raw: {},
     csl,
   };
-  const sources: BibliographicSource[] = (
-    ["openalex", "crossref"] as const
-  ).map((name) => ({
+  const sources: BibliographicSource[] = bookSearchOrder.map((name) => ({
     name,
     identifiers: [],
     lookup: () => Promise.reject(new Error("No identifier supplied")),
@@ -210,6 +209,106 @@ await test("a creator-less full-title match from another container is no lookali
     cited,
   );
   assert.ok(scoreOf(result, "container-title")! < 50_000_000);
+  assert.equal(result.verdict, "not-verifiable");
+  assert.deepEqual(result.reasons, ["insufficient-search"]);
+});
+
+const inventedBook: StructuredReference = {
+  ...reference,
+  csl: { ...reference.csl, type: "book" },
+};
+const chapterInAnotherBook: Csl = {
+  type: "chapter",
+  title: "abcx",
+  "container-title": "wxyz",
+  issued: { literal: "2010" },
+};
+
+await test("a chapter in another book with a partial title match does not block Not found for a book Reference", async () => {
+  const result = await verify(chapterInAnotherBook, inventedBook);
+  assert.equal(scoreOf(result, "title"), 75_000_000);
+  assert.equal(result.verdict, "not-found");
+  assert.deepEqual(result.reasons, ["search-completed"]);
+});
+
+await test("even a matching creator on a book-chapter Candidate leaves room for Not found", async () => {
+  const result = await verify(
+    {
+      ...chapterInAnotherBook,
+      type: "book-chapter",
+      author: reference.csl.author,
+    },
+    inventedBook,
+  );
+  assert.equal(result.verdict, "not-found");
+});
+
+await test("a chapter in the cited book keeps identity open", async () => {
+  const result = await verify(
+    { ...chapterInAnotherBook, "container-title": inventedBook.csl.title },
+    inventedBook,
+  );
+  assert.equal(result.verdict, "not-verifiable");
+  assert.deepEqual(result.reasons, ["insufficient-search"]);
+});
+
+await test("a chapter with no container keeps book identity open", async () => {
+  const result = await verify(
+    { ...chapterInAnotherBook, "container-title": undefined },
+    inventedBook,
+  );
+  assert.equal(result.verdict, "not-verifiable");
+  assert.deepEqual(result.reasons, ["insufficient-search"]);
+});
+
+await test("a cited URL keeps book identity open despite a contradicting chapter container", async () => {
+  const result = await verify(chapterInAnotherBook, {
+    ...inventedBook,
+    csl: { ...inventedBook.csl, URL: "https://example.org/synthetic-book" },
+  });
+  assert.equal(result.verdict, "not-verifiable");
+  assert.deepEqual(result.reasons, ["insufficient-search"]);
+});
+
+await test("an identified book remains Correct", async () => {
+  const book: StructuredReference = {
+    ...reference,
+    csl: {
+      type: "book",
+      title: "Pride and Prejudice",
+      author: [{ given: "Jane", family: "Austen" }],
+      issued: { literal: "1813" },
+    },
+  };
+  const result = await verify(book.csl, book);
+  assert.equal(result.verdict, "correct");
+  assert.match(result.searchStrategyVersion, /^book-search-79-7-/u);
+  assert.match(result.scoringRules.version, /-article-verdict-479-1-/u);
+});
+
+await test("a chapter Reference keeps identity open with a partially matching chapter Candidate", async () => {
+  const result = await verify(chapterInAnotherBook, {
+    ...reference,
+    csl: { ...reference.csl, type: "chapter" },
+  });
+  assert.equal(result.verdict, "not-verifiable");
+  assert.deepEqual(result.reasons, ["insufficient-search"]);
+});
+
+await test("a chapter whose title reaches the strong-field threshold keeps book identity open", async () => {
+  const result = await verify(
+    { ...chapterInAnotherBook, title: inventedBook.csl.title },
+    inventedBook,
+  );
+  assert.equal(result.verdict, "not-verifiable");
+  assert.deepEqual(result.reasons, ["insufficient-search"]);
+});
+
+await test("a chapter container that exceeds comparison limits keeps book identity open", async () => {
+  const result = await verify(
+    { ...chapterInAnotherBook, "container-title": "w".repeat(1_000_000) },
+    inventedBook,
+  );
   assert.equal(result.verdict, "not-verifiable");
   assert.deepEqual(result.reasons, ["insufficient-search"]);
 });
