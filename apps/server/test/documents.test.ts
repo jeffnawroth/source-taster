@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// PDF/DOCX upload through the published v2 contract (#89, ADR-0011/0015).
+// DOCX upload through the published v2 contract (#89, ADR-0011/0015). PDF is
+// withdrawn at launch (#429); see launch-inputs.test.ts.
 import { ProblemDetails } from "@source-taster/contract-verification";
 import {
   DocumentStructuringResponse,
@@ -36,24 +37,17 @@ it("structures the text of an uploaded DOCX like pasted text", async () => {
   expect(data.structuring.references).toHaveLength(2);
 });
 
-it("structures a text PDF and identifies pages without text without inventing References", async () => {
-  const lines = [
-    "Doe, J. (2020). Signal maps. Journal of Testing, 12(3), 45-67.",
-  ];
+it("recognizes a PDF by content, not by name or declared type, and refuses it as withdrawn", async () => {
   const response = await upload(
     api,
-    pdf([lines, []]),
+    pdf([["Doe, J. (2020). Signal maps."]]),
     "renamed.bin",
     "text/plain",
   );
-  expect(response.status).toBe(200);
-  const { data } = DocumentStructuringResponse.parse(await response.json());
-  expect(data.document).toEqual({
-    format: "pdf",
-    text: lines[0],
-    notice: "partial-no-text",
-  });
-  expect(data.structuring).toEqual(await pasted(lines[0]!));
+  expect(response.status).toBe(415);
+  expect(ProblemDetails.parse(await response.json()).code).toBe(
+    "document-pdf-withdrawn",
+  );
 });
 
 it("keeps Word list numbering and indentation in extracted Reference text", async () => {
@@ -70,11 +64,7 @@ it("keeps Word list numbering and indentation in extracted Reference text", asyn
   expect(data.structuring.references).toHaveLength(2);
 });
 
-it("accepts a 20 MB PDF and rejects a 21 MB file with the stated limit", async () => {
-  const bytes = new Uint8Array(20 * 1024 * 1024);
-  bytes.set(pdf([["Doe, J. (2020). Signal maps."]]));
-  const accepted = await upload(api, bytes, "large.pdf");
-  expect(accepted.status).toBe(200);
+it("rejects a 21 MB file with the stated limit", async () => {
   const oversized = await upload(
     api,
     new Uint8Array(21 * 1024 * 1024),
@@ -90,16 +80,15 @@ it("accepts a 20 MB PDF and rejects a 21 MB file with the stated limit", async (
 });
 
 it.each([
-  ["image-only PDF", () => pdf([[]]), "document-no-text", 422],
   [
-    "encrypted PDF",
+    "PDF",
     () => pdf([["Hidden"]], { encrypted: true }),
-    "document-encrypted",
-    422,
+    "document-pdf-withdrawn",
+    415,
   ],
   [
-    "broken PDF",
-    () => new TextEncoder().encode("%PDF-1.4\nbroken"),
+    "broken DOCX",
+    () => new TextEncoder().encode("PK\u0003\u0004broken"),
     "document-unreadable",
     422,
   ],

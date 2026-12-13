@@ -647,6 +647,7 @@ export declare const structureText: {
                                 }, import("zod/v4/core").$strip>>;
                             }, import("zod/v4/core").$strip>;
                             referenceLimitExceeded: import("zod").ZodBoolean;
+                            notice: import("zod").ZodNullable<import("zod").ZodLiteral<"lines-joined">>;
                         }, import("zod/v4/core").$strip>;
                         quota: import("zod").ZodUnion<readonly [import("zod").ZodObject<{
                             consumed: import("zod").ZodNumber;

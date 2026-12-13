@@ -10,14 +10,14 @@ import {
 import { docx, pdf } from "../../server/test/support/documents.ts";
 import { wcagTags } from "./support/axe.ts";
 for (const language of ["en", "de"] as const) {
-  test(`uploads and structures a DOCX, reports PDF no-text, and resets accessibly in ${language}`, async ({
+  test(`uploads and structures a DOCX, refuses a PDF as withdrawn, and resets accessibly in ${language}`, async ({
     page,
   }) => {
     await page.goto("/");
     await choosePreferences(page, { language: language });
     await chooseFileSource(page);
     const input = page.getByLabel(
-      language === "en" ? "PDF or Word document" : "PDF- oder Word-Dokument",
+      language === "en" ? "Word document (DOCX)" : "Word-Dokument (DOCX)",
       { exact: true },
     );
     const action = page.getByRole("button", {
@@ -46,33 +46,21 @@ for (const language of ["en", "de"] as const) {
     await expect(page.getByRole("textbox")).toHaveValue(reference);
     // The Structuring preview is a modal Dialog over the intake (#194 D).
     await closeStructuringPreview(page);
+    // #429: PDF is withdrawn at launch; the server states why, never as a generic unsupported file.
     await input.setInputFiles({
-      name: "scan.pdf",
+      name: "references.pdf",
       mimeType: "application/pdf",
-      buffer: Buffer.from(pdf([[]])),
+      buffer: Buffer.from(pdf([["Doe, J. (2020). Signal maps."]])),
     });
     await action.click();
     await expect(page.getByRole("alert")).toContainText(
-      language === "en" ? "no extractable text" : "keinen auslesbaren Text",
+      language === "en"
+        ? "PDF upload is not offered yet."
+        : "PDF-Upload wird noch nicht angeboten.",
     );
-    await input.setInputFiles({
-      name: "partial.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from(pdf([["Doe, J. (2020). Signal maps."], []])),
-    });
-    await action.click();
-    await expect(
-      page.getByText(
-        language === "en"
-          ? "Some pages contain no text."
-          : "Einige Seiten enthalten keinen Text.",
-        { exact: true },
-      ),
-    ).toBeVisible();
     expect(
       (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
-    await closeStructuringPreview(page);
     await newCheck(page);
     await expect(page.getByRole("textbox")).toHaveValue("");
     await expect(input).toHaveValue("");
@@ -98,12 +86,13 @@ for (const language of ["en", "de"] as const) {
     await choosePreferences(page, { language: language });
     await page
       .getByLabel(
-        language === "en" ? "PDF or Word document" : "PDF- oder Word-Dokument",
+        language === "en" ? "Word document (DOCX)" : "Word-Dokument (DOCX)",
         { exact: true },
       )
       .setInputFiles({
-        name: "large.pdf",
-        mimeType: "application/pdf",
+        name: "large.docx",
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         buffer: Buffer.alloc(21 * 1024 * 1024),
       });
     await page
@@ -136,12 +125,13 @@ for (const language of ["en", "de"] as const) {
     await choosePreferences(page, { language: language });
     await page
       .getByLabel(
-        language === "en" ? "PDF or Word document" : "PDF- oder Word-Dokument",
+        language === "en" ? "Word document (DOCX)" : "Word-Dokument (DOCX)",
         { exact: true },
       )
       .setInputFiles({
-        name: "large.pdf",
-        mimeType: "application/pdf",
+        name: "large.docx",
+        mimeType:
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         buffer: Buffer.alloc(2 * 1024 * 1024),
       });
     await page

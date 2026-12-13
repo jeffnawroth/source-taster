@@ -93,7 +93,7 @@ OSV_SCANNER_BIN=/path/to/osv-scanner-2.7.0 pnpm audit:dependencies
 `pnpm test` needs two things from the CI prelude that a plain checkout lacks (CI runs both before the server suite):
 
 - **Built workspace packages and generated code.** `pnpm build` (and, for a bare server run, `pnpm --filter @source-taster/server generate`). Without them the test service dies at start-up with `Cannot find module …/dist/index.js` or `…/generated/prisma/client.ts`.
-- **The isolated document extractor image** (needs Docker). Without `SOURCE_TASTER_DOCUMENT_IMAGE`, PDF/DOCX upload fails closed with HTTP 503 and the tests in `documents`, `documents-limits`, `document-never-stored` and `bibliography-selection` fail with `expected 503`. Build it once and export the printed ID (the same two commands CI runs):
+- **The isolated document extractor image** (needs Docker). Without `SOURCE_TASTER_DOCUMENT_IMAGE`, DOCX upload fails closed with HTTP 503 (PDF is refused as withdrawn at launch, #429) and the tests in `documents`, `documents-limits`, `document-never-stored` and `bibliography-selection` fail with `expected 503`. Build it once and export the printed ID (the same two commands CI runs):
 
   ```sh
   node apps/server/scripts/extractor-image.ts > .tmp/document-image-id

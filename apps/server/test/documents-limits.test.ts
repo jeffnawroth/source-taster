@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { ProblemDetails } from "@source-taster/contract-verification";
 import { DocumentStructuringResponse } from "@source-taster/contract-verification/document";
 import { startTestService } from "./support/service.ts";
-import { docx, expandingDocx, pdf, upload } from "./support/documents.ts";
+import { docx, expandingDocx, upload } from "./support/documents.ts";
 let service: Awaited<ReturnType<typeof startTestService>>;
 beforeAll(async () => {
   service = await startTestService(
@@ -23,11 +23,6 @@ afterAll(async () => {
   await service?.stop();
 });
 it.each([
-  [
-    "PDF pages",
-    () => pdf([[], [], ["Doe, J. (2020). Test."]]),
-    "document-page-limit",
-  ],
   ["XML expansion", () => expandingDocx(4097), "document-expansion-limit"],
   [
     "unused ZIP member expansion",
@@ -79,8 +74,8 @@ it("advertises and enforces an Operator-changed upload limit", async () => {
     quota: null,
   });
   const bytes = new Uint8Array(1_048_577);
-  bytes.set(pdf([["Doe, J. (2020). Test."]]));
-  const response = await upload(service.apiUrl, bytes, "configured.pdf");
+  bytes.set(await docx(["Doe, J. (2020). Test."]));
+  const response = await upload(service.apiUrl, bytes, "configured.docx");
   expect(response.status).toBe(413);
   expect(ProblemDetails.parse(await response.json())).toMatchObject({
     code: "document-size-limit",
@@ -92,8 +87,8 @@ it("fails closed when no restricted extraction image is configured", async () =>
   await service.restart({ SOURCE_TASTER_DOCUMENT_IMAGE: "" });
   const response = await upload(
     service.apiUrl,
-    pdf([["Doe, J. (2020). Test."]]),
-    "test.pdf",
+    await docx(["Doe, J. (2020). Test."]),
+    "test.docx",
   );
   expect(response.status).toBe(503);
   expect(ProblemDetails.parse(await response.json()).code).toBe(

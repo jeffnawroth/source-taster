@@ -525,6 +525,19 @@ export function createApp({
 
   app.get("/health", (c) => c.json({ status: "ok" }));
 
+  /**
+   * #418 shape, never processed silently (#429): a paste without blank lines
+   * whose parser Structuring returned fewer items than non-empty lines, so
+   * lines were joined. AI extraction reads running text and is exempt.
+   */
+  function linesJoined(
+    text: string,
+    result: { receipt?: unknown; references: unknown[]; rejected: unknown[] },
+  ) {
+    if (result.receipt || /\n[^\S\n]*\n/u.test(text)) return false;
+    const lines = text.split("\n").filter((line) => line.trim()).length;
+    return result.references.length + result.rejected.length < lines;
+  }
   async function documentStructure(
     principal: Principal,
     signal: AbortSignal,
@@ -556,23 +569,17 @@ export function createApp({
     app.openapi(structureText, async (c) => {
       const principal = await authorize(c.req.raw, "structuring:create");
       const input = c.req.valid("json");
-      const detected = detectBibliography(input.text, {
-        list: input.document === true,
-      });
-      const isDocument =
-        input.document ||
-        input.regions !== undefined ||
-        detected.regions.length > 0;
-      const selection = {
-        ...detected,
-        regions: selectionRegions(
-          input.text,
-          input.regions ?? detected.regions,
-        ),
+      // #429: pasted text is a Reference list. Only explicit regions, which
+      // come from an uploaded DOCX, keep the document path; Bibliography
+      // detection never runs on pasted text.
+      const selection = input.regions && {
+        version: bibliographyRulesVersion,
+        regions: selectionRegions(input.text, input.regions),
       };
-      const data = isDocument
+      const data = selection
         ? {
             document: { text: input.text, selection },
+            notice: null,
             ...(await documentStructure(
               principal,
               c.req.raw.signal,
@@ -580,15 +587,21 @@ export function createApp({
               selection.regions,
             )),
           }
-        : {
-            document: null,
-            structuring: await structureCurrent(
+        : await (async () => {
+            const structured = await structureCurrent(
               principal,
               input.text,
               c.req.raw.signal,
-            ),
-            referenceLimitExceeded: false,
-          };
+            );
+            return {
+              document: null,
+              structuring: structured,
+              referenceLimitExceeded: false,
+              notice: linesJoined(input.text, structured)
+                ? ("lines-joined" as const)
+                : null,
+            };
+          })();
       return output(c, principal, "structuring:create", data, 200);
     });
     app.openapi(getDocumentSettings, async (c) => {
@@ -629,14 +642,17 @@ export function createApp({
       const bytes = new Uint8Array(await file.arrayBuffer());
       const format = sniffFormat(bytes);
       if (!format) fail("document-unsupported");
+      // #429: PDF is withdrawn at launch; no product route reaches extractPdf.
+      if (format === "pdf") {
+        documentMetrics.record("pdf-withdrawn");
+        fail("document-pdf-withdrawn");
+      }
       try {
         const extracted = await documentExtractor.extract(
           format,
           bytes,
           c.req.raw.signal,
         );
-        if (format === "pdf" && extracted.partialNoText)
-          documentMetrics.record("pdf-partial-no-text");
         const selection = detectBibliography(extracted.text, { list: true });
         const data = {
           selection,
@@ -659,8 +675,6 @@ export function createApp({
         if (error instanceof ReferenceLimitExceeded)
           fail("reference-limit", undefined, error.limit);
         if (error instanceof ExtractionFailed) {
-          if (format === "pdf" && error.failure === "no-text")
-            documentMetrics.record("pdf-no-text");
           fail(`document-${error.failure}`);
         }
         throw error;
@@ -863,10 +877,6 @@ export function createApp({
           text: input.document.text,
           selection: { version: bibliographyRulesVersion, regions },
         };
-      } else if ("text" in input) {
-        const selection = detectBibliography(input.text);
-        if (selection.regions.length)
-          document = { text: input.text, selection };
       }
       const parsed =
         "extraction" in input

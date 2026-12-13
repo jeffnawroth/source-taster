@@ -72,9 +72,13 @@ export function sniffFormat(bytes: Uint8Array): DocumentFormat | null {
   return null;
 }
 
-/** Content-free counters (ADR-0011 §19 OCR trigger). */
+/**
+ * Content-free counters. While PDF is withdrawn (#429, ADR-0030) only refused
+ * PDF uploads are counted, as demand evidence for #491; the ADR-0011 §19 OCR
+ * counters return with PDF.
+ */
 export interface DocumentMetrics {
-  record(event: "pdf-no-text" | "pdf-partial-no-text"): void;
+  record(event: "pdf-withdrawn"): void;
 }
 export const logMetrics: DocumentMetrics = {
   record: (event) => console.log(JSON.stringify({ code: `document-${event}` })),

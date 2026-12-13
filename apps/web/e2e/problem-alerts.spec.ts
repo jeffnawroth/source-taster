@@ -20,6 +20,7 @@ import { docx } from "../../server/test/support/documents.ts";
 
 const documentProblems: Problem[] = [
   { code: "document-unsupported", status: 415 },
+  { code: "document-pdf-withdrawn", status: 415 },
   { code: "document-no-text", status: 422 },
   { code: "document-encrypted", status: 422 },
   { code: "document-unreadable", status: 422 },
@@ -48,7 +49,7 @@ for (const language of ["en", "de"] as const) {
     await page.goto("/");
     await choosePreferences(page, { language });
     const input = page.getByLabel(
-      language === "en" ? "PDF or Word document" : "PDF- oder Word-Dokument",
+      language === "en" ? "Word document (DOCX)" : "Word-Dokument (DOCX)",
       { exact: true },
     );
     const upload = page.getByRole("button", {
@@ -62,9 +63,10 @@ for (const language of ["en", "de"] as const) {
       await test.step(problem.i18nKey, async () => {
         current = problem;
         await input.setInputFiles({
-          name: "references.pdf",
-          mimeType: "application/pdf",
-          buffer: Buffer.from("%PDF-1.7"),
+          name: "references.docx",
+          mimeType:
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          buffer: Buffer.from("PK\u0003\u0004"),
         });
         await upload.click();
         const alert = page.getByRole("alert");
@@ -232,7 +234,7 @@ for (const language of ["en", "de"] as const) {
     const text = `Introduction\nReferences\n${reference}\nAppendix\nOutside (2019).`;
     await page
       .getByLabel(
-        language === "en" ? "PDF or Word document" : "PDF- oder Word-Dokument",
+        language === "en" ? "Word document (DOCX)" : "Word-Dokument (DOCX)",
         { exact: true },
       )
       .setInputFiles({

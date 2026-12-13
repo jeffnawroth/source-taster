@@ -3241,7 +3241,7 @@
     },
     "/v1/structurings": {
       "post": {
-        "summary": "Detect a pasted document or structure a list; explicit regions structure only selected text",
+        "summary": "Structure a pasted Reference list; explicit regions from an uploaded DOCX structure only selected text",
         "requestBody": {
           "required": true,
           "content": {
@@ -3745,12 +3745,22 @@
                         },
                         "referenceLimitExceeded": {
                           "type": "boolean"
+                        },
+                        "notice": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "lines-joined"
+                          ]
                         }
                       },
                       "required": [
                         "document",
                         "structuring",
-                        "referenceLimitExceeded"
+                        "referenceLimitExceeded",
+                        "notice"
                       ]
                     },
                     "quota": {
@@ -3856,8 +3866,8 @@
     },
     "/v1/document-structurings": {
       "post": {
-        "summary": "Extract the text of a PDF or DOCX and structure it with the parser",
-        "description": "The file is read in an isolated, restricted extraction area and is not stored. Only the detected Bibliography selection is structured. No detection leaves an empty selection for manual marking. Structuring never reserves or consumes Quota.",
+        "summary": "Extract the text of a DOCX and structure it with the parser",
+        "description": "PDF is withdrawn at launch (#429) and refused with `document-pdf-withdrawn`. The file is read in an isolated, restricted extraction area and is not stored. Only the detected Bibliography selection is structured. No detection leaves an empty selection for manual marking. Structuring never reserves or consumes Quota.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3868,7 +3878,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "One PDF or DOCX file within the current configured limit (initially 20 MB / 20,971,520 bytes)."
+                    "description": "One DOCX file within the current configured limit (initially 20 MB / 20,971,520 bytes)."
                   }
                 }
               }
@@ -3927,7 +3937,7 @@
             }
           },
           "415": {
-            "description": "The file is neither a PDF nor a DOCX document.",
+            "description": "The file is not a DOCX document, or it is a PDF, which is withdrawn at launch (#429).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3937,7 +3947,7 @@
             }
           },
           "422": {
-            "description": "No extractable text, an encrypted or broken file, or an exceeded page, expansion or time ceiling.",
+            "description": "No extractable text, an encrypted or broken file, or an exceeded expansion, time or resource ceiling.",
             "content": {
               "application/problem+json": {
                 "schema": {

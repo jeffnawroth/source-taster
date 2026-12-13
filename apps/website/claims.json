@@ -9,7 +9,7 @@
         "../../docs/adr/0020-website-documentation-help.md",
         "../../docs/adr/0030-public-preview-launch.md"
       ],
-      "state": "hosted public preview via web app and extension; uncalibrated rules, unmeasured accuracy, deferred routes Not checked or Not verifiable, PDF and pasted-text bibliography detection limitation (#383); no price, URL or quality claim"
+      "state": "hosted public preview via web app and extension; uncalibrated rules, unmeasured accuracy, deferred routes Not checked or Not verifiable, PDF upload and pasted full-text bibliography detection withdrawn at launch (#429), DOCX and pasted reference lists offered; no price, URL or quality claim"
     },
     "help": {
       "requirements": ["FA-UEB-02"],

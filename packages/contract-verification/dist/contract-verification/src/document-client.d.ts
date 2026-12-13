@@ -210,4 +210,5 @@ export declare function textStructuringClient(options?: VerificationClientOption
         } | undefined;
     };
     referenceLimitExceeded: boolean;
+    notice: "lines-joined" | null;
 }>;

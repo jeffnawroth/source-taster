@@ -9,6 +9,10 @@ only.
 
 ## Result
 
+This section records the first run (`fa-erf-05-v1`). The current FA-ERF-05
+outcome is the per-input [held-out run v3](#held-out-run-v3-per-input-429):
+DOCX passes; PDF and full-text paste are withdrawn at launch.
+
 | Check                                       | Result                  | Bound      |
 | ------------------------------------------- | ----------------------- | ---------- |
 | FA-ERF-05 gate (documents passed)           | **0 / 20, failed**      | at least 19 |
@@ -292,6 +296,10 @@ records it. Accepted input is not narrowed, and no low-confidence Verdict is
 added (ADR-0008, ADR-0011). Passing FA-ERF-05 needs a new rules state and a
 fresh held-out set.
 
+Superseded by the [held-out run v3](#held-out-run-v3-per-input-429) (#429): the
+named limitation is replaced by withdrawing PDF upload and full-text paste
+detection, and `selection_help` no longer states a limitation.
+
 No cause is stated here, because a cause could only be inferred from the
 held-out set. The aggregate result did guide one development-only probe: TXT
 variants of both development corpora (132 documents) scored
@@ -361,3 +369,44 @@ join real separate entries:
 - a book entry with only a year as evidence, followed by an author line;
 - an author list wrapped mid-list, where the second line looks like a new
   author head.
+
+## Held-out run v3: per input (#429)
+
+Run once at public commit `00bf8559` (`bibliography-rules/4`,
+`citation-styles/4`) on the frozen set `fa-erf-05-v3` without `--detail`. The
+set matched its aggregate SHA-256 (`c8d4d2e6…f5310`): 20 documents, 10 English
+and 10 German. Dry runs before it: development corpora 60 / 60 (`dev-v1`) and
+72 / 72 (`dev-v2`). `fa-erf-05-v3` is now spent. Only aggregates are published
+here; no document id and no document text.
+
+FA-ERF-05 is measured per input against the 19-of-20 bound:
+
+| Input                   | Documents passed | Bound       | Outcome            |
+| ----------------------- | ---------------- | ----------- | ------------------ |
+| DOCX                    | **20 / 20**      | at least 19 | pass, offered      |
+| PDF                     | 13 / 20          | at least 19 | miss, withdrawn    |
+| Plain text (full paste) | 17 / 20          | at least 19 | miss, withdrawn    |
+
+All three renderings pass on 11 / 20 documents. By layout (all three
+renderings passing): standard 2 / 4, two columns 2 / 4, footnotes 0 / 4,
+bibliography in mid-text 3 / 4, hanging indent 4 / 4.
+
+| Input and layout           | Entry split | Entry missing | Entries merged |
+| -------------------------- | ----------- | ------------- | -------------- |
+| PDF, footnotes             | 2           | 1             |                |
+| PDF, two columns           | 2           | 1             |                |
+| PDF, standard              | 2           |               |                |
+| PDF, bibliography mid-text | 1           |               |                |
+| Plain text, footnotes      | 2           |               |                |
+| Plain text, standard       |             |               | 1              |
+
+**Consequences, registered before the run:** PDF upload and Bibliography
+detection on pasted full text are withdrawn at launch, explicitly in the
+product copy, in ADR-0030 and in the requirements change request; FA-ERF-05 is
+read as a per-input bound of 19 of 20. The server refuses a PDF with its own
+translated reason (`document-pdf-withdrawn`). A paste is structured as a
+Reference list only: one Reference per line or blank lines between References.
+A paste whose lines are joined is never structured silently; it shows a hint
+next to the result. DOCX and pasted Reference lists stay offered. No rule is
+retuned, and no v4 set is drawn without the Owner. #491 tracks bringing PDF and
+full-text paste back.

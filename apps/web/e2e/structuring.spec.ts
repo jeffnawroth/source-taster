@@ -96,3 +96,42 @@ test("Check and Structuring show a safe localized Problem for a non-JSON server 
     );
   }
 });
+
+for (const language of ["en", "de"] as const) {
+  test(`never structures a hard-wrapped paste silently (#429) in ${language}`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await choosePreferences(page, { language });
+    const hint =
+      language === "en"
+        ? "Put one reference on each line, or a blank line between references."
+        : "Setzen Sie jede Referenz in eine eigene Zeile oder eine Leerzeile zwischen Referenzen.";
+    const wrapped =
+      "Doe, J. (2020). A careful title that wraps\nacross lines. Journal of Testing, 12(3),\n45–67.";
+    await page.getByRole("textbox").fill(wrapped);
+    await structureReferences(page);
+    await closeStructuringPreview(page);
+    await expect(page.getByText(hint)).toBeVisible();
+    expect(
+      (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
+    ).toEqual([]);
+    await page
+      .getByRole("textbox")
+      .fill(
+        "Doe, J. (2020). A careful title. Journal of Testing, 12(3), 45–67.\nRoe, A. (2021). Another title. Journal of Testing, 13(1), 1–9.",
+      );
+    await structureReferences(page);
+    await closeStructuringPreview(page);
+    await expect(page.getByText(hint)).toHaveCount(0);
+    // Checking straight away keeps the hint next to the started Check.
+    await page.getByRole("textbox").fill(wrapped);
+    await page
+      .getByRole("button", {
+        name: language === "en" ? "Check reference" : "Referenz prüfen",
+        exact: true,
+      })
+      .click();
+    await expect(page.getByText(hint)).toBeVisible();
+  });
+}

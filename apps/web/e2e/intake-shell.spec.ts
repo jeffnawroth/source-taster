@@ -238,7 +238,7 @@ for (const language of ["en", "de"] as const) {
     const chooser = await first;
     // The chooser offers documents and libraries alike.
     expect(await chooser.element().getAttribute("accept")).toBe(
-      ".pdf,.docx,.bib,.bibtex,.ris",
+      ".docx,.bib,.bibtex,.ris",
     );
     expect(chooser.isMultiple()).toBe(false);
     await chooser.setFiles({

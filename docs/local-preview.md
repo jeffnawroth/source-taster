@@ -89,7 +89,7 @@ Ready-made import files are in `docs/local-preview/`: `demo.bib` (three entries,
 5. **PDF report** – *Accessible PDF report* → language → **Create report** → **Download report**: a tagged PDF (`application/pdf`). Temporary, 15 minutes at most.
 6. **Account, Plan and Quota** – absent in standalone mode. Use the hosted composition below for the actual Account controls and changing Quota balance.
 7. **Website** – <http://127.0.0.1:5493/en/> and `/de/`, documentation at `/docs/en/`, plus the legal pages linked in Preferences. The top bar opens Help directly.
-8. **Document upload (PDF/DOCX)** – shows "Document reading is temporarily unavailable". That is the intended fail-closed behaviour: it needs the isolated extractor image `SOURCE_TASTER_DOCUMENT_IMAGE`, which the preview deliberately does not configure. Paste References instead.
+8. **Document upload (DOCX; PDF is withdrawn at launch, #429)** – shows "Document reading is temporarily unavailable". That is the intended fail-closed behaviour: it needs the isolated extractor image `SOURCE_TASTER_DOCUMENT_IMAGE`, which the preview deliberately does not configure. Paste References instead.
 
 ### Hosted-only (not in `pnpm dev:local`)
 
@@ -174,7 +174,7 @@ A manual run on 2026-11-05 with Chromium (headless), driven by an ad-hoc Playwri
 - **Pasting several References as plain text** counted only one Reference in the hosted run; import a `.bib` or `.ris` file for several (not compared with standalone).
 - **Operator write actions** were not tried. The catalog view reports no measured configurations.
 - **Cancellation, renewals and refunds** were not tried.
-- **PDF/DOCX upload** stays fail-closed as in standalone mode.
+- **DOCX upload** stays fail-closed as in standalone mode.
 - **Browsers other than Chromium** were not tried.
 
 ## What does not work locally, and why
@@ -184,7 +184,7 @@ A manual run on 2026-11-05 with Chromium (headless), driven by an ad-hoc Playwri
 | Guest, Account, History, Check pack, Pro, DPA, Operator | Not in `pnpm dev:local`: the hosted authority lives in the private service. Use `pnpm dev:local:hosted`.                 |
 | Real payments, real mail                          | Never: only fakes exist (hosted preview only).                                                                              |
 | AI extraction                                     | Always off in standalone; no provider key is read.                                                                          |
-| PDF/DOCX upload                                   | Fails closed without the isolated extractor image `SOURCE_TASTER_DOCUMENT_IMAGE` (not configured on purpose).              |
+| DOCX upload (PDF withdrawn, #429)                 | Fails closed without the isolated extractor image `SOURCE_TASTER_DOCUMENT_IMAGE` (not configured on purpose).              |
 | Real catalogs (Crossref, OpenAlex, DOI resolver) and ISBN/book catalogs | Replaced by loopback fixtures, or not enabled at all (books). Results describe the fixtures, not the real world. Verdicts are uncalibrated. |
 | Saved Checks across restarts, seeded demo data    | The browser keeps Check content in memory only; a Check lives only while a client renews its lease; each run starts with an empty database. There is therefore nothing to seed in standalone. |
 | Quota that counts down                            | Standalone: the fake Quota is static. `pnpm dev:local:hosted` has the real Quota.                                           |

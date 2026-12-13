@@ -395,7 +395,7 @@ for (const language of ["en", "de"] as const)
       ),
     ).toBeVisible();
     await expect(
-      page.getByLabel(en ? "PDF or Word document" : "PDF- oder Word-Dokument", {
+      page.getByLabel(en ? "Word document (DOCX)" : "Word-Dokument (DOCX)", {
         exact: true,
       }),
     ).toBeVisible();
