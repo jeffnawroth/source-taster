@@ -250,8 +250,20 @@ const organisationOpening = new RegExp(
   `^(${capitalisedWord}(?:\\s+(?:${capitalisedWord}|${joiningWord})){1,9}(?:\\s+e\\.\\s?V\\.(?=\\s)|(?=\\.)))\\.?\\s+(?=\\p{Lu})`,
   "du",
 );
-const institutionHead =
-  /\be\.\s?V\.$|\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|Agency|Agentur|Department|Ministry|Ministerium|Office|Commission|Committee|Foundation|Stiftung|Bureau|Centre|Center|Network|Authority|Behörde|Board|Federation|Consortium|Verband|Bundesamt|Landesamt|(?:Association|Ministrie|Institute|Council|Agencie|Federation|Commission|Committee|Universitie|Department)s)(?=$|\s+(?:of|for|on|für|der|des|de|du|del)\s)/u;
+// Plural institutional nouns ("Ministries of …") name an organisation, never a person.
+const institutionPlurals =
+  "(?:Association|Ministrie|Institute|Council|Agencie|Federation|Commission|Committee|Universitie|Department)s";
+const institutionHead = new RegExp(
+  String.raw`\be\.\s?V\.$|\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|Agency|Agentur|Department|Ministry|Ministerium|Office|Commission|Committee|Foundation|Stiftung|Bureau|Centre|Center|Network|Authority|Behörde|Board|Federation|Consortium|Verband|Bundesamt|Landesamt|${institutionPlurals})(?=$|\s+(?:of|for|on|für|der|des|de|du|del)\s)`,
+  "u",
+);
+// A name that holds an institutional keyword or "e.V." is one organisation.
+const organisationName = new RegExp(
+  String.raw`\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|GmbH|Inc|Ltd|${institutionPlurals})\b|\be\.\s?V\.`,
+  "u",
+);
+// An APA title tries at most this many sentence breaks before its tail.
+const maxTitleBreaks = 4;
 // The title sentence after an organisation is followed by a date or an identifier.
 const organisationTail =
   /^[^.\r\n]+\.\s+[^\r\n]*?(?:(?<!\d)(?:1[5-9]|20)\d{2}(?!\d)|https?:\/\/|10\.\d{4,9}\/)/u;
@@ -313,14 +325,16 @@ function oxfordOpening(
   text: string,
 ): { match: RegExpExecArray; list: boolean } | null {
   // The names are followed by a quoted title or the entry has an Oxford imprint.
-  const opens = (match: RegExpExecArray | null): match is RegExpExecArray =>
+  const opensWithTitleOrImprint = (
+    match: RegExpExecArray | null,
+  ): match is RegExpExecArray =>
     !!match?.[1] &&
     (/^[“„"‘']/u.test(text.slice(match[0].length)) ||
       /\([^():]+:\s*[^()]+,\s*[12]\d{3}[a-z]?\)/u.test(text));
   const list = oxfordList.exec(text);
-  if (opens(list)) return { match: list, list: true };
+  if (opensWithTitleOrImprint(list)) return { match: list, list: true };
   const names = oxfordNames.exec(text);
-  return opens(names) ? { match: names, list: false } : null;
+  return opensWithTitleOrImprint(names) ? { match: names, list: false } : null;
 }
 
 const closingQuotes: Record<string, string> = {
@@ -867,11 +881,7 @@ function parse(text: string, span: Span): StructuredReference | null {
       return;
     }
     evidence("author", raw, offset);
-    if (
-      /\b(?:Organization|Organisation|Council|University|Universität|Institute|Institut|Association|Society|Gesellschaft|GmbH|Inc|Ltd|(?:Association|Ministrie|Institute|Council|Agencie|Federation|Commission|Committee|Universitie|Department)s)\b|\be\.\s?V\./u.test(
-        raw,
-      )
-    ) {
+    if (organisationName.test(raw)) {
       csl.author = [{ literal: raw }];
       evidence("author.0.literal", raw, offset);
       return;
@@ -1011,8 +1021,9 @@ function parse(text: string, span: Span): StructuredReference | null {
       layout = "iso";
     } else if (
       authorLike &&
-      // "Family, I. 2020." or an acronym author with no dot: "OECD 2019."
-      (/\.\s+$/u.test(prefix) || /^\p{Lu}{2,6}\s+$/u.test(prefix)) &&
+      // "Family, I. 2020." or an acronym author with no dot: "OECD 2019." Two
+      // capitals may be a surname ("LI 2019."), so an acronym needs three.
+      (/\.\s+$/u.test(prefix) || /^\p{Lu}{3,6}\s+$/u.test(prefix)) &&
       /^\.\s+/u.test(suffix)
     ) {
       authors(prefix.replace(/\.?\s+$/u, ""), 0);
@@ -1080,7 +1091,10 @@ function parse(text: string, span: Span): StructuredReference | null {
     // ends it. With none, the first break ends it as before (#479).
     let apaTitle: RegExpExecArray | null = null;
     if (layout === "early-date" && !closingQuotes[body[0] ?? ""]) {
-      const breaks = [...body.matchAll(/\.(?:\s+|$)/gu)].slice(0, 4);
+      const breaks = [...body.matchAll(/\.(?:\s+|$)/gu)].slice(
+        0,
+        maxTitleBreaks,
+      );
       let sentenceStart = 0;
       for (const boundary of breaks) {
         const candidate = body.slice(0, boundary.index);

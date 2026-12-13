@@ -240,6 +240,12 @@ test("an all-caps acronym author before the date is one organisation", () => {
   assert.deepEqual(csl.issued, { literal: "2019" });
 });
 
+test("two capitals before a bare date may be a surname and stay unread", () => {
+  const csl = parse("LI 2019. Some title. Paris: Press.");
+  assert.equal(csl.author, undefined);
+  assert.deepEqual(csl.issued, { literal: "2019" });
+});
+
 test("a plural institution author is one organisation", () => {
   assert.deepEqual(
     parse(
