@@ -23,8 +23,8 @@ import {
   contactPlaceholder,
   contactValid,
   enabledRoutes,
-  googleBooksRefused,
   paidPlansFromEnvironment,
+  paidPlansRefused,
   routesWithoutRights,
 } from "../ops/route-rights.mjs";
 import { openalexOrigin } from "./sources/openalex.ts";
@@ -139,12 +139,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (mode === "hosted") {
     // ADR-0030 as amended by #480: a hosted route needs a rights record, and
-    // Google Books needs paid Plans to be explicitly inactive. Standalone
+    // Google Books and the Internet Archive need paid Plans to be explicitly
+    // inactive (#140). Standalone
     // installations run under their own Operator's terms.
     const routes = enabledRoutes(env);
-    if (googleBooksRefused(routes, paidPlansFromEnvironment(env)))
+    const [paidRoute] = paidPlansRefused(routes, paidPlansFromEnvironment(env));
+    if (paidRoute)
       throw new ConfigError(
-        "Google Books is allowed only while no paid Plan is active: set SOURCE_TASTER_PAID_PLANS_ACTIVE=false (ADR-0030).",
+        `${paidRoute === "googlebooks" ? "Google Books" : "The Internet Archive"} is allowed only while no paid Plan is active: set SOURCE_TASTER_PAID_PLANS_ACTIVE=false (ADR-0030).`,
       );
     const [route] = routesWithoutRights(routes);
     if (route)

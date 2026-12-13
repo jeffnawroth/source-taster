@@ -10,7 +10,7 @@ export interface RightsRecord {
 }
 export interface RightsStatus {
   use: "confirmed" | "unconfirmed";
-  recording: "confirmed" | "unconfirmed";
+  recording: "confirmed" | "unconfirmed" | "live-only";
 }
 export interface RouteRights {
   route: string;
@@ -27,15 +27,16 @@ export function enabledRoutes(
   environment: Record<string, string | undefined>,
 ): string[];
 export function routesWithoutRights(routes: readonly string[]): string[];
-export function googleBooksRefused(
+export const freeLaunchRoutes: readonly string[];
+export function paidPlansRefused(
   routes: readonly string[],
   paidPlansActive: boolean | undefined,
-): boolean;
-export function googleBooksDeploymentRefused(
+): string[];
+export function paidPlansDeploymentRefused(
   routes: readonly string[],
   paidPlansActive: boolean | undefined,
   environment: Record<string, string | undefined>,
-): boolean;
+): string[];
 export function paidPlansFromEnvironment(
   environment: Record<string, string | undefined>,
 ): boolean;

@@ -9,7 +9,7 @@ import {
   enabledRoutes,
   contactValid,
   openLibraryUseUnconfirmed,
-  googleBooksDeploymentRefused,
+  paidPlansDeploymentRefused,
   routesWithoutRights,
 } from "./route-rights.mjs";
 // Every refusal names the first failing check (D4, spec #458). Anything else
@@ -73,15 +73,19 @@ const measuredEnvironment = [
 ];
 // Every enabled Data source or AI route needs a rights record in
 // ./route-rights.mjs, the list the release check and runtime read too
-// (ADR-0030 as amended by #480). Google Books needs paid Plans to be
-// explicitly inactive in the config and in the runtime environment that
-// the host receives. Applies to both profiles. A public release also needs
+// (ADR-0030 as amended by #480). Google Books and the Internet Archive need
+// paid Plans to be explicitly inactive in the config and in the runtime
+// environment that the host receives (#140). Applies to both profiles. A public release also needs
 // the real User-Agent contact for the routes that ask for it (#481, #486).
 function checkRoutes(c, environments, publicRelease = false) {
   for (const environment of environments) {
     const routes = enabledRoutes(environment);
-    if (googleBooksDeploymentRefused(routes, c.paidPlansActive, environment))
-      refuse("googlebooks-paid-plans");
+    const [paidRoute] = paidPlansDeploymentRefused(
+      routes,
+      c.paidPlansActive,
+      environment,
+    );
+    if (paidRoute) refuse(`${paidRoute}-paid-plans`);
     if (routesWithoutRights(routes).length) refuse("route-without-rights");
     if (publicRelease) {
       if (

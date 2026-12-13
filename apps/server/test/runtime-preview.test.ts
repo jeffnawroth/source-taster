@@ -74,9 +74,6 @@ it("admits hosted public preview with valid authority configuration", () => {
 
 it.each([
   ["semanticscholar", "SOURCE_TASTER_SEMANTICSCHOLAR_ENABLED", "true"],
-  ["url", "SOURCE_TASTER_URL_ENABLED", "true"],
-  ["internetarchive", "SOURCE_TASTER_INTERNETARCHIVE_ENABLED", "true"],
-  ["openalex", "SOURCE_TASTER_OPENALEX_ENABLED", "true"],
   ["ai-extraction", "SOURCE_TASTER_AI_EXTRACTION", "adapter.ts"],
 ] as const)(
   "refuses route %s at startup while it has no rights record",
@@ -107,6 +104,41 @@ it("admits Europe PMC and arXiv, whose rights records exist", () => {
       SOURCE_TASTER_ARXIV_ENABLED: "true",
     }),
   ).toMatchObject({ europepmcEnabled: true, arxivEnabled: true });
+});
+
+it("admits OpenAlex, web pages and the Internet Archive once their records exist (#390, #140)", () => {
+  expect(
+    loadConfig({
+      ...base,
+      ...preview,
+      SOURCE_TASTER_AUTH_CONFIG: auth,
+      SOURCE_TASTER_DOI_PREVIEW: "uncalibrated",
+      SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+      SOURCE_TASTER_PAID_PLANS_ACTIVE: "false",
+      SOURCE_TASTER_OPENALEX_ENABLED: "true",
+      SOURCE_TASTER_URL_ENABLED: "true",
+      SOURCE_TASTER_INTERNETARCHIVE_ENABLED: "true",
+    }),
+  ).toMatchObject({
+    openalexEnabled: true,
+    urlEnabled: true,
+    internetarchiveEnabled: true,
+  });
+});
+
+it("refuses the Internet Archive at startup unless paid Plans are explicitly inactive (#140)", () => {
+  for (const paid of [{}, { SOURCE_TASTER_PAID_PLANS_ACTIVE: "true" }])
+    expect(() =>
+      loadConfig({
+        ...base,
+        ...preview,
+        SOURCE_TASTER_AUTH_CONFIG: auth,
+        ...paid,
+        SOURCE_TASTER_INTERNETARCHIVE_ENABLED: "true",
+      }),
+    ).toThrow(
+      "The Internet Archive is allowed only while no paid Plan is active: set SOURCE_TASTER_PAID_PLANS_ACTIVE=false (ADR-0030).",
+    );
 });
 
 // #481/#486: the non-public preview runs with the placeholder contact and
