@@ -240,7 +240,7 @@
   "document_upload_action": "Hochladen und strukturieren",
   "document_upload_pending": "Dokument wird gelesen …",
   "document_partial_no_text": "Einige Seiten enthalten keinen Text.",
-  "structuring_lines_joined": "Setzen Sie jede Referenz in eine eigene Zeile oder eine Leerzeile zwischen Referenzen. Einige Zeilen wurden verbunden, daher kann eine Referenz getrennt oder mit der nächsten verbunden sein.",
+  "problem_structuring_lines_joined": "Setzen Sie jede Referenz in eine eigene Zeile oder eine Leerzeile zwischen Referenzen. Einige Zeilen dieses Texts wurden verbunden, daher wurde er nicht strukturiert.",
   "problem_document_size_limit": "Laden Sie eine DOCX-Datei mit höchstens {limit} MB hoch. Das Dokument ist zu groß.",
   "problem_document_unsupported": "Laden Sie ein DOCX-Dokument hoch.",
   "problem_document_pdf_withdrawn": "Laden Sie ein DOCX hoch oder fügen Sie die Referenzliste ein. PDF-Upload wird noch nicht angeboten.",

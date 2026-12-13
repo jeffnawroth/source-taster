@@ -3745,22 +3745,12 @@
                         },
                         "referenceLimitExceeded": {
                           "type": "boolean"
-                        },
-                        "notice": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "enum": [
-                            "lines-joined"
-                          ]
                         }
                       },
                       "required": [
                         "document",
                         "structuring",
-                        "referenceLimitExceeded",
-                        "notice"
+                        "referenceLimitExceeded"
                       ]
                     },
                     "quota": {
@@ -3834,6 +3824,16 @@
           },
           "403": {
             "description": "Current authority denied.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`structuring-lines-joined`: a pasted list whose lines were joined outside the offered shapes (one Reference per line, or a blank line between References). Nothing is structured.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8114,6 +8114,16 @@
           },
           "403": {
             "description": "Current service authority denies the named permission.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`structuring-lines-joined`: pasted text whose lines were joined outside the offered shapes (one Reference per line, or a blank line between References). No Check is created and no Quota is used.",
             "content": {
               "application/problem+json": {
                 "schema": {

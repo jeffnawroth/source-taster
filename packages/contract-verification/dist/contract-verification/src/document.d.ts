@@ -493,7 +493,6 @@ export declare const TextStructuringResponse: z.ZodObject<{
             }, z.core.$strip>>;
         }, z.core.$strip>;
         referenceLimitExceeded: z.ZodBoolean;
-        notice: z.ZodNullable<z.ZodLiteral<"lines-joined">>;
     }, z.core.$strip>;
     quota: z.ZodUnion<readonly [z.ZodObject<{
         consumed: z.ZodNumber;

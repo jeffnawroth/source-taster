@@ -38,7 +38,6 @@ export function structuringReply(text: string) {
   return TextStructuringResponse.parse({
     data: {
       document: null,
-      notice: null,
       structuring: {
         references: [
           {

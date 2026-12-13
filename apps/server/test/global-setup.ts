@@ -6,6 +6,8 @@ import { startTestService } from "./support/service.ts";
 declare module "vitest" {
   export interface ProvidedContext {
     apiUrl: string;
+    /** The shared service's own database, for tests that assert durable absence. */
+    appUrl: string;
   }
 }
 export default async function setup(project: TestProject) {
@@ -18,5 +20,6 @@ export default async function setup(project: TestProject) {
     Number(process.env.SOURCE_TASTER_TEST_API_PORT ?? 3101),
   );
   project.provide("apiUrl", service.apiUrl);
+  project.provide("appUrl", service.appUrl);
   return service.stop;
 }

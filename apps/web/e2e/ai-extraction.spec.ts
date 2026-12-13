@@ -18,7 +18,6 @@ for (const language of ["en", "de"] as const) {
           quota: null,
           data: {
             document: null,
-            notice: null,
             referenceLimitExceeded: false,
             structuring: {
               references: [

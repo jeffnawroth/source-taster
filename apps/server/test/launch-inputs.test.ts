@@ -3,6 +3,7 @@
 // Reference lists. PDF upload and full-text Bibliography detection on pasted
 // text are withdrawn explicitly, never silently (ADR-0011, ADR-0030).
 // Synthetic inputs only; no gate data.
+import pg from "pg";
 import { expect, inject, it } from "vitest";
 import {
   CheckResponse,
@@ -12,6 +13,19 @@ import { TextStructuringResponse } from "@source-taster/contract-verification/do
 import { pdf, upload } from "./support/documents.ts";
 
 const api = inject("apiUrl");
+
+async function checkRows() {
+  const client = new pg.Client({ connectionString: inject("appUrl") });
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ count: string }>(
+      "SELECT count(*) FROM checks",
+    );
+    return Number(rows[0]!.count);
+  } finally {
+    await client.end();
+  }
+}
 
 it("refuses a PDF upload with its own translated reason, not as an unsupported file", async () => {
   const response = await upload(
@@ -46,25 +60,6 @@ const first = "Doe, J. (2020). Signal maps. Example Press.";
 const second = "Roe, A. (2021). Careful systems. Example Press.";
 const fullText = `Chapter 1\nRunning text (2018) must not be checked.\nReferences\n${first}\nChapter 2\nMore running text (2019).\nLiteraturverzeichnis\n${second}\nAppendix\nOutside (2022).`;
 
-it.each([{ text: fullText }, { text: fullText, document: true }])(
-  "never runs Bibliography detection on pasted full text: %j",
-  async (input) => {
-    const data = await structured(input);
-    expect(data.document).toBeNull();
-  },
-);
-
-it("creates a Check from pasted full text as a list, without a Bibliography selection", async () => {
-  const response = await fetch(`${api}/v1/checks`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text: fullText }),
-  });
-  expect(response.status).toBe(201);
-  const check = CheckResponse.parse(await response.json()).data;
-  expect(check.document).toBeNull();
-});
-
 // One Reference per line, adjacent, with the shapes that a list paste must
 // not merge: a yearless web page, an n.d. entry, a corporate author and an
 // entry without a closing period.
@@ -76,44 +71,134 @@ const listed = [
   "Poe, P. (2022). Third source without a closing period. Example Press",
 ];
 
+function originals(data: { structuring: { references: { originalText: string }[] } }) {
+  return data.structuring.references.map((r) => r.originalText);
+}
+
 it("keeps a pasted list with one Reference per line, one Reference each", async () => {
   const data = await structured({ text: listed.join("\n") });
   expect(data.document).toBeNull();
-  expect(data.notice).toBeNull();
-  expect(
-    data.structuring.references.map(
-      (r: { originalText: string }) => r.originalText,
-    ),
-  ).toEqual(listed);
+  expect(originals(data)).toEqual(listed);
 });
 
-it("keeps a pasted list that separates Reference by blank lines", async () => {
-  const data = await structured({ text: listed.join("\n\n") });
-  expect(data.document).toBeNull();
-  expect(data.notice).toBeNull();
-  expect(
-    data.structuring.references.map(
-      (r: { originalText: string }) => r.originalText,
-    ),
-  ).toEqual(listed);
-});
-
-it("shows a hint when a hard-wrapped paste without blank lines had lines joined", async () => {
-  const wrapped = [
-    "Doe, J. (2020). Signal maps for careful readers of very long",
-    "titles. Example Press.",
-    "Roe, A. (2021). Careful systems. Example Press.",
-  ].join("\n");
-  const data = await structured({ text: wrapped });
-  expect(data.document).toBeNull();
-  expect(data.structuring.references.length).toBeLessThan(3);
-  expect(data.notice).toBe("lines-joined");
-});
-
-it("shows no hint for a headed list with one Reference per line", async () => {
+it("keeps a headed list with one Reference per line, one Reference each", async () => {
   const data = await structured({
     text: ["References", ...listed].join("\n"),
   });
-  expect(data.notice).toBeNull();
-  expect(data.structuring.references).toHaveLength(listed.length);
+  expect(originals(data)).toEqual(listed);
+});
+
+it("keeps a pasted list that separates one-line References by blank lines", async () => {
+  const data = await structured({ text: listed.join("\n\n") });
+  expect(data.document).toBeNull();
+  expect(originals(data)).toEqual(listed);
+});
+
+it("creates a Check from a pasted list without a Bibliography selection", async () => {
+  const response = await fetch(`${api}/v1/checks`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text: listed.join("\n") }),
+  });
+  expect(response.status).toBe(201);
+  const check = CheckResponse.parse(await response.json()).data;
+  expect(check.document).toBeNull();
+  expect(check.references).toHaveLength(listed.length);
+});
+
+// Hard-wrapped entries: each Reference continues over several lines.
+const wrapped = [
+  "Doe, J. (2020). Signal maps for careful readers of very long\ntitles. Example Press.",
+  "Roe, A. (2021). Careful systems for the long run of\nexperiments. Journal of Testing, 12(3), 45–67.",
+  "Poe, P. (2022). Third source on\nmany lines and\nmore. Example Press.",
+];
+
+it("keeps a pasted list that separates wrapped References by blank lines, one Reference per block", async () => {
+  const data = await structured({ text: wrapped.join("\n\n") });
+  expect(originals(data)).toEqual(wrapped);
+});
+
+async function expectLinesJoined(response: Response) {
+  expect(response.status).toBe(422);
+  const problem = ProblemDetails.parse(await response.json());
+  expect(problem).toMatchObject({
+    code: "structuring-lines-joined",
+    i18nKey: "problem_structuring_lines_joined",
+  });
+  expect(problem.title).toBe(
+    "Some lines were joined. Put one reference per line, or a blank line between references.",
+  );
+}
+
+it("refuses a hard-wrapped list without blank lines", async () => {
+  await expectLinesJoined(await structure({ text: wrapped.join("\n") }));
+});
+
+it("refuses a heading, a blank line, then hard-wrapped entries", async () => {
+  await expectLinesJoined(
+    await structure({ text: `References\n\n${wrapped.join("\n")}` }),
+  );
+});
+
+// #487 reproducer: ten one-per-line References with one stray blank line in
+// the middle. Without the refusal the parser silently merged neighbours.
+const ten = [
+  ...listed,
+  "Smith, K., & Jones, L. (2019). Measuring things. Journal of Testing, 12(3), 45–67. https://doi.org/10.1000/xyz",
+  "Müller, H. (2018). Ein Buch über Signale. Beispielverlag.",
+  "Lee, C. 2017. Unparenthesised years in references. Example Journal 4: 1-9.",
+  "Example Lab. Signal notes. https://example.org/notes",
+  "Garcia, M. (2016). Notes on systems. In A. Editor (Ed.), Edited volume (pp. 1–20). Example Press.",
+];
+const stray = [...ten.slice(0, 5), "", ...ten.slice(5)].join("\n");
+
+it("never silently merges a one-per-line list with one stray blank line", async () => {
+  const response = await structure({ text: stray });
+  if (response.status === 422) return expectLinesJoined(response);
+  expect(response.status).toBe(200);
+  const data = TextStructuringResponse.parse(await response.json()).data;
+  expect(originals(data)).toEqual(ten);
+});
+
+// Full text joins running text and headings into References: refused, and
+// Bibliography detection never runs on it (#429).
+it.each([{ text: fullText }, { text: fullText, document: true }])(
+  "refuses pasted full text instead of detecting a Bibliography: %j",
+  async (input) => {
+    await expectLinesJoined(await structure(input));
+  },
+);
+
+// Every block one Reference is not enough: here each block holds two
+// stand-alone References that the parser joins into one.
+it("refuses a stray blank line that leaves stand-alone References joined per block", async () => {
+  await expectLinesJoined(
+    await structure({
+      text: [ten[0], ten[1], "", ten[7], ten[8]].join("\n"),
+    }),
+  );
+});
+
+it("refuses the same paste on Check creation without creating a Check", async () => {
+  const before = await checkRows();
+  await expectLinesJoined(
+    await fetch(`${api}/v1/checks`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: wrapped.join("\n") }),
+    }),
+  );
+  expect(await checkRows()).toBe(before);
+});
+
+it("refuses pasted full text on Check creation without creating a Check", async () => {
+  const before = await checkRows();
+  await expectLinesJoined(
+    await fetch(`${api}/v1/checks`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: fullText }),
+    }),
+  );
+  expect(await checkRows()).toBe(before);
 });

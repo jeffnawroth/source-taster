@@ -221,9 +221,9 @@ export function CheckWorkspace({
   // The launcher rows CheckResults publishes for the current Check.
   const [resultCommands, setResultCommands] = useState<PaletteCommand[]>([]);
   const [howOpen, setHowOpen] = useState(false);
-  // A visible input notice: pages without text, or a paste whose lines were joined (#429).
+  // A visible input notice: an uploaded document with pages without text.
   const [documentNotice, setDocumentNotice] = useState<
-    "partial-no-text" | "lines-joined" | null
+    "partial-no-text" | null
   >(null);
   const [localPreferences, updatePreferences] = useState(initial.preferences);
   const preferences = controlledPreferences?.preferences ?? localPreferences;
@@ -257,7 +257,7 @@ export function CheckWorkspace({
     preview: StructuringResult | ImportResult | null;
     fileName: string;
     file: File | null;
-    documentNotice: "partial-no-text" | "lines-joined" | null;
+    documentNotice: "partial-no-text" | null;
     sourceDocument: BibliographyDocument | null;
     selectionLimit: number | null;
     fileError: MessageKey | null;
@@ -608,7 +608,7 @@ export function CheckWorkspace({
         );
         if (generation.current !== token) return;
         setSourceDocument(result.document);
-        if (!sourceDocument) setDocumentNotice(result.notice);
+        if (!sourceDocument) setDocumentNotice(null);
         showPreview(result.structuring);
         setSelectionLimit(
           result.referenceLimitExceeded
@@ -1171,9 +1171,7 @@ export function CheckWorkspace({
       )}
       {documentNotice && (
         <Banner tone="warning">
-          {documentNotice === "lines-joined"
-            ? m.structuring_lines_joined()
-            : m.document_partial_no_text()}
+          {m.document_partial_no_text()}
         </Banner>
       )}
       {check?.endReason === "lease-expired" && (

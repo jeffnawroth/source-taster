@@ -647,7 +647,6 @@ export declare const structureText: {
                                 }, import("zod/v4/core").$strip>>;
                             }, import("zod/v4/core").$strip>;
                             referenceLimitExceeded: import("zod").ZodBoolean;
-                            notice: import("zod").ZodNullable<import("zod").ZodLiteral<"lines-joined">>;
                         }, import("zod/v4/core").$strip>;
                         quota: import("zod").ZodUnion<readonly [import("zod").ZodObject<{
                             consumed: import("zod").ZodNumber;
@@ -728,6 +727,25 @@ export declare const structureText: {
             };
         };
         403: {
+            description: string;
+            content: {
+                "application/problem+json": {
+                    schema: import("zod").ZodObject<{
+                        type: import("zod").ZodString;
+                        title: import("zod").ZodString;
+                        status: import("zod").ZodNumber;
+                        detail: import("zod").ZodOptional<import("zod").ZodString>;
+                        limit: import("zod").ZodOptional<import("zod").ZodNumber>;
+                        available: import("zod").ZodOptional<import("zod").ZodNumber>;
+                        required: import("zod").ZodOptional<import("zod").ZodNumber>;
+                        retryAt: import("zod").ZodOptional<import("zod").ZodISODateTime>;
+                        code: import("zod").ZodString;
+                        i18nKey: import("zod").ZodString;
+                    }, import("zod/v4/core").$strip>;
+                };
+            };
+        };
+        422: {
             description: string;
             content: {
                 "application/problem+json": {

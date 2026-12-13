@@ -85,6 +85,7 @@ import { selectionDifference } from "../checks/selection.ts";
 import { previewReceipts } from "../ai/receipt.ts";
 import type { ExtractionPort } from "../ai/port.ts";
 import { extractText } from "../ai/structuring.ts";
+import { pastedLinesJoined } from "./pasted-list.ts";
 import { randomUUID } from "node:crypto";
 function librarySizeIssue(issues: readonly ZodIssue[]): boolean {
   return issues.some(
@@ -525,18 +526,16 @@ export function createApp({
 
   app.get("/health", (c) => c.json({ status: "ok" }));
 
-  /**
-   * #418 shape, never processed silently (#429): a paste without blank lines
-   * whose parser Structuring returned fewer items than non-empty lines, so
-   * lines were joined. AI extraction reads running text and is exempt.
-   */
-  function linesJoined(
+  /** #429/#487: structure a pasted Reference list, or refuse joined lines. */
+  async function structurePasted(
+    principal: Principal,
     text: string,
-    result: { receipt?: unknown; references: unknown[]; rejected: unknown[] },
+    signal: AbortSignal,
   ) {
-    if (result.receipt || /\n[^\S\n]*\n/u.test(text)) return false;
-    const lines = text.split("\n").filter((line) => line.trim()).length;
-    return result.references.length + result.rejected.length < lines;
+    const structured = await structureCurrent(principal, text, signal);
+    if (pastedLinesJoined(text, structured, structuring))
+      fail("structuring-lines-joined");
+    return structured;
   }
   async function documentStructure(
     principal: Principal,
@@ -579,7 +578,6 @@ export function createApp({
       const data = selection
         ? {
             document: { text: input.text, selection },
-            notice: null,
             ...(await documentStructure(
               principal,
               c.req.raw.signal,
@@ -587,21 +585,15 @@ export function createApp({
               selection.regions,
             )),
           }
-        : await (async () => {
-            const structured = await structureCurrent(
+        : {
+            document: null,
+            structuring: await structurePasted(
               principal,
               input.text,
               c.req.raw.signal,
-            );
-            return {
-              document: null,
-              structuring: structured,
-              referenceLimitExceeded: false,
-              notice: linesJoined(input.text, structured)
-                ? ("lines-joined" as const)
-                : null,
-            };
-          })();
+            ),
+            referenceLimitExceeded: false,
+          };
       return output(c, principal, "structuring:create", data, 200);
     });
     app.openapi(getDocumentSettings, async (c) => {
@@ -891,7 +883,7 @@ export function createApp({
             : "library" in input
               ? importLibrary(input.library, referenceLimit())
               : "text" in input
-                ? await structureCurrent(
+                ? await structurePasted(
                     principal,
                     input.text,
                     c.req.raw.signal,

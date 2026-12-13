@@ -938,3 +938,50 @@ it("preserves the parser Reference and cap evidence in the reviewed Check", asyn
   ).toBe("monthly-cap-reached");
   expect(calls).toBe(0);
 });
+
+// #487: a parser Structuring whose lines were joined is refused before any
+// Check or Quota reservation; an AI extraction result reads running text and
+// stays exempt.
+const hardWrapped = [
+  "Doe, J. (2020). Signal maps for careful readers of very long",
+  "titles. Example Press.",
+  "Roe, A. (2021). Careful systems. Example Press.",
+].join("\n");
+
+it("refuses a pasted list with joined lines on Check creation without reserving Quota", async () => {
+  features = [];
+  const before = await db.check.count();
+  const response = await fetch(`${api}/v1/checks`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text: hardWrapped }),
+  });
+  expect(response.status).toBe(422);
+  expect(await response.json()).toMatchObject({
+    code: "structuring-lines-joined",
+  });
+  expect(reservations).toBe(0);
+  expect(await db.check.count()).toBe(before);
+});
+
+it("never refuses an AI extraction result for joined lines", async () => {
+  responseForInput = (input) => {
+    const start = input.indexOf("Doe, J.");
+    const title = input.indexOf("Signal maps");
+    return {
+      references: [
+        {
+          originalText: input.slice(start, input.indexOf("Roe, A.")),
+          span: { start, end: input.indexOf("Roe, A.") },
+          csl: { title: "Signal maps" },
+          spans: { title: { start: title, end: title + 11 } },
+        },
+      ],
+    };
+  };
+  const response = await structure(hardWrapped);
+  expect(response.status).toBe(200);
+  const { data } = TextStructuringResponse.parse(await response.json());
+  expect(data.structuring.receipt).toBeDefined();
+  expect(data.structuring.references.length).toBeGreaterThan(0);
+});

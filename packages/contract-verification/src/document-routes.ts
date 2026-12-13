@@ -87,5 +87,8 @@ export const structureText = createRoute({
     400: problem("Invalid selection or Reference limit."),
     401: problem("Authentication required."),
     403: problem("Current authority denied."),
+    422: problem(
+      "`structuring-lines-joined`: a pasted list whose lines were joined outside the offered shapes (one Reference per line, or a blank line between References). Nothing is structured.",
+    ),
   },
 });

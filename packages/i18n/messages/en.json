@@ -240,7 +240,7 @@
   "document_upload_action": "Upload and structure",
   "document_upload_pending": "Reading document…",
   "document_partial_no_text": "Some pages contain no text.",
-  "structuring_lines_joined": "Put one reference on each line, or a blank line between references. Some lines were joined, so a reference may be split or merged with the next.",
+  "problem_structuring_lines_joined": "Put one reference on each line, or a blank line between references. Some lines of this paste were joined, so it was not structured.",
   "problem_document_size_limit": "Upload a DOCX of at most {limit} MB. The document is too large.",
   "problem_document_unsupported": "Upload a DOCX document.",
   "problem_document_pdf_withdrawn": "Upload a DOCX or paste the reference list. PDF upload is not offered yet.",

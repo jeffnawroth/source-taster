@@ -57,10 +57,4 @@ export const TextStructuringResponse = envelope(z.object({
     document: BibliographyDocument.nullable(),
     structuring: StructuringResult,
     referenceLimitExceeded: z.boolean(),
-    /**
-     * #429: a pasted list without blank lines whose parser Structuring joined
-     * lines. Clients show a hint to put one Reference per line or separate
-     * References with blank lines; the result is still returned.
-     */
-    notice: z.literal("lines-joined").nullable(),
 }));

@@ -82,6 +82,13 @@ const problems = {
       "PDF is not offered at launch. Upload a DOCX or paste the reference list.",
     i18nKey: "problem_document_pdf_withdrawn",
   },
+  // #487: a paste outside the offered list shapes whose lines were joined.
+  "structuring-lines-joined": {
+    status: 422,
+    title:
+      "Some lines were joined. Put one reference per line, or a blank line between references.",
+    i18nKey: "problem_structuring_lines_joined",
+  },
   "document-no-text": {
     status: 422,
     title: "The document contains no extractable text.",

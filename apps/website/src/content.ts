@@ -207,7 +207,7 @@ export const pages: Record<Language, Page[]> = {
       paragraphs: [
         "In the web workspace, Structure references splits pasted author-date references in APA, Harvard, Chicago author-date and MLA layouts into fields such as authors, year, title, journal and identifiers. It keeps the original text of every reference and lists text it did not recognize as a reference.",
         "Fields are shown exactly as written; uncertain fields stay empty. Structuring consumes no quota, and the sources have not been verified: it does not search data sources and produces no verdict.",
-        "Upload a DOCX or paste the reference list, one reference per line or with a blank line between references; check the bibliography selection of a DOCX before you start a check. PDF upload and finding the bibliography in pasted full text are not offered yet. Other citation styles and AI extraction are not available yet. At most 1,000 references can be structured at once; split longer lists.",
+        "Upload a DOCX or paste the reference list, one reference per line or with a blank line between references. A paste whose lines are joined is refused with this guidance. Check the bibliography selection of a DOCX before you start a check. PDF upload and finding the bibliography in pasted full text are not offered yet. Other citation styles and AI extraction are not available yet. At most 1,000 references can be structured at once; split longer lists.",
       ],
       claim: "structuring",
     },
@@ -336,7 +336,7 @@ export const pages: Record<Language, Page[]> = {
       paragraphs: [
         "Im Web-Arbeitsbereich zerlegt „Referenzen strukturieren“ eingefügte Autor-Jahr-Referenzen in den Layouts APA, Harvard, Chicago (Autor-Jahr) und MLA in Felder wie Autoren, Jahr, Titel, Zeitschrift und Kennungen. Der Originaltext jeder Referenz bleibt erhalten; nicht als Referenz erkannter Text wird gesondert aufgeführt.",
         "Felder werden genau wie eingegeben angezeigt; unsichere Felder bleiben leer. Strukturieren verbraucht kein Kontingent, und die Quellen wurden nicht geprüft: Es werden keine Datenquellen durchsucht und kein Befund erzeugt.",
-        "Laden Sie ein DOCX hoch oder fügen Sie die Referenzliste ein, eine Referenz pro Zeile oder mit einer Leerzeile zwischen Referenzen; prüfen Sie die Literaturauswahl eines DOCX, bevor Sie eine Prüfung starten. PDF-Upload und das Finden des Literaturverzeichnisses in eingefügtem Volltext werden noch nicht angeboten. Weitere Zitierstile und KI-Extraktion sind noch nicht verfügbar. Höchstens 1.000 Referenzen können gleichzeitig strukturiert werden; teilen Sie längere Listen auf.",
+        "Laden Sie ein DOCX hoch oder fügen Sie die Referenzliste ein, eine Referenz pro Zeile oder mit einer Leerzeile zwischen Referenzen. Ein eingefügter Text mit verbundenen Zeilen wird mit dieser Anleitung abgelehnt. Prüfen Sie die Literaturauswahl eines DOCX, bevor Sie eine Prüfung starten. PDF-Upload und das Finden des Literaturverzeichnisses in eingefügtem Volltext werden noch nicht angeboten. Weitere Zitierstile und KI-Extraktion sind noch nicht verfügbar. Höchstens 1.000 Referenzen können gleichzeitig strukturiert werden; teilen Sie längere Listen auf.",
       ],
       claim: "structuring",
     },

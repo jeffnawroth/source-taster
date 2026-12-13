@@ -413,7 +413,9 @@ product copy, in ADR-0030 and in the requirements change request; FA-ERF-05 is
 read as a per-input bound of 19 of 20. The server refuses a PDF with its own
 translated reason (`document-pdf-withdrawn`). A paste is structured as a
 Reference list only: one Reference per line or blank lines between References.
-A paste whose lines are joined is never structured silently; it shows a hint
-next to the result. DOCX and pasted Reference lists stay offered. No rule is
+A paste whose lines are joined outside those shapes is never structured
+silently and never hinted: it is refused with guidance to put one Reference per
+line or a blank line between References (`structuring-lines-joined`, #487), and
+no Check is created. DOCX and pasted Reference lists stay offered. No rule is
 retuned, and no v4 set is drawn without the Owner. #491 tracks bringing PDF and
 full-text paste back.
