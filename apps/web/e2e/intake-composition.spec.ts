@@ -17,7 +17,7 @@ test("switches between library and document input without checking stale Referen
   await page.goto("/");
   await choosePreferences(page, { language: "en" });
   const libraryInput = page.getByLabel("Import BibTeX or RIS", { exact: true });
-  const documentInput = page.getByLabel("PDF or Word document", {
+  const documentInput = page.getByLabel("Word document (DOCX)", {
     exact: true,
   });
   const upload = page.getByRole("button", {

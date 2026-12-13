@@ -15,9 +15,9 @@ const problem = (description: string) => ({
 export const structureDocument = createRoute({
   method: "post",
   path: "/v1/document-structurings",
-  summary: "Extract the text of a PDF or DOCX and structure it with the parser",
+  summary: "Extract the text of a DOCX and structure it with the parser",
   description:
-    "The file is read in an isolated, restricted extraction area and is not stored. Only the detected Bibliography selection is structured. No detection leaves an empty selection for manual marking. Structuring never reserves or consumes Quota.",
+    "PDF is withdrawn at launch (#429) and refused with `document-pdf-withdrawn`. The file is read in an isolated, restricted extraction area and is not stored. Only the detected Bibliography selection is structured. No detection leaves an empty selection for manual marking. Structuring never reserves or consumes Quota.",
   request: {
     body: {
       required: true,
@@ -40,9 +40,11 @@ export const structureDocument = createRoute({
     413: problem(
       "The file exceeds the configured limit (initially 20 MB; limit in bytes).",
     ),
-    415: problem("The file is neither a PDF nor a DOCX document."),
+    415: problem(
+      "The file is not a DOCX document, or it is a PDF, which is withdrawn at launch (#429).",
+    ),
     422: problem(
-      "No extractable text, an encrypted or broken file, or an exceeded page, expansion or time ceiling.",
+      "No extractable text, an encrypted or broken file, or an exceeded expansion, time or resource ceiling.",
     ),
     503: problem("Document extraction or current authority is unavailable."),
   },
@@ -68,7 +70,7 @@ export const structureText = createRoute({
   method: "post",
   path: "/v1/structurings",
   summary:
-    "Detect a pasted document or structure a list; explicit regions structure only selected text",
+    "Structure a pasted Reference list; explicit regions from an uploaded DOCX structure only selected text",
   request: {
     body: {
       required: true,

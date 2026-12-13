@@ -19,6 +19,7 @@ export declare const BibliographyDocument: z.ZodObject<{
 export type BibliographyDocument = z.infer<typeof BibliographyDocument>;
 /** ADR-0011: "20 MB" means 20 MiB; the message states "20 MB". */
 export declare const documentSizeLimit = 20971520;
+/** "pdf" stays in the enum for compatibility; PDF is withdrawn at launch (#429). */
 export declare const DocumentFormat: z.ZodEnum<{
     docx: "docx";
     pdf: "pdf";
@@ -492,6 +493,7 @@ export declare const TextStructuringResponse: z.ZodObject<{
             }, z.core.$strip>>;
         }, z.core.$strip>;
         referenceLimitExceeded: z.ZodBoolean;
+        notice: z.ZodNullable<z.ZodLiteral<"lines-joined">>;
     }, z.core.$strip>;
     quota: z.ZodUnion<readonly [z.ZodObject<{
         consumed: z.ZodNumber;

@@ -55,7 +55,7 @@ afterAll(async () => {
 });
 function probe(command: string, signal?: AbortSignal) {
   const form = new FormData();
-  form.set("file", new Blob([`%PDF-1.4\n${command}`]), "probe.pdf");
+  form.set("file", new Blob([`PK\u0003\u0004\n${command}`]), "probe.docx");
   return fetch(`${service.apiUrl}/v1/document-structurings`, {
     method: "POST",
     body: form,
@@ -121,7 +121,7 @@ it("bounds concurrent upload buffering before extraction starts", async () => {
       start(stream) {
         stream.enqueue(
           new TextEncoder().encode(
-            '--slow\r\nContent-Disposition: form-data; name="file"; filename="test.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4\n',
+            '--slow\r\nContent-Disposition: form-data; name="file"; filename="test.docx"\r\nContent-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\n\r\nPK\u0003\u0004\n',
           ),
         );
       },

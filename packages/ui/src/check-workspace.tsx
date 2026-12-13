@@ -221,7 +221,10 @@ export function CheckWorkspace({
   // The launcher rows CheckResults publishes for the current Check.
   const [resultCommands, setResultCommands] = useState<PaletteCommand[]>([]);
   const [howOpen, setHowOpen] = useState(false);
-  const [documentNotice, setDocumentNotice] = useState(false);
+  // A visible input notice: pages without text, or a paste whose lines were joined (#429).
+  const [documentNotice, setDocumentNotice] = useState<
+    "partial-no-text" | "lines-joined" | null
+  >(null);
   const [localPreferences, updatePreferences] = useState(initial.preferences);
   const preferences = controlledPreferences?.preferences ?? localPreferences;
   const [localStyleReset, setStyleReset] = useState(initial.citationStyleReset);
@@ -254,7 +257,7 @@ export function CheckWorkspace({
     preview: StructuringResult | ImportResult | null;
     fileName: string;
     file: File | null;
-    documentNotice: boolean;
+    documentNotice: "partial-no-text" | "lines-joined" | null;
     sourceDocument: BibliographyDocument | null;
     selectionLimit: number | null;
     fileError: MessageKey | null;
@@ -299,7 +302,7 @@ export function CheckWorkspace({
       setFileName("");
       setFileError(null);
       setFile(null);
-      setDocumentNotice(false);
+      setDocumentNotice(null);
       setRequestError(null);
       if (fileInput.current) fileInput.current.value = "";
       if (documentFileInput.current) documentFileInput.current.value = "";
@@ -530,7 +533,7 @@ export function CheckWorkspace({
     setFileError(null);
     setFileName(file.name);
     setFile(null);
-    setDocumentNotice(false);
+    setDocumentNotice(null);
     setSourceDocument(null);
     setSelectionLimit(null);
     if (documentFileInput.current) documentFileInput.current.value = "";
@@ -605,6 +608,7 @@ export function CheckWorkspace({
         );
         if (generation.current !== token) return;
         setSourceDocument(result.document);
+        if (!sourceDocument) setDocumentNotice(result.notice);
         showPreview(result.structuring);
         setSelectionLimit(
           result.referenceLimitExceeded
@@ -765,7 +769,7 @@ export function CheckWorkspace({
     controller.current = next;
     setCheck(null);
     setPreview(null);
-    setDocumentNotice(false);
+    setDocumentNotice(null);
     setStreamError(null);
     setRequestError(null);
     setPending("document");
@@ -802,7 +806,9 @@ export function CheckWorkspace({
       // Bibliography the selection editor stays in front.
       structureRequested.current = result.structuring.references.length > 0;
       showPreview(result.structuring);
-      setDocumentNotice(result.document.notice === "partial-no-text");
+      setDocumentNotice(
+        result.document.notice === "partial-no-text" ? "partial-no-text" : null,
+      );
     } catch (error) {
       if (generation.current === token && !next.signal.aborted)
         setRequestError(error);
@@ -955,7 +961,7 @@ export function CheckWorkspace({
     setSelectionNotice(null);
     setFile(null);
     if (documentFileInput.current) documentFileInput.current.value = "";
-    setDocumentNotice(false);
+    setDocumentNotice(null);
     setLibrary(null);
     setFileName("");
     setFileError(null);
@@ -1164,7 +1170,11 @@ export function CheckWorkspace({
         </Banner>
       )}
       {documentNotice && (
-        <Banner tone="warning">{m.document_partial_no_text()}</Banner>
+        <Banner tone="warning">
+          {documentNotice === "lines-joined"
+            ? m.structuring_lines_joined()
+            : m.document_partial_no_text()}
+        </Banner>
       )}
       {check?.endReason === "lease-expired" && (
         <Banner tone="warning">{m.check_lease_expired()}</Banner>
@@ -1299,7 +1309,7 @@ export function CheckWorkspace({
         <Upload aria-hidden="true" size={20} />
         <p>{m.shell_drop()}</p>
         <FileTrigger
-          acceptedFileTypes={[".pdf", ".docx", ".bib", ".bibtex", ".ris"]}
+          acceptedFileTypes={[".docx", ".bib", ".bibtex", ".ris"]}
           onSelect={(files) => {
             const selected = files?.[0];
             if (!selected) return;
@@ -1333,7 +1343,7 @@ export function CheckWorkspace({
             ref={documentFileInput}
             id="document-file"
             type="file"
-            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             aria-describedby="document-hint"
             onChange={(event) => {
               setFilesOpen(true);
@@ -1392,7 +1402,7 @@ export function CheckWorkspace({
     setLibrary(null);
     setPreview(null);
     setFileError(null);
-    setDocumentNotice(false);
+    setDocumentNotice(null);
     setSourceDocument(null);
     setSelectionLimit(null);
     if (fileInput.current) fileInput.current.value = "";
@@ -1476,7 +1486,7 @@ export function CheckWorkspace({
         !!streamError ||
         !!selectionWaiting ||
         !!selectionNotice ||
-        documentNotice ||
+        !!documentNotice ||
         !!accountNotice
           ? [
               {
@@ -1730,7 +1740,7 @@ export function CheckWorkspace({
                   setFileError(null);
                   if (fileInput.current) fileInput.current.value = "";
                   setPreview(null);
-                  setDocumentNotice(false);
+                  setDocumentNotice(null);
                 }}
                 isDisabled={!!busy}
                 className="intake-text"

@@ -72,8 +72,15 @@ const problems = {
   },
   "document-unsupported": {
     status: 415,
-    title: "Upload a PDF or DOCX document.",
+    title: "Upload a DOCX document.",
     i18nKey: "problem_document_unsupported",
+  },
+  // #429: PDF missed the FA-ERF-05 bound and is withdrawn at launch (ADR-0030).
+  "document-pdf-withdrawn": {
+    status: 415,
+    title:
+      "PDF is not offered at launch. Upload a DOCX or paste the reference list.",
+    i18nKey: "problem_document_pdf_withdrawn",
   },
   "document-no-text": {
     status: 422,

@@ -51,7 +51,7 @@ async function structure(input: unknown) {
     body: JSON.stringify(input),
   });
 }
-it("leaves an undetected upload unselected, supports manual regions and detects pasted full documents without changing lists", async () => {
+it("leaves an undetected upload unselected, supports manual regions and structures pasted full text as a list (#429)", async () => {
   const original = `Running text (2019).\n${first}`;
   const uploaded = await upload(
     api,
@@ -76,13 +76,10 @@ it("leaves an undetected upload unselected, supports manual regions and detects 
   });
   const pasted = await structure({ text });
   expect(pasted.status).toBe(200);
-  const full = TextStructuringResponse.parse(await pasted.json()).data;
-  expect(full.document?.text).toBe(text);
+  // Bibliography detection never runs on pasted text (#429).
   expect(
-    full.structuring.references.map(
-      (r: { originalText: string }) => r.originalText,
-    ),
-  ).toEqual([first, second]);
+    TextStructuringResponse.parse(await pasted.json()).data.document,
+  ).toBeNull();
   const list = await structure({ text: first });
   const listed = TextStructuringResponse.parse(await list.json()).data;
   expect(listed.document).toBeNull();

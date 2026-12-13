@@ -15,7 +15,7 @@ test.afterAll(async () => {
   await build?.remove();
 });
 for (const language of ["en", "de"] as const) {
-  test(`native panel uploads a DOCX and reports a no-text PDF accessibly in ${language}`, async () => {
+  test(`native panel uploads a DOCX and refuses a PDF as withdrawn (#429) accessibly in ${language}`, async () => {
     const directory = await mkdtemp(join(tmpdir(), "st89-panel-"));
     const browser = await launchChromium(build.outDir, directory, "en-GB");
     try {
@@ -26,8 +26,13 @@ for (const language of ["en", "de"] as const) {
           "Doe, J. (2020). Signal maps. Journal of Testing, 12(3), 45–67.",
         ]),
       );
-      const scan = join(directory, "scan.pdf");
-      await writeFile(scan, pdf([[]]));
+      const scan = join(directory, "references.pdf");
+      await writeFile(
+        scan,
+        pdf([
+          ["Doe, J. (2020). Signal maps. Journal of Testing, 12(3), 45–67."],
+        ]),
+      );
       const panel = await browser.openPanel();
       await panel.preferences({ language: language });
       const input = await panel.locate(
@@ -76,10 +81,10 @@ for (const language of ["en", "de"] as const) {
         async () =>
           (await panel.text("alert")).includes(
             language === "en"
-              ? "no extractable text"
-              : "keinen auslesbaren Text",
+              ? "PDF upload is not offered yet."
+              : "PDF-Upload wird noch nicht angeboten.",
           ),
-        "The panel did not show the no-text message",
+        "The panel did not state that PDF is withdrawn",
       );
       expect(await panel.axe()).toEqual([]);
       expect(Object.keys(await browser.storage())).toEqual([

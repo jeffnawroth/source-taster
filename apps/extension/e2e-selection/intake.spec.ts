@@ -14,7 +14,7 @@ import {
   startDoiFixtures,
   physicsReference,
 } from "../../server/test/support/doi-fixtures.ts";
-import { pdf } from "../../server/test/support/documents.ts";
+import { docx, pdf } from "../../server/test/support/documents.ts";
 import { startTestService } from "../../server/test/support/service.ts";
 import { buildExtension } from "../e2e/support/build.ts";
 import { launchFirefox } from "../e2e/support/firefox.ts";
@@ -627,8 +627,8 @@ test("an open panel reconnects after the browser disconnects its runtime port", 
 
 test("Undo restores an unsent document draft visibly in its file input", async () => {
   const directory = await mkdtemp(join(tmpdir(), "st93-document-draft-"));
-  const file = join(directory, "unsent.pdf");
-  await writeFile(file, pdf([["Unsent document draft"]]));
+  const file = join(directory, "unsent.docx");
+  await writeFile(file, await docx(["Unsent document draft"]));
   try {
     await withIntake(async ({ panel, select }) => {
       const node = await panel.locate(
@@ -653,7 +653,7 @@ test("Undo restores an unsent document draft visibly in its file input", async (
       await panel.click("button", "Undo selection replacement");
       expect(
         await panel.call(node, "function() { return this.files[0]?.name; }"),
-      ).toBe("unsent.pdf");
+      ).toBe("unsent.docx");
     });
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -670,13 +670,23 @@ test("selection replaces a prepared bibliography draft and Undo restores its mov
         const first = "Doe, J. (2020). Signal maps. Example Press.";
         const second = "Roe, A. (2021). Careful systems. Example Press.";
         const original = `References\n${first}\n${second}`;
-        await panel.fill("textbox", "Reference", original);
-        await panel.structure();
+        // #429: regions come only from an uploaded DOCX, never from a paste.
+        const directory = await mkdtemp(join(tmpdir(), "st429-region-draft-"));
+        const file = join(directory, "chapters.docx");
+        await writeFile(file, await docx(original.split("\n")));
+        await panel.send("DOM.setFileInputFiles", {
+          backendNodeId: await panel.locate(
+            'document.getElementById("document-file")',
+          ),
+          files: [file],
+        });
+        await panel.click("button", "Upload and structure");
         await panel.waitForText(
           "dialog",
           "Recognised references",
           "Signal maps",
         );
+        await rm(directory, { recursive: true, force: true });
         // The preview is a modal Dialog over the region editor (#194 D).
         await panel.closeStructuringPreview();
         await panel.fill(
