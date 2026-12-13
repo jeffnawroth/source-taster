@@ -1137,12 +1137,22 @@ test("the public single-host guard requires a passed Measured configuration and 
   writeFileSync(
     join(quality, "activation.ts"),
     `
-    export const measuredConfigurations = () => ({
+    // Eligible only when judged against the reviewed configuration's runtime
+    // environments and paid Plans status, never the guard's own (#488).
+    export const measuredConfigurations = (_registry, _clock, runtime) => ({
       resolve(id, evidence) {
         if (id !== ${JSON.stringify(measured)} || evidence !== ${JSON.stringify(evidence)})
           throw new Error("unknown-measured-configuration");
+        const contact = "operator@source-taster.test";
         return { summary: {
-          eligible: process.env.STUB_ELIGIBLE === "true",
+          eligible:
+            process.env.STUB_ELIGIBLE === "true" &&
+            runtime?.paidPlansActive === false &&
+            runtime.environment?.SOURCE_TASTER_USER_AGENT_CONTACT === contact &&
+            runtime.deploymentEnvironments?.length === 2 &&
+            runtime.deploymentEnvironments.every(
+              (e) => e.SOURCE_TASTER_USER_AGENT_CONTACT === contact,
+            ),
           codeVersion: process.env.OPS_COMMIT,
           configurationDigest: ${JSON.stringify(configurationDigest)},
         } };
@@ -1165,6 +1175,7 @@ test("the public single-host guard requires a passed Measured configuration and 
         singleHostConfig(c);
         delete c.profile;
         c.audience = "public";
+        c.paidPlansActive = false;
         c.configurationDigest = configurationDigest;
         c.measuredConfiguration = measured;
         c.measuredConfigurationEvidence = evidence;
@@ -1188,6 +1199,8 @@ test("the public single-host guard requires a passed Measured configuration and 
         e.SOURCE_TASTER_QUALITY_CONFIGURATION = configurationFile;
         e.SOURCE_TASTER_QUALITY_ROOT = quality;
         e.STUB_ELIGIBLE = String(eligible);
+        // The guard's own environment carries no runtime contact.
+        delete e.SOURCE_TASTER_USER_AGENT_CONTACT;
       },
     });
   }

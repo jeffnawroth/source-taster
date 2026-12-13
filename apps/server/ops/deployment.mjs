@@ -361,10 +361,15 @@ try {
       async () => {
         const { measuredConfigurations } =
           await import("../src/quality/activation.ts");
+        // Judge the runtime this configuration deploys, not this runner (#488).
         return measuredConfigurations(
           process.env.SOURCE_TASTER_MEASURED_CONFIGURATIONS,
           undefined,
-          { paidPlansActive: c.paidPlansActive },
+          {
+            paidPlansActive: c.paidPlansActive,
+            environment: environments[0],
+            deploymentEnvironments: environments,
+          },
         ).resolve(c.measuredConfiguration, c.measuredConfigurationEvidence);
       },
     );
