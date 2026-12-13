@@ -164,6 +164,25 @@ test("journal syntax past the first break never joins the title", () => {
   assert.equal(bare.title, "Title of the work");
 });
 
+test("a numbered APA subtitle still reaches its journal", () => {
+  const csl = parse(
+    "Smith, J. (2020). Title. Subtitle 2, 3(4). Journal of X, 12(3), 45–67.",
+  );
+  assert.equal(csl.title, "Title. Subtitle 2, 3(4)");
+  assert.equal(csl["container-title"], "Journal of X");
+});
+
+test("a link label after a journal name with commas stays out of the title", () => {
+  const csl = parse(
+    "Smith, J. (2020) Title of the work. Journal of Law, Economics, and Organization, 12(3), 45–67. Available at: https://example.org/x (Accessed: 1 May 2021).",
+  );
+  assert.equal(csl.title, "Title of the work");
+  assert.equal(
+    csl["container-title"],
+    "Journal of Law, Economics, and Organization",
+  );
+});
+
 test("an APA subtitle reaches a place and publisher", () => {
   const csl = parse(
     "Smith, J. (2020). Reading the city. Notes on urban memory. London: Routledge.",
@@ -188,12 +207,20 @@ test("web-link text after a title is no place and publisher", () => {
     assert.equal(csl.title, "Title of the work", link);
     assert.equal(csl["publisher-place"], undefined, link);
   }
-  const harvard = parse(
-    "Smith, J. (2020) Title of the work. London: Routledge. Available at: https://example.org/x (Accessed: 1 May 2021).",
-  );
-  assert.equal(harvard.title, "Title of the work");
-  assert.equal(harvard["publisher-place"], "London");
-  assert.equal(harvard.publisher, "Routledge");
+  for (const link of [
+    "Available at: https://example.org/x (Accessed: 1 May 2021).",
+    "Available from: https://example.org/x.",
+    "Abgerufen von https://example.org/x.",
+    "Verfügbar unter: https://example.org/x (Zugriff: 1. Mai 2021).",
+    "https://example.org/x.",
+  ]) {
+    const harvard = parse(
+      `Smith, J. (2020) Title of the work. London: Routledge. ${link}`,
+    );
+    assert.equal(harvard.title, "Title of the work", link);
+    assert.equal(harvard["publisher-place"], "London", link);
+    assert.equal(harvard.publisher, "Routledge", link);
+  }
 });
 
 test("a web-link label is never read as a book imprint", () => {

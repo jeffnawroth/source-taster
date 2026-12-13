@@ -412,7 +412,8 @@ const chicagoJournal = new RegExp(
   "du",
 );
 // Web-link text ("Available at: https://…", "Retrieved from …") or a bare
-// link is never a place and publisher (#479).
+// link is never a place and publisher (#479). A pattern source with top-level
+// alternatives: only ever used inside a lookahead group.
 const webLinkLabel =
   "(?:[Aa]vailable\\s+(?:at|from|online)|[Rr]etrieved\\s+from|[Aa]bgerufen\\s+(?:von|unter)|[Vv]erfügbar\\s+unter|[Oo]nline\\s+verfügbar|URL)(?=[\\s:])|https?:|www\\.";
 const placePublisher = new RegExp(
@@ -472,19 +473,29 @@ const identifierStart = /^(?:https?:\/\/|doi:|10\.\d{4,9}\/)/iu;
 // An APA journal whose name holds commas: "Name, VOLUME(ISSUE), PAGES".
 const commaJournal =
   /^(?<container>[^\r\n]+?),\s+(?<volume>\d+)(?:\s*\((?<issue>[^)]+)\))?,\s*(?<pages>\d+(?:[–-]\d+)?|e\d+)(?=[.,]?\s|[.,]?$)/du;
-/** An APA journal at the start of a remainder, its name one sentence. */
+/**
+ * An APA journal at the start of a remainder, or null. Its name is one
+ * sentence: no sentence break, no number or issue before ". " and no link.
+ */
 function apaJournal(rest: string): RegExpExecArray | null {
   const journal =
     journalPatterns["early-date"].exec(rest) ?? commaJournal.exec(rest);
   const container = journal?.groups?.container ?? "";
-  return journal && !sentenceBreak.test(container) && !container.includes("://")
+  return journal &&
+    !sentenceBreak.test(container) &&
+    !/[\d)]\.\s+\p{Lu}/u.test(container) &&
+    !container.includes("://")
     ? journal
     : null;
 }
 // Journal syntax ("12(3)", ", 12, 45–67", a final ", 12") or a link: text
-// past the first sentence break that holds it is a tail, never a subtitle.
-const tailSyntax =
+// past the first sentence break that holds it ends the title search unless a
+// journal follows it (a numbered subtitle before its journal).
+const journalOrLinkSyntax =
   /\d+\s*\([^)]*\)(?=[,.:]|$)|,\s*\d+,\s*\d+(?:[–-]\d+)?|,\s+\d+$|:\/\//u;
+// A bare name ending the remainder, or one before a link (commas allowed).
+const finalName = /^([^,:\r\n]+?)\.\s*$/u;
+const nameBeforeLink = /^([^:\r\n]+?)\.\s+(?=https?:\/\/|doi:)/u;
 /**
  * The remainder after an APA title (#479): a journal with volume, issue or
  * pages, an "In" chapter, a place and publisher, a bare publisher, a
@@ -492,6 +503,7 @@ const tailSyntax =
  */
 function apaTail(rest: string): boolean {
   if (identifierStart.test(rest)) return true;
+  // A journal-shaped remainder is a tail only as a one-sentence journal.
   if (journalPatterns["early-date"].test(rest) || commaJournal.test(rest))
     return apaJournal(rest) !== null;
   if (/^In\s/u.test(rest))
@@ -505,9 +517,7 @@ function apaTail(rest: string): boolean {
     );
   // A name before a link may hold commas ("Journal of Law, Economics, and
   // Organization. https://…"); a final name may not.
-  const publisher =
-    /^([^,:\r\n]+?)\.\s*$/u.exec(rest) ??
-    /^([^:\r\n]+?)\.\s+(?=https?:\/\/|doi:)/u.exec(rest);
+  const publisher = finalName.exec(rest) ?? nameBeforeLink.exec(rest);
   return publisher !== null && publisherName(publisher[1]!);
 }
 
@@ -1126,14 +1136,19 @@ function parse(text: string, span: Span): StructuredReference | null {
         if (editionStatement.test(candidate.slice(sentenceStart))) break;
         sentenceStart = boundary.index + boundary[0].length;
         if (!candidate || abbreviated(candidate)) continue;
+        const rest = body.slice(boundary.index + boundary[0].length);
         // Text past the first break with journal syntax or a link is a tail
-        // the title must not swallow: the first break ends it as before.
+        // the title must not swallow, unless a journal follows it: the first
+        // break ends the title as before.
         if (
           boundary !== breaks[0] &&
-          tailSyntax.test(body.slice(breaks[0]!.index, boundary.index))
+          journalOrLinkSyntax.test(
+            body.slice(breaks[0]!.index, boundary.index),
+          ) &&
+          !apaJournal(rest)
         )
           break;
-        if (!apaTail(body.slice(boundary.index + boundary[0].length))) continue;
+        if (!apaTail(rest)) continue;
         apaTitle = new RegExp(
           `^([\\s\\S]{${candidate.length}})\\.(?:\\s+|$)`,
           "du",
