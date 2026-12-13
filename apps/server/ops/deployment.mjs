@@ -5,7 +5,7 @@ import { createHash, verify } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
   contactRefused,
-  catalogRecordingUnconfirmed,
+  routesWithoutRecordingPermission,
   enabledRoutes,
   contactValid,
   openLibraryUseUnconfirmed,
@@ -95,7 +95,7 @@ function checkRoutes(c, environments, publicRelease = false) {
         refuse("openlibrary-contact-unconfirmed");
       if (contactRefused(routes, environment))
         refuse("user-agent-contact-unconfirmed");
-      if (catalogRecordingUnconfirmed(routes).length)
+      if (routesWithoutRecordingPermission(routes).length)
         refuse("recording-permission-unconfirmed");
       if (openLibraryUseUnconfirmed(routes))
         refuse("openlibrary-use-unconfirmed");

@@ -27,6 +27,7 @@ export function enabledRoutes(
   environment: Record<string, string | undefined>,
 ): string[];
 export function routesWithoutRights(routes: readonly string[]): string[];
+export const freeLaunchRouteNames: Readonly<Record<string, string>>;
 export const freeLaunchRoutes: readonly string[];
 export function paidPlansRefused(
   routes: readonly string[],
@@ -40,7 +41,7 @@ export function paidPlansDeploymentRefused(
 export function paidPlansFromEnvironment(
   environment: Record<string, string | undefined>,
 ): boolean;
-export function catalogRecordingUnconfirmed(
+export function routesWithoutRecordingPermission(
   routes: readonly string[],
 ): string[];
 export function openLibraryUseUnconfirmed(routes: readonly string[]): boolean;

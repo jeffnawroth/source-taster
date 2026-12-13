@@ -30,6 +30,13 @@
  * @property {"confirmed" | "unconfirmed" | "live-only"} recording  Private recordings for the Quality gate are permitted, or the route is queried live and never recorded.
  */
 
+// Recording permission prose shared by several records (ADR-0006 amendment of
+// 2026-12-13).
+const liveOnlyRecording =
+  "Live-only (ADR-0006 amendment of 2026-12-13): the Quality gate queries this route live at measurement time and stores none of its responses; the measurement log keeps only per-source request and status-code counts.";
+const cc0Recording =
+  "Confirmed: the metadata is CC0, so private recordings for the Quality gate (ADR-0006) are permitted.";
+
 /**
  * Every optional route, the issue through which it joins, and its rights
  * record, or `null` while it has none.
@@ -49,8 +56,7 @@ export const routeRights = Object.freeze([
       rateLimit:
         "At most 10 requests per second (ADR-0007 cap); no bulk harvesting.",
       userAgentContact: true,
-      recordingPermission:
-        "Live-only (ADR-0006 amendment of 2026-12-13): the Quality gate queries this route live at measurement time and stores none of its responses; the measurement log keeps only per-source request and status-code counts.",
+      recordingPermission: liveOnlyRecording,
       status: { use: "confirmed", recording: "live-only" },
     },
   },
@@ -67,8 +73,7 @@ export const routeRights = Object.freeze([
         "Credit arXiv as the Data source; never imply endorsement by arXiv.",
       rateLimit: "One request every 3 seconds, on a single connection.",
       userAgentContact: true,
-      recordingPermission:
-        "Confirmed: the metadata is CC0, so private recordings for the Quality gate (ADR-0006) are permitted.",
+      recordingPermission: cc0Recording,
       status: { use: "confirmed", recording: "confirmed" },
     },
   },
@@ -87,8 +92,7 @@ export const routeRights = Object.freeze([
       attribution: "Name Open Library as the Data source.",
       rateLimit:
         "At most 3 identified requests per second, with application name and contact email. No bulk or high-traffic use.",
-      recordingPermission:
-        "Live-only (ADR-0006 amendment of 2026-12-13): the Quality gate queries this route live at measurement time and stores none of its responses; the measurement log keeps only per-source request and status-code counts.",
+      recordingPermission: liveOnlyRecording,
       status: { use: "confirmed", recording: "live-only" },
     },
   },
@@ -105,8 +109,7 @@ export const routeRights = Object.freeze([
         "Display the Powered by Google graphic alongside results and link each result to its Google Books page: https://developers.google.com/books/branding",
       rateLimit:
         "ADR-0007 cap of 1 request per second and the Books API key quota, whichever is stricter.",
-      recordingPermission:
-        "Live-only (ADR-0006 amendment of 2026-12-13): the Quality gate queries this route live at measurement time and stores none of its responses; the measurement log keeps only per-source request and status-code counts.",
+      recordingPermission: liveOnlyRecording,
       status: { use: "confirmed", recording: "live-only" },
     },
   },
@@ -122,8 +125,7 @@ export const routeRights = Object.freeze([
       attribution: "Link the original page as the Data source of its evidence.",
       rateLimit:
         "One request per cited page within the ADR-0007 timeout and retry budget; no crawling.",
-      recordingPermission:
-        "Live-only (ADR-0006 amendment of 2026-12-13): the Quality gate queries this route live at measurement time and stores none of its responses; the measurement log keeps only per-source request and status-code counts.",
+      recordingPermission: liveOnlyRecording,
       status: { use: "confirmed", recording: "live-only" },
     },
   },
@@ -139,8 +141,7 @@ export const routeRights = Object.freeze([
       attribution:
         "Name the Internet Archive Wayback Machine as the Data source and link the capture.",
       rateLimit: "ADR-0007 interval of 200 ms per request; no bulk download.",
-      recordingPermission:
-        "Live-only (ADR-0006 amendment of 2026-12-13): the Quality gate queries this route live at measurement time and stores none of its responses; the measurement log keeps only per-source request and status-code counts.",
+      recordingPermission: liveOnlyRecording,
       status: { use: "confirmed", recording: "live-only" },
     },
   },
@@ -157,8 +158,7 @@ export const routeRights = Object.freeze([
         'Welcome, not required; we credit "Data from OpenAlex (openalex.org), CC0" as recommended.',
       rateLimit:
         "30 requests per second with a free key and the $1 daily budget; the launch settings send one request per second and cap searches at 900 per day.",
-      recordingPermission:
-        "Confirmed: the metadata is CC0, so private recordings for the Quality gate (ADR-0006) are permitted.",
+      recordingPermission: cc0Recording,
       status: { use: "confirmed", recording: "confirmed" },
     },
   },
@@ -185,6 +185,8 @@ const statusValues = ["confirmed", "unconfirmed"];
 // A live-only route is queried live at measurement time and never recorded
 // (ADR-0006 amendment of 2026-12-13), so it needs no recording permission.
 const recordingValues = [...statusValues, "live-only"];
+// The recording states under which no replay lacks permission.
+const recordingPermitted = ["confirmed", "live-only"];
 
 /** True only for a complete record: every field filled, a status, an https link and a real date. */
 export function completeRights(rights) {
@@ -251,10 +253,13 @@ export function routesWithoutRights(routes) {
  * Books' terms forbid charging without Google's written permission, and the
  * Internet Archive grants access for scholarship and research only (#140).
  */
-export const freeLaunchRoutes = Object.freeze([
-  "googlebooks",
-  "internetarchive",
-]);
+export const freeLaunchRouteNames = Object.freeze({
+  googlebooks: "Google Books",
+  internetarchive: "The Internet Archive",
+});
+export const freeLaunchRoutes = Object.freeze(
+  Object.keys(freeLaunchRouteNames),
+);
 
 /**
  * The free-launch routes among `routes` while paid Plans are not explicitly
@@ -311,13 +316,13 @@ export function openLibraryUseUnconfirmed(routes) {
  * `live-only` route is never recorded, so only `"confirmed"` or `"live-only"`
  * passes; anything else fails closed.
  */
-export function catalogRecordingUnconfirmed(routes) {
+export function routesWithoutRecordingPermission(routes) {
   return routeRights
     .filter(
       ({ route, rights }) =>
         rights &&
         routes.includes(route) &&
-        !["confirmed", "live-only"].includes(rights.status?.recording),
+        !recordingPermitted.includes(rights.status?.recording),
     )
     .map(({ route }) => route);
 }

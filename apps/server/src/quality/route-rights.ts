@@ -3,7 +3,7 @@
 // #480). The records and the rules live in `ops/route-rights.mjs`, which the
 // deployment guard and the runtime read too.
 import {
-  catalogRecordingUnconfirmed,
+  routesWithoutRecordingPermission,
   enabledRoutes,
   contactValid,
   freeLaunchRoutes,
@@ -101,7 +101,7 @@ export function routeRightsReasons({
     if (openLibraryUseUnconfirmed(all))
       reasons.push("openlibrary-use-unconfirmed");
     reasons.push(
-      ...catalogRecordingUnconfirmed(all).map(
+      ...routesWithoutRecordingPermission(all).map(
         (route) => `recording-permission-unconfirmed:${route}`,
       ),
     );
