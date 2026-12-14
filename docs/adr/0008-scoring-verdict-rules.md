@@ -97,12 +97,12 @@ Two general identity rules widen the margin before the one-time Reference test s
   - the Reference carries no URL. The bibliographic route never checks a cited URL, so a URL always keeps absence open.
 
   A missing or undeterminable container is not a contradiction, and a container that agrees keeps the Candidate blocking. The plain rule still applies when a Candidate competes with an identified Best match, so this amendment cannot create a Correct or Exists, with deviations.
-- **Second record before Correct.** *Missing fields are explained, not inferred to be correct* now also holds for the identifying record. Before a Correct is final, every cited field that the identifying record lacks is compared against a second record of the same DOI:
+- **Second record before Correct.** Before a Correct is final, compare each cited field that the identifying record lacks or that compares as `not-determinable` against a second record of the same DOI.
   - The compared fields are the weighted fields plus issue, PMID and PMCID. URLs keep their own rule.
   - An already retrieved Candidate of another Data source on the DOI route with the same DOI is used first. Otherwise one DOI lookup goes to the next Data source of the DOI route that has not answered a DOI lookup for this Reference, has budget left and has not failed. It is never a search.
   - If the second record contradicts such a field, the Verdict is Exists, with deviations. The identifying record stays the Best match. Its field is marked as differing, and the contradicting record is kept as a Candidate for the explanation.
-  - Fields that the identifying record holds are never re-judged by the second record.
-  - Without a second record (no record, an outage, a spent budget or a disabled Data source), the Verdict stays as before. A failed lookup is still named as a failed Data source.
+  - Agreement or contradiction from the identifying record is final for that field.
+  - The Verdict stays Correct when the second record confirms the checked fields or offers no usable comparison. This also applies when no second record is available because of an outage, a spent budget or a disabled Data source. A failed lookup is still named as a failed Data source.
 
   This bounded lookup is an exception to *No speculative later source is queried … after termination*: it can only lower a Correct, never extend the search or add retraction evidence.
 
@@ -113,6 +113,10 @@ The Scoring rules version moves to `article-verdict-484-1`, and the article, boo
 For the Not found decision on a whole-book Reference without a URL, a chapter Candidate can be ruled out when its title scores below the strong-field threshold and its container title scores below the counterevidence threshold against the cited book title. This uses the existing Comparison profile thresholds. An agreeing, missing or undeterminable container leaves the existing identity checks in place.
 
 Not found still requires completed negative coverage and no other unresolved identity evidence. Identification and Verdict precedence use the existing rules. The Scoring rules version moves to `article-verdict-479-1` and the book Search strategy version moves to `book-search-79-7`.
+
+## Amendment (14 December 2026, #484)
+
+The second-record rule above now also covers cited fields that compare as `not-determinable`, such as a page range that cannot be compared with the identifying record's page value. The Scoring rules version moves to `article-verdict-484-2` and the Search strategy versions move to `article-search-394-4`, `book-search-79-8` and `web-doi-search-80-4`.
 
 ## Rejected shortcuts
 

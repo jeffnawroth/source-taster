@@ -26,8 +26,8 @@ export interface FieldComparison {
   score: Score | null;
   journalAbbreviation?: JournalAbbreviation;
   /**
-   * Agreement for an unweighted identifier, or `false` on a field this record
-   * lacks when a second record of the same DOI contradicts it (ADR-0008, #484).
+   * Agreement for an unweighted identifier, or `false` when a second record of
+   * the same DOI contradicts a missing or undeterminable field (ADR-0008, #484).
    * Never enters the weighted Score.
    */
   agreement?: boolean;

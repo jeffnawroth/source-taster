@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Synthetic witnesses: no qualification-set metadata.
-// #484: before a Correct is final, a cited field the identifying record lacks
+// #484: before a Correct is final, a missing or undeterminable cited field
 // is compared against a second record of the same DOI.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -164,6 +164,90 @@ await test("a cited field the identifying record lacks and a second record confi
   );
 });
 
+const pageReference: StructuredReference = {
+  ...reference,
+  csl: { ...reference.csl, page: "30-35" },
+};
+const crossrefWithPage: Csl = {
+  ...crossrefRecord,
+  volume: "12",
+  page: "S10-S20",
+};
+
+await test("a second record contradicting an undeterminable page range yields Exists, with deviations", async () => {
+  const { result, calls } = await verify({
+    supplied: pageReference,
+    crossref: crossrefWithPage,
+    openalex: { ...crossrefWithPage, page: "10-20" },
+  });
+  assert.equal(result.verdict, "exists-with-deviations");
+  assert.deepEqual(result.reasons, ["fields-differ"]);
+  assert.deepEqual(calls, ["crossref:doi:" + doi, "openalex:doi:" + doi]);
+  assert.equal(result.bestMatchId, "crossref-record");
+  const best = result.candidates.find((c) => c.id === result.bestMatchId);
+  assert.deepEqual(
+    best?.fields.find((f) => f.field === "page"),
+    {
+      field: "page",
+      reference: "30-35",
+      candidate: "S10-S20",
+      score: null,
+      reason: "not-determinable",
+      agreement: false,
+    },
+  );
+  assert.ok(result.candidates.some((c) => c.id === "openalex-record"));
+});
+
+await test("a second record confirming an undeterminable page range keeps Correct", async () => {
+  const { result, calls } = await verify({
+    supplied: pageReference,
+    crossref: crossrefWithPage,
+    openalex: { ...crossrefWithPage, page: "30-35" },
+  });
+  assert.deepEqual(calls, ["crossref:doi:" + doi, "openalex:doi:" + doi]);
+  assert.equal(result.verdict, "correct");
+  assert.equal(result.bestMatchId, "crossref-record");
+  assert.deepEqual(
+    result.candidates.map((c) => c.id),
+    ["crossref-record"],
+  );
+});
+
+for (const [scenario, openalex] of [
+  ["no record", undefined],
+  [
+    "a failed lookup",
+    {
+      outcome: "unavailable",
+      reason: "http-error",
+      attempts: 2,
+      durationMs: 0,
+    },
+  ],
+  [
+    "a spent budget",
+    {
+      outcome: "unavailable",
+      reason: "rate-budget",
+      attempts: 0,
+      durationMs: 0,
+    },
+  ],
+] as const) {
+  await test(`an undeterminable page range keeps Correct with ${scenario} from the second data source`, async () => {
+    const { result, calls } = await verify({
+      supplied: pageReference,
+      crossref: crossrefWithPage,
+      openalex,
+    });
+    assert.deepEqual(calls, ["crossref:doi:" + doi, "openalex:doi:" + doi]);
+    assert.equal(result.verdict, "correct");
+    assert.deepEqual(result.reasons, ["identified"]);
+    assert.equal(result.bestMatchId, "crossref-record");
+  });
+}
+
 await test("a contradicted unweighted identifier the identifying record lacks is a deviation", async () => {
   const { result } = await verify({
     openalex: { ...crossrefRecord, volume: "12", PMID: "222" },
@@ -221,15 +305,18 @@ await test("no second lookup when the identifying record holds every cited field
   );
 });
 
-await test("a second record never overrides fields the identifying record holds", async () => {
+await test("a second record never re-judges fields that agree with the identifying record", async () => {
   const { result, calls } = await verify({
+    supplied: pageReference,
+    crossref: { ...crossrefRecord, page: "30-35" },
     openalex: {
       ...crossrefRecord,
       title: "Another synthetic article",
       "container-title": "Other Journal",
       volume: "12",
+      page: "10-20",
     },
   });
-  assert.equal(calls.length, 2);
+  assert.deepEqual(calls, ["crossref:doi:" + doi, "openalex:doi:" + doi]);
   assert.equal(result.verdict, "correct");
 });
