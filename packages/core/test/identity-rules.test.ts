@@ -282,8 +282,8 @@ await test("an identified book remains Correct", async () => {
   };
   const result = await verify(book.csl, book);
   assert.equal(result.verdict, "correct");
-  assert.match(result.searchStrategyVersion, /^book-search-79-7-/u);
-  assert.match(result.scoringRules.version, /-article-verdict-479-1-/u);
+  assert.match(result.searchStrategyVersion, /^book-search-79-8-/u);
+  assert.match(result.scoringRules.version, /-article-verdict-484-2-/u);
 });
 
 await test("a chapter Reference keeps identity open with a partially matching chapter Candidate", async () => {

@@ -109,12 +109,12 @@ export const articleSearchConfiguration = Object.freeze({
   identityEvidence:
     "consistent-connected-groups-inclusive-title-counterevidence-391-5;creatorless-partial-title-contradicted-container-lookalike-484-1",
   secondRecordCheck:
-    "same-doi-route-lookup-for-cited-fields-the-identifying-record-lacks-484-1",
+    "same-doi-route-lookup-for-missing-or-undeterminable-cited-fields-484-2",
 });
 // Article Verdict derivation (identity groups, missing comparisons and
 // counterevidence, tie and Mixed citation precedence) beyond the shared #75
 // comparison rules. Every outcome-changing edit needs a new value.
-export const articleVerdictRules = "article-verdict-479-1";
+export const articleVerdictRules = "article-verdict-484-2";
 // ADR-0007 per-call rule: an HTTP error or unreachable source is retried at
 // most once per call, and later operations of that source still run. Only a
 // timeout or an exhausted rate budget makes a Data source unavailable for the
@@ -302,7 +302,7 @@ export function createBibliographicVerification(ports: {
         ...ports.rules,
         version: `${ports.rules.version}-${articleVerdictRules}`,
       },
-      searchStrategyVersion: `article-search-394-3-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`,
+      searchStrategyVersion: `article-search-394-4-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`,
       searchConfiguration: {
         ...articleSearchConfiguration,
         ...flattenSearchSettings(ports.settings),
@@ -336,11 +336,11 @@ export function createBibliographicVerification(ports: {
     }
     if (book) {
       result.scoringRules.version += `-${bookVerdictRules}`;
-      result.searchStrategyVersion = `book-search-79-7-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
+      result.searchStrategyVersion = `book-search-79-8-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
       Object.assign(result.searchConfiguration, bookSearchConfiguration);
     }
     if (web && reference.csl.DOI) {
-      result.searchStrategyVersion = `web-doi-search-80-3-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
+      result.searchStrategyVersion = `web-doi-search-80-4-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
       Object.assign(result.searchConfiguration, {
         route: "web-doi",
         providerOrder: "openalex,crossref",
@@ -645,20 +645,20 @@ export function createBibliographicVerification(ports: {
       result.verdict = differs ? "exists-with-deviations" : "correct";
       result.reasons = [differs ? "fields-differ" : "identified"];
     }
-    // ADR-0008 amendment (#484): a Correct is final only after each cited
-    // field that the identifying record lacks has been compared against a
-    // second record of the same DOI, if one is at hand or one DOI lookup away.
-    // Fields the identifying record holds are never second-guessed.
+    // ADR-0008 amendment (#484): before a Correct is final, compare cited
+    // fields that are missing or undeterminable against a second record of
+    // the same DOI, if one is at hand or one DOI lookup away.
     async function confirmCorrect(candidate: Candidate) {
       if (result.verdict !== "correct" || !candidate.csl.DOI) return;
-      const lacking = candidate.fields.filter(
+      const unchecked = candidate.fields.filter(
         (f) =>
           secondRecordFields.has(f.field) &&
           f.reference !== null &&
           (f.reason === "missing-candidate" ||
+            f.reason === "not-determinable" ||
             (f.reason === "unweighted" && f.candidate === null)),
       );
-      if (!lacking.length) return;
+      if (!unchecked.length) return;
       const key = normalizeDoi(candidate.csl.DOI);
       // Only records of the DOI route count as a second record.
       const sameDoi = (c: RetrievedCandidate) =>
@@ -693,7 +693,7 @@ export function createBibliographicVerification(ports: {
       }
       if (!second) return;
       const fields = compare(reference, second.csl, profile, second).fields;
-      const contradicted = lacking.filter((f) => {
+      const contradicted = unchecked.filter((f) => {
         const other = fields.find((o) => o.field === f.field);
         return !!other && fieldDiffers(other);
       });
