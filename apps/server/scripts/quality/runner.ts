@@ -5,7 +5,7 @@
 // runs live three times, and a write-once measurement log is kept in the
 // private location. Nothing is published.
 import { createHash, randomUUID } from "node:crypto";
-import { createParser } from "@source-taster/core";
+import { createParser, type StructuredReference } from "@source-taster/core";
 import { extractText } from "../../src/ai/structuring.ts";
 import {
   mkdir,
@@ -148,9 +148,13 @@ function toRecordOutcome(outcome: ReferenceOutcome): RecordOutcome {
   };
 }
 
+type StructuringFields = Pick<
+  StructuredReference,
+  "originalText" | "csl" | "authorsTruncated"
+>;
 interface Submission {
   record: GateRecord;
-  fields: StructuredCsl;
+  reference: StructuringFields;
 }
 const chunkSize = 200;
 async function verify(apiUrl: string, submissions: Submission[]) {
@@ -162,9 +166,10 @@ async function verify(apiUrl: string, submissions: Submission[]) {
   for (let i = 0; i < submissions.length; i += chunkSize) {
     const chunk = submissions.slice(i, i + chunkSize);
     let check: Check = await client.createCheck({
-      references: chunk.map((s) => ({
-        originalText: s.record.input,
-        fields: s.fields,
+      references: chunk.map(({ reference }) => ({
+        originalText: reference.originalText,
+        fields: reference.csl,
+        authorsTruncated: reference.authorsTruncated,
       })),
     });
     let renewAt = Date.now() + check.leaseRenewAfterMs;
@@ -209,14 +214,13 @@ async function structure(
   const unstructured = new Map<string, RecordOutcome>();
   const structuredFields: Record<string, StructuredCsl[]> = {};
   for (const record of records) {
-    let references: StructuredCsl[] | undefined;
+    let references: StructuringFields[] | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         references =
           path === "parser"
-            ? (
-                await structureText({ text: record.input })
-              ).structuring.references.map((r) => r.csl)
+            ? (await structureText({ text: record.input })).structuring
+                .references
             : extraction!.monthlyBudgeted
               ? (
                   await extractText({
@@ -227,8 +231,11 @@ async function structure(
                     authorize: async () => {},
                     signal: AbortSignal.timeout(60_000),
                   })
-                ).references.map((r) => r.csl)
-              : await extraction!.extract(record.input);
+                ).references
+              : (await extraction!.extract(record.input)).map((csl) => ({
+                  originalText: record.input,
+                  csl,
+                }));
         break;
       } catch {
         // A technical extraction failure must not erase a record or pass as
@@ -243,9 +250,9 @@ async function structure(
       });
       continue;
     }
-    structuredFields[record.id] = references;
+    structuredFields[record.id] = references.map((reference) => reference.csl);
     if (references.length === 1)
-      submissions.push({ record, fields: references[0]! });
+      submissions.push({ record, reference: references[0]! });
     else
       unstructured.set(record.id, {
         kind: "unstructured",

@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { bedrockExtraction } from "../src/ai/bedrock.ts";
 import {
   calibrate,
@@ -815,6 +815,64 @@ const syntheticBedrockConfiguration = {
   zeroRetention: true,
   qualificationRecord: "synthetic-not-provider-evidence",
 } as const;
+
+it("submits the parsed Reference text and author truncation on the parser and grounded AI paths", async () => {
+  const originalText = correct.input.replace("Alpha, A.", "Alpha, A. et al.");
+  await writeReferenceTestSet([
+    {
+      id: "synthetic-truncated",
+      input: `  ${originalText}  `,
+      style: "apa",
+      language: "en",
+      sourceType: "article",
+      class: "real-correct",
+      acceptedIdentifiers: [{ type: "doi", value: correct.fields.DOI }],
+      expectedFields: correct.fields,
+      provenance,
+    },
+  ]);
+  const noInference = () => Promise.reject(new Error("unexpected inference"));
+  const extraction: ExtractionPort = {
+    model: "synthetic-model",
+    configuration: {
+      ...syntheticBedrockConfiguration,
+      processingAndStorageCountries: [
+        ...syntheticBedrockConfiguration.processingAndStorageCountries,
+      ],
+    },
+    monthlyBudgeted: true,
+    extract: noInference,
+    extractSpans: noInference,
+  };
+  using fetchRequests = vi.spyOn(globalThis, "fetch");
+  await measureConfiguration({
+    root,
+    configuration: { enabledSources: [] },
+    extraction,
+    port,
+  });
+
+  const checks = fetchRequests.mock.calls.flatMap(([url, init]) =>
+    typeof url === "string" &&
+    url.endsWith("/v1/checks") &&
+    init?.method === "POST" &&
+    typeof init.body === "string"
+      ? [JSON.parse(init.body) as { references: { originalText: string }[] }]
+      : [],
+  );
+  expect(checks).toHaveLength(4);
+  for (const { references } of checks) {
+    expect(
+      references.find(
+        (reference) => reference.originalText.trim() === originalText,
+      ),
+    ).toEqual({
+      originalText,
+      fields: correct.fields,
+      authorsTruncated: true,
+    });
+  }
+});
 
 it("measures the grounded Bedrock adapter projection and never promotes a synthetic provider witness", async () => {
   await writeReferenceTestSet();
