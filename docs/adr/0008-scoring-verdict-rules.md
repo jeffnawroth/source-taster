@@ -99,7 +99,7 @@ Two general identity rules widen the margin before the one-time Reference test s
   A missing or undeterminable container is not a contradiction, and a container that agrees keeps the Candidate blocking. The plain rule still applies when a Candidate competes with an identified Best match, so this amendment cannot create a Correct or Exists, with deviations.
 - **Second record before Correct.** Before a Correct is final, compare each cited field that the identifying record lacks or that compares as `not-determinable` against a second record of the same DOI.
   - The compared fields are the weighted fields plus issue, PMID and PMCID. URLs keep their own rule.
-  - An already retrieved Candidate of another Data source on the DOI route with the same DOI is used first. Otherwise one DOI lookup goes to the next Data source of the DOI route that has not answered a DOI lookup for this Reference, has budget left and has not failed. It is never a search.
+  - An already retrieved Candidate of another Data source on the DOI route with the same DOI is used first. Otherwise one DOI lookup goes to the next Data source of the DOI route that has not answered a DOI lookup for this Reference, holds fewer Candidates than the recorded `candidateBudget` (five), has not spent its rate budget and has not failed. It is never a search.
   - If the second record contradicts such a field, the Verdict is Exists, with deviations. The identifying record stays the Best match. Its field is marked as differing, and the contradicting record is kept as a Candidate for the explanation.
   - Agreement or contradiction from the identifying record is final for that field.
   - The Verdict stays Correct when the second record confirms the checked fields or offers no usable comparison. This also applies when no second record is available because of an outage, a spent budget or a disabled Data source. A failed lookup is still named as a failed Data source.
@@ -116,7 +116,7 @@ Not found still requires completed negative coverage and no other unresolved ide
 
 ## Amendment (14 December 2026, #484)
 
-The second-record rule above now also covers cited fields that compare as `not-determinable`, such as a page range that cannot be compared with the identifying record's page value. The Scoring rules version moves to `article-verdict-484-2` and the Search strategy versions move to `article-search-394-4`, `book-search-79-8` and `web-doi-search-80-4`.
+The second-record rule above now also covers cited fields that compare as `not-determinable`, such as a page range that cannot be compared with the identifying record's page value. The Scoring rules version moves to `article-verdict-484-2` and the Search strategy versions move to `article-search-394-4`, `book-search-79-8` and `web-doi-search-80-4`. They supersede the versions named in the earlier amendments and are the current ones.
 
 ## Rejected shortcuts
 

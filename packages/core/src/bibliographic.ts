@@ -115,6 +115,8 @@ export const articleSearchConfiguration = Object.freeze({
 // counterevidence, tie and Mixed citation precedence) beyond the shared #75
 // comparison rules. Every outcome-changing edit needs a new value.
 export const articleVerdictRules = "article-verdict-484-2";
+// Candidates kept per Data source and Reference; the recorded `candidateBudget`.
+const candidateBudget = doiTracerLimits.candidateBudget;
 // ADR-0007 per-call rule: an HTTP error or unreachable source is retried at
 // most once per call, and later operations of that source still run. Only a
 // timeout or an exhausted rate budget makes a Data source unavailable for the
@@ -396,7 +398,7 @@ export function createBibliographicVerification(ports: {
         ];
         return existing;
       }
-      if (state.candidates.length >= 5) return;
+      if (state.candidates.length >= candidateBudget) return;
       const candidate = {
         ...retrieved,
         identifiers,
@@ -680,7 +682,7 @@ export function createBibliographicVerification(ports: {
               s.source.name !== candidate.source &&
               s.source.identifiers.includes("doi") &&
               !s.exhausted &&
-              s.candidates.length < 5 &&
+              s.candidates.length < candidateBudget &&
               !result.evidence.some(
                 (e) => e.source === s.source.name && e.operation === "doi",
               ),
@@ -874,8 +876,11 @@ export function createBibliographicVerification(ports: {
           "title",
           "authors-year",
         ] as const) {
-          if (state.candidates.length >= 5) break;
-          const requested = Math.min(1 + carry, 5 - state.candidates.length);
+          if (state.candidates.length >= candidateBudget) break;
+          const requested = Math.min(
+            1 + carry,
+            candidateBudget - state.candidates.length,
+          );
           let received = state.received.get(kind);
           if (!received) {
             const usable =
