@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // #94 Quality gate runner (ADR-0006). Measures one configuration on the
 // frozen Reference test set: the real web and worker processes run against
-// replayed or live Data sources, the parser path runs once and AI extraction
-// runs live three times, and a write-once measurement log is kept in the
-// private location. Nothing is published.
+// replayed or live Data sources, the parser path runs once (three times with
+// a live-only Data source) and AI extraction runs live three times, and a
+// write-once measurement log per attempt is kept in the private location.
+// Nothing is published.
 import { createHash, randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { createParser, type StructuredReference } from "@source-taster/core";
 import { extractText } from "../../src/ai/structuring.ts";
 import {
@@ -38,6 +41,7 @@ import {
   liveOnlyFixtureSource,
   privateLocation,
   type Dataset,
+  type ReplaySource,
 } from "./dataset.ts";
 import { resolveConfiguration } from "./configuration.ts";
 import { verdictPatterns } from "./diagnostics.ts";
@@ -49,6 +53,8 @@ import { startReplay, type ReplayMiss } from "./replay.ts";
 import { measureStructuring } from "./structuring.ts";
 import { qualifiedAi } from "./extraction.ts";
 import {
+  attemptLogNames,
+  attemptState,
   checkComposition,
   decideRelease,
   evaluatePath,
@@ -280,19 +286,31 @@ type LoggedRun = PathRun & {
   structuring: ReturnType<typeof measureStructuring>;
 };
 
-/** Reference measurements replace only recorded Data sources with replay. */
+/**
+ * Reference measurements replace only recorded Data sources with replay.
+ * Enabled live-only Data sources are never replayed, on any dataset.
+ */
 async function withSession<T>(
   dataset: Dataset,
   configuration: GateConfiguration,
   port: number,
   work: (session: Session) => Promise<T>,
-  quiet = false,
-  workerEnv?: Record<string, string>,
+  options: {
+    quiet?: boolean;
+    workerEnv?: Record<string, string>;
+    liveRoutes?: readonly string[];
+  } = {},
 ) {
+  const { quiet = false, workerEnv, liveRoutes = [] } = options;
   const referenceMeasurement = dataset.kind === "reference-test-set";
+  const live = (source: ReplaySource) =>
+    (source === "web" ? ["url", "internetarchive"] : [source]).some((route) =>
+      liveRoutes.includes(route),
+    );
   const replay = await startReplay(
     dataset.fixtures,
-    referenceMeasurement ? liveOnlyFixtureSource : undefined,
+    (source) =>
+      live(source) || (referenceMeasurement && liveOnlyFixtureSource(source)),
   );
   try {
     const service = await startTestService(
@@ -315,14 +333,15 @@ async function withSession<T>(
   }
 }
 
-/** The parser path once and, with a model, AI extraction three times. */
+/** The parser path `parserRuns` times and, with a model, AI extraction three times. */
 async function structureAll(
   apiUrl: string,
   records: GateRecord[],
   extraction?: ExtractionPort,
+  parserRuns = 1,
 ): Promise<Structured[]> {
   const plan: StructuringPath[] = [
-    "parser",
+    ...Array.from({ length: parserRuns }, () => "parser" as const),
     ...(extraction ? (["ai", "ai", "ai"] as const) : []),
   ];
   const structured: Structured[] = [];
@@ -425,6 +444,42 @@ async function writeOnce(directory: string, name: string, content: unknown) {
   }
   return path;
 }
+/**
+ * ADR-0006 attempt rule (amendment of 19 December 2026): the name of the next
+ * measurement log, or a refusal before any work. A configuration is measured
+ * again only after attempts that were invalid only, at most three times.
+ */
+async function nextAttempt(directory: string, configurationId: string) {
+  for (const name of attemptLogNames(configurationId)) {
+    const path = join(directory, name);
+    let text: string;
+    try {
+      text = await readFile(path, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return name;
+      throw error;
+    }
+    let state: ReturnType<typeof attemptState> | "unreadable";
+    try {
+      state = attemptState((JSON.parse(text) as { runs: PathRun[] }).runs);
+    } catch {
+      state = "unreadable";
+    }
+    if (state !== "invalid-only")
+      throw new Error(
+        `${path} already exists and ${
+          state === "target-missed"
+            ? "missed a target in a valid run"
+            : state === "valid"
+              ? "has no invalid run"
+              : "cannot be read"
+        }; measurement records are never replaced, and a configuration is measured again only after attempts made invalid by Data source failures or replay misses.`,
+      );
+  }
+  throw new Error(
+    `${configurationId} already has three attempts; measurement records are never replaced.`,
+  );
+}
 /** Refuses before any work when the record for this identity exists. */
 async function refuseExisting(directory: string, name: string) {
   const path = join(directory, name);
@@ -473,7 +528,7 @@ export async function diagnoseDevelopment(options: {
         replayMisses: session.replay.misses().length,
       };
     },
-    true,
+    { quiet: true },
   );
   const counts = {
     invented: { total: 0, notFound: 0, red: 0 },
@@ -573,66 +628,166 @@ export interface MeasureOptions {
   /** Absent: the parser path alone is measured. */
   extraction?: ExtractionPort;
   port: number;
+  /**
+   * Tests only, never set by the CLI: loopback stand-ins for the origins of
+   * enabled live-only Data sources, so no test reaches the real network.
+   */
+  liveOrigins?: Partial<Record<string, string>>;
 }
 
-async function measureRuns(options: MeasureOptions, dataset: Dataset) {
-  const liveRoutes = [...new Set(options.configuration.enabledSources)].filter(
+const liveRoutesOf = (
+  configuration: Pick<GateConfiguration, "enabledSources">,
+) =>
+  [...new Set(configuration.enabledSources)].filter(
     (source) => recordingStatus(source) === "live-only",
   );
-  const directory = liveRoutes.length
-    ? await mkdtemp(join(tmpdir(), "st-quality-live-"))
-    : undefined;
-  const countsPath = directory && join(directory, "counts.json");
-  const measuredOn = new Date().toISOString().slice(0, 10);
-  const workerEnv = countsPath
-    ? {
-        NODE_OPTIONS: `--import=${new URL("./live-requests.ts", import.meta.url).href}`,
-        SOURCE_TASTER_QUALITY_LIVE_COUNTS: countsPath,
-        SOURCE_TASTER_QUALITY_LIVE_ROUTES: liveRoutes.join(","),
-        ...Object.fromEntries(
-          [
-            "SOURCE_TASTER_USER_AGENT_CONTACT",
-            "SOURCE_TASTER_OPENLIBRARY_CONTACT",
-            "SOURCE_TASTER_GOOGLEBOOKS_API_KEY",
-            "SOURCE_TASTER_COMMERCE_ORIGIN",
-          ].flatMap((key) =>
-            process.env[key] ? [[key, process.env[key]]] : [],
-          ),
-        ),
-      }
-    : undefined;
-  try {
-    const verification = await withSession(
-      dataset,
-      options.configuration,
-      options.port,
-      async (session) =>
-        verifyAll(
-          session,
-          dataset.records,
-          await structureAll(
-            session.apiUrl,
-            dataset.records,
-            options.extraction,
-          ),
-        ),
-      false,
-      workerEnv,
+
+/** An enabled live-only Data source that would be skipped silently refuses. */
+function refuseUnusableLiveSources(
+  configuration: Pick<GateConfiguration, "enabledSources">,
+) {
+  if (
+    configuration.enabledSources.includes("googlebooks") &&
+    !process.env.SOURCE_TASTER_GOOGLEBOOKS_API_KEY?.trim()
+  )
+    throw new Error(
+      "Google Books is enabled but SOURCE_TASTER_GOOGLEBOOKS_API_KEY is not set; the measurement would skip it.",
     );
-    const liveMeasurement = countsPath
-      ? LiveMeasurement.parse({
-          measuredOn,
-          responsesStored: false,
-          sources: JSON.parse(await readFile(countsPath, "utf8")) as unknown,
-        })
+}
+
+/**
+ * Google Books runs only while the commerce catalog sells nothing. Without an
+ * operator-supplied origin, a loopback catalog answers that it is empty.
+ */
+async function startEmptyCommerceCatalog() {
+  const body = JSON.stringify({
+    quota: null,
+    data: {
+      packs: [],
+      pro: [],
+      legal: { version: "", terms: "", consent: "", withdrawal: "" },
+    },
+  });
+  const server = createServer((request, response) => {
+    const found =
+      request.method === "GET" && request.url === "/v1/commerce/catalog";
+    response.writeHead(found ? 200 : 404, {
+      "content-type": "application/json",
+    });
+    response.end(found ? body : "{}");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string")
+    throw new Error("Commerce catalog listener has no port.");
+  return {
+    origin: `http://127.0.0.1:${address.port}`,
+    stop: async () => {
+      server.closeAllConnections();
+      server.close();
+      await once(server, "close");
+    },
+  };
+}
+
+/**
+ * One session in which enabled live-only Data sources are queried live, never
+ * replayed, and only their per-source request and status counts are kept
+ * (ADR-0006 amendment of 13 December 2026). Shared by measure and calibrate.
+ */
+async function withLiveSources<T>(
+  dataset: Dataset,
+  configuration: GateConfiguration,
+  port: number,
+  work: (session: Session, parserRuns: number) => Promise<T>,
+  liveOrigins: MeasureOptions["liveOrigins"] = {},
+) {
+  const liveRoutes = liveRoutesOf(configuration);
+  if (!liveRoutes.length)
+    return {
+      result: await withSession(dataset, configuration, port, (session) =>
+        work(session, 1),
+      ),
+      liveMeasurement: undefined,
+    };
+  const directory = await mkdtemp(join(tmpdir(), "st-quality-live-"));
+  const countsPath = join(directory, "counts.json");
+  const measuredOn = new Date().toISOString().slice(0, 10);
+  const commerce =
+    liveRoutes.includes("googlebooks") &&
+    !process.env.SOURCE_TASTER_COMMERCE_ORIGIN
+      ? await startEmptyCommerceCatalog()
       : undefined;
-    return { ...verification, liveMeasurement };
+  try {
+    const workerEnv: Record<string, string> = {
+      NODE_OPTIONS: `--import=${new URL("./live-requests.ts", import.meta.url).href}`,
+      SOURCE_TASTER_QUALITY_LIVE_COUNTS: countsPath,
+      SOURCE_TASTER_QUALITY_LIVE_ROUTES: liveRoutes.join(","),
+      ...Object.fromEntries(
+        [
+          "SOURCE_TASTER_USER_AGENT_CONTACT",
+          "SOURCE_TASTER_OPENLIBRARY_CONTACT",
+          "SOURCE_TASTER_GOOGLEBOOKS_API_KEY",
+          "SOURCE_TASTER_COMMERCE_ORIGIN",
+        ].flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : [])),
+      ),
+      ...(commerce && { SOURCE_TASTER_COMMERCE_ORIGIN: commerce.origin }),
+      ...Object.fromEntries(
+        liveRoutes.flatMap((source) =>
+          liveOrigins[source]
+            ? [
+                [
+                  `SOURCE_TASTER_${source.toUpperCase()}_BASE_URL`,
+                  liveOrigins[source],
+                ],
+              ]
+            : [],
+        ),
+      ),
+    };
+    const result = await withSession(
+      dataset,
+      configuration,
+      port,
+      (session) => work(session, 3),
+      { workerEnv, liveRoutes },
+    );
+    const liveMeasurement = LiveMeasurement.parse({
+      measuredOn,
+      responsesStored: false,
+      sources: JSON.parse(await readFile(countsPath, "utf8")) as unknown,
+    });
+    return { result, liveMeasurement };
   } finally {
-    if (directory) await rm(directory, { recursive: true, force: true });
+    await commerce?.stop();
+    await rm(directory, { recursive: true, force: true });
   }
 }
 
+async function measureRuns(options: MeasureOptions, dataset: Dataset) {
+  const { result, liveMeasurement } = await withLiveSources(
+    dataset,
+    options.configuration,
+    options.port,
+    async (session, parserRuns) =>
+      verifyAll(
+        session,
+        dataset.records,
+        await structureAll(
+          session.apiUrl,
+          dataset.records,
+          options.extraction,
+          parserRuns,
+        ),
+      ),
+    options.liveOrigins,
+  );
+  return { ...result, liveMeasurement };
+}
+
 export async function measureConfiguration(options: MeasureOptions) {
+  refuseUnusableLiveSources(options.configuration);
   const root = await privateLocation(options.root);
   const dataset = await loadDataset(root, "reference-test-set");
   // ADR-0006 Measured configuration identity. Scoring rules and the Search
@@ -652,7 +807,7 @@ export async function measureConfiguration(options: MeasureOptions) {
   };
   const configurationId = digest(identity);
   const logDirectory = join(root, "measurement-logs", dataset.version);
-  await refuseExisting(logDirectory, `${configurationId}.json`);
+  const logName = await nextAttempt(logDirectory, configurationId);
   const { runs, observed, liveMeasurement } = await measureRuns(
     options,
     dataset,
@@ -669,12 +824,13 @@ export async function measureConfiguration(options: MeasureOptions) {
       calibration: measured.calibration,
       runtimeCalibration: observed?.scoringRules.calibration ?? "unobserved",
       codeVersion: measured.codeVersion,
+      liveOnlySources: liveRoutesOf(options.configuration).length > 0,
     },
     composition: checkComposition(dataset.records),
     runs: runs.map(gateRun),
   };
   const decision = decideRelease(measurement);
-  const logPath = await writeOnce(logDirectory, `${configurationId}.json`, {
+  const logPath = await writeOnce(logDirectory, logName, {
     format: "source-taster-quality-gate/1",
     configurationId,
     configuration: measured,
@@ -706,6 +862,8 @@ export interface CalibrateOptions {
   >;
   extraction?: ExtractionPort;
   port: number;
+  /** Tests only; see {@link MeasureOptions.liveOrigins}. */
+  liveOrigins?: MeasureOptions["liveOrigins"];
 }
 
 /**
@@ -715,9 +873,10 @@ export interface CalibrateOptions {
  */
 export async function calibrate(options: CalibrateOptions) {
   const points = expandGrid(options.grid);
+  const configuration = options.configuration ?? { enabledSources: [] };
+  refuseUnusableLiveSources(configuration);
   const root = await privateLocation(options.root);
   const dataset = await loadDataset(root, "development-set");
-  const configuration = options.configuration ?? { enabledSources: [] };
   const identity = {
     developmentSetVersion: dataset.version,
     datasetState: dataset.datasetState,
@@ -732,7 +891,9 @@ export async function calibrate(options: CalibrateOptions) {
   const recordName = `${digest(identity)}.json`;
   const recordDirectory = join(root, "calibration", dataset.version);
   await refuseExisting(recordDirectory, recordName);
-  const results = await withSession(
+  // Live-only Data sources are queried live, as in the measurement, with one
+  // parser run and one verification pass per grid point.
+  const { result: results, liveMeasurement } = await withLiveSources(
     dataset,
     configuration,
     options.port,
@@ -762,6 +923,7 @@ export async function calibrate(options: CalibrateOptions) {
       }
       return results;
     },
+    options.liveOrigins,
   );
   const selection = selectPoint(results.map((r) => r.runs.map(gateRun)));
   const scoringRules =
@@ -771,6 +933,7 @@ export async function calibrate(options: CalibrateOptions) {
     ...identity,
     scoringRules: scoringRules && { ...scoringRules, profile: undefined },
     searchStrategyVersion: results[0]?.searchStrategyVersion ?? null,
+    liveMeasurement,
     results,
     // No point meets every target: nothing is calibrated, nothing released.
     selected: selection && {

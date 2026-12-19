@@ -8,6 +8,7 @@ import {
   regressionChecks,
   strata,
   decideRelease,
+  attemptState,
   evaluatePath,
   type GateMeasurement,
   type PathRun,
@@ -435,6 +436,54 @@ describe("release decision", () => {
     ).toEqual({ releasable: true, reasons: [] });
   });
 
+  it("requires three valid parser runs that each meet every target when a live-only Data source is enabled", () => {
+    const parserOnly = {
+      ...measurement().configuration,
+      aiModel: null,
+      liveOnlySources: true,
+    };
+    expect(
+      decideRelease(
+        measurement({
+          configuration: parserOnly,
+          runs: [passingRun("parser", 1)],
+        }),
+      ).reasons,
+    ).toEqual(["parser-runs:1-of-3"]);
+    const third = { ...passingRun("parser", 3), valid: false };
+    expect(
+      decideRelease(
+        measurement({
+          configuration: parserOnly,
+          runs: [passingRun("parser", 1), passingRun("parser", 2), third],
+        }),
+      ).reasons,
+    ).toEqual(["invalid-run:parser-3"]);
+    expect(
+      decideRelease(
+        measurement({
+          configuration: parserOnly,
+          runs: [1, 2, 3].map((run) => passingRun("parser", run)),
+        }),
+      ),
+    ).toEqual({ releasable: true, reasons: [] });
+  });
+
+  it("keeps exactly one parser run without a live-only Data source", () => {
+    expect(
+      decideRelease(
+        measurement({
+          configuration: {
+            ...measurement().configuration,
+            aiModel: null,
+            liveOnlySources: false,
+          },
+          runs: [1, 2, 3].map((run) => passingRun("parser", run)),
+        }),
+      ).reasons,
+    ).toEqual(["parser-runs:3-of-1"]);
+  });
+
   it("blocks a dirty code version and a population below the floors", () => {
     expect(
       decideRelease(
@@ -452,6 +501,49 @@ describe("release decision", () => {
         "composition:real-references",
       ]),
     );
+  });
+});
+
+describe("measurement attempts", () => {
+  const missed = (run: PathRun): PathRun => ({
+    ...run,
+    targets: run.targets.map((t, i) => (i === 0 ? { ...t, met: false } : t)),
+  });
+  const invalid = (run: PathRun): PathRun => ({ ...run, valid: false });
+
+  it("calls an attempt invalid only when a run is invalid and no valid run missed a target", () => {
+    expect(
+      attemptState([passingRun("parser", 1), invalid(passingRun("parser", 2))]),
+    ).toBe("invalid-only");
+    expect(
+      attemptState([{ ...passingRun("parser", 1), replayMisses: 1 }]),
+    ).toBe("invalid-only");
+    // An invalid run's own target misses are not counted: it does not count.
+    expect(attemptState([invalid(missed(passingRun("parser", 1)))])).toBe(
+      "invalid-only",
+    );
+  });
+
+  it("marks an attempt whose valid run missed a target, whatever else failed", () => {
+    expect(
+      attemptState([
+        missed(passingRun("parser", 1)),
+        invalid(passingRun("parser", 2)),
+      ]),
+    ).toBe("target-missed");
+    const structuring = passingRun("ai", 1);
+    structuring.structuring = structuring.structuring!.map((s, i) =>
+      i === 0 ? { ...s, met: false } : s,
+    );
+    expect(attemptState([invalid(passingRun("parser", 1)), structuring])).toBe(
+      "target-missed",
+    );
+  });
+
+  it("marks an attempt with only valid runs that meet every target as valid", () => {
+    expect(
+      attemptState([1, 2, 3].map((run) => passingRun("parser", run))),
+    ).toBe("valid");
   });
 });
 

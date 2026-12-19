@@ -25,6 +25,7 @@ import {
   type ExtractionPort,
 } from "../scripts/quality/runner.ts";
 import { withOrphanGuard } from "./support/orphan-guard.ts";
+import { startDoiFixtures } from "./support/doi-fixtures.ts";
 
 const port = Number(
   process.env.SOURCE_TASTER_TEST_SERVICE_PORT ??
@@ -36,6 +37,7 @@ beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), "st-94-gate-")));
 });
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await chmod(join(root, "reference-test-set"), 0o755).catch(() => {});
   await rm(root, { recursive: true, force: true });
 });
@@ -204,7 +206,7 @@ it("reports live-only request counts and stores no responses in the measurement 
     sources: { openlibrary: { requests: 0, statusCodes: {} } },
   });
   expect(result.measurementLog).toMatch(/^sha256:[a-f0-9]{64}$/u);
-});
+}, 120_000);
 
 it("counts individual HTTP statuses without writing response content", async () => {
   const countsPath = join(root, "counts.json");
@@ -267,6 +269,104 @@ it("refuses an older Reference test set with recordings for a live-only route", 
       port,
     }),
   ).rejects.toThrow("live-only-recording:openlibrary");
+});
+
+// A book found only through its ISBN, answered by a local Google Books stand-in.
+const book = {
+  id: "synthetic-book",
+  input:
+    "Example, A., & Witness, B. (1988). Catalog routing witness. Fixture Press. ISBN 978-0-00-000001-9",
+  style: "apa",
+  language: "en",
+  sourceType: "book",
+  class: "real-correct",
+  acceptedIdentifiers: [{ type: "isbn", value: "9780000000019" }],
+  provenance,
+};
+async function googleBooksStandIn() {
+  const books = await startDoiFixtures();
+  books.respond("/books/v1/volumes", 200, {
+    totalItems: 1,
+    items: [
+      {
+        id: "book79",
+        volumeInfo: {
+          title: "Catalog routing witness",
+          authors: ["A. Example", "B. Witness"],
+          publishedDate: "1988",
+          publisher: "Fixture Press",
+          industryIdentifiers: [
+            { type: "ISBN_13", identifier: "9780000000019" },
+          ],
+        },
+      },
+    ],
+  });
+  return books;
+}
+const liveOnlyGoogleBooks = () => {
+  vi.stubEnv("SOURCE_TASTER_GOOGLEBOOKS_API_KEY", "synthetic-books-key");
+  vi.stubEnv("SOURCE_TASTER_COMMERCE_ORIGIN", "");
+};
+
+it("runs the parser path three times with live-only Google Books, reached through a loopback commerce catalog", async () => {
+  await writeReferenceTestSet([book]);
+  liveOnlyGoogleBooks();
+  const books = await googleBooksStandIn();
+  try {
+    const result = await measureConfiguration({
+      root,
+      configuration: { enabledSources: ["googlebooks"] },
+      port,
+      liveOrigins: { googlebooks: books.env.SOURCE_TASTER_CROSSREF_BASE_URL },
+    });
+    const log = await readJson<
+      LogFile & {
+        liveMeasurement: { sources: { googlebooks: { requests: number } } };
+      }
+    >(result.logPath);
+    expect(log.runs.map((r) => `${r.path}-${r.run}`)).toEqual([
+      "parser-1",
+      "parser-2",
+      "parser-3",
+    ]);
+    expect(books.requests.length).toBeGreaterThan(0);
+    expect(books.requests[0]!.headers["x-goog-api-key"]).toBe(
+      "synthetic-books-key",
+    );
+    expect(log.liveMeasurement.sources.googlebooks.requests).toBe(
+      books.requests.length,
+    );
+    expect(JSON.stringify(log)).not.toContain("synthetic-books-key");
+    expect(result.decision.reasons).not.toContainEqual(
+      expect.stringMatching(/^parser-runs:/u),
+    );
+  } finally {
+    await books.stop();
+  }
+}, 180_000);
+
+it("refuses Google Books without an API key before any work", async () => {
+  await writeReferenceTestSet([book]);
+  vi.stubEnv("SOURCE_TASTER_GOOGLEBOOKS_API_KEY", "");
+  await expect(
+    measureConfiguration({
+      root,
+      configuration: { enabledSources: ["googlebooks"] },
+      port,
+    }),
+  ).rejects.toThrow(/SOURCE_TASTER_GOOGLEBOOKS_API_KEY/);
+  await expect(
+    calibrate({
+      root,
+      grid: { axes: { overallScore: [85000000] } },
+      configuration: { enabledSources: ["googlebooks"] },
+      port,
+    }),
+  ).rejects.toThrow(/SOURCE_TASTER_GOOGLEBOOKS_API_KEY/);
+  await expect(readdir(join(root, "measurement-logs"))).rejects.toThrow(
+    /ENOENT/,
+  );
 });
 
 interface CalibrationFile {
@@ -426,6 +526,51 @@ it("reruns a record whose Data source failed and marks the run invalid when the 
   expect(run.targets.find((t) => t.target === "false-alarms")!.n).toBe(2);
 }, 120_000);
 
+it("allows at most three attempts, and only after attempts that were invalid only", async () => {
+  await writeReferenceTestSet(
+    [withDoi("synthetic-unavailable", "10.5555/st94-unavailable")],
+    [
+      {
+        source: "doi.org",
+        path: "/api/handles/10.5555%2Fst94-unavailable",
+        status: 200,
+        body: json({ responseCode: 1, handle: "10.5555/st94-unavailable" }),
+        license: "synthetic",
+      },
+      {
+        source: "crossref",
+        path: "/works/10.5555%2Fst94-unavailable",
+        status: 503,
+        body: "",
+        license: "synthetic",
+      },
+    ],
+  );
+  const measure = () =>
+    measureConfiguration({ root, configuration: { enabledSources: [] }, port });
+  const first = await measure();
+  const second = await measure();
+  const third = await measure();
+  expect(
+    [first, second, third].map((r) => r.logPath.split("/").at(-1)),
+  ).toEqual([
+    `${first.configurationId}.json`,
+    `${first.configurationId}.attempt-2.json`,
+    `${first.configurationId}.attempt-3.json`,
+  ]);
+  const directory = join(root, "measurement-logs", "synthetic-rts-1");
+  const preserved = await readdir(directory);
+  await expect(measure()).rejects.toThrow(/three attempts/);
+  // A target miss in a valid run is never retried away.
+  const log = await readJson<LogFile>(first.logPath);
+  const run = log.runs[0]!;
+  run.valid = true;
+  run.targets[0] = { ...run.targets[0]!, met: false } as never;
+  await writeFile(first.logPath, json(log));
+  await expect(measure()).rejects.toThrow(/missed a target/);
+  expect(await readdir(directory)).toEqual(preserved);
+}, 240_000);
+
 it("marks a run invalid when a Data source request has no recorded response", async () => {
   await writeReferenceTestSet([
     withDoi("synthetic-unrecorded", "10.5555/st94-unrecorded"),
@@ -489,6 +634,41 @@ it("calibrates on the Development set over the declared grid only, without readi
     calibrate({ root, grid, extraction: extraction.port, port }),
   ).rejects.toThrow(/already exists/);
   expect(extraction.calls).toHaveLength(6);
+}, 180_000);
+
+it("calibrates with live-only Google Books queried live at every grid point and logs only counts", async () => {
+  await writeReferenceTestSet([book], [], "development-set");
+  liveOnlyGoogleBooks();
+  const books = await googleBooksStandIn();
+  try {
+    const result = await calibrate({
+      root,
+      grid: { axes: { overallScore: [85000000, 90000000] } },
+      configuration: { enabledSources: ["googlebooks"] },
+      port,
+      liveOrigins: { googlebooks: books.env.SOURCE_TASTER_CROSSREF_BASE_URL },
+    });
+    const record = await readJson<
+      CalibrationFile & {
+        liveMeasurement: {
+          responsesStored: boolean;
+          sources: { googlebooks: { requests: number } };
+        };
+      }
+    >(result.recordPath);
+    // One verification pass per grid point, each reaching Google Books.
+    for (const point of record.results)
+      expect(point.runs.map((r) => r.path)).toEqual(["parser"]);
+    // Both points reach the stand-in; counts survive each point's restart.
+    expect(books.requests.length).toBeGreaterThanOrEqual(2);
+    expect(record.liveMeasurement).toMatchObject({
+      responsesStored: false,
+      sources: { googlebooks: { requests: books.requests.length } },
+    });
+    expect(JSON.stringify(record)).not.toContain("synthetic-books-key");
+  } finally {
+    await books.stop();
+  }
 }, 180_000);
 
 it("refuses an undeclared grid parameter before any service starts", async () => {

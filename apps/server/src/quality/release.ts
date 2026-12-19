@@ -13,7 +13,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { createHash } from "node:crypto";
-import { LiveMeasurement } from "./live-measurement.ts";
+import { LiveMeasurement, recordingStatus } from "./live-measurement.ts";
 import { isDeepStrictEqual } from "node:util";
 import { loadDataset } from "./dataset.ts";
 import { measureStructuring } from "./structuring.ts";
@@ -22,6 +22,7 @@ import { routeRightsReasons } from "./route-rights.ts";
 import { qualifiedAi, type AiConfiguration } from "./extraction.ts";
 import type { GateConfiguration } from "./configuration-types.ts";
 import {
+  attemptState,
   checkComposition,
   decideRelease,
   evaluatePath,
@@ -199,6 +200,9 @@ export async function checkRelease(
     .filter((f) => f.endsWith(".json"))
     .sort();
   const measurements: NonNullable<ReleaseResult["measurements"]> = [];
+  // Every matching log is an attempt of the one expected configuration. A
+  // target miss in a valid run is final, whatever a later attempt shows.
+  const targetMissed: string[] = [];
   for (const file of files) {
     let value: unknown;
     let bytes: Buffer;
@@ -287,10 +291,14 @@ export async function checkRelease(
           ...input.code,
           dirty: input.code.dirty || log.configuration.codeVersion.dirty,
         },
+        liveOnlySources: log.configuration.enabledSources.some(
+          (source) => recordingStatus(source) === "live-only",
+        ),
       },
       composition: checkComposition(dataset.records),
       runs,
     });
+    if (attemptState(runs) === "target-missed") targetMissed.push(file);
     const measurementDigest = qualification.liveEvidence.size
       ? `sha256:${createHash("sha256").update(bytes).digest("hex")}`
       : undefined;
@@ -311,11 +319,18 @@ export async function checkRelease(
       reasons: [...decision.reasons, ...liveReasons],
     });
   }
-  if (measurements.some((m) => m.releasable) && codeReasons.length === 0)
+  if (
+    measurements.some((m) => m.releasable) &&
+    targetMissed.length === 0 &&
+    codeReasons.length === 0
+  )
     return { releasable: true, reasons: [], measurements };
   if (!measurements.length) return refuse(["no-measurement-log"]);
   return refuse(
-    measurements.flatMap((m) => m.reasons),
+    [
+      ...targetMissed.map((file) => `target-missed-attempt:${file}`),
+      ...measurements.flatMap((m) => m.reasons),
+    ],
     measurements,
   );
 }

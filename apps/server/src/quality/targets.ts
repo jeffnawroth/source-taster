@@ -401,10 +401,44 @@ export interface GateMeasurement {
     /** What the running verification rules report about themselves. */
     runtimeCalibration: string;
     codeVersion: { sha: string; dirty: boolean };
+    /**
+     * At least one enabled Data source is live-only (ADR-0006 amendment of
+     * 19 December 2026): the parser path then runs three times. Absent means
+     * none, so earlier logs recompute with one parser run.
+     */
+    liveOnlySources?: boolean;
   };
   composition: CompositionFloor[];
   runs: PathRun[];
 }
+/** Not invalidated by a Status, a source failure or a replay miss. */
+const countedRun = (run: PathRun) => run.valid && run.replayMisses === 0;
+const missesTarget = (run: PathRun) =>
+  run.targets.some((t) => t.met === false) ||
+  (run.path === "ai" && (run.structuring ?? []).some((s) => s.met === false));
+/**
+ * ADR-0006 attempt rule. A configuration may be measured again only after
+ * attempts that are invalid only: some run is invalid and no counted run
+ * missed a target. A target miss is never retried away.
+ */
+export function attemptState(
+  runs: readonly PathRun[],
+): "target-missed" | "invalid-only" | "valid" {
+  if (runs.some((run) => countedRun(run) && missesTarget(run)))
+    return "target-missed";
+  return runs.some((run) => !countedRun(run)) ? "invalid-only" : "valid";
+}
+/** At most three attempts per Measured configuration, named in order. */
+export const attemptLogNames = (configurationId: string) => [
+  `${configurationId}.json`,
+  `${configurationId}.attempt-2.json`,
+  `${configurationId}.attempt-3.json`,
+];
+
+/** Live-only Data sources can answer differently between runs. */
+export const requiredParserRuns = (liveOnlySources = false) =>
+  liveOnlySources ? 3 : 1;
+
 /**
  * A configuration is releasable only if it is calibrated, from a clean code
  * version, on a population that meets the floors, and every required run is
@@ -443,7 +477,9 @@ export function decideRelease(measurement: GateMeasurement) {
     }
   }
   const parserRuns = runs.filter((r) => r.path === "parser").length;
-  if (parserRuns !== 1) reasons.push(`parser-runs:${parserRuns}-of-1`);
+  const requiredParser = requiredParserRuns(configuration.liveOnlySources);
+  if (parserRuns !== requiredParser)
+    reasons.push(`parser-runs:${parserRuns}-of-${requiredParser}`);
   const aiRuns = runs.filter((r) => r.path === "ai").length;
   const requiredAi = configuration.aiModel ? 3 : 0;
   if (aiRuns !== requiredAi) reasons.push(`ai-runs:${aiRuns}-of-${requiredAi}`);

@@ -2,7 +2,7 @@
 // Preloaded in the Quality gate's disposable worker. Observe HTTP at the edge
 // so retries count individually, without recording paths, headers or bodies.
 import { channel } from "node:diagnostics_channel";
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { ClientRequest, IncomingMessage } from "node:http";
 import type { z } from "zod";
 import type { LiveMeasurement } from "../../src/quality/live-measurement.ts";
@@ -10,11 +10,19 @@ import type { LiveMeasurement } from "../../src/quality/live-measurement.ts";
 const output = process.env.SOURCE_TASTER_QUALITY_LIVE_COUNTS;
 if (!output) throw new Error("Missing Quality gate request-count path.");
 
+const routes = (process.env.SOURCE_TASTER_QUALITY_LIVE_ROUTES ?? "")
+  .split(",")
+  .filter(Boolean);
+// A worker restarted within one session (calibration grid points) continues
+// the counts its predecessor wrote at exit.
+const previous = (
+  existsSync(output) ? JSON.parse(readFileSync(output, "utf8")) : {}
+) as z.infer<typeof LiveMeasurement>["sources"];
 const sources: z.infer<typeof LiveMeasurement>["sources"] = Object.fromEntries(
-  (process.env.SOURCE_TASTER_QUALITY_LIVE_ROUTES ?? "")
-    .split(",")
-    .filter(Boolean)
-    .map((source) => [source, { requests: 0, statusCodes: {} }]),
+  routes.map((source) => [
+    source,
+    previous[source] ?? { requests: 0, statusCodes: {} },
+  ]),
 );
 const tracked = new WeakMap<object, (typeof sources)[string]>();
 function requestStarted(request: object, source: string) {
@@ -30,11 +38,22 @@ function responseReceived(request: object, status: number | undefined) {
 }
 
 // Catalog adapters use fetch with their canonical origins and redirects disabled.
-const catalogOrigins = new Map([
-  ["https://openlibrary.org", "openlibrary"],
-  ["https://www.googleapis.com", "googlebooks"],
-  ["https://www.ebi.ac.uk", "europepmc"],
-]);
+// A configured base URL (a loopback stand-in in tests) replaces the canonical
+// origin of a live route.
+const catalogOrigins = new Map(
+  (
+    [
+      ["https://openlibrary.org", "openlibrary"],
+      ["https://www.googleapis.com", "googlebooks"],
+      ["https://www.ebi.ac.uk", "europepmc"],
+    ] as const
+  ).map(([origin, source]) => {
+    const configured =
+      routes.includes(source) &&
+      process.env[`SOURCE_TASTER_${source.toUpperCase()}_BASE_URL`];
+    return [configured ? new URL(configured).origin : origin, source];
+  }),
+);
 // Keep each live Books lookup independent across measurement runs, even
 // when Google permits an in-memory ISBN cache in the product.
 if (Object.hasOwn(sources, "googlebooks")) {
