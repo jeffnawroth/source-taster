@@ -942,6 +942,94 @@ it("reports missing metadata, a recorded outage and an exhausted search cap as d
   );
 }, 120_000);
 
+it("never lets the OpenAlex daily search cap bind on replayed OpenAlex, so a whole set is measured with OpenAlex", async () => {
+  const witness = (id: string, title: string) => ({
+    ...withDoi(id, "10.5555/unused"),
+    input: `Gamma, G. (2019). ${title}. Journal of Synthetic Tests, 4, 1–2.`,
+    class: "invented",
+  });
+  const titles = {
+    "cap-one": "Synthetic cap witness one",
+    "cap-two": "Synthetic cap witness two",
+  };
+  const empty = (
+    source: "crossref" | "openalex",
+    params: Record<string, string>,
+  ) =>
+    source === "crossref"
+      ? {
+          source,
+          path: `/works?${new URLSearchParams({ ...params, rows: "5" })}`,
+          status: 200,
+          body: json({ message: { items: [] } }),
+          license: "synthetic",
+        }
+      : {
+          source,
+          path: `/works?${new URLSearchParams({ ...params, per_page: "5" })}`,
+          status: 200,
+          body: json({ results: [] }),
+          license: "synthetic",
+        };
+  // Every search either Source sends for both records, each answered empty.
+  const fixtures = Object.values(titles).flatMap((title) => [
+    empty("crossref", { "query.bibliographic": `${title} G. Gamma 2019` }),
+    empty("crossref", { "query.title": title }),
+    empty("crossref", {
+      "query.author": "G. Gamma",
+      filter: "from-pub-date:2019-01-01,until-pub-date:2019-12-31",
+    }),
+    empty("openalex", {
+      filter: `title.search:${title},raw_author_name.search:G Gamma,publication_year:2019`,
+    }),
+    empty("openalex", { filter: `title.search:${title}` }),
+    empty("openalex", {
+      filter: "raw_author_name.search:G Gamma,publication_year:2019",
+    }),
+  ]);
+  await writeReferenceTestSet(
+    Object.entries(titles).map(([id, title]) => witness(id, title)),
+    fixtures,
+    "development-set",
+  );
+  const records = join(root, "development-set", "records.json");
+  await writeFile(
+    records,
+    json(
+      (await readJson<{ id: string }[]>(records)).filter((record) =>
+        record.id.startsWith("cap-"),
+      ),
+    ),
+  );
+  const configuration = join(root, "configuration.json");
+  // Six OpenAlex searches in one Check against a cap of one.
+  await writeFile(
+    configuration,
+    json({
+      enabledSources: ["openalex"],
+      searchSettings: { openalexDailySearchCap: 1 },
+    }),
+  );
+  const { stdout, stderr } = await cli([
+    "diagnose",
+    "--configuration",
+    configuration,
+  ]);
+  const summary = JSON.parse(stdout) as {
+    counts: { invented: { total: number; notFound: number } };
+    replayMisses: number;
+    invalidRecords: number;
+    bySourceAndPattern: unknown[];
+  };
+  // Both records end in Not found: OpenAlex answered every search.
+  expect(summary, stderr).toMatchObject({
+    counts: { invented: { total: 2, notFound: 2 } },
+    replayMisses: 0,
+    invalidRecords: 0,
+    bySourceAndPattern: [],
+  });
+}, 120_000);
+
 it("exits 78 from the measurement CLI when the measured configuration is non-releasable, preserving its log", async () => {
   await writeReferenceTestSet();
   const configuration = join(root, "configuration.json");
