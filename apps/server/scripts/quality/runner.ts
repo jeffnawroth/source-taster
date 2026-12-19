@@ -57,6 +57,7 @@ import {
   attemptState,
   checkComposition,
   decideRelease,
+  requiredParserRuns,
   evaluatePath,
   invalidOutcome,
   isFalseAlarm,
@@ -707,7 +708,7 @@ async function withLiveSources<T>(
   if (!liveRoutes.length)
     return {
       result: await withSession(dataset, configuration, port, (session) =>
-        work(session, 1),
+        work(session, requiredParserRuns(false)),
       ),
       liveMeasurement: undefined,
     };
@@ -750,7 +751,7 @@ async function withLiveSources<T>(
       dataset,
       configuration,
       port,
-      (session) => work(session, 3),
+      (session) => work(session, requiredParserRuns(true)),
       { workerEnv, liveRoutes },
     );
     const liveMeasurement = LiveMeasurement.parse({
