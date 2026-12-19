@@ -39,6 +39,7 @@ The Owner decided that launch is parser-only: AI extraction stays off at runtime
   - An attempt is never repeated because of a target miss. Once any attempt has a valid run that missed a target, the configuration cannot be released, whatever a later attempt shows.
   - The harness refuses a disallowed attempt before any work.
 - **(d) Calibration.** Calibration on the Development set queries live-only Data sources live, as the measurement does, and logs only their per-source request and status-code counts.
+- **(e) OpenAlex daily search cap.** The cap guards the live OpenAlex allowance ([#390](https://github.com/jeffnawroth/source-taster/issues/390)). Replayed OpenAlex costs nothing, so in a measurement or calibration session a positive cap never binds: every Reference across all Checks, grid points and runs is measured with OpenAlex. A cap of 0 still switches OpenAlex searches off. How many References a day OpenAlex can serve live is an operating capacity, not a measured quality.
 
 ## Storage and rights
 
