@@ -299,7 +299,10 @@ async function uncountReplayedOpenAlexSearches(appUrl: string) {
   const client = new pg.Client({ connectionString: appUrl });
   await client.connect();
   try {
+    // The counter's CHECK (searches > 0) would refuse the zeroed row.
     await client.query(`
+      ALTER TABLE verification.openalex_search_days
+        DROP CONSTRAINT openalex_search_days_searches_check;
       CREATE FUNCTION verification.quality_gate_uncounted_search()
         RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN NEW.searches := 0; RETURN NEW; END $$;

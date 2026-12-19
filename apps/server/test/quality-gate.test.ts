@@ -1016,13 +1016,18 @@ it("never lets the OpenAlex daily search cap bind on replayed OpenAlex, so a who
     configuration,
   ]);
   const summary = JSON.parse(stdout) as {
+    counts: { invented: { total: number; notFound: number } };
     replayMisses: number;
-    bySourceAndPattern: { pattern: string }[];
+    invalidRecords: number;
+    bySourceAndPattern: unknown[];
   };
-  expect(summary.replayMisses, stderr).toBe(0);
-  expect(
-    summary.bySourceAndPattern.filter((p) => p.pattern === "cap-reached"),
-  ).toEqual([]);
+  // Both records end in Not found: OpenAlex answered every search.
+  expect(summary, stderr).toMatchObject({
+    counts: { invented: { total: 2, notFound: 2 } },
+    replayMisses: 0,
+    invalidRecords: 0,
+    bySourceAndPattern: [],
+  });
 }, 120_000);
 
 it("exits 78 from the measurement CLI when the measured configuration is non-releasable, preserving its log", async () => {
