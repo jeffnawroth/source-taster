@@ -21,6 +21,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import pg from "pg";
 import { textStructuringClient } from "@source-taster/contract-verification/document-client";
 import { verificationClient } from "@source-taster/contract-verification/client";
 import type {
@@ -288,6 +289,29 @@ type LoggedRun = PathRun & {
 };
 
 /**
+ * The OpenAlex daily search cap guards the live allowance (#390); replayed
+ * OpenAlex costs nothing. In the session's own database the counter stays at
+ * zero, so a positive cap never binds across Checks, grid points or runs and
+ * every Reference is measured with OpenAlex. A cap of 0 switches OpenAlex
+ * searches off before the counter is read and still applies.
+ */
+async function uncountReplayedOpenAlexSearches(appUrl: string) {
+  const client = new pg.Client({ connectionString: appUrl });
+  await client.connect();
+  try {
+    await client.query(`
+      CREATE FUNCTION verification.quality_gate_uncounted_search()
+        RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN NEW.searches := 0; RETURN NEW; END $$;
+      CREATE TRIGGER quality_gate_uncounted_search
+        BEFORE INSERT OR UPDATE ON verification.openalex_search_days
+        FOR EACH ROW EXECUTE FUNCTION verification.quality_gate_uncounted_search();`);
+  } finally {
+    await client.end();
+  }
+}
+
+/**
  * Reference measurements replace only recorded Data sources with replay.
  * Enabled live-only Data sources are never replayed, on any dataset.
  */
@@ -321,6 +345,8 @@ async function withSession<T>(
       { quiet, workerEnv },
     );
     try {
+      if (!live("openalex"))
+        await uncountReplayedOpenAlexSearches(service.appUrl);
       return await work({
         apiUrl: service.apiUrl,
         replay,
