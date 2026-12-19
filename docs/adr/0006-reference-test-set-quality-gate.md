@@ -24,10 +24,21 @@ The Owner decided on 13 December 2026 that only Data sources with CC0 metadata a
   - They therefore need no recording permission. The rights register records them as live-only, and the release and deployment guards ask for recording permission only for recorded routes.
 - **Variance.** A live-only Data source can change between runs. This narrows the rejected option *Gating against live Data sources* for these sources only:
   - the gate result names its measurement date;
-  - the three runs per gate already absorb run-to-run variance;
+  - the three runs per gate already absorb run-to-run variance (for the parser path, see the amendment of 19 December 2026);
   - a change of the configuration requires a new measurement before launch anyway.
 - **Activation evidence.** The #114 source receipts still ask for approved recordings of book and web routes. They must accept live measurement evidence for live-only routes instead ([#493](https://github.com/jeffnawroth/source-taster/issues/493)).
 - **Semantic Scholar** stays deferred ([#136](https://github.com/jeffnawroth/source-taster/issues/136)); this amendment does not decide how it is measured.
+
+## Amendment (19 December 2026, parser-only launch and live-only variance)
+
+The Owner decided that launch is parser-only: AI extraction stays off at runtime ([#485](https://github.com/jeffnawroth/source-taster/issues/485)). Where the sections below differ from this amendment, the amendment wins.
+
+- **(a) Parser-only launch.** The launch Measured configuration is measured on the parser path alone. *Both paths in every run* applies only when AI extraction is part of the Measured configuration. Enabling AI extraction later is a new Measured configuration that needs its own passed measurement.
+- **(b) Three parser runs with a live-only Data source.** When the Measured configuration enables at least one live-only Data source, the parser path runs three times, like the AI path under *Pass rule*. Every run must be valid and meet every target. Without a live-only Data source, the parser path runs once.
+- **(c) Attempts.** Each attempt of a configuration has its own write-once measurement log. A new attempt is allowed only when every earlier attempt is invalid only: at least one run is invalid (see *Validity*, including replay misses) and no valid run missed a target. There are at most three attempts.
+  - An attempt is never repeated because of a target miss. Once any attempt has a valid run that missed a target, the configuration cannot be released, whatever a later attempt shows.
+  - The harness refuses a disallowed attempt before any work.
+- **(d) Calibration.** Calibration on the Development set queries live-only Data sources live, as the measurement does, and logs only their per-source request and status-code counts.
 
 ## Storage and rights
 
@@ -60,7 +71,7 @@ Every record has exactly one class:
 - **Correctness denominator.** "Real APA references" in section 14.4 means real, **correctly cited** APA References. A real Reference with deviations is rightly yellow and must not lower Correctness.
 - **Identity.** A Correct counts as a hit only if the Best match is one of the record's accepted identifiers. A Correct for a different work is a miss.
 - **Expected Verdict per slot.** The expected Verdict refers to the newest result of the record's Reference slot (ADR-0005).
-- **Both paths in every run.** Every gate run checks each record once with parsing only and three times with AI extraction (see Pass rule). The parser targets apply to the parser run, the AI-path targets to each AI run.
+- **Both paths in every run.** Every gate run checks each record once with parsing only and three times with AI extraction (see Pass rule). The parser targets apply to the parser run, the AI-path targets to each AI run. A parser-only Measured configuration, and the three parser runs with a live-only Data source, follow the amendment of 19 December 2026.
 
 ## Composition floors
 

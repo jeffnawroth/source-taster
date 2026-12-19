@@ -76,6 +76,8 @@ async function writeMeasured(
     enabledSources?: OptionalSource[];
     replayMisses?: number;
     liveMeasurement?: unknown;
+    parserRuns?: number;
+    file?: string;
   } = {},
 ) {
   // Controlled source-only evidence for validator regressions; no qualification.
@@ -135,9 +137,13 @@ async function writeMeasured(
   const dataset = await loadDataset(root, "reference-test-set");
   const outcomes =
     options.outcomes ?? ((_: string, r: GateRecord) => passingOutcome(r));
+  const parser = Array.from(
+    { length: options.parserRuns ?? 1 },
+    (_, i) => `parser-${i + 1}`,
+  );
   const labels = options.parserOnly
-    ? ["parser-1"]
-    : ["parser-1", "ai-1", "ai-2", "ai-3"];
+    ? parser
+    : [...parser, "ai-1", "ai-2", "ai-3"];
   const runs = labels.map((label) => {
     const [path, run] = label.split("-");
     return {
@@ -167,7 +173,7 @@ async function writeMeasured(
       root,
       "measurement-logs",
       "synthetic-rts-1",
-      "synthetic-configuration.json",
+      options.file ?? "synthetic-configuration.json",
     ),
     JSON.stringify({
       format: "source-taster-quality-gate/1",
@@ -378,6 +384,67 @@ it("refuses malformed measurement JSON with a release decision instead of crashi
   });
 });
 
+const parserOnlyCode = () => ({
+  ...calibratedCode,
+  expected: {
+    ...calibratedCode.expected,
+    aiModel: null,
+    aiConfiguration: null,
+  },
+});
+const missingCorrect = (_: string, r: GateRecord): RecordOutcome =>
+  r.class === "real-correct"
+    ? {
+        kind: "verdict",
+        verdict: "not-found",
+        identifiers: [],
+        failedSources: [],
+        reasons: [],
+      }
+    : passingOutcome(r);
+
+it("never releases a configuration once one of its attempts missed a target in a valid run", async () => {
+  await writeMeasured({
+    parserOnly: true,
+    file: "synthetic-configuration.json",
+    outcomes: missingCorrect,
+  });
+  await writeMeasured({
+    parserOnly: true,
+    file: "synthetic-configuration.attempt-2.json",
+  });
+  const result = await checkRelease({ root, ...parserOnlyCode() });
+  expect(result.releasable).toBe(false);
+  expect(result.reasons).toContain(
+    "target-missed-attempt:synthetic-configuration.json",
+  );
+  expect(result.measurements).toContainEqual(
+    expect.objectContaining({
+      log: "synthetic-configuration.attempt-2.json",
+      releasable: true,
+    }),
+  );
+});
+
+it("releases a later attempt after an attempt that was invalid only", async () => {
+  await writeMeasured({
+    parserOnly: true,
+    file: "synthetic-configuration.json",
+    outcomes: (label, r) =>
+      r.id === records[0]!.id
+        ? { kind: "status", status: "failed" }
+        : missingCorrect(label, r),
+  });
+  await writeMeasured({
+    parserOnly: true,
+    file: "synthetic-configuration.attempt-2.json",
+  });
+  expect(await checkRelease({ root, ...parserOnlyCode() })).toMatchObject({
+    releasable: true,
+    reasons: [],
+  });
+});
+
 it("recomputes per-style AI Structuring quality and rejects invented fields despite passing Verdicts", async () => {
   await writeMeasured({
     fields: (run, r) => [
@@ -542,6 +609,9 @@ async function measuredSource(source: OptionalSource, replayMisses = 0) {
     parserOnly: true,
     enabledSources: [source],
     replayMisses,
+    // ADR-0006 amendment of 19 December 2026: three parser runs with a
+    // live-only Data source enabled.
+    parserRuns: source === "googlebooks" || source === "openlibrary" ? 3 : 1,
     liveMeasurement:
       source === "googlebooks" || source === "openlibrary"
         ? { ...liveMeasurement, sources: { [source]: counts } }
@@ -639,6 +709,21 @@ it.each(["googlebooks", "openlibrary"] as const)(
     });
   },
 );
+
+it("refuses a live-only configuration measured with a single parser run", async () => {
+  const input = await measuredSource("googlebooks");
+  await writeLiveReceipt(await liveReceipt(input));
+  await writeMeasured({
+    parserOnly: true,
+    enabledSources: ["googlebooks"],
+    parserRuns: 1,
+    liveMeasurement: {
+      ...liveMeasurement,
+      sources: { googlebooks: counts },
+    },
+  });
+  expect((await checkRelease(input)).reasons).toContain("parser-runs:1-of-3");
+});
 
 it("refuses a live-only receipt without live evidence", async () => {
   const input = await measuredSource("googlebooks");

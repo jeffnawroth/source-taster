@@ -57,7 +57,7 @@ The Operator supplies a separate private versioned repository containing:
 ```text
 reference-test-set/{manifest,records,fixtures}.json
 development-set/{manifest,records,fixtures}.json
-measurement-logs/<reference-version>/<configuration-id>.json
+measurement-logs/<reference-version>/<configuration-id>[.attempt-2|.attempt-3].json
 calibration/<development-version>/<search-id>.json
 ```
 
@@ -86,6 +86,8 @@ resolved output directory too. Dataset manifest/record bytes and fixture bytes
 are hashed separately, so changing a frozen set under the same version cannot
 reuse an eligible measurement. Log and calibration files use write-once creation;
 an existing identity is refused before measurement work and never overwritten.
+A configuration gets a further attempt log only after attempts that were
+invalid only, at most three in total (ADR-0006 amendment of 19 December 2026).
 
 ## Measurement and calibration behavior
 
