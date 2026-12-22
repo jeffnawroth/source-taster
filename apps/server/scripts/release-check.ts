@@ -2,9 +2,10 @@
 // Release guard (#94, ADR-0006/0025). No environment setting, synthetic test
 // or receipt can promote a build: the code version and the Scoring rules
 // calibration come from the code, and the Quality gate is recomputed from the
-// private measurement log for exactly this code version. The fifty-Check replay
-// of the same configuration (#117, ADR-0007) is required on every release and
-// is recomputed from its private report. Exit 78 refuses.
+// private measurement log for exactly the code that decides Verdicts (its
+// verdict digest, #514). The fifty-Check replay of the same configuration
+// (#117, ADR-0007) is required on every release and is recomputed from its
+// private report. Exit 78 refuses.
 //
 // `--profile public-preview` (#404, ADR-0030) selects the public-preview
 // profile, which waives only the Measured configuration requirement. It is
@@ -19,6 +20,7 @@ import { z } from "zod";
 import { fileURLToPath } from "node:url";
 import { scoringRulesCalibration } from "../src/checks/scoring-calibration.ts";
 import { codeVersion } from "./quality/code-version.ts";
+import { verdictDigest } from "../src/quality/verdict-digest.ts";
 import { checkRelease } from "./quality/release.ts";
 import {
   checkPreviewRelease,
@@ -151,7 +153,7 @@ const result = await checkRelease({
   ...deploymentSettings,
   root: process.env.SOURCE_TASTER_QUALITY_ROOT || undefined,
   loadReport: process.env.SOURCE_TASTER_LOAD_REPORT || undefined,
-  code: codeVersion(),
+  code: { ...codeVersion(), verdictDigest: verdictDigest() },
   runtimeCalibration: scoringRulesCalibration,
   env: process.env,
   expected,
@@ -167,5 +169,5 @@ if (!result.releasable) {
   process.exit(78);
 }
 console.log(
-  "Release check passed: an eligible measurement exists for this code version.",
+  "Release check passed: an eligible measurement exists for the code that decides Verdicts.",
 );

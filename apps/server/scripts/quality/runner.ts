@@ -30,7 +30,9 @@ import type {
   StructuredCsl,
 } from "@source-taster/contract-verification";
 import { startTestService } from "../../test/support/service.ts";
+import { attemptId, digest, nextAttempt } from "./attempts.ts";
 import { codeVersion } from "./code-version.ts";
+import { verdictDigest } from "../../src/quality/verdict-digest.ts";
 import {
   expandGrid,
   selectPoint,
@@ -54,8 +56,6 @@ import { startReplay, type ReplayMiss } from "./replay.ts";
 import { measureStructuring } from "./structuring.ts";
 import { qualifiedAi } from "./extraction.ts";
 import {
-  attemptLogNames,
-  attemptState,
   checkComposition,
   decideRelease,
   requiredParserRuns,
@@ -454,42 +454,6 @@ async function writeOnce(directory: string, name: string, content: unknown) {
   }
   return path;
 }
-/**
- * ADR-0006 attempt rule (amendment of 19 December 2026): the name of the next
- * measurement log, or a refusal before any work. A configuration is measured
- * again only after attempts that were invalid only, at most three times.
- */
-async function nextAttempt(directory: string, configurationId: string) {
-  for (const name of attemptLogNames(configurationId)) {
-    const path = join(directory, name);
-    let text: string;
-    try {
-      text = await readFile(path, "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return name;
-      throw error;
-    }
-    let state: ReturnType<typeof attemptState> | "unreadable";
-    try {
-      state = attemptState((JSON.parse(text) as { runs: PathRun[] }).runs);
-    } catch {
-      state = "unreadable";
-    }
-    if (state !== "invalid-only")
-      throw new Error(
-        `${path} already exists and ${
-          state === "target-missed"
-            ? "missed a target in a valid run"
-            : state === "valid"
-              ? "has no invalid run"
-              : "cannot be read"
-        }; measurement records are never replaced, and a configuration is measured again only after attempts made invalid by Data source failures or replay misses.`,
-      );
-  }
-  throw new Error(
-    `${configurationId} already has three attempts; measurement records are never replaced.`,
-  );
-}
 /** Refuses before any work when the record for this identity exists. */
 async function refuseExisting(directory: string, name: string) {
   const path = join(directory, name);
@@ -503,8 +467,6 @@ async function refuseExisting(directory: string, name: string) {
       `${path} already exists; measurement records are never replaced.`,
     );
 }
-const digest = (value: unknown) =>
-  createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
 
 /** One parser pass over Development recordings, retaining only labels and counts. */
 export async function diagnoseDevelopment(options: {
@@ -807,6 +769,8 @@ export async function measureConfiguration(options: MeasureOptions) {
     datasetState: dataset.datasetState,
     fixtureState: dataset.fixtureState,
     codeVersion: codeVersion(),
+    // What the measurement is bound to (#514); the commit is for the record.
+    verdictDigest: verdictDigest(),
     extractionCodeDigest: options.extraction?.codeDigest ?? null,
     aiModel: options.extraction?.model ?? null,
     aiConfiguration: options.extraction?.configuration ?? null,
@@ -815,7 +779,7 @@ export async function measureConfiguration(options: MeasureOptions) {
     searchSettings: options.configuration.searchSettings ?? null,
     calibration: options.configuration.calibration ?? null,
   };
-  const configurationId = digest(identity);
+  const configurationId = attemptId(identity);
   const logDirectory = join(root, "measurement-logs", dataset.version);
   const logName = await nextAttempt(logDirectory, configurationId);
   const { runs, observed, liveMeasurement } = await measureRuns(
@@ -892,6 +856,7 @@ export async function calibrate(options: CalibrateOptions) {
     datasetState: dataset.datasetState,
     fixtureState: dataset.fixtureState,
     codeVersion: codeVersion(),
+    verdictDigest: verdictDigest(),
     aiModel: options.extraction?.model ?? null,
     aiConfiguration: options.extraction?.configuration ?? null,
     enabledSources: [...configuration.enabledSources].sort(),

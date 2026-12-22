@@ -22,7 +22,11 @@ import { passingReport, syntheticSha } from "./support/load-reports.ts";
 
 const repository = fileURLToPath(new URL("../../..", import.meta.url));
 const server = fileURLToPath(new URL("..", import.meta.url));
-const code = { sha: syntheticSha, dirty: false };
+const code = {
+  sha: syntheticSha,
+  dirty: false,
+  verdictDigest: `sha256:${"c".repeat(64)}`,
+};
 
 let root: string;
 let loadReport: string;

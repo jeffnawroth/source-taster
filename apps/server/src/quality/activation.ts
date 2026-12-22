@@ -10,6 +10,7 @@ import {
   ConfigurationId,
 } from "@source-taster/contract-internal";
 import { codeVersion } from "./code-version.ts";
+import { verdictDigest } from "./verdict-digest.ts";
 import { checkRelease } from "./release.ts";
 import {
   loadExtraction,
@@ -168,17 +169,18 @@ export function measuredConfigurations(
       aiConfiguration: port?.configuration ?? null,
       extractionCodeDigest: port?.codeDigest,
     };
+    const measuredCode = { ...code, verdictDigest: verdictDigest() };
     const evidenceInput = {
       root: entry.root,
       loadReport: entry.loadReport,
       configurationDigest: file.digest,
       expected,
-      code,
+      code: measuredCode,
     };
     const before = await evidenceDigest(evidenceInput);
     const release = await checkRelease({
       root: entry.root,
-      code,
+      code: measuredCode,
       loadReport: entry.loadReport,
       configurationDigest: file.digest,
       now: clock.now(),
