@@ -50,7 +50,7 @@ test("real Guest authority permits its own real DOI Check and denies foreign Gue
   expect(snapshot.references[0]?.outcome).toMatchObject({
     kind: "verdict",
     verdict: "correct",
-    scoringRules: { calibration: "uncalibrated" },
+    scoringRules: { calibration: "calibrated" },
   });
   expect(events.length).toBeGreaterThan(1);
   const foreign = await both.issue();

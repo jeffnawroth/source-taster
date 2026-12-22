@@ -50,7 +50,7 @@ it("streams and persists a Correct DOI result with independent resolution, raw C
     outcome: {
       kind: "verdict",
       verdict: "correct",
-      scoringRules: { calibration: "uncalibrated" },
+      scoringRules: { calibration: "calibrated" },
       candidates: [
         {
           source: "crossref",

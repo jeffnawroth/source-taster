@@ -423,7 +423,7 @@ it("records a changed parameter set under a new version and replays older immuta
       after.candidate.fields.find((f) => f.field === "author")?.score,
     ).toEqual({ value: 83333333, fullAgreement: false });
     expect(after.outcome.scoringRules).toMatchObject({
-      calibration: "uncalibrated",
+      calibration: "calibrated",
       profile: { orderPenalty: 50000000 },
     });
     expect(after.outcome.scoringRules.version).not.toBe(

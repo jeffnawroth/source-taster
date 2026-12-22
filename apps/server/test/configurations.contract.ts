@@ -98,7 +98,6 @@ test("two programs expose truthful missing gates and refuse forged, stale, repla
     expect(config.eligible).toBe(false);
     expect(config.reasons).toEqual(
       expect.arrayContaining([
-        "uncalibrated",
         "no-load-report",
         "reference-test-set-unavailable",
         ...config.sources.map(

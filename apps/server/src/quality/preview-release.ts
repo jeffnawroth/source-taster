@@ -13,12 +13,12 @@
 //     as amended by #480);
 //   - the fifty-Check replay passes, as in the normal profile (#117, ADR-0007).
 //
-// Calibration belongs to the waived requirement: the runtime Scoring rules
-// report "uncalibrated" until #114 activates a Measured configuration, and the
-// notices say so. The normal profile's `uncalibrated` and
-// `no-measured-configuration` reasons are therefore not reported here. Nothing
-// else is skipped: the code version must still be clean, and the private
-// Reference test set and measurement logs are never read by this profile.
+// Calibration belongs to the waived requirement, and the notices still say
+// "uncalibrated" until #114 activates a Measured configuration. The normal
+// profile's `uncalibrated` and `no-measured-configuration` reasons are
+// therefore not reported here. Nothing else is skipped: the code version must
+// still be clean, and the private Reference test set and measurement logs are
+// never read by this profile.
 //
 // Since #480 this profile is a non-public pre-launch mode (#278's live
 // fifty-Check run, the restore drill). It never qualifies a public release:

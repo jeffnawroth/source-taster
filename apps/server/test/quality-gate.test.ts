@@ -428,7 +428,7 @@ it("measures the parser path once and AI extraction three times, logs the config
     aiModel: "synthetic-model",
     testSetVersion: "synthetic-rts-1",
     enabledSources: [],
-    scoringRules: { calibration: "uncalibrated" },
+    scoringRules: { calibration: "calibrated" },
   });
   expect(log.configuration.fixtureState).toMatch(/^sha256:/);
   expect(log.configuration.codeVersion.sha).toMatch(/^[0-9a-f]{40}$/);

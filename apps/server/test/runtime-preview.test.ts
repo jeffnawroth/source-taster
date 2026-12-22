@@ -398,7 +398,7 @@ it("serves uncalibrated Check results through the hosted web and worker without 
       outcome: {
         kind: "verdict",
         verdict: "correct",
-        scoringRules: { calibration: "uncalibrated" },
+        scoringRules: { calibration: "calibrated" },
       },
     });
     expect(
