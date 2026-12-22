@@ -115,7 +115,7 @@ export interface DataSource {
 }
 export interface ScoringRules {
   version: string;
-  calibration: "uncalibrated";
+  calibration: "uncalibrated" | "calibrated";
   unicode: string;
   icu: string;
   profile: Record<string, number>;
@@ -225,7 +225,7 @@ export function createDoiVerification(ports: {
       verdict: "not-verifiable",
       reference,
       scoringRules: ports.rules,
-      searchStrategyVersion: "doi-crossref-public-tracer-3-uncalibrated",
+      searchStrategyVersion: "doi-crossref-public-tracer-3",
       searchConfiguration: { ...doiTracerLimits, ...comparisonLimits },
       identity: { kind: "unresolved" },
       bestMatchId: null,

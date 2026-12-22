@@ -122,8 +122,7 @@ export async function prepareSafeHttp(
           headers: {
             accept: "text/html,application/json",
             "accept-encoding": "gzip, deflate, br",
-            "user-agent":
-              "Source-Taster/0.0.0 (uncalibrated development preview)",
+            "user-agent": "Source-Taster/0.0.0 (citation verification)",
           },
           lookup: (_hostname, _options, callback) =>
             callback(null, address, family),

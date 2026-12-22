@@ -304,7 +304,7 @@ export function createBibliographicVerification(ports: {
         ...ports.rules,
         version: `${ports.rules.version}-${articleVerdictRules}`,
       },
-      searchStrategyVersion: `article-search-394-4-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`,
+      searchStrategyVersion: `article-search-394-4-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}`,
       searchConfiguration: {
         ...articleSearchConfiguration,
         ...flattenSearchSettings(ports.settings),
@@ -338,11 +338,11 @@ export function createBibliographicVerification(ports: {
     }
     if (book) {
       result.scoringRules.version += `-${bookVerdictRules}`;
-      result.searchStrategyVersion = `book-search-79-8-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
+      result.searchStrategyVersion = `book-search-79-8-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}`;
       Object.assign(result.searchConfiguration, bookSearchConfiguration);
     }
     if (web && reference.csl.DOI) {
-      result.searchStrategyVersion = `web-doi-search-80-4-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}-uncalibrated`;
+      result.searchStrategyVersion = `web-doi-search-80-4-${sources.map((s) => s.name).join("-")}-settings-${ports.settingsVersion}`;
       Object.assign(result.searchConfiguration, {
         route: "web-doi",
         providerOrder: "openalex,crossref",

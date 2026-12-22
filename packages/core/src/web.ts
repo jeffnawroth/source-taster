@@ -57,7 +57,7 @@ export function createWebVerification(ports: {
         ...ports.rules,
         version: `${ports.rules.version}-web-verdict-80-1`,
       },
-      searchStrategyVersion: `web-search-80-1-${Number(ports.sources.enabled.url)}-${Number(ports.sources.enabled.internetarchive)}-settings-${ports.settingsVersion}-uncalibrated`,
+      searchStrategyVersion: `web-search-80-1-${Number(ports.sources.enabled.url)}-${Number(ports.sources.enabled.internetarchive)}-settings-${ports.settingsVersion}`,
       searchConfiguration: {
         ...flattenSearchSettings(ports.settings),
         ...comparisonLimits,

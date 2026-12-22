@@ -279,7 +279,7 @@ export function createDoiAdapters(options: {
                   : options.userAgentContact &&
                       routesNeedingContact([source]).length
                     ? options.userAgentContact
-                    : "uncalibrated development preview"
+                    : "citation verification"
               })`,
             },
             redirect: "error",
