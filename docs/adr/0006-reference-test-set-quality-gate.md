@@ -41,6 +41,19 @@ The Owner decided that launch is parser-only: AI extraction stays off at runtime
 - **(d) Calibration.** Calibration on the Development set queries live-only Data sources live, as the measurement does, and logs only their per-source request and status-code counts.
 - **(e) OpenAlex daily search cap.** The cap guards the live OpenAlex allowance ([#390](https://github.com/jeffnawroth/source-taster/issues/390)). Replayed OpenAlex costs nothing, so in a measurement or calibration session a positive cap never binds: every Reference across all Checks, grid points and runs is measured with OpenAlex. A cap of 0 still switches OpenAlex searches off. How many References a day OpenAlex can serve live is an operating capacity, not a measured quality.
 
+## Amendment (22 December 2026, verdict digest)
+
+A measurement was bound to one commit, so a corrected translation invalidated it as much as a changed Scoring rule did ([#514](https://github.com/jeffnawroth/source-taster/issues/514)). It is now bound to the code that decides Verdicts. Where the sections below or the amendments above differ from this amendment, the amendment wins.
+
+- **(a) Verdict digest.** The verdict digest is a SHA-256 over the path, mode and Git blob of every committed file that can change a Verdict. The path list is exported as `verdictPaths` in `apps/server/src/quality/verdict-digest.ts`, and a pre-registration quotes it.
+  - Covered are the server source, the ops modules it imports, the database schema and its migrations, `packages/core`, the contract packages, the package, workspace and TypeScript configuration, the lockfile and the Node version.
+  - Excluded, each by name and with its reason, are the modules that judge or transport evidence, the load replay analysis, and the packages for translations, brand, design tokens and the website. Tests and documentation inside covered directories are excluded too.
+  - A new file in a covered directory is covered until it is excluded by name. A test fails when the server imports a workspace package or ops module that is neither covered nor excluded.
+- **(b) Matching.** The release check and the evidence fingerprint count a measurement log only if its verdict digest is the digest of the code being released. The commit is still logged, but does not decide. A log without a verdict digest never counts. A measurement from a dirty working tree, or a release from one, still never qualifies.
+- **(c) Attempts.** The attempt rule of 19 December 2026 counts by the verdict digest in place of the commit. This is stricter: an unrelated commit no longer starts a new count and no longer hides a target miss.
+- **(d) Still bound to the exact commit.** The load replay, the source and provider receipts, the Measured configuration ID and the deployment guard do not change. Calibration records log the verdict digest next to the commit; a record from before this amendment stays usable.
+- **(e) A changed digest before launch.** If the verdict digest changes before launch, the Quality gate runs again on the new digest. Nothing is tuned between the two measurements: the result on the Reference test set must not inform any change to Scoring rules, comparison parameters or the Search strategy.
+
 ## Storage and rights
 
 - **Private dataset repository.** The Reference test set, the Development set, the replay fixtures, the other fixture suites and the measurement logs live in their own private, versioned repository, outside the open-core repository (ADR-0001). This keeps the targets from being tuned against public answers and prevents third parties from optimizing against them.

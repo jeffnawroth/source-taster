@@ -153,7 +153,8 @@ export function measuredConfigurationId(
   return `sha256:${createHash("sha256")
     .update(
       JSON.stringify({
-        code,
+        // The commit alone: a caller's verdict digest must not change the ID.
+        code: { sha: code.sha, dirty: code.dirty },
         configuration,
         configurationDigest,
         ai: aiConfiguration,

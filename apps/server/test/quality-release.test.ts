@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { measuredConfigurationId } from "../src/quality/configuration.ts";
+import { evidenceDigest } from "../src/quality/evidence.ts";
 import { checkRelease } from "../scripts/quality/release.ts";
 import type { OptionalSource } from "../src/quality/configuration-types.ts";
 import type { GateRecord, RecordOutcome } from "../scripts/quality/targets.ts";
@@ -28,6 +29,7 @@ import {
 import { passingReport } from "./support/load-reports.ts";
 
 const sha = "a".repeat(40);
+const verdictDigest = `sha256:${"c".repeat(64)}`;
 let root: string;
 beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), "st-94-release-")));
@@ -67,6 +69,8 @@ function passingOutcome(r: GateRecord): RecordOutcome {
 async function writeMeasured(
   options: {
     logSha?: string;
+    /** `null`: a log from before the verdict digest (#514). */
+    logDigest?: string | null;
     outcomes?: (run: string, r: GateRecord) => RecordOutcome;
     fixtureState?: string;
     fields?: (run: string, r: GateRecord) => unknown[];
@@ -186,6 +190,10 @@ async function writeMeasured(
           sha: options.logSha ?? sha,
           dirty: options.logDirty ?? false,
         },
+        verdictDigest:
+          options.logDigest === null
+            ? undefined
+            : (options.logDigest ?? verdictDigest),
         aiModel: options.parserOnly ? null : "synthetic-model",
         aiConfiguration: options.parserOnly
           ? null
@@ -207,7 +215,7 @@ async function writeMeasured(
 const calibratedCode = {
   loadReport: undefined as string | undefined,
   configurationDigest: `sha256:${"d".repeat(64)}`,
-  code: { sha, dirty: false },
+  code: { sha, dirty: false, verdictDigest },
   runtimeCalibration: "synthetic-calibrated",
   expected: {
     configuration: {
@@ -268,7 +276,7 @@ it("refuses a dirty working tree even when the log records a clean one", async (
   const result = await checkRelease({
     root,
     ...calibratedCode,
-    code: { sha, dirty: true },
+    code: { sha, dirty: true, verdictDigest },
   });
   expect(result.reasons).toContain("code-version-dirty");
 });
@@ -299,8 +307,100 @@ it("recomputes targets from logged outcomes instead of the log's own claims", as
   expect(result.reasons).toContain("target-missed:ai-2:false-alarms");
 });
 
-it("refuses without a measurement for this exact code version and fixture state", async () => {
-  await writeMeasured({ logSha: "b".repeat(40) });
+it("accepts a measurement from another commit with the same verdict digest", async () => {
+  await writeMeasured({ parserOnly: true, logSha: "b".repeat(40) });
+  expect(await checkRelease({ root, ...parserOnlyCode() })).toMatchObject({
+    releasable: true,
+    reasons: [],
+  });
+});
+
+it("never counts a measurement log without a verdict digest, even from the same commit", async () => {
+  await writeMeasured({ parserOnly: true, logDigest: null });
+  const result = await checkRelease({ root, ...parserOnlyCode() });
+  expect(result).toMatchObject({
+    releasable: false,
+    reasons: ["no-measurement-log"],
+  });
+});
+
+it("keeps a target miss final across a commit that leaves the verdict digest alone", async () => {
+  await writeMeasured({
+    parserOnly: true,
+    logSha: "b".repeat(40),
+    file: "synthetic-configuration.json",
+    outcomes: missingCorrect,
+  });
+  await writeMeasured({
+    parserOnly: true,
+    file: "synthetic-configuration.attempt-2.json",
+  });
+  const result = await checkRelease({ root, ...parserOnlyCode() });
+  expect(result.releasable).toBe(false);
+  expect(result.reasons).toContain(
+    "target-missed-attempt:synthetic-configuration.json",
+  );
+});
+
+it("never qualifies a dirty measurement from another commit with the same verdict digest", async () => {
+  await writeMeasured({
+    parserOnly: true,
+    logSha: "b".repeat(40),
+    logDirty: true,
+  });
+  const result = await checkRelease({ root, ...parserOnlyCode() });
+  expect(result.releasable).toBe(false);
+  expect(result.reasons).toContain("code-version-dirty");
+});
+
+it("binds the evidence fingerprint to exactly the logs the release check counts", async () => {
+  const input = { root, ...parserOnlyCode() };
+  await writeMeasured({ parserOnly: true });
+  const before = await evidenceDigest(input);
+  // Not counted: other deciding code, or a log from before the digest.
+  await writeMeasured({
+    parserOnly: true,
+    logDigest: `sha256:${"e".repeat(64)}`,
+    file: "other-code.json",
+  });
+  await writeMeasured({
+    parserOnly: true,
+    logDigest: null,
+    file: "without-digest.json",
+  });
+  expect(await evidenceDigest(input)).toBe(before);
+  expect((await checkRelease(input)).measurements).toHaveLength(1);
+  // Counted, whatever its commit or working tree.
+  for (const logDirty of [false, true]) {
+    await writeMeasured({
+      parserOnly: true,
+      logSha: "b".repeat(40),
+      logDirty,
+      file: "other-commit.json",
+    });
+    expect(await evidenceDigest(input)).not.toBe(before);
+    expect((await checkRelease(input)).measurements).toHaveLength(2);
+  }
+});
+
+it("keeps the Measured configuration ID bound to the commit, not to the verdict digest", () => {
+  const { configurationDigest, expected } = calibratedCode;
+  const id = (code: { sha: string; dirty: boolean }) =>
+    measuredConfigurationId(
+      code,
+      configurationDigest,
+      expected.configuration,
+      null,
+      null,
+    );
+  expect(id(calibratedCode.code)).toBe(id({ sha, dirty: false }));
+  expect(id({ sha: "b".repeat(40), dirty: false })).not.toBe(
+    id({ sha, dirty: false }),
+  );
+});
+
+it("refuses without a measurement for this verdict digest and fixture state", async () => {
+  await writeMeasured({ logDigest: `sha256:${"e".repeat(64)}` });
   expect((await checkRelease({ root, ...calibratedCode })).reasons).toContain(
     "no-measurement-log",
   );

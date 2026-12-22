@@ -158,7 +158,10 @@ validity from logged outcomes against the frozen private set. A log's own
 `decision`, target summaries or `valid: true` cannot promote failed outcomes.
 Dirty measurements remain ineligible even after the tree becomes clean. Invalid
 JSON is an ineligible log. Different parameters, enabled sources, search settings,
-AI identity, corpus bytes, fixtures or code version cannot reuse a log. Missing
+AI identity, corpus bytes, fixtures or verdict digest cannot reuse a log. The
+verdict digest ([#514](https://github.com/jeffnawroth/source-taster/issues/514),
+`src/quality/verdict-digest.ts`) names the code that decides Verdicts, so a commit
+outside that code keeps a log valid; a log without one never counts. Missing
 inputs/evidence fail closed with exit 78, so the chained release build stops.
 
 The runtime deliberately still reports `uncalibrated` from

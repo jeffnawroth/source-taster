@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // #94 release eligibility. A build is releasable only if the code itself
 // reports calibrated Scoring rules, the working tree is clean, and a
-// measurement log for exactly this code version and fixture state passes the
-// Quality gate. Targets are recomputed from the logged outcomes against the
-// private Reference test set; what a log says about itself is never trusted.
+// measurement log for exactly the code that decides Verdicts (its verdict
+// digest, #514) and this fixture state passes the Quality gate. Targets are
+// recomputed from the logged outcomes against the private Reference test set;
+// what a log says about itself is never trusted.
 import {
   sourceQualification,
   providerQualification,
@@ -60,25 +61,29 @@ const LoggedRun = z.object({
   outcomes: z.record(z.string(), Outcome),
   structuredFields: z.record(z.string(), z.array(z.unknown())).default({}),
 });
+/** The configuration a measurement log names, as far as evidence depends on it. */
+export const LoggedConfiguration = z.object({
+  testSetVersion: z.string(),
+  fixtureState: z.string(),
+  datasetState: z.string(),
+  codeVersion: z.object({ sha: z.string(), dirty: z.boolean() }),
+  // Optional so that a log from before #514 is skipped, not malformed.
+  verdictDigest: z.string().optional(),
+  extractionCodeDigest: z.string().nullable().optional(),
+  aiModel: z.string().nullable(),
+  aiConfiguration: z.unknown().optional(),
+  enabledSources: z.array(z.string()),
+  comparisonParameters: z.record(z.string(), z.number()),
+  searchSettings: z.record(z.string(), z.unknown()).nullable(),
+  calibration: z
+    .object({
+      record: z.string(),
+      selected: z.record(z.string(), z.number()),
+    })
+    .nullable(),
+});
 const MeasurementLog = z.object({
-  configuration: z.object({
-    testSetVersion: z.string(),
-    fixtureState: z.string(),
-    datasetState: z.string(),
-    codeVersion: z.object({ sha: z.string(), dirty: z.boolean() }),
-    extractionCodeDigest: z.string().nullable().optional(),
-    aiModel: z.string().nullable(),
-    aiConfiguration: z.unknown().optional(),
-    enabledSources: z.array(z.string()),
-    comparisonParameters: z.record(z.string(), z.number()),
-    searchSettings: z.record(z.string(), z.unknown()).nullable(),
-    calibration: z
-      .object({
-        record: z.string(),
-        selected: z.record(z.string(), z.number()),
-      })
-      .nullable(),
-  }),
+  configuration: LoggedConfiguration,
   runs: z.array(LoggedRun),
   liveMeasurement: LiveMeasurement.optional(),
 });
@@ -90,7 +95,11 @@ export interface ReleaseInput {
   root: string | undefined;
   configurationDigest?: string;
   now?: number;
-  code: { sha: string; dirty: boolean };
+  /**
+   * The commit and the digest of the code that decides Verdicts. Measurement
+   * logs match on the digest; receipts and the load replay on the commit.
+   */
+  code: { sha: string; dirty: boolean; verdictDigest: string };
   /** The calibration the code's Scoring rules report. */
   runtimeCalibration: string;
   /**
@@ -117,6 +126,42 @@ export interface ReleaseResult {
   reasons: string[];
   /** Per matching measurement log, its recomputed decision. */
   measurements?: { log: string; releasable: boolean; reasons: string[] }[];
+}
+
+/**
+ * Whether a logged measurement is an attempt of the expected configuration
+ * with the same deciding code. The release check and the evidence fingerprint
+ * share it, so they can never disagree about which logs count. A dirty log is
+ * an attempt too: the release check must see it to refuse it.
+ */
+export function measuresExpected(
+  logged: z.infer<typeof LoggedConfiguration>,
+  input: Pick<ReleaseInput, "expected" | "code">,
+) {
+  const wanted = input.expected;
+  if (!wanted || logged.verdictDigest === undefined) return false;
+  return isDeepStrictEqual(
+    {
+      verdictDigest: logged.verdictDigest,
+      enabledSources: [...logged.enabledSources].sort(),
+      comparisonParameters: logged.comparisonParameters,
+      searchSettings: logged.searchSettings,
+      calibration: logged.calibration,
+      extractionCodeDigest: logged.extractionCodeDigest ?? null,
+      aiModel: logged.aiModel,
+      aiConfiguration: logged.aiConfiguration ?? null,
+    },
+    {
+      verdictDigest: input.code.verdictDigest,
+      enabledSources: [...wanted.configuration.enabledSources].sort(),
+      comparisonParameters: wanted.configuration.comparisonParameters ?? {},
+      searchSettings: wanted.configuration.searchSettings ?? null,
+      calibration: wanted.configuration.calibration ?? null,
+      extractionCodeDigest: wanted.extractionCodeDigest ?? null,
+      aiModel: wanted.aiModel,
+      aiConfiguration: wanted.aiConfiguration,
+    },
+  );
 }
 
 export async function checkRelease(
@@ -227,37 +272,12 @@ export async function checkRelease(
       continue;
     }
     const log = parsed.data;
-    // Only a measurement of this exact code version and fixture state counts.
+    // Only a measurement of this deciding code and fixture state counts.
     if (
-      log.configuration.codeVersion.sha !== input.code.sha ||
+      !measuresExpected(log.configuration, input) ||
       log.configuration.testSetVersion !== dataset.version ||
       log.configuration.fixtureState !== dataset.fixtureState ||
       log.configuration.datasetState !== dataset.datasetState
-    )
-      continue;
-    if (!input.expected) continue;
-    const wanted = input.expected;
-    if (
-      !isDeepStrictEqual(
-        {
-          enabledSources: [...log.configuration.enabledSources].sort(),
-          comparisonParameters: log.configuration.comparisonParameters,
-          searchSettings: log.configuration.searchSettings,
-          calibration: log.configuration.calibration,
-          extractionCodeDigest: log.configuration.extractionCodeDigest ?? null,
-          aiModel: log.configuration.aiModel,
-          aiConfiguration: log.configuration.aiConfiguration ?? null,
-        },
-        {
-          enabledSources: [...wanted.configuration.enabledSources].sort(),
-          comparisonParameters: wanted.configuration.comparisonParameters ?? {},
-          searchSettings: wanted.configuration.searchSettings ?? null,
-          calibration: wanted.configuration.calibration ?? null,
-          extractionCodeDigest: wanted.extractionCodeDigest ?? null,
-          aiModel: wanted.aiModel,
-          aiConfiguration: wanted.aiConfiguration,
-        },
-      )
     )
       continue;
     const runs = log.runs.map((run) => {
@@ -288,7 +308,7 @@ export async function checkRelease(
         calibration: log.configuration.calibration,
         runtimeCalibration: input.runtimeCalibration,
         codeVersion: {
-          ...input.code,
+          sha: input.code.sha,
           dirty: input.code.dirty || log.configuration.codeVersion.dirty,
         },
         liveOnlySources: log.configuration.enabledSources.some(

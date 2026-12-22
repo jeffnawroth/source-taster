@@ -24,6 +24,7 @@ import {
   measureConfiguration,
   type ExtractionPort,
 } from "../scripts/quality/runner.ts";
+import { verdictDigest } from "../src/quality/verdict-digest.ts";
 import { withOrphanGuard } from "./support/orphan-guard.ts";
 import { startDoiFixtures } from "./support/doi-fixtures.ts";
 
@@ -168,7 +169,11 @@ async function writeReferenceTestSet(
 }
 
 interface LogFile {
-  configuration: { fixtureState: string; codeVersion: { sha: string } };
+  configuration: {
+    fixtureState: string;
+    codeVersion: { sha: string };
+    verdictDigest: string;
+  };
   runs: {
     path: string;
     run: number;
@@ -372,6 +377,8 @@ it("refuses Google Books without an API key before any work", async () => {
 interface CalibrationFile {
   grid: unknown;
   developmentSetVersion: string;
+  codeVersion: { sha: string };
+  verdictDigest: string;
   scoringRules: { version: string };
   results: {
     parameters: object;
@@ -425,6 +432,7 @@ it("measures the parser path once and AI extraction three times, logs the config
   });
   expect(log.configuration.fixtureState).toMatch(/^sha256:/);
   expect(log.configuration.codeVersion.sha).toMatch(/^[0-9a-f]{40}$/);
+  expect(log.configuration.verdictDigest).toBe(verdictDigest());
   expect(log.runs.map((r) => `${r.path}-${r.run}`)).toEqual([
     "parser-1",
     "ai-1",
@@ -612,6 +620,8 @@ it("calibrates on the Development set over the declared grid only, without readi
   ).toBe(true);
   expect(record.grid).toEqual(grid);
   expect(record.developmentSetVersion).toBe("synthetic-dev-1");
+  expect(record.codeVersion.sha).toMatch(/^[0-9a-f]{40}$/);
+  expect(record.verdictDigest).toBe(verdictDigest());
   expect(record.scoringRules.version).toEqual(expect.any(String));
   expect(record.results.map((r) => r.parameters)).toEqual([
     { overallScore: 85000000 },

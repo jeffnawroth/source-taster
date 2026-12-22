@@ -4,8 +4,11 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { isDeepStrictEqual } from "node:util";
-import type { ReleaseInput } from "./release.ts";
+import {
+  LoggedConfiguration,
+  measuresExpected,
+  type ReleaseInput,
+} from "./release.ts";
 import {
   needsSourceReceipt,
   qualificationDirectory,
@@ -56,43 +59,14 @@ export async function evidenceDigest(
         .filter((n) => n.endsWith(".json"))
         .sort()) {
         const bytes = await readFile(join(directory, name));
-        let config: Record<string, unknown>;
+        let value: { configuration?: unknown } | null;
         try {
-          const log = JSON.parse(bytes.toString()) as {
-            configuration?: Record<string, unknown>;
-          };
-          if (!log.configuration) continue;
-          config = log.configuration;
+          value = JSON.parse(bytes.toString()) as typeof value;
         } catch {
           continue;
         }
-        const wanted = input.expected;
-        if (
-          isDeepStrictEqual(
-            {
-              code: config.codeVersion,
-              model: config.aiModel,
-              ai: config.aiConfiguration ?? null,
-              adapter: config.extractionCodeDigest ?? null,
-              sources: Array.isArray(config.enabledSources)
-                ? [...(config.enabledSources as unknown[])].sort()
-                : config.enabledSources,
-              parameters: config.comparisonParameters,
-              search: config.searchSettings,
-              calibration: config.calibration,
-            },
-            {
-              code: input.code,
-              model: wanted.aiModel,
-              ai: wanted.aiConfiguration,
-              adapter: wanted.extractionCodeDigest ?? null,
-              sources: [...wanted.configuration.enabledSources].sort(),
-              parameters: wanted.configuration.comparisonParameters ?? {},
-              search: wanted.configuration.searchSettings ?? null,
-              calibration: wanted.configuration.calibration ?? null,
-            },
-          )
-        )
+        const logged = LoggedConfiguration.safeParse(value?.configuration);
+        if (logged.success && measuresExpected(logged.data, input))
           hash.update(JSON.stringify([name, bytes.length])).update(bytes);
       }
     }
