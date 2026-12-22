@@ -29,23 +29,26 @@ export const syntheticEvidence = `sha256:${"e".repeat(64)}`;
 export const configurationFileDigest = `sha256:${"c".repeat(64)}`;
 
 /** A synthetic record of a passed measurement; no real measurement exists. */
-export function syntheticRecord(configuration: GateConfiguration) {
+export function syntheticRecord(
+  configuration: GateConfiguration,
+  build = { commit: imageCommit, verdictDigest: imageVerdictDigest },
+) {
   const profile = createDevelopmentProfile(
     configuration.comparisonParameters ?? {},
   );
   return {
     format: "source-taster-qualification/1",
-    verdictDigest: imageVerdictDigest,
+    verdictDigest: build.verdictDigest,
     configuration,
     summary: {
       id: measuredConfigurationId(
-        { sha: imageCommit, dirty: false },
+        { sha: build.commit, dirty: false },
         configurationFileDigest,
         configuration,
         null,
         null,
       ),
-      codeVersion: imageCommit,
+      codeVersion: build.commit,
       configurationDigest: configurationFileDigest,
       rulesVersion: scoringRules(profile).version as string,
       model: null as string | null,

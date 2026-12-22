@@ -52,8 +52,8 @@ async function parse<T>(file: string, schema: z.ZodType<T>, name: string) {
 /**
  * The reviewed Measured configuration file as the load replay needs it
  * (#117): active optional Data sources and the search-settings patch, plus the
- * digest of the file's exact bytes. Calibration and AI identity do not affect
- * the replay, so neither is resolved here.
+ * digest of the file's exact bytes. The calibration record is not resolved
+ * here; `resolveConfiguration` does that.
  */
 export async function readConfigurationFile(file: string) {
   const { value, bytes } = await parse(

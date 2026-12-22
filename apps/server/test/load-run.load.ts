@@ -195,6 +195,18 @@ it("refuses configurations the harness cannot replay or that conflict with ad ho
   });
   const rejected = await cli(["--configuration", invalid.configurationPath]);
   expect(rejected.code, rejected.output).toBe(78);
+  // The comparison parameters come from the calibration record, so a file that
+  // names a missing one must not run with the defaults.
+  const uncalibrated = await writeFiles({
+    enabledSources: ["europepmc", "openalex"],
+    calibrationRecord: "absent.json",
+  });
+  const missing = await cli([
+    "--configuration",
+    uncalibrated.configurationPath,
+  ]);
+  expect(missing.code, missing.output).toBe(78);
+  expect(missing.output).toContain("absent.json");
 }, 30_000);
 
 it("measures exactly the reviewed configuration and records its identity", async () => {
@@ -246,4 +258,46 @@ it("measures exactly the reviewed configuration and records its identity", async
   expect(report.codeVersion?.sha).toBe(head);
   expect(report.qualifying).toBe(false);
   expect(report.evidence.provenance).toBe("synthetic-witness");
+}, 120_000);
+
+it("replays the book catalogs of a configuration that enables them, and only its sources", async () => {
+  const files = await writeFiles({
+    enabledSources: ["openalex", "openlibrary", "googlebooks"],
+  });
+  const { code, output } = await cli([
+    "--checks",
+    "1",
+    "--references",
+    "5",
+    // Not findable and a book in every category: both catalogs are asked.
+    "--not-findable-share",
+    "0.4",
+    "--book-share",
+    "0.5",
+    "--synthetic-findable-ms",
+    "20",
+    "--synthetic-not-findable-ms",
+    "20",
+    "--max-run-seconds",
+    "90",
+    "--configuration",
+    files.configurationPath,
+    "--report",
+    files.reportPath,
+  ]);
+  expect([1, 3], output).toContain(code);
+  const report = LoadReport.parse(
+    JSON.parse(await readFile(files.reportPath, "utf8")),
+  );
+  expect(report.configuration.enabledSources).toEqual([
+    "googlebooks",
+    "openalex",
+    "openlibrary",
+  ]);
+  // The absent book ends Not found only if every book catalog answered.
+  expect(report.invalidEvidence).toEqual([]);
+  expect(report.evidence.unmatchedRequests).toBe(0);
+  expect(report.evidence.requests.openlibrary).toBeGreaterThan(0);
+  expect(report.evidence.requests.googlebooks).toBeGreaterThan(0);
+  expect(report.evidence.requests.europepmc).toBeUndefined();
 }, 120_000);

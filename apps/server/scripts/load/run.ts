@@ -15,6 +15,8 @@ import {
 } from "../../test/support/processes.ts";
 import { setupDatabase } from "../db-setup.ts";
 import { codeVersion } from "../quality/code-version.ts";
+import type { GateConfiguration } from "../../src/quality/configuration-types.ts";
+import { effectiveSettings } from "../../src/quality/effective-configuration.ts";
 import {
   buildReport,
   type DurationBasis,
@@ -29,11 +31,20 @@ import {
 } from "./replay.ts";
 
 /**
- * The optional Data sources this harness enables and replays (Crossref and
- * doi.org are always on). A production configuration enabling any other
- * source cannot be load-qualified here, and the release guard says so.
+ * The optional Data sources this harness can replay (Crossref and doi.org are
+ * always on). A run enables exactly the sources of its configuration; one that
+ * enables any other source cannot be load-qualified here, and the release
+ * guard says so.
  */
-export const HARNESS_SOURCES = ["europepmc", "openalex"] as const;
+export const HARNESS_SOURCES = [
+  "europepmc",
+  "openalex",
+  "openlibrary",
+  "googlebooks",
+] as const;
+export type HarnessSource = (typeof HARNESS_SOURCES)[number];
+/** What a run without a configuration file enables. */
+export const DEFAULT_SOURCES: HarnessSource[] = ["europepmc", "openalex"];
 
 export interface RunOptions {
   /** Pre-built lists, one per concurrent Check. */
@@ -49,9 +60,9 @@ export interface RunOptions {
   /** Ports: verification API and the shared Data source replay edge. */
   apiPort: number;
   replayPort: number;
-  /** JSON patch for SOURCE_TASTER_SEARCH_SETTINGS; empty means shipped defaults. */
-  searchSettingsPatch?: object;
-  /** Digest of the reviewed configuration file the patch came from, when it did. */
+  /** What the processes run with, mapped as in the Quality gate and the hosted runtime. */
+  configuration: GateConfiguration & { enabledSources: HarnessSource[] };
+  /** Digest of the reviewed configuration file it came from, when it did. */
   reviewedConfiguration?: { digest: string };
   placeholderDelayMs: number;
   workers: number;
@@ -99,22 +110,16 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
       SOURCE_TASTER_MODE: "standalone",
       DATABASE_URL: appUrl,
       SOURCE_TASTER_PORT: String(options.apiPort),
-      SOURCE_TASTER_DOI_PREVIEW: "uncalibrated",
-      SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+      ...effectiveSettings(options.configuration),
       SOURCE_TASTER_DOI_RESOLVER_BASE_URL: source,
       SOURCE_TASTER_CROSSREF_BASE_URL: source,
-      SOURCE_TASTER_OPENALEX_ENABLED: "true",
       SOURCE_TASTER_OPENALEX_BASE_URL: source,
-      SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
       SOURCE_TASTER_EUROPEPMC_BASE_URL: source,
+      SOURCE_TASTER_OPENLIBRARY_BASE_URL: source,
+      SOURCE_TASTER_GOOGLEBOOKS_BASE_URL: source,
+      SOURCE_TASTER_GOOGLEBOOKS_API_KEY: "synthetic-load-key",
+      SOURCE_TASTER_COMMERCE_ORIGIN: source,
       SOURCE_TASTER_PLACEHOLDER_DELAY_MS: String(options.placeholderDelayMs),
-      ...(options.searchSettingsPatch
-        ? {
-            SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify(
-              options.searchSettingsPatch,
-            ),
-          }
-        : {}),
     };
     // The effective settings are read with the processes' own loader.
     const config = loadConfig(env);
@@ -155,7 +160,7 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
       searchSettings: config.searchSettings,
       placeholderDelayMs: options.placeholderDelayMs,
       codeVersion: codeVersion(),
-      enabledSources: [...HARNESS_SOURCES],
+      enabledSources: options.configuration.enabledSources,
       reviewedConfiguration: options.reviewedConfiguration,
       topology: {
         webProcesses: 1,

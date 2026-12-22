@@ -43,6 +43,7 @@ export function launchObservations(
       endReason: "completed",
       reconnects: 0,
       leaseRenewals: 0,
+      failedRequests: 0,
       references,
     };
   });
@@ -53,6 +54,7 @@ export function passingReport(
   changes: Partial<ReportInput> = {},
   checks = launchObservations(),
 ): LoadReport {
+  const enabledSources = changes.enabledSources ?? ["europepmc", "openalex"];
   return buildReport({
     checks,
     scope: { concurrentChecks: 50, referencesPerCheck: 100 },
@@ -60,14 +62,14 @@ export function passingReport(
     searchSettings: defaultSearchSettings,
     placeholderDelayMs: 0,
     codeVersion: { sha: syntheticSha, dirty: false },
-    enabledSources: ["europepmc", "openalex"],
+    enabledSources,
     topology: { webProcesses: 1, workerProcesses: 1, database: "postgres" },
     evidence: {
       provenance: "recorded",
       recordingDigest: `sha256:${"a".repeat(64)}`,
       authorization: "synthetic-test-authorization",
       unmatchedRequests: 0,
-      requests: { openalex: 1 },
+      requests: Object.fromEntries(enabledSources.map((s) => [s, 1])),
     },
     ...changes,
   });

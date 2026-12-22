@@ -10,7 +10,8 @@
 #   authority, Quota and abuse calls, and the public sign-in API. It sends the
 #   sign-in code over SMTP to `mail`. Its abuse policy lets web count
 #   STAND_IN_ORIGIN_LIMIT entrances per client address and day (#473); the
-#   limit must stay above the /v1 requests the test host sends (#463: 5).
+#   limit must stay above the /v1 requests the test host sends (counted in
+#   docs/implementation/463-stack-operational-checks.md).
 # - `mail` captures that mail; its read API is published on loopback only.
 # - web and worker trust the stand-in's self-signed certificate through
 #   NODE_EXTRA_CA_CERTS. This is the one change to production services, and it
@@ -27,7 +28,7 @@ services:
       VERIFICATION_AUDIENCE: https://${SOURCE_TASTER_SITE:?}
       SMTP_RELAY: mail:1025
       STAND_IN_CERTIFICATE: /run/stand-in/service.crt
-      STAND_IN_ORIGIN_LIMIT: "10"
+      STAND_IN_ORIGIN_LIMIT: "20"
     volumes:
       - ../../apps/server/test/single-host/service-stand-in.mjs:/opt/stand-in/service-stand-in.mjs:ro
       - stand-in-ca:/run/stand-in

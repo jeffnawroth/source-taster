@@ -11,6 +11,7 @@
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync, randomInt, randomUUID, sign } from "node:crypto";
 import {
+  existsSync,
   mkdtempSync,
   readFileSync,
   renameSync,
@@ -20,13 +21,17 @@ import {
 import { createServer } from "node:https";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const issuer = process.env.SERVICE_ISSUER;
 const audience = process.env.VERIFICATION_AUDIENCE;
 const hostname = new URL(issuer).hostname;
 const [smtpHost, smtpPort] = process.env.SMTP_RELAY.split(":");
 const published = process.env.STAND_IN_CERTIFICATE;
+const activeConfiguration = join(
+  dirname(published),
+  "active-configuration.json",
+);
 
 // Self-signed TLS identity for the service host name. Only the certificate
 // leaves the container, through the shared volume web and worker trust.
@@ -226,6 +231,13 @@ async function handle(req, res) {
     path === "/internal/account-authority"
   )
     return reply(200, { allowed: true, version: 1 });
+  // No configuration is active until a test places one (qualified-stack.mjs).
+  if (path === "/internal/configuration/active")
+    return reply(200, {
+      active: existsSync(activeConfiguration)
+        ? JSON.parse(readFileSync(activeConfiguration, "utf8"))
+        : null,
+    });
   if (path === "/internal/quota/snapshot")
     return reply(200, { outcome: "granted", quota: quota() });
   if (path === "/internal/quota/reserve")

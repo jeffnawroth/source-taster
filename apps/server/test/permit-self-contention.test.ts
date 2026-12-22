@@ -19,6 +19,7 @@ import {
   syntheticPolicy,
   syntheticWorkload,
 } from "../scripts/load/replay.ts";
+import { launchConfiguration } from "./support/launch-configuration.ts";
 import { permitModel } from "./support/permit-model.ts";
 
 const base = "http://127.0.0.1:9";
@@ -152,16 +153,8 @@ const before: SearchSettings = {
   activeReferencesPerCheck: 10,
 };
 
-// The pacing of the launch configuration (ADR-0029, note of 2026-12-22): inside
-// ADR-0007's caps, which need Crossref's polite pool and an OpenAlex key.
 const launchPacing = parseSearchSettings(
-  JSON.stringify({
-    activeReferencesPerCheck: 3,
-    sources: {
-      openalex: { intervalMs: 100, concurrency: 3 },
-      crossref: { intervalMs: 125, searchIntervalMs: 400, concurrency: 3 },
-    },
-  }),
+  JSON.stringify(launchConfiguration.searchSettings),
 );
 
 describe("one Check's own References (#299, ADR-0029)", () => {
