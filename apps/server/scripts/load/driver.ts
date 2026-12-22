@@ -33,7 +33,11 @@ interface WireEvent {
       kind: "verdict" | "status";
       verdict?: string;
       status?: string;
-      evidence?: { outcome?: string; reason?: string }[];
+      evidence?: {
+        outcome?: string;
+        reason?: string;
+        reasonDetail?: string;
+      }[];
     };
   };
 }
@@ -77,7 +81,8 @@ function outcomeOf(
     verdict: outcome.verdict,
     unavailable: (outcome.evidence ?? [])
       .filter((e) => e.outcome === "unavailable")
-      .map((e) => e.reason ?? "unknown"),
+      // The daily OpenAlex cap (#390) is a rate-budget with its own detail.
+      .map((e) => e.reasonDetail ?? e.reason ?? "unknown"),
   };
 }
 
