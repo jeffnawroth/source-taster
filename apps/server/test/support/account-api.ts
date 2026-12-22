@@ -84,6 +84,12 @@ export async function startAccountApi(
     worker?: boolean;
     /** ADR-0030: run the deployable web/worker entrypoints, with a fake service HTTP edge. */
     runtimePreview?: boolean;
+    /**
+     * #515: run the deployable entrypoints of this image tree in hosted mode
+     * with a qualification record. No git is reachable, and none of the
+     * record's settings are given; `env` names the record.
+     */
+    measured?: { directory: string; env: Record<string, string> };
     apiPort?: number;
     servicePort?: number;
     database?: { adminUrl: string; appUrl: string };
@@ -104,6 +110,7 @@ export async function startAccountApi(
     ) => Promise<ServiceReply | undefined> | ServiceReply | undefined;
   } = {},
 ) {
+  const entrypoints = options.runtimePreview || options.measured !== undefined;
   if (
     !options.database &&
     (!process.env.DATABASE_ADMIN_URL || !process.env.DATABASE_TEST_URL)
@@ -142,7 +149,7 @@ export async function startAccountApi(
   );
 
   const originPath = join(directory, "origin.json");
-  if (options.runtimePreview)
+  if (entrypoints)
     await writeFile(
       originPath,
       JSON.stringify({
@@ -249,7 +256,7 @@ export async function startAccountApi(
         );
       }
       res.setHeader("content-type", "application/json");
-      if (options.runtimePreview && req.url === "/internal/abuse/policy") {
+      if (entrypoints && req.url === "/internal/abuse/policy") {
         const budget = { limit: 1000, windowMs: 60000 };
         const budgets = {
           principal: { free: budget },
@@ -266,7 +273,7 @@ export async function startAccountApi(
           }),
         );
       }
-      if (options.runtimePreview && req.url === "/internal/abuse/entrances")
+      if (entrypoints && req.url === "/internal/abuse/entrances")
         return void res.end(
           JSON.stringify({
             allowed: true,
@@ -337,6 +344,19 @@ export async function startAccountApi(
   await once(service, "listening");
 
   const fixtures = await startDoiFixtures();
+  // The replayed endpoints only: a measured runtime refuses preview settings.
+  const { SOURCE_TASTER_DOI_PREVIEW: doiPreview, ...endpoints } = fixtures.env;
+  const sources = options.measured
+    ? {
+        ...endpoints,
+        ...Object.fromEntries(
+          ["OPENALEX", "OPENLIBRARY", "GOOGLEBOOKS"].map((name) => [
+            `SOURCE_TASTER_${name}_BASE_URL`,
+            endpoints.SOURCE_TASTER_CROSSREF_BASE_URL,
+          ]),
+        ),
+      }
+    : { ...endpoints, SOURCE_TASTER_DOI_PREVIEW: doiPreview };
   const children: ChildProcess[] = [];
   const stopChild = async (child: ChildProcess) => {
     if (child.exitCode === null && child.signalCode === null) {
@@ -348,13 +368,13 @@ export async function startAccountApi(
   async function launch(args: string[] = []) {
     const child = spawn(
       process.execPath,
-      options.runtimePreview
+      entrypoints
         ? [args[0] === "worker" ? "src/worker.ts" : "src/web.ts"]
         : ["test/support/guest-process.ts", ...args],
       {
-        cwd: new URL("../..", import.meta.url),
+        cwd: options.measured?.directory ?? new URL("../..", import.meta.url),
         env: withOrphanGuard({
-          PATH: process.env.PATH,
+          PATH: options.measured ? "/nonexistent" : process.env.PATH,
           NODE_ENV: "test",
           TEST_CLOCK: String(now),
           DATABASE_URL: appUrl,
@@ -374,7 +394,15 @@ export async function startAccountApi(
                 ),
               }
             : {}),
-          ...fixtures.env,
+          ...sources,
+          ...(options.measured
+            ? {
+                SOURCE_TASTER_MODE: "hosted",
+                SOURCE_TASTER_ABUSE_ORIGIN_CONFIG: originPath,
+                SOURCE_TASTER_HSTS: "enabled",
+                ...options.measured.env,
+              }
+            : {}),
           ...(options.runtimePreview
             ? {
                 SOURCE_TASTER_MODE: "hosted",
@@ -402,7 +430,7 @@ export async function startAccountApi(
         clearTimeout(timer);
         reject(new Error(output));
       });
-      if (options.runtimePreview)
+      if (entrypoints)
         child.stdout!.on("data", () => {
           if (
             output.includes(
@@ -573,6 +601,36 @@ export async function startAccountApi(
     },
     startWorker: async () => {
       worker ??= await launch(["worker"]);
+    },
+    restartWorker: async () => {
+      if (worker) await stopChild(worker);
+      worker = await launch(["worker"]);
+    },
+    /** The Operator's service asks which Measured configurations this program offers. */
+    inspectConfigurations: () => {
+      const path = "/internal/configuration/inspect";
+      const body = JSON.stringify({ action: "list" });
+      const seconds = Math.floor(now / 1000);
+      const claims = {
+        iss: issuer,
+        aud: audience,
+        purpose: "configuration-authority",
+        iat: seconds,
+        nbf: seconds,
+        exp: seconds + 30,
+        jti: randomUUID(),
+        method: "POST",
+        path,
+        bodyHash: createHash("sha256").update(body).digest("base64url"),
+      };
+      return fetch(`${apiUrl}${path}`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${signed(claims, "service+jwt", peer.privateKey, "st102-service")}`,
+          "content-type": "application/json",
+        },
+        body,
+      });
     },
     restartWeb: async () => {
       if (web) await stopChild(web);
