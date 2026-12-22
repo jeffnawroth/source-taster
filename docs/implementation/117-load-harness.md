@@ -24,9 +24,10 @@ port (default 4502), starts the real `src/web.ts` (default port 4501) and one or
 more real `src/worker.ts` processes, and starts N Checks at once through
 `POST /v1/checks`. Each Check is followed with the published event client
 (`watchCheckEvents`, the one the web app uses), its lease is renewed, and every
-time is a monotonic `performance.now()` receipt time. A server error is retried
-as in the web app and counted (`diagnostics.transientFailures`); a run that
-needed such a retry is no release evidence (`load-server-errors`).
+time is a monotonic `performance.now()` receipt time. The client recovers from
+server errors and broken streams as the web app does. The report counts them
+(`diagnostics.failedRequests`, `diagnostics.reconnects`), and a run that needed
+either is no release evidence (`load-service-interrupted`).
 `--book-share` sets the share of books in the synthetic workload; only books are
 searched in Open Library and Google Books. The report is JSON (`--report`, validated by
 the `LoadReport` zod schema), and the exit code is:
@@ -55,7 +56,7 @@ targets. The list target is measured only for lists of 100 References.
 
 Evidence-validity gates fail the run instead of excluding data: unmatched
 replay requests, a Check not ending `completed` (lease expiry, cancellation,
-lost stream, run deadline), an unfinished Reference, a findable Reference
+run deadline), an unfinished Reference, a findable Reference
 without a `correct` or `exists-with-deviations` Verdict from complete evidence,
 and a not-findable Reference that is not `not-found` or whose evidence has any
 `unavailable` source (a fast outage, `rate-budget`, `deadline` or `timeout` is
@@ -103,6 +104,11 @@ with `--release` they are refused
 Recorded replay reads one JSON file from a private location
 (`--recording` or `SOURCE_TASTER_LOAD_RECORDING`): `authorization`, exact
 request-keyed `entries` (status, headers, body, `latencyMs`) and a `workload`.
+A live-only Data source (Open Library, Google Books, Europe PMC) may have no
+stored response (ADR-0006, amendment of 13 December 2026). Its entry holds only
+the request key, status 200 and the latency; the replay answers "no match", and
+an entry with a body or headers is refused. A findable Reference of the workload
+must therefore be found in a recorded source.
 The report holds the file's sha256 digest, the authorization string, counts and
 timings only, never Reference text or request URLs. Nothing private is
 committed.
@@ -332,8 +338,10 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
   the harness does not replay exits 78 before any process starts. A pass that
   cannot qualify (synthetic, unidentified or modified code) exits 1.
 - The configuration file is the #94 format (`enabledSources`, optional
-  `searchSettings` patch). The replay starts the real processes with exactly
-  that patch, and the report records the effective settings, the optional
+  `searchSettings` patch, optional `calibrationRecord`). The replay starts the
+  real processes with exactly that patch and the calibrated comparison
+  parameters (a file calibrated with AI is refused: the replay runs without AI),
+  and the report records the effective settings, the optional
   sources, the file's SHA-256 (`configuration.reviewed.digest`) and the clean
   git `codeVersion`. A diagnostic `--configuration` run works without
   `--release`.
@@ -343,8 +351,9 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
   the report is missing/unreadable/invalid (`no-load-report`,
   `load-report-unreadable`, `invalid-load-report`); evidence is synthetic or
   unauthorized (`load-synthetic-evidence`); evidence is invalid or a Check did
-  not complete (`load-invalid-evidence`, `load-check-not-completed`); the client
-  had to retry a server error (`load-server-errors`); fewer
+  not complete (`load-invalid-evidence`, `load-check-not-completed`); a client had
+  to recover from a server error or a broken stream (`load-service-interrupted`);
+  an enabled Data source received no request (`load-source-not-asked:<source>`); fewer
   than 50 Checks or lists below 100 References (`load-scope-reduced`); the
   clock is not `check-start` (`load-duration-basis`); a target limit was changed
   or removed (`load-target-changed:<id>`), a measurement misses its limit or
@@ -390,7 +399,8 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
    A qualifying run no longer needs it; if it is set, the run is only slower.
 3. **Source coverage.** Settled for the planned launch sources (#485): the
    harness replays OpenAlex, Europe PMC, Open Library and Google Books next to
-   Crossref/doi.org, and a run enables exactly the configuration's sources. A
+   Crossref/doi.org, and a run enables exactly the configuration's sources. Of
+   the live-only ones it replays the latency, never a response. A
    configuration that enables any other optional source (Semantic Scholar, arXiv,
    URL, Internet Archive) is still refused by the CLI, and a report for other
    sources by the guard (`load-sources-mismatch`), rather than measured

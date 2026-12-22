@@ -5,6 +5,7 @@
 // lease alive and records monotonic observation times. Timestamps are client
 // receipt times (`performance.now()`); on loopback the delivery latency is part
 // of what a client sees and is not subtracted.
+import type { CheckEvent } from "@source-taster/contract-verification";
 import {
   CheckStreamError,
   watchCheckEvents,
@@ -22,15 +23,10 @@ export interface DriveOptions {
   workload: WorkloadReference[][];
   /** The run is abandoned (and reported invalid) after this long. */
   maxRunMs: number;
-  /** Lease renewals happen at this fraction of `leaseRenewAfterMs`. */
-  leaseRenewFraction?: number;
 }
 
-type WatchedEvent = Parameters<
-  Parameters<typeof watchCheckEvents>[1]["onEvent"]
->[0];
 type WatchedReference = Extract<
-  WatchedEvent,
+  CheckEvent,
   { type: "reference.updated" }
 >["reference"];
 
@@ -64,7 +60,7 @@ async function driveCheck(
     sentAtMs: 0,
     reconnects: 0,
     leaseRenewals: 0,
-    transientFailures: 0,
+    failedRequests: 0,
     references,
   };
   const now = () => performance.now() - origin;
@@ -92,10 +88,7 @@ async function driveCheck(
       data: { id: string; leaseRenewAfterMs: number };
     };
     observation.checkId = data.id;
-    const renewEvery = Math.max(
-      1000,
-      Math.floor(data.leaseRenewAfterMs * (options.leaseRenewFraction ?? 0.5)),
-    );
+    const renewEvery = Math.max(1000, Math.floor(data.leaseRenewAfterMs / 2));
     renewal = setInterval(() => {
       void fetch(`${options.apiUrl}/v1/checks/${data.id}/lease`, {
         method: "POST",
@@ -105,11 +98,11 @@ async function driveCheck(
           if (response.ok) observation.leaseRenewals += 1;
           // The next renewal falls well inside the lease that is left. A lease
           // that is lost all the same ends the Check, and the report says so.
-          else if (response.status >= 500) observation.transientFailures += 1;
+          else if (response.status >= 500) observation.failedRequests += 1;
           else fail(`lease-renewal-${response.status}`);
         })
         .catch(() => {
-          if (!signal.aborted) observation.transientFailures += 1;
+          if (!signal.aborted) observation.failedRequests += 1;
         });
     }, renewEvery);
 
@@ -121,10 +114,10 @@ async function driveCheck(
         if (connections++ > 0) observation.reconnects += 1;
         try {
           const response = await fetch(input, init);
-          if (response.status >= 500) observation.transientFailures += 1;
+          if (response.status >= 500) observation.failedRequests += 1;
           return response;
         } catch (error) {
-          if (!signal.aborted) observation.transientFailures += 1;
+          if (!signal.aborted) observation.failedRequests += 1;
           throw error;
         }
       },

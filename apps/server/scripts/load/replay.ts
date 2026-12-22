@@ -13,6 +13,7 @@ import {
   commerceCatalogPath,
   emptyCommerceCatalog,
 } from "../empty-commerce-catalog.ts";
+import { recordingStatus } from "../../src/quality/live-measurement.ts";
 
 export type ReplaySource =
   | "openalex"
@@ -195,18 +196,34 @@ export interface WorkloadReference {
 // Recorded replay (authorized recordings, kept in a private location)
 // ---------------------------------------------------------------------------
 
+const liveOnly = (source: string) => recordingStatus(source) === "live-only";
+
 const Recording = z.object({
   /** Who authorized the use of this recording for load qualification. */
   authorization: z.string().min(1),
   entries: z.array(
-    z.object({
-      source: z.string(),
-      key: z.string(),
-      status: z.number().int(),
-      headers: z.record(z.string(), z.string()).optional(),
-      body: z.unknown(),
-      latencyMs: z.number().nonnegative(),
-    }),
+    z
+      .object({
+        source: z.string(),
+        key: z.string(),
+        status: z.number().int(),
+        headers: z.record(z.string(), z.string()).optional(),
+        body: z.unknown().optional(),
+        latencyMs: z.number().nonnegative(),
+      })
+      .refine((entry) => liveOnly(entry.source) || entry.body !== undefined, {
+        path: ["body"],
+      })
+      // ADR-0006 (13 December 2026): no response of a live-only Data source is
+      // stored. Its entry holds the latency; the replay answers "no match".
+      .refine(
+        (entry) =>
+          !liveOnly(entry.source) ||
+          (entry.status === 200 &&
+            entry.headers === undefined &&
+            entry.body === undefined),
+        { path: ["live-only-response"] },
+      ),
   ),
   workload: z
     .array(
@@ -250,7 +267,7 @@ export function recordedPolicy(recording: Recording): ReplayPolicy {
       ? {
           status: entry.status,
           headers: entry.headers,
-          body: entry.body,
+          body: liveOnly(entry.source) ? emptyBody(request) : entry.body,
           latencyMs: entry.latencyMs,
         }
       : undefined;
@@ -323,6 +340,10 @@ const emptyBodies: Partial<Record<ReplaySource, unknown>> = {
   openlibrary: { docs: [] },
   googlebooks: { totalItems: 0 },
 };
+/** The answer "no match" of a Data source; undefined for one not replayed. */
+const emptyBody = ({ source, url }: ReplayRequest) =>
+  // The ISBN lookup of Open Library answers an object keyed by ISBN.
+  url.pathname === "/api/books" ? {} : emptyBodies[source];
 
 /**
  * Answers a Reference that is "present" from the first OpenAlex query that
@@ -334,9 +355,7 @@ export function syntheticPolicy(latency: {
   notFindableLatencyMs: number;
 }): ReplayPolicy {
   return (request) => {
-    // The ISBN lookup of Open Library answers an object keyed by ISBN.
-    const empty =
-      request.url.pathname === "/api/books" ? {} : emptyBodies[request.source];
+    const empty = emptyBody(request);
     if (empty === undefined) return undefined;
     const filter = request.url.searchParams.get("filter") ?? "";
     const title = /title\.search:([^,]*)/u.exec(filter)?.[1]?.trim();

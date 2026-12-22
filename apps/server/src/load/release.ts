@@ -11,7 +11,12 @@
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { parseSearchSettings } from "../config.ts";
-import { LoadReport, TARGETS } from "./analysis.ts";
+import {
+  LoadReport,
+  serviceInterrupted,
+  TARGETS,
+  unaskedSources,
+} from "./analysis.ts";
 
 export interface LoadReplayInput {
   /** Private report location (`SOURCE_TASTER_LOAD_REPORT`); undefined when not configured. */
@@ -80,9 +85,13 @@ export async function checkLoadReplay(
     reasons.push("load-invalid-evidence");
   if (report.checks.some((c) => c.endReason !== "completed" || c.failure))
     reasons.push("load-check-not-completed");
-  // The client retries a server error; launch evidence must not need that.
-  if (report.diagnostics.transientFailures > 0)
-    reasons.push("load-server-errors");
+  if (serviceInterrupted(report.diagnostics))
+    reasons.push("load-service-interrupted");
+  for (const source of unaskedSources(
+    report.configuration.enabledSources ?? [],
+    report.evidence.requests,
+  ))
+    reasons.push(`load-source-not-asked:${source}`);
 
   // Launch scale, from the Checks actually observed.
   if (

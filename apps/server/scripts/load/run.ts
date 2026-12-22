@@ -15,6 +15,7 @@ import {
 } from "../../test/support/processes.ts";
 import { setupDatabase } from "../db-setup.ts";
 import { codeVersion } from "../quality/code-version.ts";
+import type { GateConfiguration } from "../../src/quality/configuration-types.ts";
 import { effectiveSettings } from "../../src/quality/effective-configuration.ts";
 import {
   buildReport,
@@ -59,11 +60,9 @@ export interface RunOptions {
   /** Ports: verification API and the shared Data source replay edge. */
   apiPort: number;
   replayPort: number;
-  /** The optional Data sources the processes run with. */
-  enabledSources: HarnessSource[];
-  /** JSON patch for SOURCE_TASTER_SEARCH_SETTINGS; empty means shipped defaults. */
-  searchSettingsPatch?: object;
-  /** Digest of the reviewed configuration file the patch came from, when it did. */
+  /** What the processes run with, mapped as in the Quality gate and the hosted runtime. */
+  configuration: GateConfiguration & { enabledSources: HarnessSource[] };
+  /** Digest of the reviewed configuration file it came from, when it did. */
   reviewedConfiguration?: { digest: string };
   placeholderDelayMs: number;
   workers: number;
@@ -111,12 +110,7 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
       SOURCE_TASTER_MODE: "standalone",
       DATABASE_URL: appUrl,
       SOURCE_TASTER_PORT: String(options.apiPort),
-      ...effectiveSettings({
-        enabledSources: options.enabledSources,
-        ...(options.searchSettingsPatch
-          ? { searchSettings: { ...options.searchSettingsPatch } }
-          : {}),
-      }),
+      ...effectiveSettings(options.configuration),
       SOURCE_TASTER_DOI_RESOLVER_BASE_URL: source,
       SOURCE_TASTER_CROSSREF_BASE_URL: source,
       SOURCE_TASTER_OPENALEX_BASE_URL: source,
@@ -166,7 +160,7 @@ export async function runLoad(options: RunOptions): Promise<LoadReport> {
       searchSettings: config.searchSettings,
       placeholderDelayMs: options.placeholderDelayMs,
       codeVersion: codeVersion(),
-      enabledSources: options.enabledSources,
+      enabledSources: options.configuration.enabledSources,
       reviewedConfiguration: options.reviewedConfiguration,
       topology: {
         webProcesses: 1,

@@ -190,6 +190,40 @@ describe("recorded replay", () => {
     );
     await expect(loadRecording(file)).rejects.toThrow(/authorization/iu);
   });
+
+  it("replays only the latency of a live-only Data source and refuses its response", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "st-load-replay-"));
+    cleanups.push(() => rm(directory, { recursive: true, force: true }));
+    const file = join(directory, "recording.json");
+    const url = new URL("http://x/books/v1/volumes?q=x");
+    const entry = {
+      source: "googlebooks",
+      key: requestKey("googlebooks", url),
+      status: 200,
+      latencyMs: 210,
+    };
+    const write = (entries: object[]) =>
+      writeFile(file, JSON.stringify({ ...recording, entries }));
+    await write([entry]);
+    const loaded = await loadRecording(file);
+    expect(
+      recordedPolicy(loaded.recording)({
+        source: "googlebooks",
+        url,
+        method: "GET",
+      }),
+    ).toMatchObject({ status: 200, latencyMs: 210, body: { totalItems: 0 } });
+    for (const response of [
+      { body: { totalItems: 1 } },
+      { headers: { etag: "x" } },
+      { status: 404 },
+    ]) {
+      await write([{ ...entry, ...response }]);
+      await expect(loadRecording(file)).rejects.toThrow(/live-only-response/u);
+    }
+    await write([{ ...entry, source: "openalex" }]);
+    await expect(loadRecording(file)).rejects.toThrow(/entries\.0\.body/u);
+  });
 });
 
 describe("synthetic latency witness", () => {

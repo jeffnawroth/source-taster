@@ -17,7 +17,11 @@ import {
   type HarnessSource,
 } from "./load/run.ts";
 import { parseSearchSettings } from "../src/config.ts";
-import { readConfigurationFile } from "./quality/configuration.ts";
+import type { GateConfiguration } from "../src/quality/configuration-types.ts";
+import {
+  readConfigurationFile,
+  resolveConfiguration,
+} from "./quality/configuration.ts";
 import {
   loadRecording,
   recordedPolicy,
@@ -88,17 +92,24 @@ async function main() {
     throw new UsageError(
       "--duration-basis is check-start (default, literal) or slot-eligible (diagnostic).",
     );
-  let patch: object | undefined;
+  let configuration: GateConfiguration & { enabledSources: HarnessSource[] } = {
+    enabledSources: DEFAULT_SOURCES,
+  };
   if (values.settings) {
     try {
-      patch = JSON.parse(values.settings) as object;
+      configuration.searchSettings = JSON.parse(values.settings) as Record<
+        string,
+        unknown
+      >;
     } catch {
       throw new UsageError("--settings must be a JSON object.");
     }
   }
 
   // The reviewed production configuration (the #94 Measured configuration file)
-  // supplies the optional Data sources and the search-settings patch. This is
+  // supplies the optional Data sources, the search-settings patch and, through
+  // its calibration record, the comparison parameters: they decide when a search
+  // stops. An AI-calibrated file is refused; the replay runs without AI. This is
   // how the replay is bound to the configuration the release guard compares
   // (ADR-0007: Operator budgets are part of the measured configuration).
   // Release runs default to the file release-check receives, so the Quality
@@ -109,17 +120,18 @@ async function main() {
       ? process.env.SOURCE_TASTER_QUALITY_CONFIGURATION || undefined
       : undefined);
   let reviewed: { digest: string } | undefined;
-  let enabledSources = DEFAULT_SOURCES;
   if (configurationPath) {
-    if (patch)
+    if (configuration.searchSettings)
       throw new UsageError(
         "--configuration supplies the search settings; remove --settings.",
       );
-    let file;
+    let file: GateConfiguration;
     try {
-      file = await readConfigurationFile(configurationPath);
-      patch = file.searchSettings ?? undefined;
-      parseSearchSettings(JSON.stringify(patch ?? {}));
+      reviewed = {
+        digest: (await readConfigurationFile(configurationPath)).digest,
+      };
+      file = await resolveConfiguration(configurationPath, null);
+      parseSearchSettings(JSON.stringify(file.searchSettings ?? {}));
     } catch (error) {
       throw new UsageError(
         `--configuration is invalid: ${(error as Error).message}`,
@@ -132,8 +144,10 @@ async function main() {
       throw new UsageError(
         `The replay harness replays only ${HARNESS_SOURCES.join(", ")}; the configuration enables ${unreplayed.join(", ")}. It cannot be load-qualified until the harness replays that source set.`,
       );
-    enabledSources = file.enabledSources.filter(replayable);
-    reviewed = { digest: file.digest };
+    configuration = {
+      ...file,
+      enabledSources: file.enabledSources.filter(replayable),
+    };
   }
 
   const recordingPath =
@@ -194,7 +208,9 @@ async function main() {
       // be reported as measured while nothing used them.
       bookShare:
         bookShare ??
-        (enabledSources.some((s) => s === "openlibrary" || s === "googlebooks")
+        (configuration.enabledSources.some(
+          (s) => s === "openlibrary" || s === "googlebooks",
+        )
           ? 0.2
           : 0),
     });
@@ -221,8 +237,7 @@ async function main() {
     adminUrl,
     apiPort: integer("api-port", values["api-port"], 1),
     replayPort: integer("replay-port", values["replay-port"], 1),
-    enabledSources,
-    searchSettingsPatch: patch,
+    configuration,
     reviewedConfiguration: reviewed,
     // Off like the service's default; a delay only makes the run slower and is disclosed.
     placeholderDelayMs:
@@ -248,7 +263,7 @@ async function main() {
     `  unavailable reasons: ${JSON.stringify(report.diagnostics.unavailableReasons)}  requests: ${JSON.stringify(report.evidence.requests)}`,
   );
   console.log(
-    `  retried server errors: ${report.diagnostics.transientFailures}  reconnects: ${report.diagnostics.reconnects}`,
+    `  failed requests: ${report.diagnostics.failedRequests}  reconnects: ${report.diagnostics.reconnects}`,
   );
   for (const e of report.invalidEvidence)
     console.log(`  invalid evidence: ${e.code} x${e.count}`);

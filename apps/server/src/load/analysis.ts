@@ -69,10 +69,11 @@ export interface CheckObservation {
   endReason?: string;
   /** Why this Check's observation is incomplete (client-side). */
   failure?: string;
+  /** Event streams opened again after one failed or ended before the Check did. */
   reconnects: number;
   leaseRenewals: number;
-  /** Server errors and lost connections the client retried, as the web app does. */
-  transientFailures: number;
+  /** Stream and lease requests answered with a 5xx status or not at all. */
+  failedRequests: number;
   references: ReferenceObservation[];
 }
 export interface Evidence {
@@ -178,7 +179,7 @@ export const LoadReport = z.object({
     peakConcurrentChecks: z.number().int(),
     reconnects: z.number().int(),
     leaseRenewals: z.number().int(),
-    transientFailures: z.number().int(),
+    failedRequests: z.number().int(),
   }),
   checks: z.array(
     z.object({
@@ -214,6 +215,22 @@ function canonical(value: unknown): unknown {
       )
     : value;
 }
+
+/**
+ * Whether clients had to recover from a failure of the service. The Check can
+ * still complete, but launch evidence must not need that. A stream can break
+ * without a failed request, so both counts decide.
+ */
+export const serviceInterrupted = (diagnostics: {
+  failedRequests: number;
+  reconnects: number;
+}) => diagnostics.failedRequests > 0 || diagnostics.reconnects > 0;
+
+/** Enabled Data sources that no request reached: nothing about them was measured. */
+export const unaskedSources = (
+  enabledSources: string[],
+  requests: Record<string, number>,
+) => enabledSources.filter((source) => !requests[source]);
 
 const identified = new Set(["correct", "exists-with-deviations"]);
 const mean = (values: number[]) =>
@@ -515,6 +532,12 @@ export function buildReport(input: ReportInput): LoadReport {
         ? "incomplete"
         : "passed";
 
+  const connections = {
+    reconnects: checks.reduce((n, c) => n + c.reconnects, 0),
+    failedRequests: checks.reduce((n, c) => n + c.failedRequests, 0),
+  };
+  const interrupted = serviceInterrupted(connections);
+  const unasked = unaskedSources(input.enabledSources ?? [], evidence.requests);
   const hash = settingsHash(input.searchSettings);
   const defaultHash = settingsHash(defaultSearchSettings);
   const limitations = [
@@ -532,6 +555,14 @@ export function buildReport(input: ReportInput): LoadReport {
   if (!launch)
     limitations.push(
       `Reduced scope (${scope.concurrentChecks} concurrent Checks, ${scope.referencesPerCheck} References each): a miss still fails, but the run cannot pass.`,
+    );
+  if (interrupted)
+    limitations.push(
+      `Clients had to recover from service failures (${connections.failedRequests} failed requests, ${connections.reconnects} reconnects); the run gives no qualification.`,
+    );
+  if (unasked.length)
+    limitations.push(
+      `No request reached ${unasked.join(", ")}; the run gives no qualification for a configuration that enables them.`,
     );
   if (hash !== defaultHash)
     limitations.push(
@@ -553,7 +584,8 @@ export function buildReport(input: ReportInput): LoadReport {
     outcome,
     // Qualification needs a pass on authorized recordings, of an identified
     // clean code version, under either the shipped operating budgets or a
-    // named reviewed configuration, and the literal measurement. Easing any
+    // named reviewed configuration, and the literal measurement, with every
+    // enabled Data source asked and no service failure on the way. Easing any
     // of them, for diagnosis, can never produce a qualifying report. Whether
     // a reviewed configuration is the exact production configuration is the
     // release guard's decision (ADR-0007), never this flag's.
@@ -565,7 +597,9 @@ export function buildReport(input: ReportInput): LoadReport {
       (hash === defaultHash || !!input.reviewedConfiguration) &&
       !!input.codeVersion &&
       !input.codeVersion.dirty &&
-      input.durationBasis === "check-start",
+      input.durationBasis === "check-start" &&
+      !interrupted &&
+      !unasked.length,
     durationBasis: input.durationBasis,
     ...(input.codeVersion ? { codeVersion: input.codeVersion } : {}),
     scope: {
@@ -596,9 +630,8 @@ export function buildReport(input: ReportInput): LoadReport {
       outcomes,
       unavailableReasons,
       peakConcurrentChecks: peak,
-      reconnects: checks.reduce((n, c) => n + c.reconnects, 0),
+      ...connections,
       leaseRenewals: checks.reduce((n, c) => n + c.leaseRenewals, 0),
-      transientFailures: checks.reduce((n, c) => n + c.transientFailures, 0),
     },
     checks: checks.map((c, i) => ({
       index: c.index,

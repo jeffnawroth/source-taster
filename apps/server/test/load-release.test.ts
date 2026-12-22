@@ -170,10 +170,21 @@ describe("load replay release guard", () => {
     expect((await check(unfinished)).reasons).toContain(
       "load-check-not-completed",
     );
-    const retried = tamper(passingReport(), (r) => {
-      r.diagnostics.transientFailures = 1;
+    // A stream can break without a failed request: a reset or an early end.
+    for (const count of ["failedRequests", "reconnects"] as const) {
+      const interrupted = tamper(passingReport(), (r) => {
+        r.diagnostics[count] = 1;
+      });
+      expect((await check(interrupted)).reasons).toEqual([
+        "load-service-interrupted",
+      ]);
+    }
+    const unasked = tamper(passingReport(), (r) => {
+      delete r.evidence.requests.europepmc;
     });
-    expect((await check(retried)).reasons).toContain("load-server-errors");
+    expect((await check(unasked)).reasons).toEqual([
+      "load-source-not-asked:europepmc",
+    ]);
     const eased = tamper(passingReport(), (r) => {
       r.durationBasis = "slot-eligible";
     });

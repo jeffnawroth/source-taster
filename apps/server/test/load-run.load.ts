@@ -195,6 +195,18 @@ it("refuses configurations the harness cannot replay or that conflict with ad ho
   });
   const rejected = await cli(["--configuration", invalid.configurationPath]);
   expect(rejected.code, rejected.output).toBe(78);
+  // The comparison parameters come from the calibration record, so a file that
+  // names a missing one must not run with the defaults.
+  const uncalibrated = await writeFiles({
+    enabledSources: ["europepmc", "openalex"],
+    calibrationRecord: "absent.json",
+  });
+  const missing = await cli([
+    "--configuration",
+    uncalibrated.configurationPath,
+  ]);
+  expect(missing.code, missing.output).toBe(78);
+  expect(missing.output).toContain("absent.json");
 }, 30_000);
 
 it("measures exactly the reviewed configuration and records its identity", async () => {

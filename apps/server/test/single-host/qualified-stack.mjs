@@ -13,6 +13,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { syntheticRecord } from "../support/image-tree.ts";
+import { launchConfiguration } from "../support/launch-configuration.ts";
 import {
   endpoint,
   guestToken,
@@ -20,19 +21,6 @@ import {
   syntheticCheck,
   syntheticReference,
 } from "./operational-checks.mjs";
-
-/** The planned launch configuration (#485): sources and search settings. */
-const launchConfiguration = {
-  enabledSources: ["openalex", "openlibrary", "googlebooks"],
-  searchSettings: {
-    activeReferencesPerCheck: 3,
-    workerConcurrency: 5,
-    sources: {
-      openalex: { intervalMs: 100, concurrency: 3 },
-      crossref: { intervalMs: 125, searchIntervalMs: 400, concurrency: 3 },
-    },
-  },
-};
 
 /**
  * Registers the case. It restarts web and worker in another profile, so it
@@ -108,6 +96,11 @@ export function registerQualifiedStack({
         body: { references: [syntheticReference] },
       });
       assert.equal(refused.status, 503, refused.body);
+      assert.equal(
+        JSON.parse(refused.body).code,
+        "authority-unavailable",
+        refused.body,
+      );
 
       // The Operator's activation, as the private service then answers it.
       const active = join(dir(), "active-configuration.json");

@@ -34,11 +34,14 @@ const events = [
 async function service(options: {
   status: number;
   streamFailures?: number;
+  /** Streams opened with 200 that then break without an event. */
+  brokenStreams?: { count: number; how: "reset" | "early end" };
   leaseFailures?: number;
   /** The stream stays open until the lease was renewed this often. */
   renewalsBeforeEnd?: number;
 }) {
   let streamFailures = options.streamFailures ?? 0;
+  let broken = options.brokenStreams?.count ?? 0;
   let leaseFailures = options.leaseFailures ?? 0;
   let renewals = 0;
   let onRenewal = () => {};
@@ -64,6 +67,12 @@ async function service(options: {
     } else {
       if (streamFailures-- > 0) return void problem();
       response.writeHead(200, { "content-type": "text/event-stream" });
+      if (broken-- > 0) {
+        if (options.brokenStreams!.how === "early end")
+          return void response.end();
+        response.write(": open\n\n", () => response.destroy());
+        return;
+      }
       const finish = () => {
         if (renewals < (options.renewalsBeforeEnd ?? 0)) return;
         for (const event of events)
@@ -104,12 +113,25 @@ it("follows a Check through failing streams and lease renewals", async () => {
   expect(check).toMatchObject({
     endReason: "completed",
     reconnects: 2,
-    transientFailures: 3,
+    failedRequests: 3,
   });
   expect(check!.leaseRenewals).toBeGreaterThan(0);
   expect(check!.failure).toBeUndefined();
   expect(check!.references[0]!.outcome).toMatchObject({ status: "failed" });
 }, 30_000);
+
+it.each(["reset", "early end"] as const)(
+  "counts a stream that breaks after it opened (%s)",
+  async (how) => {
+    const apiUrl = await service({
+      status: 500,
+      brokenStreams: { count: 1, how },
+    });
+    const [check] = await driveChecks({ apiUrl, workload, maxRunMs: 20_000 });
+    expect(check).toMatchObject({ endReason: "completed", reconnects: 1 });
+  },
+  30_000,
+);
 
 it("gives up on an answer the service will not change", async () => {
   const apiUrl = await service({ status: 410, streamFailures: 1 });

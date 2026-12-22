@@ -63,7 +63,7 @@ function uniformCheck(
     endReason: "completed",
     reconnects: 0,
     leaseRenewals: 0,
-    transientFailures: 0,
+    failedRequests: 0,
     references,
   };
 }
@@ -86,7 +86,7 @@ function input(
       recordingDigest: "sha256:" + "a".repeat(64),
       authorization: "operator-approved-test-recording",
       unmatchedRequests: 0,
-      requests: { openalex: 10 },
+      requests: { europepmc: 10, openalex: 10 },
     },
     ...changes,
   };
@@ -354,6 +354,22 @@ describe("load report", () => {
     expect(buildReport(input(launchChecks())).qualifying).toBe(true);
   });
 
+  it("does not qualify a run that needed a retry or a reconnect, or left a Data source unasked", () => {
+    for (const count of ["failedRequests", "reconnects"] as const) {
+      const checks = launchChecks();
+      checks[0]![count] = 1;
+      const report = buildReport(input(checks));
+      expect(report.outcome, count).toBe("passed");
+      expect(report.qualifying, count).toBe(false);
+      expect(report.limitations.join(), count).toContain("service failures");
+    }
+    const unasked = buildReport(
+      input(launchChecks(), { enabledSources: ["googlebooks", "openalex"] }),
+    );
+    expect(unasked.qualifying).toBe(false);
+    expect(unasked.limitations.join()).toContain("googlebooks");
+  });
+
   it("never qualifies a run of unidentified or modified code", () => {
     for (const codeVersion of [
       undefined,
@@ -458,7 +474,7 @@ describe("load report", () => {
       endReason: "completed",
       reconnects: 0,
       leaseRenewals: 0,
-      transientFailures: 0,
+      failedRequests: 0,
       references: [
         reference(1, "findable", 0, 2000),
         reference(2, "findable", 0, 3000),

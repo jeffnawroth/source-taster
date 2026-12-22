@@ -10,8 +10,8 @@
 #   authority, Quota and abuse calls, and the public sign-in API. It sends the
 #   sign-in code over SMTP to `mail`. Its abuse policy lets web count
 #   STAND_IN_ORIGIN_LIMIT entrances per client address and day (#473); the
-#   limit must stay above the /v1 requests the test host sends (#463: 5,
-#   the qualified stack of #515: 4).
+#   limit must stay above the /v1 requests the test host sends (counted in
+#   docs/implementation/463-stack-operational-checks.md).
 # - `mail` captures that mail; its read API is published on loopback only.
 # - web and worker trust the stand-in's self-signed certificate through
 #   NODE_EXTRA_CA_CERTS. This is the one change to production services, and it
