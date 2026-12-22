@@ -11,8 +11,9 @@ export const digest = (value: unknown) =>
 /**
  * The identity whose attempts are counted. The verdict digest stands in for
  * the commit (#514), so an unrelated commit neither resets the count nor hides
- * a target miss. A dirty measurement stays apart: it never qualifies and must
- * not use up an attempt of the clean code.
+ * a target miss. A dirty measurement is counted apart: it never qualifies and
+ * must not use up an attempt of the clean code. Its target miss still refuses
+ * the release, because the release check counts it.
  */
 export function attemptId({
   codeVersion,

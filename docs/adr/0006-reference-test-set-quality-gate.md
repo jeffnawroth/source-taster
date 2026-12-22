@@ -49,8 +49,11 @@ A measurement was bound to one commit, so a corrected translation invalidated it
   - Covered are the server source, the ops modules it imports, the database schema and its migrations, `packages/core`, the contract packages, the package, workspace and TypeScript configuration, the lockfile and the Node version.
   - Excluded, each by name and with its reason, are the modules that judge or transport evidence, the load replay analysis, and the packages for translations, brand, design tokens and the website. Tests and documentation inside covered directories are excluded too.
   - A new file in a covered directory is covered until it is excluded by name. A test fails when the server imports a workspace package or ops module that is neither covered nor excluded.
+  - The measurement harness (`apps/server/scripts/quality/`) is not covered: it measures the code and is not part of it. The logged commit still names the harness that was used.
 - **(b) Matching.** The release check and the evidence fingerprint count a measurement log only if its verdict digest is the digest of the code being released. The commit is still logged, but does not decide. A log without a verdict digest never counts. A measurement from a dirty working tree, or a release from one, still never qualifies.
 - **(c) Attempts.** The attempt rule of 19 December 2026 counts by the verdict digest in place of the commit. This is stricter: an unrelated commit no longer starts a new count and no longer hides a target miss.
+  - A target miss measured on a dirty working tree also refuses the release until the verdict digest changes.
+  - A new calibration record is a new Measured configuration with its own attempts, as before.
 - **(d) Still bound to the exact commit.** The load replay, the source and provider receipts, the Measured configuration ID and the deployment guard do not change. Calibration records log the verdict digest next to the commit; a record from before this amendment stays usable.
 - **(e) A changed digest before launch.** If the verdict digest changes before launch, the Quality gate runs again on the new digest. Nothing is tuned between the two measurements: the result on the Reference test set must not inform any change to Scoring rules, comparison parameters or the Search strategy.
 

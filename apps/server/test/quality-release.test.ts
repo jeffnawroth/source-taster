@@ -353,6 +353,20 @@ it("never qualifies a dirty measurement from another commit with the same verdic
   expect(result.reasons).toContain("code-version-dirty");
 });
 
+it("lets a target miss of a dirty measurement refuse the release too", async () => {
+  await writeMeasured({
+    parserOnly: true,
+    logSha: "b".repeat(40),
+    logDirty: true,
+    file: "dirty.json",
+    outcomes: missingCorrect,
+  });
+  await writeMeasured({ parserOnly: true });
+  const result = await checkRelease({ root, ...parserOnlyCode() });
+  expect(result.releasable).toBe(false);
+  expect(result.reasons).toContain("target-missed-attempt:dirty.json");
+});
+
 it("binds the evidence fingerprint to exactly the logs the release check counts", async () => {
   const input = { root, ...parserOnlyCode() };
   await writeMeasured({ parserOnly: true });

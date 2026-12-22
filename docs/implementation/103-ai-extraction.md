@@ -57,8 +57,8 @@ used mutations (below) to show the tests can fail.
 - **Activation (ADR-0010).** `ai/activation.ts` enables the adapter in the web
   process only when `SOURCE_TASTER_AI_EXTRACTION` names a live-mode adapter with
   a valid EU/zero-retention declaration **and** the #94 release check passes for
-  exactly that adapter, configuration and clean code version. Synthetic-mode
-  adapters can never activate. Logs carry only
+  exactly that adapter, configuration and verdict digest (#514) on a clean
+  working tree. Synthetic-mode adapters can never activate. Logs carry only
   `{"code":"ai-configuration-unavailable"}`.
 - **One measurement implementation.** The #94 modules moved to
   `apps/server/src/quality/`; `scripts/quality/*.ts` re-export them, so the

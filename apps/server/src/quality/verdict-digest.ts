@@ -94,7 +94,8 @@ export const verdictPaths = {
     },
     {
       path: "apps/website/",
-      reason: "the public website; the server only hosts its built pages",
+      reason:
+        "the public website: the server hosts its built pages and refuses its draft mode in production",
     },
   ],
   /** Never code that runs, wherever they are inside a covered directory. */
