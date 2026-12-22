@@ -276,10 +276,13 @@ export function createDoiAdapters(options: {
               "user-agent": `Source-Taster/0.0.0 (${
                 source === "openlibrary" && options.openlibraryContact
                   ? options.openlibraryContact
-                  : options.userAgentContact &&
-                      routesNeedingContact([source]).length
-                    ? options.userAgentContact
-                    : "citation verification"
+                  : options.userAgentContact && source === "crossref"
+                    ? // Crossref's polite pool (ADR-0007) asks for a mailto.
+                      `mailto:${options.userAgentContact}`
+                    : options.userAgentContact &&
+                        routesNeedingContact([source]).length
+                      ? options.userAgentContact
+                      : "citation verification"
               })`,
             },
             redirect: "error",

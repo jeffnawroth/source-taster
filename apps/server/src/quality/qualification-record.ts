@@ -195,7 +195,7 @@ export function loadQualification(
   if (
     (sources.includes("openlibrary") &&
       !contactValid(environment.SOURCE_TASTER_OPENLIBRARY_CONTACT)) ||
-    contactRefused(sources, environment)
+    contactRefused(environment)
   )
     throw new Error("its Data sources need the Operator's real contact");
   return record;

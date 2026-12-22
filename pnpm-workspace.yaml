@@ -18,12 +18,17 @@ allowBuilds:
 # GHSA-7589-6fvf-x4pw: effect <=3.22.0 has a ReDoS in Schema.TemplateLiteral.
 # @prisma/config 7.10.1 pins effect 3.20.0 exactly, so the patched 3.x release
 # is forced until Prisma ships a fixed pin; drop this override then.
+# GHSA-f763-mv98-7rv9: mysql2 <=3.24.6 allows SQL injection under the server's
+# NO_BACKSLASH_ESCAPES mode. prisma 7.10.1 pins mysql2 3.24.4 exactly; the
+# product only uses PostgreSQL, but the audit has no waiver. Drop this override
+# when Prisma ships a fixed pin.
 # SVGO 4.1.0 uses css-what directly and through css-select. Use the compatible
 # css-select generation and css-what 8.1.0 for GHSA-2xp8-p559-r942,
 # GHSA-4x64-245j-54h4 and GHSA-9j36-46c5-8qff until SVGO updates its ranges.
 overrides:
   minimatch: 11.0.10
   effect: 3.22.4
+  mysql2: 3.25.0
   "svgo@4.1.0>css-select": 7.0.0
   "svgo@4.1.0>css-what": 8.1.0
   "css-select@7.0.0>css-what": 8.1.0

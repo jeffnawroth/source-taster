@@ -73,3 +73,19 @@ The faster rows are faster only because they skip source calls. Three active Ref
 ## Note — 2026-12-08
 
 [#450](https://github.com/jeffnawroth/source-taster/issues/450) removed the frozen Version 1 before launch. The former Version 2 contract is now the only public major and is served as `/v1` (ADR-0003, launch API amendment). The execution choice now depends on the bibliographic preview flag alone: with it, a permit wait the Reference deadline ends reports `deadline`; without it, the DOI tracer keeps its default pacing and reports `rate-budget`, as Version 1 did. The text above is kept as the record of the decision at the time.
+
+## Note — 2026-12-22
+
+The launch configuration keeps three active References per Check and paces its two CC0 search sources faster than the shipped defaults, inside ADR-0007's caps:
+
+| Data source | Shipped default | Launch configuration | ADR-0007 cap |
+| --- | --- | --- | --- |
+| OpenAlex | 1 request/s, one connection | `intervalMs` 100, three connections | 25 requests/s |
+| Crossref, single records | 5/s, one connection | `intervalMs` 125, three connections | 8/s, three concurrent |
+| Crossref, searches | 1/s, one connection | `searchIntervalMs` 400, three connections | 2.5/s, three concurrent |
+
+- **Why.** On the 267-record Development set with recorded latency, a run took about 1.6 s per Reference instead of about 2.9 s, and all 267 outcomes were identical. At the shipped defaults a list of 100 References would exceed the 180 s of FA-UEB-42. These are whole-run averages, not a measurement of one 100-Reference list; the load qualification ([#117](https://github.com/jeffnawroth/source-taster/issues/117)) measures that.
+- **Bound.** One Check's own wait is at most 7.0 s on Crossref and 6.7 s on OpenAlex, below `maxWaitMs`. `permit-self-contention.test.ts` runs 100 not-findable References at this pacing without a `rate-budget` or `deadline` failure.
+- **Crossref's polite pool.** The Crossref values exceed the public pool. The service therefore sends its contact (`SOURCE_TASTER_USER_AGENT_CONTACT`) to Crossref as a `mailto` in the User-Agent, and every public release is refused without a real contact.
+- **Shipped defaults.** They stay at the public-pool values, because a self-hosted or development instance may have no contact.
+- **Scheduling delay.** The service no longer waits 500 ms before each Reference by default (`SOURCE_TASTER_PLACEHOLDER_DELAY_MS`). The delay was a development aid.

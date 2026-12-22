@@ -7,7 +7,6 @@ import {
   enabledRoutes,
   contactValid,
   freeLaunchRoutes,
-  routesNeedingContact,
   openLibraryUseUnconfirmed,
   paidPlansDeploymentRefused,
   paidPlansRefused,
@@ -31,7 +30,7 @@ export interface RouteRightsInput {
  * One reason per route and place that enables a route without a rights
  * record, plus `<route>-with-paid-plans` for Google Books and the Internet
  * Archive while paid Plans are not explicitly inactive, plus `user-agent-contact-unconfirmed` when a public
- * release enables a route that asks for the contact without a real one.
+ * release has no real contact.
  */
 export function routeRightsReasons({
   env,
@@ -95,14 +94,9 @@ export function routeRightsReasons({
       )
     )
       reasons.push("openlibrary-contact-unconfirmed");
-    // Europe PMC and arXiv identify the Operator by its contact (#481, #486).
-    if (
-      routesNeedingContact(all).length &&
-      !contactsValid(
-        (routes) => routesNeedingContact(routes).length > 0,
-        "SOURCE_TASTER_USER_AGENT_CONTACT",
-      )
-    )
+    // Crossref, always queried, and some optional routes identify the Operator
+    // by its contact (#299, #481, #486).
+    if (!contactsValid(() => true, "SOURCE_TASTER_USER_AGENT_CONTACT"))
       reasons.push("user-agent-contact-unconfirmed");
     if (openLibraryUseUnconfirmed(all))
       reasons.push("openlibrary-use-unconfirmed");

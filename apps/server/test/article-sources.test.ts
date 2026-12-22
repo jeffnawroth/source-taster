@@ -216,6 +216,12 @@ it("handles a supplied DOI before the PMCID and arXiv routes", async () => {
     operation: "doi",
     outcome: "exists",
   });
+  // #299: Crossref's polite pool needs the contact as a mailto.
+  expect(
+    crossref.requests.find((r) => r.path.startsWith("/works"))!.headers[
+      "user-agent"
+    ],
+  ).toBe(`Source-Taster/0.0.0 (mailto:${contact})`);
   expect(crossref.requests.map((r) => r.path)).toEqual([
     `/api/handles/${doi}`,
     `/works/${doi}`,

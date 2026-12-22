@@ -680,7 +680,14 @@ function runNormal({ config = () => {}, packet = () => {} } = {}) {
     config: (c) => {
       delete c.profile;
       delete c.audience;
-      delete c.processes;
+      // Every public release needs the real contact on both processes (#299).
+      const environment = {
+        SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test",
+      };
+      c.processes = {
+        web: { environment: { ...environment } },
+        worker: { environment: { ...environment } },
+      };
       c.measuredConfiguration = `sha256:${digest("measured")}`;
       c.configurationDigest = `sha256:${digest("configuration")}`;
       c.measuredConfigurationEvidence = `sha256:${digest("evidence")}`;
@@ -776,6 +783,16 @@ test("public deploy refuses a placeholder contact; live-only catalogs need no re
     }),
     "openlibrary-contact-unconfirmed",
   );
+  // #299: Crossref is always queried and always gets the contact.
+  assertRefused(
+    runNormal({
+      config: withCatalog({
+        SOURCE_TASTER_OPENLIBRARY_ENABLED: "true",
+        SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@catalog-operator.test",
+      }),
+    }),
+    "user-agent-contact-unconfirmed",
+  );
   // Both catalogs are queried live (ADR-0006 amendment), so with a real
   // contact the guard reaches the release check.
   assertReachedReleaseCheck(
@@ -783,6 +800,7 @@ test("public deploy refuses a placeholder contact; live-only catalogs need no re
       config: withCatalog({
         SOURCE_TASTER_OPENLIBRARY_ENABLED: "true",
         SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@catalog-operator.test",
+        SOURCE_TASTER_USER_AGENT_CONTACT: "operator@catalog-operator.test",
         SOURCE_TASTER_GOOGLEBOOKS_ENABLED: "true",
         SOURCE_TASTER_PAID_PLANS_ACTIVE: "false",
       }),

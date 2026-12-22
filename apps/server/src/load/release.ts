@@ -11,11 +11,7 @@
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { parseSearchSettings } from "../config.ts";
-import {
-  LoadReport,
-  SHIPPED_PLACEHOLDER_DELAY_MS,
-  TARGETS,
-} from "./analysis.ts";
+import { LoadReport, TARGETS } from "./analysis.ts";
 
 export interface LoadReplayInput {
   /** Private report location (`SOURCE_TASTER_LOAD_REPORT`); undefined when not configured. */
@@ -94,8 +90,6 @@ export async function checkLoadReplay(
 
   if (report.durationBasis !== "check-start")
     reasons.push("load-duration-basis");
-  if (report.configuration.placeholderDelayMs < SHIPPED_PLACEHOLDER_DELAY_MS)
-    reasons.push("load-placeholder-delay");
 
   // The targets are fixed requirement constants; recompute each measurement.
   const recomputed: Record<string, number | null> = {

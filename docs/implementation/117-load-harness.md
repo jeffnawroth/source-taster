@@ -91,10 +91,9 @@ lever for diagnosis, not a redefinition of the requirement.
 recorded evidence (digest and authorization metadata), an identified clean code
 version (`codeVersion` from git), operating settings that are either the shipped
 defaults or taken from a named reviewed configuration file (see
-[Release path](#release-path-and-configuration-binding-completion)), a
-placeholder delay of at least the service default (500 ms), and the
-`check-start` basis. `--settings`, `--placeholder-delay-ms` and
-`--duration-basis` exist for diagnosis; with `--release` they are refused
+[Release path](#release-path-and-configuration-binding-completion)), and the
+`check-start` basis. `--settings` and `--duration-basis` exist for diagnosis;
+with `--release` they are refused
 (exit 78), synthetic evidence is refused, and a pass that cannot qualify exits 1.
 
 Recorded replay reads one JSON file from a private location
@@ -222,8 +221,9 @@ qualified.
   query; other sources return empty shapes. Only OpenAlex, Crossref and Europe
   PMC are enabled in the harness.
 - No source cache exists; nothing about cache effects is measured.
-- A development scheduling delay of 500 ms (`SOURCE_TASTER_PLACEHOLDER_DELAY_MS`
-  default) is included and disclosed in every report.
+- The runs above included a development scheduling delay of 500 ms
+  (`SOURCE_TASTER_PLACEHOLDER_DELAY_MS`). It is off by default since #299; a
+  report discloses any delay that is set.
 
 ## Other notes for the integrator
 
@@ -269,8 +269,8 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
   reviewed configuration (`--configuration`, defaulting to the same
   `SOURCE_TASTER_QUALITY_CONFIGURATION` file the Quality gate receives) and a
   report location (`--report`, defaulting to `SOURCE_TASTER_LOAD_REPORT`);
-  anything missing, any eased option (`--settings`, `--duration-basis`,
-  `--placeholder-delay-ms` below 500) or a configuration enabling a Data source
+  anything missing, any eased option (`--settings`,
+  `--duration-basis`) or a configuration enabling a Data source
   the harness does not replay exits 78 before any process starts. A pass that
   cannot qualify (synthetic, unidentified or modified code) exits 1.
 - The configuration file is the #94 format (`enabledSources`, optional
@@ -287,8 +287,7 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
   unauthorized (`load-synthetic-evidence`); evidence is invalid or a Check did
   not complete (`load-invalid-evidence`, `load-check-not-completed`); fewer
   than 50 Checks or lists below 100 References (`load-scope-reduced`); the
-  clock is not `check-start` or the scheduling delay is below 500 ms
-  (`load-duration-basis`, `load-placeholder-delay`); a target limit was changed
+  clock is not `check-start` (`load-duration-basis`); a target limit was changed
   or removed (`load-target-changed:<id>`), a measurement misses its limit or
   disagrees with the report's own Checks/diagnostics
   (`load-target-missed:<id>`, `load-target-inconsistent:<id>`); the report is not
@@ -327,12 +326,9 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
    pacing queue counts for the *per-Reference* means (rather than only for
    FA-UEB-42/43) is not stated. The harness keeps the literal reading and reports
    both means; I did not choose the alternative.
-2. **Development scheduling delay.** Qualifying runs require the service's
-   500 ms `SOURCE_TASTER_PLACEHOLDER_DELAY_MS`, as before. No accepted document
-   says whether that delay exists in production; it is not part of the #94
-   configuration file, so the guard cannot bind it. If production removes it, the
-   replay is conservative; if the Operator can change it, it needs a decision on
-   where it is versioned.
+2. **Development scheduling delay.** Settled with #299: the delay is a
+   development and test aid, off by default in the service and in the harness.
+   A qualifying run no longer needs it; if it is set, the run is only slower.
 3. **Source coverage.** The harness enables and replays only OpenAlex and Europe
    PMC next to Crossref/doi.org. A production configuration that enables any
    other optional source (Semantic Scholar, arXiv, Open Library, Google Books,
