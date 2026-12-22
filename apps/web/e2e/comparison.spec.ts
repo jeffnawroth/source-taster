@@ -138,7 +138,9 @@ for (const language of ["en", "de"] as const)
     await expect(author).toContainText("Anna");
     await expect(author).toContainText("Ben");
     await expect(author).toContainText("Greta");
-    await expect(result).toContainText("uncalibrated");
+    await expect(result).toContainText(
+      language === "en" ? "uncalibrated rules" : "unkalibrierte Regeln",
+    );
     expect(
       (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
     ).toEqual([]);
