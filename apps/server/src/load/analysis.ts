@@ -71,6 +71,8 @@ export interface CheckObservation {
   failure?: string;
   reconnects: number;
   leaseRenewals: number;
+  /** Server errors and lost connections the client retried, as the web app does. */
+  transientFailures: number;
   references: ReferenceObservation[];
 }
 export interface Evidence {
@@ -176,6 +178,7 @@ export const LoadReport = z.object({
     peakConcurrentChecks: z.number().int(),
     reconnects: z.number().int(),
     leaseRenewals: z.number().int(),
+    transientFailures: z.number().int(),
   }),
   checks: z.array(
     z.object({
@@ -595,6 +598,7 @@ export function buildReport(input: ReportInput): LoadReport {
       peakConcurrentChecks: peak,
       reconnects: checks.reduce((n, c) => n + c.reconnects, 0),
       leaseRenewals: checks.reduce((n, c) => n + c.leaseRenewals, 0),
+      transientFailures: checks.reduce((n, c) => n + c.transientFailures, 0),
     },
     checks: checks.map((c, i) => ({
       index: c.index,

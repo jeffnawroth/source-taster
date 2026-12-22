@@ -80,6 +80,9 @@ export async function checkLoadReplay(
     reasons.push("load-invalid-evidence");
   if (report.checks.some((c) => c.endReason !== "completed" || c.failure))
     reasons.push("load-check-not-completed");
+  // The client retries a server error; launch evidence must not need that.
+  if (report.diagnostics.transientFailures > 0)
+    reasons.push("load-server-errors");
 
   // Launch scale, from the Checks actually observed.
   if (

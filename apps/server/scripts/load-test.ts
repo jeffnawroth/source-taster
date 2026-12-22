@@ -247,6 +247,9 @@ async function main() {
   console.log(
     `  unavailable reasons: ${JSON.stringify(report.diagnostics.unavailableReasons)}  requests: ${JSON.stringify(report.evidence.requests)}`,
   );
+  console.log(
+    `  retried server errors: ${report.diagnostics.transientFailures}  reconnects: ${report.diagnostics.reconnects}`,
+  );
   for (const e of report.invalidEvidence)
     console.log(`  invalid evidence: ${e.code} x${e.count}`);
   for (const line of report.limitations) console.log(`  limitation: ${line}`);

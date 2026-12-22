@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Client side of the load harness (#117): starts Checks over the public
-// verification HTTP API, follows each one over SSE like the web app does, keeps
-// its lease alive and records monotonic observation times. Timestamps are
-// client receipt times (`performance.now()`); on loopback the delivery
-// latency is part of what a client sees and is not subtracted.
+// verification HTTP API, follows each one with the published event client (the
+// one the web app uses, so a server error is retried the same way), keeps its
+// lease alive and records monotonic observation times. Timestamps are client
+// receipt times (`performance.now()`); on loopback the delivery latency is part
+// of what a client sees and is not subtracted.
+import {
+  CheckStreamError,
+  watchCheckEvents,
+} from "@source-taster/contract-verification/client";
 import type {
   CheckObservation,
   ReferenceObservation,
@@ -19,67 +24,23 @@ export interface DriveOptions {
   maxRunMs: number;
   /** Lease renewals happen at this fraction of `leaseRenewAfterMs`. */
   leaseRenewFraction?: number;
-  maxReconnects?: number;
 }
 
-interface WireEvent {
-  type: "check.updated" | "reference.updated";
-  state?: string;
-  endReason?: string | null;
-  reference?: {
-    slot: number;
-    progress: string;
-    outcome?: {
-      kind: "verdict" | "status";
-      verdict?: string;
-      status?: string;
-      evidence?: {
-        outcome?: string;
-        reason?: string;
-        reasonDetail?: string;
-      }[];
-    };
-  };
-}
+type WatchedEvent = Parameters<
+  Parameters<typeof watchCheckEvents>[1]["onEvent"]
+>[0];
+type WatchedReference = Extract<
+  WatchedEvent,
+  { type: "reference.updated" }
+>["reference"];
 
-/** Parses a text/event-stream body into frames with their `id` and `data`. */
-async function* frames(body: ReadableStream<Uint8Array>) {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return;
-      buffer += decoder.decode(value, { stream: true });
-      let boundary: number;
-      while ((boundary = buffer.search(/\r?\n\r?\n/u)) >= 0) {
-        const raw = buffer.slice(0, boundary);
-        buffer = buffer.slice(boundary).replace(/^\r?\n\r?\n/u, "");
-        let id: string | undefined;
-        const data: string[] = [];
-        for (const line of raw.split(/\r?\n/u)) {
-          if (line.startsWith("id:")) id = line.slice(3).trim();
-          else if (line.startsWith("data:")) data.push(line.slice(5).trim());
-        }
-        if (data.length) yield { id, data: data.join("\n") };
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-function outcomeOf(
-  outcome: NonNullable<WireEvent["reference"]>["outcome"],
-): ReferenceOutcome | undefined {
-  if (!outcome) return undefined;
+function outcomeOf(outcome: WatchedReference["outcome"]): ReferenceOutcome {
   if (outcome.kind === "status")
     return { kind: "status", status: outcome.status, unavailable: [] };
   return {
     kind: "verdict",
     verdict: outcome.verdict,
-    unavailable: (outcome.evidence ?? [])
+    unavailable: outcome.evidence
       .filter((e) => e.outcome === "unavailable")
       // The daily OpenAlex cap (#390) is a rate-budget with its own detail.
       .map((e) => e.reasonDetail ?? e.reason ?? "unknown"),
@@ -103,6 +64,7 @@ async function driveCheck(
     sentAtMs: 0,
     reconnects: 0,
     leaseRenewals: 0,
+    transientFailures: 0,
     references,
   };
   const now = () => performance.now() - origin;
@@ -141,53 +103,56 @@ async function driveCheck(
       })
         .then((response) => {
           if (response.ok) observation.leaseRenewals += 1;
+          // The next renewal falls well inside the lease that is left. A lease
+          // that is lost all the same ends the Check, and the report says so.
+          else if (response.status >= 500) observation.transientFailures += 1;
           else fail(`lease-renewal-${response.status}`);
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (!signal.aborted) observation.transientFailures += 1;
+        });
     }, renewEvery);
 
-    let cursor = `${data.id}:0`;
-    const maxReconnects = options.maxReconnects ?? 5;
-    for (let attempt = 0; ; attempt += 1) {
-      if (attempt > maxReconnects) return fail("stream-lost");
-      if (attempt > 0) observation.reconnects += 1;
-      const stream = await fetch(
-        `${options.apiUrl}/v1/checks/${data.id}/events`,
-        {
-          headers: { accept: "text/event-stream", "last-event-id": cursor },
-          signal,
-        },
-      );
-      if (stream.status !== 200 || !stream.body)
-        return fail(`stream-failed-${stream.status}`);
-      for await (const frame of frames(stream.body)) {
+    let connections = 0;
+    await watchCheckEvents(data.id, {
+      baseUrl: options.apiUrl,
+      signal,
+      fetch: async (input, init) => {
+        if (connections++ > 0) observation.reconnects += 1;
+        try {
+          const response = await fetch(input, init);
+          if (response.status >= 500) observation.transientFailures += 1;
+          return response;
+        } catch (error) {
+          if (!signal.aborted) observation.transientFailures += 1;
+          throw error;
+        }
+      },
+      onEvent: (event) => {
         const at = now();
-        if (frame.id) cursor = frame.id;
-        const event = JSON.parse(frame.data) as WireEvent;
-        if (event.type === "reference.updated" && event.reference) {
+        if (event.type === "reference.updated") {
           const target = references[event.reference.slot - 1];
-          if (!target) continue;
-          if (
-            target.firstActiveAtMs === undefined &&
-            event.reference.progress !== "queued"
-          )
-            target.firstActiveAtMs = at;
-          if (event.reference.progress === "ended") {
+          if (!target) return;
+          if (event.reference.progress !== "queued")
             target.firstActiveAtMs ??= at;
+          if (event.reference.progress === "ended") {
             target.endedAtMs ??= at;
             target.outcome = outcomeOf(event.reference.outcome);
           }
         } else if (event.type === "check.updated" && event.state === "ended") {
           observation.endedAtMs = at;
           observation.endReason = event.endReason ?? undefined;
-          return observation;
         }
-      }
-      // The stream closed without the final event: reattach from the cursor.
-    }
+      },
+    });
+    return observation;
   } catch (error) {
     return fail(
-      signal.aborted ? "run-deadline" : `client-error-${(error as Error).name}`,
+      signal.aborted
+        ? "run-deadline"
+        : error instanceof CheckStreamError
+          ? `stream-failed-${error.status}`
+          : `client-error-${(error as Error).name}`,
     );
   } finally {
     if (renewal) clearInterval(renewal);

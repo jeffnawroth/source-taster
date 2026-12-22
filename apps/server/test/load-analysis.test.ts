@@ -63,6 +63,7 @@ function uniformCheck(
     endReason: "completed",
     reconnects: 0,
     leaseRenewals: 0,
+    transientFailures: 0,
     references,
   };
 }
@@ -457,6 +458,7 @@ describe("load report", () => {
       endReason: "completed",
       reconnects: 0,
       leaseRenewals: 0,
+      transientFailures: 0,
       references: [
         reference(1, "findable", 0, 2000),
         reference(2, "findable", 0, 3000),

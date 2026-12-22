@@ -170,6 +170,10 @@ describe("load replay release guard", () => {
     expect((await check(unfinished)).reasons).toContain(
       "load-check-not-completed",
     );
+    const retried = tamper(passingReport(), (r) => {
+      r.diagnostics.transientFailures = 1;
+    });
+    expect((await check(retried)).reasons).toContain("load-server-errors");
     const eased = tamper(passingReport(), (r) => {
       r.durationBasis = "slot-eligible";
     });

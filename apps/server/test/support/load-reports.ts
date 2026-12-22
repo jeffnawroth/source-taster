@@ -43,6 +43,7 @@ export function launchObservations(
       endReason: "completed",
       reconnects: 0,
       leaseRenewals: 0,
+      transientFailures: 0,
       references,
     };
   });

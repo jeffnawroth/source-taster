@@ -22,9 +22,13 @@ The CLI (`apps/server/scripts/load-test.ts`, library in `scripts/load/`)
 provisions an owned database and role, starts a replay server on one loopback
 port (default 4502), starts the real `src/web.ts` (default port 4501) and one or
 more real `src/worker.ts` processes, and starts N Checks at once through
-`POST /v2/checks`. Each Check is followed over SSE with
-`Last-Event-ID: <id>:0`, its lease is renewed, and every time is a monotonic
-`performance.now()` receipt time. The report is JSON (`--report`, validated by
+`POST /v1/checks`. Each Check is followed with the published event client
+(`watchCheckEvents`, the one the web app uses), its lease is renewed, and every
+time is a monotonic `performance.now()` receipt time. A server error is retried
+as in the web app and counted (`diagnostics.transientFailures`); a run that
+needed such a retry is no release evidence (`load-server-errors`).
+`--book-share` sets the share of books in the synthetic workload; only books are
+searched in Open Library and Google Books. The report is JSON (`--report`, validated by
 the `LoadReport` zod schema), and the exit code is:
 
 | Code | Meaning |
@@ -192,6 +196,58 @@ configuration that the Operator sets and qualifies. I did not change any
 default, budget or target to obtain a pass, and I did not run a loosened
 configuration to produce a pass claim.
 
+## Launch search settings (22 December 2026)
+
+Synthetic latencies, one web and one worker process, on a development Mac. These
+runs chose settings for the planned launch configuration (#485). They qualify
+nothing. The shipped defaults are unchanged.
+
+Chosen: 3 active References per Check, `workerConcurrency` 5, OpenAlex every
+100 ms with 3 connections, Crossref every 125 ms (searches every 400 ms) with 3
+connections, all within the ADR-0007 caps.
+
+With the default `workerConcurrency` of 20, References compete for the same
+source permits until their 30 s deadline passes. An invented book needs three
+Google Books searches about 1.1 s apart, so a worker full of invented books
+spends about 3 × N × 1.1 s there: 26 s at N = 8, 20 s at 6 and 16.5 s at 5,
+before any other source. Runs with 800 ms latency and 10 References per Check:
+
+| Run | N | Last Check done | First Verdict, median / max | Not findable: Not found / Not verifiable |
+| --- | - | --- | --- | --- |
+| 50 Checks | 20 | 283 s | 13 / 22 s | 31 / 69 |
+| 50 Checks | 12 | 305 s | 10 / 18 s | 93 / 7 |
+| 50 Checks | 8 | 287 s | 9 / 16 s | 100 / 0 |
+| 50 Checks | 5 | 279 s | 8 / 15 s | 100 / 0 |
+| 50 Checks, half books | 8 | 368 s | 9 / 16 s | 88 / 12 |
+| 50 Checks, half books | 6 | 377 s | 9 / 15 s | 97 / 3 |
+| 50 Checks, half books | 5 | 376 s | 8 / 15 s | 100 / 0 |
+| 20 Checks, all books | 8 | 173 s | 4 / 7 s | 24 / 16 |
+| 20 Checks, all books | 6 | 191 s | 4 / 7 s | 34 / 6 |
+| 20 Checks, all books | 5 | 198 s | 4 / 7 s | 40 / 0 |
+
+Every findable Reference was found in all of these runs. One Check of 100
+References alone took 80 s at N = 5, with the first Verdict after 1 to 2 s.
+
+- **One worker process.** `workerConcurrency` applies per process, and
+  `deploy/single-host/compose.yaml` runs one worker. More workers change what
+  was tested; measure again first.
+- **Fifty Checks at once miss the targets.** The first Verdict takes up to 15 s
+  (limit 10 s), and the daily OpenAlex cap of 900 searches covers about 560
+  References. A run of 50 × 20 passed the cap: every Check still completed, and
+  the References after it ended as Not verifiable, with the cap named as the
+  reason.
+
+### Database outage
+
+The test database was paused for 12 s, five times in one run of 50 Checks with 5
+References, 30 s apart. All 50 Checks completed. The clients retried 218 server
+errors and reconnected 120 streams. Of 250 References, 245 ended correctly and 5
+ended as failed, which the user sees and can check again.
+
+An earlier run of the same kind reported 40 unfinished Checks. That was the
+driver, not the service: it gave up on the first failed reconnect, and the
+harness then stopped web and worker. The driver now uses the published client.
+
 ### Resolved by the completion: `--release` binds to the reviewed configuration
 
 The source pinned `--release` to the shipped defaults, which cannot meet the
@@ -287,7 +343,8 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
   the report is missing/unreadable/invalid (`no-load-report`,
   `load-report-unreadable`, `invalid-load-report`); evidence is synthetic or
   unauthorized (`load-synthetic-evidence`); evidence is invalid or a Check did
-  not complete (`load-invalid-evidence`, `load-check-not-completed`); fewer
+  not complete (`load-invalid-evidence`, `load-check-not-completed`); the client
+  had to retry a server error (`load-server-errors`); fewer
   than 50 Checks or lists below 100 References (`load-scope-reduced`); the
   clock is not `check-start` (`load-duration-basis`); a target limit was changed
   or removed (`load-target-changed:<id>`), a measurement misses its limit or
