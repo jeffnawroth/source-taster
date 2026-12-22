@@ -76,7 +76,7 @@ function input(
     scope: LAUNCH,
     durationBasis: "check-start",
     searchSettings: defaultSearchSettings,
-    placeholderDelayMs: 500,
+    placeholderDelayMs: 0,
     codeVersion: { sha: "a".repeat(40), dirty: false },
     enabledSources: ["europepmc", "openalex"],
     topology: { webProcesses: 1, workerProcesses: 1, database: "postgres" },
@@ -342,9 +342,6 @@ describe("load report", () => {
             },
           },
         },
-      },
-      "a placeholder delay below the service default": {
-        placeholderDelayMs: 0,
       },
     } satisfies Record<string, Partial<ReportInput>>;
     for (const [name, change] of Object.entries(eased)) {

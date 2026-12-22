@@ -153,7 +153,7 @@ describe("public-preview profile", () => {
     expect(normal.reasons.join()).not.toMatch(/route-without-rights/);
   });
 
-  it("refuses a normal release of Europe PMC or arXiv until the User-Agent contact is real (#486)", async () => {
+  it("refuses a normal release until the User-Agent contact is real, whatever is enabled: Crossref is always queried (#299, #486)", async () => {
     const reasons = async (
       env: Record<string, string>,
       enabledSources: string[] = [],
@@ -177,6 +177,7 @@ describe("public-preview profile", () => {
         } as Parameters<typeof checkRelease>[0])
       ).reasons;
     for (const [env, sources] of [
+      [{}, []],
       [{ SOURCE_TASTER_EUROPEPMC_ENABLED: "true" }, []],
       [
         {
@@ -200,13 +201,17 @@ describe("public-preview profile", () => {
         ["europepmc", "arxiv"],
       ),
     ).not.toContain("user-agent-contact-unconfirmed");
-    expect(await reasons({})).not.toContain("user-agent-contact-unconfirmed");
+    expect(
+      await reasons({
+        SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test",
+      }),
+    ).not.toContain("user-agent-contact-unconfirmed");
   });
 
-  it("checks the User-Agent contact in each deployment environment that enables Europe PMC or arXiv (#486)", async () => {
+  it("checks the User-Agent contact in each deployment environment (#299, #486)", async () => {
     const reasons = async (
       env: Record<string, string>,
-      deployment: Record<string, string>,
+      ...deployments: Record<string, string>[]
     ) =>
       (
         await checkRelease({
@@ -215,7 +220,7 @@ describe("public-preview profile", () => {
           code,
           runtimeCalibration: "uncalibrated",
           env,
-          deploymentEnvironments: [deployment, {}],
+          deploymentEnvironments: deployments,
           expected: {
             configuration: { enabledSources: ["europepmc"] },
             aiModel: null,
@@ -239,8 +244,16 @@ describe("public-preview profile", () => {
           SOURCE_TASTER_EUROPEPMC_ENABLED: "true",
           SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test",
         },
+        { SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test" },
       ),
     ).not.toContain("user-agent-contact-unconfirmed");
+    expect(
+      await reasons(
+        {},
+        { SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test" },
+        {},
+      ),
+    ).toContain("user-agent-contact-unconfirmed");
   });
 
   it("refuses a normal release with a route that has no rights record, or Google Books while paid Plans may be active", async () => {

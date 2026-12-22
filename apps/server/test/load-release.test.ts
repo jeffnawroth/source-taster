@@ -172,11 +172,8 @@ describe("load replay release guard", () => {
     );
     const eased = tamper(passingReport(), (r) => {
       r.durationBasis = "slot-eligible";
-      r.configuration.placeholderDelayMs = 0;
     });
-    expect((await check(eased)).reasons).toEqual(
-      expect.arrayContaining(["load-duration-basis", "load-placeholder-delay"]),
-    );
+    expect((await check(eased)).reasons).toContain("load-duration-basis");
   });
 
   it("binds the replay to this exact, clean code version", async () => {

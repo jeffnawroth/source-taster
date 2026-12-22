@@ -58,7 +58,7 @@ export function passingReport(
     scope: { concurrentChecks: 50, referencesPerCheck: 100 },
     durationBasis: "check-start",
     searchSettings: defaultSearchSettings,
-    placeholderDelayMs: 500,
+    placeholderDelayMs: 0,
     codeVersion: { sha: syntheticSha, dirty: false },
     enabledSources: ["europepmc", "openalex"],
     topology: { webProcesses: 1, workerProcesses: 1, database: "postgres" },

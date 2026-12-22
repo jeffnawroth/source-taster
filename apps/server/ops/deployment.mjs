@@ -76,7 +76,7 @@ const measuredEnvironment = [
 // (ADR-0030 as amended by #480). Google Books and the Internet Archive need
 // paid Plans to be explicitly inactive in the config and in the runtime
 // environment that the host receives (#140). Applies to both profiles. A public release also needs
-// the real User-Agent contact for the routes that ask for it (#481, #486).
+// the real User-Agent contact, which Crossref always receives (#299, #486).
 function checkRoutes(c, environments, publicRelease = false) {
   for (const environment of environments) {
     const routes = enabledRoutes(environment);
@@ -93,8 +93,7 @@ function checkRoutes(c, environments, publicRelease = false) {
         !contactValid(environment.SOURCE_TASTER_OPENLIBRARY_CONTACT)
       )
         refuse("openlibrary-contact-unconfirmed");
-      if (contactRefused(routes, environment))
-        refuse("user-agent-contact-unconfirmed");
+      if (contactRefused(environment)) refuse("user-agent-contact-unconfirmed");
       if (routesWithoutRecordingPermission(routes).length)
         refuse("recording-permission-unconfirmed");
       if (openLibraryUseUnconfirmed(routes))

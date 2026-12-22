@@ -84,7 +84,10 @@ export interface Config {
   comparisonProfile: ComparisonProfile;
   resolverBase: string;
   crossrefBase: string;
-  /** Development/test scheduling delay; never a source timeout. */
+  /**
+   * Development/test scheduling delay before every Reference run; never a
+   * source timeout. Off unless set: a service must not slow its own Checks.
+   */
   placeholderDelayMs: number;
   contentRetentionMs: number;
   clientLeaseMs: number;
@@ -471,7 +474,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       env.NODE_ENV === "production" ? integer(env, "PORT", 3100) : 3100,
     ),
     sseHeartbeatMs: integer(env, "SOURCE_TASTER_SSE_HEARTBEAT_MS", 25_000),
-    placeholderDelayMs: integer(env, "SOURCE_TASTER_PLACEHOLDER_DELAY_MS", 500),
+    placeholderDelayMs: integer(env, "SOURCE_TASTER_PLACEHOLDER_DELAY_MS", 0),
     contentRetentionMs: integer(
       env,
       "SOURCE_TASTER_CONTENT_RETENTION_MS",

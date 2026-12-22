@@ -9,11 +9,7 @@
 //   0 all launch targets measured and met      1 a target missed / invalid evidence
 //   3 reduced scope, nothing missed             78 configuration error
 import { parseArgs } from "node:util";
-import {
-  exitCodeFor,
-  SHIPPED_PLACEHOLDER_DELAY_MS,
-  type DurationBasis,
-} from "../src/load/analysis.ts";
+import { exitCodeFor, type DurationBasis } from "../src/load/analysis.ts";
 import { HARNESS_SOURCES, runLoad } from "./load/run.ts";
 import { parseSearchSettings } from "../src/config.ts";
 import { readConfigurationFile } from "./quality/configuration.ts";
@@ -138,9 +134,6 @@ async function main() {
     const eased = [
       basis !== "check-start" && "--duration-basis",
       values.settings && "--settings",
-      values["placeholder-delay-ms"] !== undefined &&
-        Number(values["placeholder-delay-ms"]) < SHIPPED_PLACEHOLDER_DELAY_MS &&
-        "--placeholder-delay-ms",
     ].filter(Boolean);
     if (eased.length)
       throw new UsageError(
@@ -211,10 +204,10 @@ async function main() {
     replayPort: integer("replay-port", values["replay-port"], 1),
     searchSettingsPatch: patch,
     reviewedConfiguration: reviewed,
-    // Unset keeps the service's own development default (500 ms), disclosed in the report.
+    // Off like the service's default; a delay only makes the run slower and is disclosed.
     placeholderDelayMs:
       values["placeholder-delay-ms"] === undefined
-        ? SHIPPED_PLACEHOLDER_DELAY_MS
+        ? 0
         : integer("placeholder-delay-ms", values["placeholder-delay-ms"], 0),
     workers: integer("workers", values.workers, 1),
     durationBasis: basis,
