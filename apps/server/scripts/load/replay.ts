@@ -9,6 +9,10 @@ import { readFile } from "node:fs/promises";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { z } from "zod";
+import {
+  commerceCatalogPath,
+  emptyCommerceCatalog,
+} from "../empty-commerce-catalog.ts";
 
 export type ReplaySource =
   | "openalex"
@@ -97,6 +101,12 @@ export async function startReplay(options: {
       if (url.pathname === "/" && url.search === "") {
         res.statusCode = 404;
         res.end("{}");
+        return;
+      }
+      // The service's catalog, not a Data source: it gates Google Books.
+      if (req.method === "GET" && url.pathname === commerceCatalogPath) {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(emptyCommerceCatalog));
         return;
       }
       let body: unknown;
@@ -253,39 +263,54 @@ export function recordedPolicy(recording: Recording): ReplayPolicy {
 
 /**
  * Deterministic synthetic lists: unique titles per Reference, a fixed share of
- * which no Data source knows. Synthetic text only; no private data.
+ * which no Data source knows. `bookShare` of each category are books, the only
+ * route that asks the book catalogs. Synthetic text only; no private data.
  */
 export function syntheticWorkload(options: {
   checks: number;
   referencesPerCheck: number;
   notFindableShare: number;
+  bookShare?: number;
 }): (WorkloadReference & { fields: SyntheticFields })[][] {
   const missing = Math.round(
     options.referencesPerCheck * options.notFindableShare,
   );
-  return Array.from({ length: options.checks }, (_, check) =>
-    Array.from({ length: options.referencesPerCheck }, (_, slot) => {
-      // Spread the not-findable References evenly through the list.
-      const absent =
-        missing > 0 &&
-        Math.floor(((slot + 1) * missing) / options.referencesPerCheck) >
-          Math.floor((slot * missing) / options.referencesPerCheck);
+  const size = {
+    findable: options.referencesPerCheck - missing,
+    "not-findable": missing,
+  };
+  return Array.from({ length: options.checks }, (_, check) => {
+    const seen = { findable: 0, "not-findable": 0 };
+    return Array.from({ length: options.referencesPerCheck }, (_, slot) => {
+      // Both shares are spread evenly: over the list, and over each category.
+      const absent = spread(slot, missing, options.referencesPerCheck);
       const category = absent ? "not-findable" : "findable";
-      const title = `Witness ${absent ? "absent" : "present"} c${check} r${slot}`;
+      const book = spread(
+        seen[category]++,
+        Math.round(size[category] * (options.bookShare ?? 0)),
+        size[category],
+      );
+      const title = `Witness ${absent ? "absent" : "present"}${book ? " book" : ""} c${check} r${slot}`;
       return {
         id: `c${check}-r${slot}`,
         category,
-        originalText: `Alpha, A. (2021). ${title}. Synthetic Journal.`,
+        originalText: `Alpha, A. (2021). ${title}. Synthetic ${book ? "Press" : "Journal"}.`,
         fields: {
+          ...(book ? { type: "book" } : {}),
           title,
           author: [{ family: "Alpha", given: "Ada" }],
           issued: { literal: "2021" },
         },
       } as const;
-    }),
-  );
+    });
+  });
 }
+/** Whether `index` is one of `count` positions spread evenly over `length`. */
+const spread = (index: number, count: number, length: number) =>
+  Math.floor(((index + 1) * count) / length) >
+  Math.floor((index * count) / length);
 interface SyntheticFields extends Record<string, unknown> {
+  type?: string;
   title: string;
   author: { family: string; given: string }[];
   issued: { literal: string };
@@ -295,6 +320,8 @@ const emptyBodies: Partial<Record<ReplaySource, unknown>> = {
   openalex: { results: [] },
   crossref: { status: "ok", message: { items: [] } },
   europepmc: { hitCount: 0, resultList: { result: [] } },
+  openlibrary: { docs: [] },
+  googlebooks: { totalItems: 0 },
 };
 
 /**
@@ -307,7 +334,9 @@ export function syntheticPolicy(latency: {
   notFindableLatencyMs: number;
 }): ReplayPolicy {
   return (request) => {
-    const empty = emptyBodies[request.source];
+    // The ISBN lookup of Open Library answers an object keyed by ISBN.
+    const empty =
+      request.url.pathname === "/api/books" ? {} : emptyBodies[request.source];
     if (empty === undefined) return undefined;
     const filter = request.url.searchParams.get("filter") ?? "";
     const title = /title\.search:([^,]*)/u.exec(filter)?.[1]?.trim();
@@ -324,6 +353,7 @@ export function syntheticPolicy(latency: {
             {
               id: `https://openalex.org/W${number}`,
               title,
+              ...(/present book/u.test(title) ? { type: "book" } : {}),
               publication_year: 2021,
               authorships: [{ author: { display_name: "Ada Alpha" } }],
               ids: {},

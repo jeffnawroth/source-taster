@@ -6,6 +6,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { readCommerceCatalog } from "@source-taster/contract-service/client";
 import {
   classify,
   loadRecording,
@@ -256,5 +257,52 @@ describe("synthetic latency witness", () => {
         method: "GET",
       })?.body,
     ).toEqual({ hitCount: 0, resultList: { result: [] } });
+    const body = (source: "openlibrary" | "googlebooks", path: string) =>
+      policy({ source, url: new URL(`http://x${path}`), method: "GET" })?.body;
+    expect(body("openlibrary", "/search.json?title=Witness")).toEqual({
+      docs: [],
+    });
+    expect(body("openlibrary", "/api/books?bibkeys=ISBN:1")).toEqual({});
+    expect(body("googlebooks", "/books/v1/volumes?q=Witness")).toEqual({
+      totalItems: 0,
+    });
+  });
+
+  it("makes a stated share of each category books, and finds the present ones as books", () => {
+    const [list] = syntheticWorkload({
+      checks: 1,
+      referencesPerCheck: 100,
+      notFindableShare: 0.2,
+      bookShare: 0.25,
+    });
+    const books = list!.filter((r) => r.fields.type === "book");
+    expect(books.filter((r) => r.category === "findable")).toHaveLength(20);
+    expect(books.filter((r) => r.category === "not-findable")).toHaveLength(5);
+    const present = books.find((r) => r.category === "findable")!;
+    const url = new URL(
+      `http://x/works?${new URLSearchParams({ filter: `title.search:${present.fields.title}` })}`,
+    );
+    expect(
+      syntheticPolicy(witness)({ source: "openalex", url, method: "GET" })
+        ?.body,
+    ).toMatchObject({
+      results: [{ title: present.fields.title, type: "book" }],
+    });
+    // Without a share the lists stay on the article route, as before.
+    expect(workload.flat().some((r) => r.fields.type)).toBe(false);
+  });
+});
+
+describe("commerce catalog", () => {
+  it("answers that nothing is sold and is no Data source request", async () => {
+    // Google Books runs only while the service sells nothing (ADR-0030).
+    const server = await replay(() => undefined);
+    const catalog = await readCommerceCatalog({
+      baseUrl: server.url,
+      signal: AbortSignal.timeout(2000),
+    });
+    expect(catalog.packs).toEqual([]);
+    expect(catalog.pro).toEqual([]);
+    expect(server.stats()).toEqual({ requests: {}, unmatched: 0 });
   });
 });

@@ -52,6 +52,10 @@ import {
   LiveMeasurement,
   recordingStatus,
 } from "../../src/quality/live-measurement.ts";
+import {
+  commerceCatalogPath,
+  emptyCommerceCatalog,
+} from "../empty-commerce-catalog.ts";
 import { startReplay, type ReplayMiss } from "./replay.ts";
 import { measureStructuring } from "./structuring.ts";
 import { qualifiedAi } from "./extraction.ts";
@@ -632,17 +636,10 @@ function refuseUnusableLiveSources(
  * operator-supplied origin, a loopback catalog answers that it is empty.
  */
 async function startEmptyCommerceCatalog() {
-  const body = JSON.stringify({
-    quota: null,
-    data: {
-      packs: [],
-      pro: [],
-      legal: { version: "", terms: "", consent: "", withdrawal: "" },
-    },
-  });
+  const body = JSON.stringify(emptyCommerceCatalog);
   const server = createServer((request, response) => {
     const found =
-      request.method === "GET" && request.url === "/v1/commerce/catalog";
+      request.method === "GET" && request.url === commerceCatalogPath;
     response.writeHead(found ? 200 : 404, {
       "content-type": "application/json",
     });

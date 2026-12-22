@@ -10,7 +10,12 @@
 //   3 reduced scope, nothing missed             78 configuration error
 import { parseArgs } from "node:util";
 import { exitCodeFor, type DurationBasis } from "../src/load/analysis.ts";
-import { HARNESS_SOURCES, runLoad } from "./load/run.ts";
+import {
+  DEFAULT_SOURCES,
+  HARNESS_SOURCES,
+  runLoad,
+  type HarnessSource,
+} from "./load/run.ts";
 import { parseSearchSettings } from "../src/config.ts";
 import { readConfigurationFile } from "./quality/configuration.ts";
 import {
@@ -30,6 +35,7 @@ const { values } = (() => {
         checks: { type: "string", default: "50" },
         references: { type: "string", default: "100" },
         "not-findable-share": { type: "string", default: "0.2" },
+        "book-share": { type: "string" },
         workers: { type: "string", default: "1" },
         "placeholder-delay-ms": { type: "string" },
         settings: { type: "string" },
@@ -71,6 +77,12 @@ async function main() {
   const share = Number(values["not-findable-share"]);
   if (!(share >= 0 && share < 1))
     throw new UsageError("--not-findable-share must be in [0, 1).");
+  const bookShare =
+    values["book-share"] === undefined
+      ? undefined
+      : Number(values["book-share"]);
+  if (bookShare !== undefined && !(bookShare >= 0 && bookShare <= 1))
+    throw new UsageError("--book-share must be in [0, 1].");
   const basis = values["duration-basis"] as DurationBasis;
   if (basis !== "slot-eligible" && basis !== "check-start")
     throw new UsageError(
@@ -97,6 +109,7 @@ async function main() {
       ? process.env.SOURCE_TASTER_QUALITY_CONFIGURATION || undefined
       : undefined);
   let reviewed: { digest: string } | undefined;
+  let enabledSources = DEFAULT_SOURCES;
   if (configurationPath) {
     if (patch)
       throw new UsageError(
@@ -112,15 +125,14 @@ async function main() {
         `--configuration is invalid: ${(error as Error).message}`,
       );
     }
-    const replayed = new Set<string>(HARNESS_SOURCES);
-    const unreplayed = file.enabledSources.filter((s) => !replayed.has(s));
-    const missing = HARNESS_SOURCES.filter(
-      (s) => !file.enabledSources.includes(s),
-    );
-    if (unreplayed.length || missing.length)
+    const replayable = (s: string): s is HarnessSource =>
+      (HARNESS_SOURCES as readonly string[]).includes(s);
+    const unreplayed = file.enabledSources.filter((s) => !replayable(s));
+    if (unreplayed.length)
       throw new UsageError(
-        `The replay harness enables and replays exactly ${HARNESS_SOURCES.join(", ")}; the configuration ${unreplayed.length ? `enables ${unreplayed.join(", ")}` : `lacks ${missing.join(", ")}`}. It cannot be load-qualified until the harness replays that source set.`,
+        `The replay harness replays only ${HARNESS_SOURCES.join(", ")}; the configuration enables ${unreplayed.join(", ")}. It cannot be load-qualified until the harness replays that source set.`,
       );
+    enabledSources = file.enabledSources.filter(replayable);
     reviewed = { digest: file.digest };
   }
 
@@ -178,6 +190,13 @@ async function main() {
       checks,
       referencesPerCheck: references,
       notFindableShare: share,
+      // Only a book asks the book catalogs; without one their budgets would
+      // be reported as measured while nothing used them.
+      bookShare:
+        bookShare ??
+        (enabledSources.some((s) => s === "openlibrary" || s === "googlebooks")
+          ? 0.2
+          : 0),
     });
     replay = {
       policy: syntheticPolicy({
@@ -202,6 +221,7 @@ async function main() {
     adminUrl,
     apiPort: integer("api-port", values["api-port"], 1),
     replayPort: integer("replay-port", values["replay-port"], 1),
+    enabledSources,
     searchSettingsPatch: patch,
     reviewedConfiguration: reviewed,
     // Off like the service's default; a delay only makes the run slower and is disclosed.
