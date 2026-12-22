@@ -27,6 +27,7 @@ import {
   checksOverride,
   registerOperationalChecks,
 } from "./operational-checks.mjs";
+import { registerQualifiedStack } from "./qualified-stack.mjs";
 import { checkBackupRestore, prepareBackup } from "./backup-drill.mjs";
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
@@ -237,8 +238,9 @@ test("the web process extracts a document through the restricted Docker API unde
   assert.match(output.text, /Single-host stack extraction/);
 });
 
-test("the image states the commit it was built from, without git and with a verdict digest (#515)", () => {
-  const stated = JSON.parse(
+/** The code version and build identity that the image states about itself. */
+function imageIdentity() {
+  return JSON.parse(
     must(
       compose([
         "exec",
@@ -253,6 +255,10 @@ test("the image states the commit it was built from, without git and with a verd
       "reading the build identity",
     ),
   );
+}
+
+test("the image states the commit it was built from, without git and with a verdict digest (#515)", () => {
+  const stated = imageIdentity();
   const head = spawnSync("git", ["rev-parse", "HEAD"], {
     cwd: root,
     encoding: "utf8",
@@ -362,4 +368,14 @@ test("web is reachable only through the proxy's socket, which requires a PROXY v
     s.on("close", () => console.log(got === "" ? "closed" : got));`,
   ]);
   assert.equal(must(headerless, "headerless socket probe").trim(), "closed");
+});
+
+// Last: it restarts web and worker without the preview profile.
+registerQualifiedStack({
+  compose,
+  must,
+  buildIdentity: () => imageIdentity().build,
+  dir: () => dir,
+  ca: () => ca,
+  site,
 });

@@ -218,8 +218,10 @@ qualified.
   CPU shares the host with the services and database, so capacity is not
   measured.
 - The synthetic witness resolves a findable Reference at the first OpenAlex
-  query; other sources return empty shapes. Only OpenAlex, Crossref and Europe
-  PMC are enabled in the harness.
+  query; other sources return empty shapes. A run enables OpenAlex and Europe
+  PMC next to Crossref and doi.org by default, and exactly the configuration's
+  sources with `--configuration` (since #485 also Open Library and Google
+  Books).
 - No source cache exists; nothing about cache effects is measured.
 - The runs above included a development scheduling delay of 500 ms
   (`SOURCE_TASTER_PLACEHOLDER_DELAY_MS`). It is off by default since #299; a
@@ -329,13 +331,13 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
 2. **Development scheduling delay.** Settled with #299: the delay is a
    development and test aid, off by default in the service and in the harness.
    A qualifying run no longer needs it; if it is set, the run is only slower.
-3. **Source coverage.** The harness enables and replays only OpenAlex and Europe
-   PMC next to Crossref/doi.org. A production configuration that enables any
-   other optional source (Semantic Scholar, arXiv, Open Library, Google Books,
-   URL, Internet Archive) is refused by both the CLI and the guard
-   (`load-sources-mismatch`) rather than measured partially. Whether the launch
-   configuration may omit those sources is a #114/launch-scope decision; if not,
-   the harness needs request classification and recordings for them.
+3. **Source coverage.** Settled for the planned launch sources (#485): the
+   harness replays OpenAlex, Europe PMC, Open Library and Google Books next to
+   Crossref/doi.org, and a run enables exactly the configuration's sources. A
+   configuration that enables any other optional source (Semantic Scholar, arXiv,
+   URL, Internet Archive) is still refused by the CLI, and a report for other
+   sources by the guard (`load-sources-mismatch`), rather than measured
+   partially.
 
 ### Tests (TDD record)
 
@@ -397,7 +399,7 @@ private inputs from its protected environment.
 - **Capacity:** the shipped development budgets cannot meet 50 × 100 in 180 s
   (OpenAlex alone at 1 req/s); a reviewed production configuration with
   provider-compliant allowances must be chosen and qualified by both gates.
-- **Harness scope:** replay of the remaining route sources (ambiguity 3), host
+- **Harness scope:** replay of the sources outside the launch scope (ambiguity 3), host
   CPU/memory/connection measurement and the ADR-0012 single-container topology,
   multi-worker runs.
 - **Release automation:** a protected release workflow invoking the sequence.

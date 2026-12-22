@@ -21,7 +21,7 @@ Part of spec #458. Two operational checks run against the single-host stack from
 
 ## The synthetic Reference and its expected Verdict
 
-The Reference is a webpage without a DOI (`https://example.com/synthetic`). URL checks stay off unless the program settings set `SOURCE_TASTER_URL_ENABLED=true`, and the stack test sets no program settings. So the Verdict is `not-verifiable` and the evidence records `url` as `disabled` with reason `operator-disabled`. On a host that enables URL checks, the expected outcome changes, and the probe must be adapted there. Reaching this result calls no Source. The check therefore stays deterministic in CI and costs nothing on a live host. It still covers the whole path:
+The Reference is a webpage without a DOI (`https://example.com/synthetic`). URL checks stay off unless the program settings set `SOURCE_TASTER_URL_ENABLED=true`, and the stack test never sets it. So the Verdict is `not-verifiable` and the evidence records `url` as `disabled` with reason `operator-disabled`. On a host that enables URL checks, the expected outcome changes, and the probe must be adapted there. Reaching this result calls no Source. The check therefore stays deterministic in CI and costs nothing on a live host. It still covers the whole path:
 
 - proxy, web, abuse entrance, Guest authority and Quota reservation;
 - queue, worker and the work authority;
@@ -33,7 +33,8 @@ Sign-in and mail delivery live in the private service, which public CI cannot ru
 
 - it mints access tokens with the contract claims;
 - it answers the internal authority and Quota calls with an always-allowing decision;
-- it allows every abuse entrance, and its abuse policy has roomy budgets except the origin budget that web counts itself: `STAND_IN_ORIGIN_LIMIT` (10) entrances per client address and day. The #473 case exhausts that limit from fresh client containers. The test host sends its own five `/v1` requests (three for the synthetic Check, two for the consent probes) from one other address, below the limit. So the cases pass in any order. Raise the limit if a probe adds host-side `/v1` requests;
+- it names no active configuration until a test places one in `/run/stand-in/active-configuration.json` (the qualified stack of #515, see [462-single-host-stack.md](462-single-host-stack.md#ci));
+- it allows every abuse entrance, and its abuse policy has roomy budgets except the origin budget that web counts itself: `STAND_IN_ORIGIN_LIMIT` (20) entrances per client address and day. The #473 case exhausts that limit from fresh client containers. The test host sends its own nine `/v1` requests (three for the synthetic Check, two for the consent probes, four for the qualified stack of #515) from one other address, below the limit. So these cases pass in any order; only the qualified stack must come last, because it leaves the preview profile. Raise the limit if a probe adds host-side `/v1` requests;
 - it implements the public sign-in API from `packages/contract-service`, and sends the six-digit code over plain SMTP to the capture.
 
 So in CI the sign-in check proves three things:

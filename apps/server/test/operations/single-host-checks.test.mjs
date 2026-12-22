@@ -109,10 +109,11 @@ test("CI runs the operational checks against the stack, which always loads the c
 });
 
 test("the stand-in's origin budget leaves room for the test host's own requests", () => {
-  // #463 sends 5 /v1 requests from the test host through the proxy; #473
-  // exhausts the budget of fresh client addresses only.
+  // #463 sends 5 /v1 requests from the test host through the proxy and the
+  // qualified stack (#515) 4; #473 exhausts the budget of fresh client
+  // addresses only.
   const limit = Number(
     override.services.service.environment.STAND_IN_ORIGIN_LIMIT,
   );
-  assert.ok(Number.isInteger(limit) && limit >= 8, `origin limit ${limit}`);
+  assert.ok(Number.isInteger(limit) && limit >= 12, `origin limit ${limit}`);
 });

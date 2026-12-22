@@ -100,6 +100,16 @@ export function endpoint({ host, port, servername, ca }) {
     });
 }
 
+/** The running stand-in's public API, trusted by the certificate it issued. */
+export async function standInService({ compose, must, dir }) {
+  const file = join(dir(), "service.crt");
+  must(
+    compose(["cp", "service:/run/stand-in/service.crt", file]),
+    "copy the stand-in certificate",
+  );
+  return endpoint({ ...standIn.service, ca: await readFile(file) });
+}
+
 function json(response, what) {
   assert.ok(
     response.status >= 200 && response.status < 300,
@@ -246,22 +256,14 @@ export function registerOperationalChecks({ compose, must, dir, ca, site }) {
   const api = () =>
     endpoint({ host: "127.0.0.1", port: 443, servername: site, ca: ca() });
   let service;
-  async function standInService() {
-    if (service) return service;
-    const file = join(dir(), "service.crt");
-    must(
-      compose(["cp", "service:/run/stand-in/service.crt", file]),
-      "copy the stand-in certificate",
-    );
-    service = endpoint({ ...standIn.service, ca: await readFile(file) });
-    return service;
-  }
+  const standInEndpoint = async () =>
+    (service ??= await standInService({ compose, must, dir }));
 
   test(
     "a synthetic Check through the proxy is picked up by the worker and ends with the expected Verdict",
     { timeout: 120000 },
     async () => {
-      const token = await guestToken(await standInService());
+      const token = await guestToken(await standInEndpoint());
       const { check, streamed, stored } = await syntheticCheck({
         api: api(),
         token,
@@ -294,7 +296,7 @@ export function registerOperationalChecks({ compose, must, dir, ca, site }) {
     async () => {
       const email = `synthetic-${randomUUID()}@example.invalid`;
       const { mail, session, token } = await signIn({
-        service: await standInService(),
+        service: await standInEndpoint(),
         capture: standIn.capture,
         email,
       });
@@ -311,7 +313,7 @@ export function registerOperationalChecks({ compose, must, dir, ca, site }) {
       // from the Account session and not from any valid token.
       const guest = await api()("GET", "/v1/history/consent", {
         headers: {
-          authorization: `Bearer ${await guestToken(await standInService())}`,
+          authorization: `Bearer ${await guestToken(await standInEndpoint())}`,
         },
       });
       assert.notEqual(guest.status, 200, guest.body);
