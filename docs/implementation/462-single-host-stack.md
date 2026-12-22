@@ -18,12 +18,12 @@ The public preview (#458) runs on one EU host as a Docker Compose stack under [`
 
 Both own images are local image IDs (`sha256:<64 hex>`), never tags:
 
-- the **app image** ([`deploy/single-host/app.Dockerfile`](../../deploy/single-host/app.Dockerfile)): the committed tree (`git archive HEAD`) plus the build outputs, Node 24.14.0, the pinned Docker CLI and `pg_dump` 18. [`apps/server/scripts/app-image.ts`](../../apps/server/scripts/app-image.ts) builds it from a clean commit only and labels it with the commit;
+- the **app image** ([`deploy/single-host/app.Dockerfile`](../../deploy/single-host/app.Dockerfile)): the committed tree (`git archive HEAD`) plus the build outputs, Node 24.14.0, the pinned Docker CLI and `pg_dump` 18. [`apps/server/scripts/app-image.ts`](../../apps/server/scripts/app-image.ts) builds it from a clean commit only, labels it with the commit and writes `build-identity.json` (commit and verdict digest) into it, because the image has no git;
 - the **extractor image** ([`apps/server/extractor.Dockerfile`](../../apps/server/extractor.Dockerfile)), unchanged from #89.
 
 ### Preview profile
 
-Web and worker take their launch settings from the reviewed program environment. Leave `SOURCE_TASTER_LAUNCH_PROFILE` unset for a public release, which requires an activated, passed Measured configuration. For a non-public run on the real host, set `SOURCE_TASTER_LAUNCH_PROFILE=public-preview` and both `SOURCE_TASTER_DOI_PREVIEW` and `SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW` to `uncalibrated`. The [preview deployment example](../../deploy/single-host-preview.example.json) shows these settings. Enabled routes require rights records in both modes ([ADR-0030](../adr/0030-public-preview-launch.md)).
+Web and worker take their launch settings from the reviewed program environment. Leave `SOURCE_TASTER_LAUNCH_PROFILE` unset for a public release, which requires an activated, passed Measured configuration and its qualification record (`SOURCE_TASTER_QUALIFICATION_FILE` and `SOURCE_TASTER_QUALIFICATION_SHA256` in the host settings, [#515](https://github.com/jeffnawroth/source-taster/issues/515)). Compose mounts the record read-only into web and worker; it sets the routes and search settings, so leave those out of the program settings or state the same values. For a non-public run on the real host, set `SOURCE_TASTER_LAUNCH_PROFILE=public-preview` and both `SOURCE_TASTER_DOI_PREVIEW` and `SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW` to `uncalibrated`. The [preview deployment example](../../deploy/single-host-preview.example.json) shows these settings. Enabled routes require rights records in both modes ([ADR-0030](../adr/0030-public-preview-launch.md)).
 
 ### Client address behind the proxy (#473)
 
