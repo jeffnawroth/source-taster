@@ -71,6 +71,30 @@ test("only a manual exact-commit release can use the protected single-host envir
   );
 });
 
+test("each release workflow lets the guard write the qualification record, which is no uploaded evidence (#515)", async () => {
+  for (const file of ["deploy-single-host.yml", "deploy-scalingo.yml"]) {
+    const { jobs } = parse(
+      await readFile(
+        new URL(`../../../../.github/workflows/${file}`, import.meta.url),
+        "utf8",
+      ),
+    );
+    const guard = jobs.deploy.steps.find((step) =>
+      step.run?.includes("ops/deployment.mjs"),
+    );
+    assert.equal(
+      guard.env?.OPS_QUALIFICATION_RECORD,
+      "${{ runner.temp }}/qualification.json",
+      file,
+    );
+    for (const step of jobs.deploy.steps)
+      assert.ok(
+        !String(step.with?.path ?? "").includes("qualification.json"),
+        file,
+      );
+  }
+});
+
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const sshRelease = join(root, "deploy/single-host/release-over-ssh.sh");
 

@@ -71,6 +71,9 @@ jobs:
         shell: bash
         run: bash apps/server/ops/load-deploy-evidence.sh scalingo
       - name: Recompute exact release and all approval fences
+        env:
+          # The host runs a Measured configuration from this record (#515).
+          OPS_QUALIFICATION_RECORD: ${{ runner.temp }}/qualification.json
         run: node apps/server/ops/deployment.mjs > "$RUNNER_TEMP/deployment-receipt.json"
       - run: pnpm pagefind:fetch && pnpm pagefind:build && pnpm pagefind:verify
       - run: pnpm typecheck && pnpm i18n:check && pnpm build

@@ -25,6 +25,10 @@ x-program-env: &program-env
   SOURCE_TASTER_MODE: hosted
   SOURCE_TASTER_AUTH_CONFIG: /run/secrets/auth-config
   DATABASE_URL: postgres://source_taster:${SOURCE_TASTER_DB_PASSWORD:?}@postgres:5432/source_taster
+  # The Measured configuration this host may run (#515), pinned by digest. Both
+  # stay empty for the preview profile, which runs without a record.
+  SOURCE_TASTER_QUALIFICATION_RECORD: ${SOURCE_TASTER_QUALIFICATION_FILE:+/run/source-taster/qualification.json}
+  SOURCE_TASTER_QUALIFICATION_SHA256: ${SOURCE_TASTER_QUALIFICATION_SHA256:-}
 
 services:
   proxy:
@@ -81,6 +85,7 @@ services:
     volumes:
       - ./extractor-seccomp.json:/run/source-taster/extractor-seccomp.json:ro
       - edge-socket:/run/source-taster/edge
+      - ${SOURCE_TASTER_QUALIFICATION_FILE:-/dev/null}:/run/source-taster/qualification.json:ro
     networks:
       - backend
       - egress
@@ -113,6 +118,8 @@ services:
         required: false
     secrets:
       - auth-config
+    volumes:
+      - ${SOURCE_TASTER_QUALIFICATION_FILE:-/dev/null}:/run/source-taster/qualification.json:ro
     networks:
       - backend
       - egress
