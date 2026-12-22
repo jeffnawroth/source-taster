@@ -621,6 +621,40 @@ for (const language of ["en", "de"] as const)
     await expect(first).not.toHaveAccessibleName(new RegExp(t.marker, "u"));
   });
 
+test("controls keep their place while the detail opens, so a press is not lost", async ({
+  page,
+}) => {
+  const t = copy.en;
+  const { grid, detail } = await start(page, deviating);
+  await expect(grid).toContainText(t.deviations, { timeout: 15000 });
+  await grid.getByRole("button").evaluate((open: HTMLElement) => {
+    const seen: string[] = [];
+    (window as unknown as { seen: string[] }).seen = seen;
+    const sample = () => {
+      const edit = [
+        ...document.querySelectorAll<HTMLElement>(".check-detail button"),
+      ].find((button) => button.textContent === "Edit fields");
+      if (edit) {
+        const box = edit.getBoundingClientRect();
+        seen.push(`${Math.round(box.x)},${Math.round(box.y)}`);
+      }
+      if (seen.length < 40) requestAnimationFrame(sample);
+    };
+    open.click();
+    requestAnimationFrame(sample);
+  });
+  await expect(
+    detail.getByRole("button", { name: t.edit, exact: true }),
+  ).toBeVisible();
+  await page.waitForFunction(
+    () => (window as unknown as { seen: string[] }).seen.length >= 40,
+  );
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: string[] }).seen,
+  );
+  expect([...new Set(seen)]).toHaveLength(1);
+});
+
 test("a control scrolled into view from under the sticky detail header ends up clear of it", async ({
   page,
 }) => {

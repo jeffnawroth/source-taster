@@ -12,7 +12,9 @@ try {
     process.env.SOURCE_TASTER_HSTS !== "enabled" ||
     !process.env.SOURCE_TASTER_AUTH_CONFIG ||
     !process.env.SOURCE_TASTER_ABUSE_ORIGIN_CONFIG ||
-    !process.env.SOURCE_TASTER_MEASURED_CONFIGURATIONS ||
+    // The host runs the qualification record, not the private registry (#515).
+    !process.env.SOURCE_TASTER_QUALIFICATION_RECORD ||
+    !process.env.SOURCE_TASTER_QUALIFICATION_SHA256 ||
     !/^sha256:[a-f0-9]{64}$/.test(
       process.env.SOURCE_TASTER_DOCUMENT_IMAGE ?? "",
     ) ||

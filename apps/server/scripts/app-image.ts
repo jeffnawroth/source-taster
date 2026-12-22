@@ -3,13 +3,19 @@
 // local image ID. The build context is the committed tree (`git archive HEAD`)
 // plus the build outputs the runtime needs; nothing else from the checkout,
 // environment or secrets enters Docker. Refuses a dirty tree, so the image
-// always corresponds to one commit.
+// always corresponds to one commit, and states that commit and its verdict
+// digest in the image's identity file (#515): the image holds no git.
 import { cp, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { openWebsite } from "../../website/hosting.ts";
+import {
+  buildIdentityFile,
+  buildIdentityFormat,
+} from "../src/quality/code-version.ts";
+import { verdictDigest } from "../src/quality/verdict-digest.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const outputs = [
@@ -54,6 +60,14 @@ try {
   await writeFile(
     join(context, "Dockerfile"),
     await readFile(join(repository, "deploy/single-host/app.Dockerfile")),
+  );
+  await writeFile(
+    join(context, buildIdentityFile),
+    JSON.stringify({
+      format: buildIdentityFormat,
+      commit,
+      verdictDigest: verdictDigest(),
+    }),
   );
   const result = spawnSync(
     "docker",

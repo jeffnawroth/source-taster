@@ -391,6 +391,19 @@ export function suggestionExpected(reference: ReferenceSlot) {
     (candidate) => candidate.id === candidateId && !!candidate.csl.title,
   );
 }
+/** Scrolls the detail by `growth` when the pointer is on something below `slot`. */
+function keepAimedControl(slot: HTMLElement, growth: number) {
+  const pane = slot.closest(".check-detail");
+  const aimed = [...(pane?.querySelectorAll(":hover") ?? [])].at(-1);
+  if (
+    pane &&
+    aimed &&
+    growth > 0 &&
+    !slot.contains(aimed) &&
+    slot.compareDocumentPosition(aimed) & Node.DOCUMENT_POSITION_FOLLOWING
+  )
+    pane.scrollTop += growth;
+}
 /**
  * The suggestion's place in the detail. The section renders above the field
  * editor, Re-check and Manual judgment, so one that arrives late would push
@@ -400,7 +413,8 @@ export function suggestionExpected(reference: ReferenceSlot) {
  * slot's minimum once the section has replaced it, so the rows below keep
  * their place. The stand-in has no text of its own: the original reaches it
  * as generated content, which neither assistive technology nor text queries
- * see.
+ * see. A section that outgrows the room held for it scrolls the detail by the
+ * difference while the pointer is on something below the slot.
  */
 function SuggestionSlot({
   reserve,
@@ -417,15 +431,27 @@ function SuggestionSlot({
 }) {
   const slot = useRef<HTMLDivElement>(null);
   const sizer = useRef<HTMLDivElement>(null);
+  /** The slot's height while it holds room; null when it holds none. */
+  const held = useRef<number | null>(null);
   const sizing = reserve && loading;
   useLayoutEffect(() => {
     const element = slot.current;
     const stand = sizer.current;
     if (!element) return;
     if (!reserve) element.style.minHeight = "";
-    if (!stand) return;
+    if (!stand) {
+      const before = held.current;
+      held.current = null;
+      if (reserve && before !== null)
+        keepAimedControl(
+          element,
+          element.getBoundingClientRect().height - before,
+        );
+      return;
+    }
     const measure = () => {
       element.style.minHeight = `${Math.ceil(stand.getBoundingClientRect().height)}px`;
+      held.current = element.getBoundingClientRect().height;
     };
     measure();
     const observer = new ResizeObserver(measure);

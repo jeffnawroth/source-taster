@@ -62,3 +62,38 @@ it("keeps reading the process environment when no runtime environment is given",
     "user-agent-contact-unconfirmed",
   );
 });
+
+// #515: a deployment runs the routes and settings of its qualification record.
+it("takes unset routes and settings of a deployment from the configuration", async () => {
+  const deployed = await reasons({
+    SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test",
+  });
+  expect(deployed).not.toContain("runtime-route-unavailable");
+  expect(deployed).not.toContain("worker-settings-mismatch");
+});
+
+it.each([
+  ["another route", { SOURCE_TASTER_ARXIV_ENABLED: "true" }],
+  [
+    "a measured route switched off",
+    { SOURCE_TASTER_EUROPEPMC_ENABLED: "false" },
+  ],
+  ["a preview setting", { SOURCE_TASTER_DOI_PREVIEW: "uncalibrated" }],
+])("refuses a deployment that states %s", async (_, environment) => {
+  expect(await reasons(environment)).toContain("runtime-route-unavailable");
+});
+
+it("refuses a deployment that states other worker settings", async () => {
+  expect(
+    await reasons({
+      SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify({ workerConcurrency: 1 }),
+    }),
+  ).toContain("worker-settings-mismatch");
+});
+
+it("keeps asking a program without a record for the uncalibrated preview", async () => {
+  expect(await reasons(undefined)).toContain("runtime-route-unavailable");
+  vi.stubEnv("SOURCE_TASTER_DOI_PREVIEW", "uncalibrated");
+  vi.stubEnv("SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW", "uncalibrated");
+  expect(await reasons(undefined)).not.toContain("runtime-route-unavailable");
+});

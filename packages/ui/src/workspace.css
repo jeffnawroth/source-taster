@@ -583,6 +583,8 @@ body {
   min-width: 0;
 }
 .detail-suggestion-sizer {
+  /* Not stretched to the held room, or the measured height could only grow. */
+  align-self: start;
   visibility: hidden;
   pointer-events: none;
 }
@@ -1746,13 +1748,22 @@ body {
      in the detail. A pixel of slack keeps the slot where it is (#361). */
   margin-bottom: -1px;
   overflow-anchor: none;
+  /* Opening widens the slot and uncovers the detail from its right edge. The
+     detail has its final width from the first frame: a growing detail would
+     rewrap its text and move a control out from under a pressed pointer. */
+  --detail-width: clamp(380px, 38cqw, 520px);
+  display: flex;
+  justify-content: flex-end;
+  width: var(--detail-width);
+  animation: detail-push var(--st-duration-base) var(--st-ease-standard);
 }
 .check-detail {
   /* The detail scrolls, so it is also the containing block of its absolutely
      positioned descendants (the visually hidden labels); otherwise they add
      phantom overflow to the page and shift its scroll range. */
   position: relative;
-  width: clamp(380px, 38cqw, 520px);
+  flex: none;
+  width: var(--detail-width);
   height: 100%;
   overflow: auto;
   overflow-x: hidden;
@@ -1763,11 +1774,16 @@ body {
   scrollbar-width: thin;
   scrollbar-color: var(--st-border-strong) transparent;
   scroll-padding-block-start: calc(var(--detail-header-height, 0px) + 12px);
-  animation: detail-push var(--st-duration-base) var(--st-ease-standard);
+  /* Named only in the narrow layout, where the detail itself slides in. */
+  animation: none var(--st-duration-base) var(--st-ease-standard);
 }
 @keyframes detail-push {
   from {
     width: 0;
+    overflow: clip;
+  }
+  to {
+    overflow: clip;
   }
 }
 /* Narrow: the detail is a push view that replaces the feed, not an overlay
@@ -1783,6 +1799,9 @@ body {
   min-width: 0;
   height: calc(100dvh - var(--checking-topbar-height, 54px));
   overflow-anchor: none;
+  display: block;
+  width: auto;
+  animation-name: none;
 }
 .check-stage[data-narrow="true"] .check-detail {
   width: auto;
@@ -2502,6 +2521,7 @@ html:has(.check-workspace) {
 
 /* ---------- motion and forced colours ---------- */
 @media (prefers-reduced-motion: reduce) {
+  .check-detail-slot,
   .check-detail,
   .feed-card,
   .summary-progress i,
@@ -2511,7 +2531,8 @@ html:has(.check-workspace) {
     transition: none;
   }
 }
-:root[data-still] :is(.check-detail, .feed-card, .summary-progress i) {
+:root[data-still]
+  :is(.check-detail-slot, .check-detail, .feed-card, .summary-progress i) {
   animation: none;
   transition: none;
 }

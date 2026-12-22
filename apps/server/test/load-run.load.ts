@@ -103,7 +103,6 @@ it("refuses a release run with eased budgets or measurement", async () => {
   for (const eased of [
     ["--settings", '{"sources":{"openalex":{"intervalMs":0}}}'],
     ["--duration-basis", "slot-eligible"],
-    ["--placeholder-delay-ms", "0"],
   ]) {
     const { code, output } = await cli(["--release", ...eased]);
     expect(code, output).toBe(78);

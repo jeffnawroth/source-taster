@@ -89,17 +89,17 @@ What each adapter sends, from `apps/server/src/sources/*.ts` and
 | 22  | doi.org                               | `doi.org`                                         | Identifier only                                                              | Any with DOI                  | DOI Foundation resolver                          | confirm terms                            |
 | 23  | Open Library                          | `openlibrary.org`                                 | Title, author, ISBN                                                          | Books                         | Internet Archive, United States                  | Terms read 2026-12-13 (#138); see note   |
 | 24  | Google Books                          | `www.googleapis.com`                              | `q` with title, author, plain year term, ISBN                                | Books                         | Google, United States                            | Free launch only (#483); see note        |
-| 25  | Web pages cited by a Reference        | The cited host, resolved and fetched server-side  | A GET request to the user's URL. User-Agent `Source-Taster/0.0.0 (uncalibrated development preview)`. HTTP and HTTPS only, at most 5 redirects, 5 MiB. | Web references                | Any host in the world                            | Live-only, nothing stored (#140); note   |
+| 25  | Web pages cited by a Reference        | The cited host, resolved and fetched server-side  | A GET request to the user's URL. User-Agent `Source-Taster/0.0.0 (citation verification)`. HTTP and HTTPS only, at most 5 redirects, 5 MiB. | Web references                | Any host in the world                            | Live-only, nothing stored (#140); note   |
 | 26  | Internet Archive (Wayback)            | `archive.org` and `web.archive.org`               | The cited URL, for the availability lookup and the snapshot fetch            | Web references                | United States                                    | Free launch only (#140); see note        |
 | 27  | NLM J_Medline list                    | none at run time                                  | Nothing. A dated snapshot is bundled with the core.                          | Journal abbreviations         | United States                                    | NLM terms honoured in `NOTICE.md`        |
 
 The request is sent from the program's own server address. Some of these
 services ask polite clients to identify a contact address, and rate limits
-(ADR-0007) depend on a stable client identity. Europe PMC and arXiv requests
-carry the contact from `SOURCE_TASTER_USER_AGENT_CONTACT`. Until the Owner
+(ADR-0007) depend on a stable client identity. Crossref, Europe PMC and
+arXiv requests carry the contact from `SOURCE_TASTER_USER_AGENT_CONTACT`. Until the Owner
 names the real mailbox (#486), the configs hold the placeholder
 `contact@example.invalid`: no contact is sent, and the deploy guard and the
-release check refuse a public release of those sources. Open Library requests
+release check refuse every public release, because Crossref is always queried. Open Library requests
 carry `SOURCE_TASTER_OPENLIBRARY_CONTACT` (#483) under the same placeholder and
 validation. Other requests carry no contact address. Choosing the mailbox
 needs the real domain, so it is part of #258 and the Semantic Scholar rights

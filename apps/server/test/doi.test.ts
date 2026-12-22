@@ -63,6 +63,10 @@ it("streams and persists a Correct DOI result with independent resolution, raw C
       ]),
     },
   });
+  // True before and after calibration (#515).
+  expect(
+    new Set(fixtures.requests.map((r) => r.headers["user-agent"])),
+  ).toEqual(new Set(["Source-Taster/0.0.0 (citation verification)"]));
   expect(events).toContainEqual(
     matching({
       type: "reference.updated",

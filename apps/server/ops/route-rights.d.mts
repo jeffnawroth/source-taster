@@ -49,6 +49,5 @@ export const contactPlaceholder: string;
 export function contactValid(contact: unknown): boolean;
 export function routesNeedingContact(routes: readonly string[]): string[];
 export function contactRefused(
-  routes: readonly string[],
   environment: Record<string, string | undefined>,
 ): boolean;

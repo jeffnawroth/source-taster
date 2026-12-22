@@ -121,7 +121,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 };
                 scoringRules: {
                     version: string;
-                    calibration: "uncalibrated";
+                    calibration: "calibrated" | "uncalibrated";
                     unicode: string;
                     icu: string;
                     profile: Record<string, number>;
@@ -484,7 +484,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     };
                     scoringRules: {
                         version: string;
-                        calibration: "uncalibrated";
+                        calibration: "calibrated" | "uncalibrated";
                         unicode: string;
                         icu: string;
                         profile: Record<string, number>;
@@ -744,7 +744,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 };
                 scoringRules: {
                     version: string;
-                    calibration: "uncalibrated";
+                    calibration: "calibrated" | "uncalibrated";
                     unicode: string;
                     icu: string;
                     profile: Record<string, number>;
@@ -1107,7 +1107,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     };
                     scoringRules: {
                         version: string;
-                        calibration: "uncalibrated";
+                        calibration: "calibrated" | "uncalibrated";
                         unicode: string;
                         icu: string;
                         profile: Record<string, number>;
@@ -1367,7 +1367,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 };
                 scoringRules: {
                     version: string;
-                    calibration: "uncalibrated";
+                    calibration: "calibrated" | "uncalibrated";
                     unicode: string;
                     icu: string;
                     profile: Record<string, number>;
@@ -1730,7 +1730,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     };
                     scoringRules: {
                         version: string;
-                        calibration: "uncalibrated";
+                        calibration: "calibrated" | "uncalibrated";
                         unicode: string;
                         icu: string;
                         profile: Record<string, number>;
@@ -2029,7 +2029,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 };
                 scoringRules: {
                     version: string;
-                    calibration: "uncalibrated";
+                    calibration: "calibrated" | "uncalibrated";
                     unicode: string;
                     icu: string;
                     profile: Record<string, number>;
@@ -2392,7 +2392,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     };
                     scoringRules: {
                         version: string;
-                        calibration: "uncalibrated";
+                        calibration: "calibrated" | "uncalibrated";
                         unicode: string;
                         icu: string;
                         profile: Record<string, number>;
@@ -2655,7 +2655,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 };
                 scoringRules: {
                     version: string;
-                    calibration: "uncalibrated";
+                    calibration: "calibrated" | "uncalibrated";
                     unicode: string;
                     icu: string;
                     profile: Record<string, number>;
@@ -3018,7 +3018,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     };
                     scoringRules: {
                         version: string;
-                        calibration: "uncalibrated";
+                        calibration: "calibrated" | "uncalibrated";
                         unicode: string;
                         icu: string;
                         profile: Record<string, number>;
@@ -3305,7 +3305,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 };
                 scoringRules: {
                     version: string;
-                    calibration: "uncalibrated";
+                    calibration: "calibrated" | "uncalibrated";
                     unicode: string;
                     icu: string;
                     profile: Record<string, number>;
@@ -3668,7 +3668,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     };
                     scoringRules: {
                         version: string;
-                        calibration: "uncalibrated";
+                        calibration: "calibrated" | "uncalibrated";
                         unicode: string;
                         icu: string;
                         profile: Record<string, number>;
@@ -4037,7 +4037,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 };
                 scoringRules: {
                     version: string;
-                    calibration: "uncalibrated";
+                    calibration: "calibrated" | "uncalibrated";
                     unicode: string;
                     icu: string;
                     profile: Record<string, number>;
@@ -4400,7 +4400,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     };
                     scoringRules: {
                         version: string;
-                        calibration: "uncalibrated";
+                        calibration: "calibrated" | "uncalibrated";
                         unicode: string;
                         icu: string;
                         profile: Record<string, number>;
@@ -4870,7 +4870,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 };
                 scoringRules: {
                     version: string;
-                    calibration: "uncalibrated";
+                    calibration: "calibrated" | "uncalibrated";
                     unicode: string;
                     icu: string;
                     profile: Record<string, number>;
@@ -5233,7 +5233,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     };
                     scoringRules: {
                         version: string;
-                        calibration: "uncalibrated";
+                        calibration: "calibrated" | "uncalibrated";
                         unicode: string;
                         icu: string;
                         profile: Record<string, number>;
@@ -5493,7 +5493,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 };
                 scoringRules: {
                     version: string;
-                    calibration: "uncalibrated";
+                    calibration: "calibrated" | "uncalibrated";
                     unicode: string;
                     icu: string;
                     profile: Record<string, number>;
@@ -5856,7 +5856,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     };
                     scoringRules: {
                         version: string;
-                        calibration: "uncalibrated";
+                        calibration: "calibrated" | "uncalibrated";
                         unicode: string;
                         icu: string;
                         profile: Record<string, number>;
@@ -6116,7 +6116,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                 };
                 scoringRules: {
                     version: string;
-                    calibration: "uncalibrated";
+                    calibration: "calibrated" | "uncalibrated";
                     unicode: string;
                     icu: string;
                     profile: Record<string, number>;
@@ -6479,7 +6479,7 @@ export declare function verificationClient(options?: VerificationClientOptions):
                     };
                     scoringRules: {
                         version: string;
-                        calibration: "uncalibrated";
+                        calibration: "calibrated" | "uncalibrated";
                         unicode: string;
                         icu: string;
                         profile: Record<string, number>;

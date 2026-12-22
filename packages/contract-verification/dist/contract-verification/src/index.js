@@ -230,7 +230,7 @@ export const VerdictResult = z
     reference: StructuredReference,
     scoringRules: z.object({
         version: z.string(),
-        calibration: z.literal("uncalibrated"),
+        calibration: z.enum(["uncalibrated", "calibrated"]),
         unicode: z.string(),
         icu: z.string(),
         profile: z.record(z.string(), z.number().int()),
@@ -247,7 +247,7 @@ export const VerdictResult = z
         reference: StructuredReference,
         scoringRules: z.object({
             version: z.string(),
-            calibration: z.literal("uncalibrated"),
+            calibration: z.enum(["uncalibrated", "calibrated"]),
             unicode: z.string(),
             icu: z.string(),
             profile: z.record(z.string(), z.number().int()),
@@ -305,7 +305,7 @@ export const VerdictResult = z
             reference: StructuredReference,
             scoringRules: z.object({
                 version: z.string(),
-                calibration: z.literal("uncalibrated"),
+                calibration: z.enum(["uncalibrated", "calibrated"]),
                 unicode: z.string(),
                 icu: z.string(),
                 profile: z.record(z.string(), z.number().int()),

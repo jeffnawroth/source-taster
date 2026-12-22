@@ -237,6 +237,31 @@ test("the web process extracts a document through the restricted Docker API unde
   assert.match(output.text, /Single-host stack extraction/);
 });
 
+test("the image states the commit it was built from, without git and with a verdict digest (#515)", () => {
+  const stated = JSON.parse(
+    must(
+      compose([
+        "exec",
+        "-T",
+        "web",
+        "node",
+        "--input-type=module",
+        "-e",
+        `const m = await import("/app/apps/server/dist/quality/code-version.js");
+         console.log(JSON.stringify({ code: m.codeVersion(), build: m.buildIdentity() }));`,
+      ]),
+      "reading the build identity",
+    ),
+  );
+  const head = spawnSync("git", ["rev-parse", "HEAD"], {
+    cwd: root,
+    encoding: "utf8",
+  }).stdout.trim();
+  assert.deepEqual(stated.code, { sha: head, dirty: false });
+  assert.equal(stated.build.commit, head);
+  assert.match(stated.build.verdictDigest, /^sha256:[a-f0-9]{64}$/);
+});
+
 test("the web container has no Docker socket and reaches no other Docker API section", () => {
   const probe = compose([
     "exec",

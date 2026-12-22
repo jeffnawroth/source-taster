@@ -72,7 +72,7 @@ export const createCheck = createRoute({
     ...authorityProblems,
     201: {
       description:
-        "Check created. Article search in OpenAlex, Crossref, Europe PMC and Semantic Scholar, with identifier-only arXiv access, is an explicitly enabled, uncalibrated development profile. Operator-disabled sources are recorded, never reported as failed.",
+        "Check created. Article search covers those of OpenAlex, Crossref, Europe PMC and Semantic Scholar, with identifier-only arXiv access, that the Operator enabled. Operator-disabled sources are recorded, never reported as failed.",
       content: {
         "application/json": {
           schema: CheckResponse,
@@ -108,7 +108,7 @@ export const getQuota = createRoute({
       ...authorityProblems,
       201: {
         description:
-          "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. DOI verification uses the uncalibrated public-preview rules.",
+          "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. Each result states its Scoring rules and whether they are calibrated.",
         content: {
           "application/json": {
             schema: CheckResponse,
@@ -124,7 +124,7 @@ export const getQuota = createRoute({
       ...authorityProblems,
       201: {
         description:
-          "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. DOI verification uses the uncalibrated public-preview rules.",
+          "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. Each result states its Scoring rules and whether they are calibrated.",
         content: {
           "application/json": {
             schema: CheckResponse,
@@ -140,7 +140,7 @@ export const getQuota = createRoute({
       ...authorityProblems,
       201: {
         description:
-          "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. DOI verification uses the uncalibrated public-preview rules.",
+          "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. Each result states its Scoring rules and whether they are calibrated.",
         content: {
           "application/json": {
             schema: CheckResponse,
@@ -366,7 +366,7 @@ export const importReferences = createRoute({
       ...authorityProblems,
       201: {
         description:
-          "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. DOI verification uses the uncalibrated public-preview rules.",
+          "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. Each result states its Scoring rules and whether they are calibrated.",
         content: {
           "application/json": {
             schema: CheckResponse,
@@ -382,7 +382,7 @@ export const importReferences = createRoute({
       ...authorityProblems,
       201: {
         description:
-          "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. DOI verification uses the uncalibrated public-preview rules.",
+          "Check created; one stable slot per recognized Reference. Explicit fields have user provenance. Each result states its Scoring rules and whether they are calibrated.",
         content: {
           "application/json": {
             schema: CheckResponse,

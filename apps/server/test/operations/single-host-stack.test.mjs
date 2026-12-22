@@ -227,3 +227,25 @@ test("the proxy reaches web only through the PROXY v2 socket, which no other ser
     /http:\/\/127\.0\.0\.1:3100\/health\/ready/,
   );
 });
+
+test("web and worker alone can be given a qualification record, read-only, and start as a preview without one (#515)", () => {
+  const mount =
+    "${SOURCE_TASTER_QUALIFICATION_FILE:-/dev/null}:/run/source-taster/qualification.json:ro";
+  for (const [name, service] of Object.entries(services)) {
+    const reads = ["web", "worker"].includes(name);
+    assert.equal((service.volumes ?? []).includes(mount), reads, name);
+    // Empty without a file: the program then has no record to read.
+    assert.equal(
+      env(service).SOURCE_TASTER_QUALIFICATION_RECORD,
+      reads
+        ? "${SOURCE_TASTER_QUALIFICATION_FILE:+/run/source-taster/qualification.json}"
+        : undefined,
+      name,
+    );
+    assert.equal(
+      env(service).SOURCE_TASTER_QUALIFICATION_SHA256,
+      reads ? "${SOURCE_TASTER_QUALIFICATION_SHA256:-}" : undefined,
+      name,
+    );
+  }
+});

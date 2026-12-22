@@ -152,6 +152,18 @@ const before: SearchSettings = {
   activeReferencesPerCheck: 10,
 };
 
+// The pacing of the launch configuration (ADR-0029, note of 2026-12-22): inside
+// ADR-0007's caps, which need Crossref's polite pool and an OpenAlex key.
+const launchPacing = parseSearchSettings(
+  JSON.stringify({
+    activeReferencesPerCheck: 3,
+    sources: {
+      openalex: { intervalMs: 100, concurrency: 3 },
+      crossref: { intervalMs: 125, searchIntervalMs: 400, concurrency: 3 },
+    },
+  }),
+);
+
 describe("one Check's own References (#299, ADR-0029)", () => {
   it("launch settings bound the own-Check permit wait below every source's maxWaitMs", () => {
     expect(launch).toEqual(defaultSearchSettings);
@@ -210,6 +222,27 @@ describe("one Check's own References (#299, ADR-0029)", () => {
       expect(run.stats.longestGrantWaitMs[source]).toBeLessThanOrEqual(
         ownCheckPermitWaitMs(launch, launch.sources[source]),
       );
+  }, 120_000);
+
+  it("launch pacing: a list of 100 not-findable References finishes within 180 s with no rate-budget and no deadline", async () => {
+    const run = await runCheck({
+      settings: launchPacing,
+      grants: "fifo",
+      latencyMs: 300,
+      notFindableShare: 1,
+    });
+    expect(run.requests.filter((s) => s === "crossref").length).toBe(
+      3 * references,
+    );
+    expect(run.rateBudget).toEqual([]);
+    expect(run.deadline).toEqual([]);
+    expect(run.stats.waitBudgetSpent).toEqual({});
+    for (const source of ["openalex", "crossref", "europepmc"] as const)
+      expect(run.stats.longestGrantWaitMs[source]).toBeLessThanOrEqual(
+        ownCheckPermitWaitMs(launchPacing, launchPacing.sources[source]),
+      );
+    // FA-UEB-42, in the model only: the shipped pacing needs more than 300 s.
+    expect(run.elapsedMs).toBeLessThan(180_000);
   }, 120_000);
 
   it("the settings before #299 exhaust the Crossref permit wait on their own", async () => {

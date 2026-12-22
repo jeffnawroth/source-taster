@@ -1,6 +1,6 @@
 import { configurationSelection } from "../quality/protocol.ts";
 import { omitLiveResponseData } from "../quality/live-measurement.ts";
-import { measuredConfigurations } from "../quality/activation.ts";
+import { runtimeConfigurations } from "../quality/activation.ts";
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Injectable composition root, also used by real-PG HTTP/SSE lifecycle tests.
 import { setTimeout } from "node:timers/promises";
@@ -53,10 +53,7 @@ export async function startWorkerRuntime(
     generateReport?: typeof generateReport;
   } = {},
 ) {
-  const registry = measuredConfigurations(
-    process.env.SOURCE_TASTER_MEASURED_CONFIGURATIONS,
-    options.clock,
-  );
+  const registry = runtimeConfigurations(config, options.clock);
   const selection =
     options.configuration ??
     (config.mode === "hosted" && config.hosted && !config.launchProfile

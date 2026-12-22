@@ -76,6 +76,18 @@ it("measures the selected point of a calibration record and names that record by
   });
 });
 
+it("resolves a calibration record with or without a verdict digest (#514)", async () => {
+  for (const calibration of [
+    record(),
+    record({ verdictDigest: `sha256:${"c".repeat(64)}` }),
+  ])
+    await expect(
+      resolveConfiguration(await files(calibration), "synthetic-model"),
+    ).resolves.toMatchObject({
+      calibration: { selected: { overallScore: 90000000 } },
+    });
+});
+
 it("measures without comparison parameters when no calibration record is named", async () => {
   await writeFile(
     join(root, "configuration.json"),

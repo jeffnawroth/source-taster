@@ -414,7 +414,10 @@ export declare const createCheck: {
                                     }, z.core.$strip>;
                                     scoringRules: z.ZodObject<{
                                         version: z.ZodString;
-                                        calibration: z.ZodLiteral<"uncalibrated">;
+                                        calibration: z.ZodEnum<{
+                                            calibrated: "calibrated";
+                                            uncalibrated: "uncalibrated";
+                                        }>;
                                         unicode: z.ZodString;
                                         icu: z.ZodString;
                                         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -952,7 +955,10 @@ export declare const createCheck: {
                                         }, z.core.$strip>;
                                         scoringRules: z.ZodObject<{
                                             version: z.ZodString;
-                                            calibration: z.ZodLiteral<"uncalibrated">;
+                                            calibration: z.ZodEnum<{
+                                                calibrated: "calibrated";
+                                                uncalibrated: "uncalibrated";
+                                            }>;
                                             unicode: z.ZodString;
                                             icu: z.ZodString;
                                             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -1746,7 +1752,10 @@ export declare const getCheck: {
                                     }, z.core.$strip>;
                                     scoringRules: z.ZodObject<{
                                         version: z.ZodString;
-                                        calibration: z.ZodLiteral<"uncalibrated">;
+                                        calibration: z.ZodEnum<{
+                                            calibrated: "calibrated";
+                                            uncalibrated: "uncalibrated";
+                                        }>;
                                         unicode: z.ZodString;
                                         icu: z.ZodString;
                                         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -2284,7 +2293,10 @@ export declare const getCheck: {
                                         }, z.core.$strip>;
                                         scoringRules: z.ZodObject<{
                                             version: z.ZodString;
-                                            calibration: z.ZodLiteral<"uncalibrated">;
+                                            calibration: z.ZodEnum<{
+                                                calibrated: "calibrated";
+                                                uncalibrated: "uncalibrated";
+                                            }>;
                                             unicode: z.ZodString;
                                             icu: z.ZodString;
                                             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -2871,7 +2883,10 @@ export declare const cancelCheck: {
                                     }, z.core.$strip>;
                                     scoringRules: z.ZodObject<{
                                         version: z.ZodString;
-                                        calibration: z.ZodLiteral<"uncalibrated">;
+                                        calibration: z.ZodEnum<{
+                                            calibrated: "calibrated";
+                                            uncalibrated: "uncalibrated";
+                                        }>;
                                         unicode: z.ZodString;
                                         icu: z.ZodString;
                                         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -3409,7 +3424,10 @@ export declare const cancelCheck: {
                                         }, z.core.$strip>;
                                         scoringRules: z.ZodObject<{
                                             version: z.ZodString;
-                                            calibration: z.ZodLiteral<"uncalibrated">;
+                                            calibration: z.ZodEnum<{
+                                                calibrated: "calibrated";
+                                                uncalibrated: "uncalibrated";
+                                            }>;
                                             unicode: z.ZodString;
                                             icu: z.ZodString;
                                             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -4034,7 +4052,10 @@ export declare const renewCheckLease: {
                                     }, z.core.$strip>;
                                     scoringRules: z.ZodObject<{
                                         version: z.ZodString;
-                                        calibration: z.ZodLiteral<"uncalibrated">;
+                                        calibration: z.ZodEnum<{
+                                            calibrated: "calibrated";
+                                            uncalibrated: "uncalibrated";
+                                        }>;
                                         unicode: z.ZodString;
                                         icu: z.ZodString;
                                         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -4572,7 +4593,10 @@ export declare const renewCheckLease: {
                                         }, z.core.$strip>;
                                         scoringRules: z.ZodObject<{
                                             version: z.ZodString;
-                                            calibration: z.ZodLiteral<"uncalibrated">;
+                                            calibration: z.ZodEnum<{
+                                                calibrated: "calibrated";
+                                                uncalibrated: "uncalibrated";
+                                            }>;
                                             unicode: z.ZodString;
                                             icu: z.ZodString;
                                             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -5439,7 +5463,10 @@ export declare const saveFields: {
                                     }, z.core.$strip>;
                                     scoringRules: z.ZodObject<{
                                         version: z.ZodString;
-                                        calibration: z.ZodLiteral<"uncalibrated">;
+                                        calibration: z.ZodEnum<{
+                                            calibrated: "calibrated";
+                                            uncalibrated: "uncalibrated";
+                                        }>;
                                         unicode: z.ZodString;
                                         icu: z.ZodString;
                                         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -5977,7 +6004,10 @@ export declare const saveFields: {
                                         }, z.core.$strip>;
                                         scoringRules: z.ZodObject<{
                                             version: z.ZodString;
-                                            calibration: z.ZodLiteral<"uncalibrated">;
+                                            calibration: z.ZodEnum<{
+                                                calibrated: "calibrated";
+                                                uncalibrated: "uncalibrated";
+                                            }>;
                                             unicode: z.ZodString;
                                             icu: z.ZodString;
                                             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -6651,7 +6681,10 @@ export declare const recheckReference: {
                                     }, z.core.$strip>;
                                     scoringRules: z.ZodObject<{
                                         version: z.ZodString;
-                                        calibration: z.ZodLiteral<"uncalibrated">;
+                                        calibration: z.ZodEnum<{
+                                            calibrated: "calibrated";
+                                            uncalibrated: "uncalibrated";
+                                        }>;
                                         unicode: z.ZodString;
                                         icu: z.ZodString;
                                         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -7189,7 +7222,10 @@ export declare const recheckReference: {
                                         }, z.core.$strip>;
                                         scoringRules: z.ZodObject<{
                                             version: z.ZodString;
-                                            calibration: z.ZodLiteral<"uncalibrated">;
+                                            calibration: z.ZodEnum<{
+                                                calibrated: "calibrated";
+                                                uncalibrated: "uncalibrated";
+                                            }>;
                                             unicode: z.ZodString;
                                             icu: z.ZodString;
                                             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -7896,7 +7932,10 @@ export declare const editReferenceList: {
                                     }, z.core.$strip>;
                                     scoringRules: z.ZodObject<{
                                         version: z.ZodString;
-                                        calibration: z.ZodLiteral<"uncalibrated">;
+                                        calibration: z.ZodEnum<{
+                                            calibrated: "calibrated";
+                                            uncalibrated: "uncalibrated";
+                                        }>;
                                         unicode: z.ZodString;
                                         icu: z.ZodString;
                                         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -8434,7 +8473,10 @@ export declare const editReferenceList: {
                                         }, z.core.$strip>;
                                         scoringRules: z.ZodObject<{
                                             version: z.ZodString;
-                                            calibration: z.ZodLiteral<"uncalibrated">;
+                                            calibration: z.ZodEnum<{
+                                                calibrated: "calibrated";
+                                                uncalibrated: "uncalibrated";
+                                            }>;
                                             unicode: z.ZodString;
                                             icu: z.ZodString;
                                             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -9119,7 +9161,10 @@ export declare const setManualOverride: {
                                     }, z.core.$strip>;
                                     scoringRules: z.ZodObject<{
                                         version: z.ZodString;
-                                        calibration: z.ZodLiteral<"uncalibrated">;
+                                        calibration: z.ZodEnum<{
+                                            calibrated: "calibrated";
+                                            uncalibrated: "uncalibrated";
+                                        }>;
                                         unicode: z.ZodString;
                                         icu: z.ZodString;
                                         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -9657,7 +9702,10 @@ export declare const setManualOverride: {
                                         }, z.core.$strip>;
                                         scoringRules: z.ZodObject<{
                                             version: z.ZodString;
-                                            calibration: z.ZodLiteral<"uncalibrated">;
+                                            calibration: z.ZodEnum<{
+                                                calibrated: "calibrated";
+                                                uncalibrated: "uncalibrated";
+                                            }>;
                                             unicode: z.ZodString;
                                             icu: z.ZodString;
                                             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -10712,7 +10760,10 @@ export declare const editSelection: {
                                     }, z.core.$strip>;
                                     scoringRules: z.ZodObject<{
                                         version: z.ZodString;
-                                        calibration: z.ZodLiteral<"uncalibrated">;
+                                        calibration: z.ZodEnum<{
+                                            calibrated: "calibrated";
+                                            uncalibrated: "uncalibrated";
+                                        }>;
                                         unicode: z.ZodString;
                                         icu: z.ZodString;
                                         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -11250,7 +11301,10 @@ export declare const editSelection: {
                                         }, z.core.$strip>;
                                         scoringRules: z.ZodObject<{
                                             version: z.ZodString;
-                                            calibration: z.ZodLiteral<"uncalibrated">;
+                                            calibration: z.ZodEnum<{
+                                                calibrated: "calibrated";
+                                                uncalibrated: "uncalibrated";
+                                            }>;
                                             unicode: z.ZodString;
                                             icu: z.ZodString;
                                             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -13450,7 +13504,10 @@ export declare const restartHistory: {
                                     }, z.core.$strip>;
                                     scoringRules: z.ZodObject<{
                                         version: z.ZodString;
-                                        calibration: z.ZodLiteral<"uncalibrated">;
+                                        calibration: z.ZodEnum<{
+                                            calibrated: "calibrated";
+                                            uncalibrated: "uncalibrated";
+                                        }>;
                                         unicode: z.ZodString;
                                         icu: z.ZodString;
                                         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -13988,7 +14045,10 @@ export declare const restartHistory: {
                                         }, z.core.$strip>;
                                         scoringRules: z.ZodObject<{
                                             version: z.ZodString;
-                                            calibration: z.ZodLiteral<"uncalibrated">;
+                                            calibration: z.ZodEnum<{
+                                                calibrated: "calibrated";
+                                                uncalibrated: "uncalibrated";
+                                            }>;
                                             unicode: z.ZodString;
                                             icu: z.ZodString;
                                             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;

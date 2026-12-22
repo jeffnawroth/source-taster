@@ -19,6 +19,11 @@ import {
 } from "@source-taster/core";
 import { z } from "zod";
 import { previewProfile } from "./quality/public-preview.ts";
+import { effectiveSettings } from "./quality/effective-configuration.ts";
+import {
+  loadQualification,
+  type QualificationRecord,
+} from "./quality/qualification-record.ts";
 import {
   contactPlaceholder,
   contactValid,
@@ -38,6 +43,8 @@ import {
 export interface Config {
   /** ADR-0030 runtime opt-in; absence retains all Measured activation guards. */
   launchProfile?: typeof previewProfile;
+  /** The validated record of the hosted Measured configuration (#515). */
+  qualification?: QualificationRecord;
   documentImage?: string;
   /** Absolute path of the seccomp profile every extraction task runs under. */
   documentSeccomp?: string;
@@ -70,7 +77,7 @@ export interface Config {
   semanticscholarBase?: string;
   arxivEnabled?: boolean;
   arxivBase?: string;
-  /** Operator contact for the User-Agent of the routes that ask for it (#481). */
+  /** Operator contact in the User-Agent to Crossref and the routes that ask for it (#299, #481). */
   userAgentContact?: string;
   openlibraryEnabled?: boolean;
   openlibraryBase?: string;
@@ -84,7 +91,10 @@ export interface Config {
   comparisonProfile: ComparisonProfile;
   resolverBase: string;
   crossrefBase: string;
-  /** Development/test scheduling delay; never a source timeout. */
+  /**
+   * Development/test scheduling delay before every Reference run; never a
+   * source timeout. Off unless set: a service must not slow its own Checks.
+   */
   placeholderDelayMs: number;
   contentRetentionMs: number;
   clientLeaseMs: number;
@@ -95,7 +105,10 @@ export class ConfigError extends Error {
   override name = "ConfigError";
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+export function loadConfig(
+  environment: NodeJS.ProcessEnv = process.env,
+): Config {
+  let env = environment;
   const publicPreview = env.SOURCE_TASTER_LAUNCH_PROFILE === previewProfile;
   const mode = env.SOURCE_TASTER_MODE;
   if (!mode) {
@@ -104,6 +117,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     );
   }
   let hosted: HostedSettings | undefined;
+  let qualification: QualificationRecord | undefined;
   if (mode === "hosted") {
     try {
       hosted = loadHostedSettings(env.SOURCE_TASTER_AUTH_CONFIG);
@@ -112,10 +126,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         "Hosted mode needs a valid SOURCE_TASTER_AUTH_CONFIG with distinct internal signing and service public keys.",
       );
     }
-    if (!publicPreview)
-      throw new ConfigError(
-        "Hosted activation requires an eligible exact Measured configuration (#94). Uncalibrated or absent measurements cannot serve users.",
-      );
+    if (!publicPreview) {
+      try {
+        qualification = loadQualification(env) ?? undefined;
+      } catch (error) {
+        throw new ConfigError(
+          `The qualification record cannot be used: ${(error as Error).message} (#515).`,
+        );
+      }
+      if (!qualification)
+        throw new ConfigError(
+          "Hosted activation requires an eligible exact Measured configuration (#94). Uncalibrated or absent measurements cannot serve users.",
+        );
+      // From here on the measured settings are read like deployed ones, so
+      // every following check judges what will run.
+      env = { ...env, ...effectiveSettings(qualification.configuration) };
+    }
   }
   if (mode !== "standalone" && mode !== "hosted") {
     throw new ConfigError(
@@ -187,7 +213,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new ConfigError(
       "Only the uncalibrated DOI development preview exists.",
     );
-  if (doiPreview && env.NODE_ENV === "production" && !publicPreview)
+  if (doiPreview && env.NODE_ENV === "production" && mode !== "hosted")
     throw new ConfigError(
       "Uncalibrated DOI rules cannot be released or activated. #94 qualification is required.",
     );
@@ -199,7 +225,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     );
   if (
     bibliographicPreview &&
-    (!doiPreview || (env.NODE_ENV === "production" && !publicPreview))
+    (!doiPreview || (env.NODE_ENV === "production" && mode !== "hosted"))
   )
     throw new ConfigError(
       "Bibliographic search requires the uncalibrated development profile.",
@@ -224,12 +250,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       'SOURCE_TASTER_HSTS must be "enabled" or "disabled".',
     );
   const hsts = hstsSetting === "enabled";
-  // Only the hosted public preview has an HTTPS edge. Local DOI and website
+  // Only a hosted deployment has an HTTPS edge. Local DOI and website
   // previews still run without TLS and must never install an HSTS policy.
   if (
     hsts &&
-    ((doiPreview && !(mode === "hosted" && publicPreview)) ||
-      website?.mode === "preview")
+    ((doiPreview && mode !== "hosted") || website?.mode === "preview")
   )
     throw new ConfigError(
       "HSTS belongs to the hosted HTTPS edge, not to a loopback preview.",
@@ -397,6 +422,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   return {
     launchProfile: publicPreview ? previewProfile : undefined,
+    qualification,
     userAgentContact: contact === contactPlaceholder ? undefined : contact,
     hosted,
     commerceOrigin,
@@ -471,7 +497,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       env.NODE_ENV === "production" ? integer(env, "PORT", 3100) : 3100,
     ),
     sseHeartbeatMs: integer(env, "SOURCE_TASTER_SSE_HEARTBEAT_MS", 25_000),
-    placeholderDelayMs: integer(env, "SOURCE_TASTER_PLACEHOLDER_DELAY_MS", 500),
+    placeholderDelayMs: integer(env, "SOURCE_TASTER_PLACEHOLDER_DELAY_MS", 0),
     contentRetentionMs: integer(
       env,
       "SOURCE_TASTER_CONTENT_RETENTION_MS",

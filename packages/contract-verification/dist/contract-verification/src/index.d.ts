@@ -727,7 +727,10 @@ export declare const VerdictResult: z.ZodObject<{
     }, z.core.$strip>;
     scoringRules: z.ZodObject<{
         version: z.ZodString;
-        calibration: z.ZodLiteral<"uncalibrated">;
+        calibration: z.ZodEnum<{
+            calibrated: "calibrated";
+            uncalibrated: "uncalibrated";
+        }>;
         unicode: z.ZodString;
         icu: z.ZodString;
         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -1098,7 +1101,10 @@ export declare const ReferenceOutcome: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strip>;
     scoringRules: z.ZodObject<{
         version: z.ZodString;
-        calibration: z.ZodLiteral<"uncalibrated">;
+        calibration: z.ZodEnum<{
+            calibrated: "calibrated";
+            uncalibrated: "uncalibrated";
+        }>;
         unicode: z.ZodString;
         icu: z.ZodString;
         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -1636,7 +1642,10 @@ export declare const HistoricalResult: z.ZodObject<{
         }, z.core.$strip>;
         scoringRules: z.ZodObject<{
             version: z.ZodString;
-            calibration: z.ZodLiteral<"uncalibrated">;
+            calibration: z.ZodEnum<{
+                calibrated: "calibrated";
+                uncalibrated: "uncalibrated";
+            }>;
             unicode: z.ZodString;
             icu: z.ZodString;
             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -2021,7 +2030,10 @@ export declare const ReferenceSlot: z.ZodObject<{
         }, z.core.$strip>;
         scoringRules: z.ZodObject<{
             version: z.ZodString;
-            calibration: z.ZodLiteral<"uncalibrated">;
+            calibration: z.ZodEnum<{
+                calibrated: "calibrated";
+                uncalibrated: "uncalibrated";
+            }>;
             unicode: z.ZodString;
             icu: z.ZodString;
             profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -2559,7 +2571,10 @@ export declare const ReferenceSlot: z.ZodObject<{
             }, z.core.$strip>;
             scoringRules: z.ZodObject<{
                 version: z.ZodString;
-                calibration: z.ZodLiteral<"uncalibrated">;
+                calibration: z.ZodEnum<{
+                    calibrated: "calibrated";
+                    uncalibrated: "uncalibrated";
+                }>;
                 unicode: z.ZodString;
                 icu: z.ZodString;
                 profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -2979,7 +2994,10 @@ export declare const Check: z.ZodObject<{
             }, z.core.$strip>;
             scoringRules: z.ZodObject<{
                 version: z.ZodString;
-                calibration: z.ZodLiteral<"uncalibrated">;
+                calibration: z.ZodEnum<{
+                    calibrated: "calibrated";
+                    uncalibrated: "uncalibrated";
+                }>;
                 unicode: z.ZodString;
                 icu: z.ZodString;
                 profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -3517,7 +3535,10 @@ export declare const Check: z.ZodObject<{
                 }, z.core.$strip>;
                 scoringRules: z.ZodObject<{
                     version: z.ZodString;
-                    calibration: z.ZodLiteral<"uncalibrated">;
+                    calibration: z.ZodEnum<{
+                        calibrated: "calibrated";
+                        uncalibrated: "uncalibrated";
+                    }>;
                     unicode: z.ZodString;
                     icu: z.ZodString;
                     profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -3949,7 +3970,10 @@ export declare const CheckResponse: z.ZodObject<{
                 }, z.core.$strip>;
                 scoringRules: z.ZodObject<{
                     version: z.ZodString;
-                    calibration: z.ZodLiteral<"uncalibrated">;
+                    calibration: z.ZodEnum<{
+                        calibrated: "calibrated";
+                        uncalibrated: "uncalibrated";
+                    }>;
                     unicode: z.ZodString;
                     icu: z.ZodString;
                     profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -4487,7 +4511,10 @@ export declare const CheckResponse: z.ZodObject<{
                     }, z.core.$strip>;
                     scoringRules: z.ZodObject<{
                         version: z.ZodString;
-                        calibration: z.ZodLiteral<"uncalibrated">;
+                        calibration: z.ZodEnum<{
+                            calibrated: "calibrated";
+                            uncalibrated: "uncalibrated";
+                        }>;
                         unicode: z.ZodString;
                         icu: z.ZodString;
                         profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -5021,7 +5048,10 @@ export declare const ReferenceUpdatedEvent: z.ZodObject<{
             }, z.core.$strip>;
             scoringRules: z.ZodObject<{
                 version: z.ZodString;
-                calibration: z.ZodLiteral<"uncalibrated">;
+                calibration: z.ZodEnum<{
+                    calibrated: "calibrated";
+                    uncalibrated: "uncalibrated";
+                }>;
                 unicode: z.ZodString;
                 icu: z.ZodString;
                 profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -5559,7 +5589,10 @@ export declare const ReferenceUpdatedEvent: z.ZodObject<{
                 }, z.core.$strip>;
                 scoringRules: z.ZodObject<{
                     version: z.ZodString;
-                    calibration: z.ZodLiteral<"uncalibrated">;
+                    calibration: z.ZodEnum<{
+                        calibrated: "calibrated";
+                        uncalibrated: "uncalibrated";
+                    }>;
                     unicode: z.ZodString;
                     icu: z.ZodString;
                     profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -5982,7 +6015,10 @@ export declare const CheckEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
             }, z.core.$strip>;
             scoringRules: z.ZodObject<{
                 version: z.ZodString;
-                calibration: z.ZodLiteral<"uncalibrated">;
+                calibration: z.ZodEnum<{
+                    calibrated: "calibrated";
+                    uncalibrated: "uncalibrated";
+                }>;
                 unicode: z.ZodString;
                 icu: z.ZodString;
                 profile: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -6520,7 +6556,10 @@ export declare const CheckEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 }, z.core.$strip>;
                 scoringRules: z.ZodObject<{
                     version: z.ZodString;
-                    calibration: z.ZodLiteral<"uncalibrated">;
+                    calibration: z.ZodEnum<{
+                        calibrated: "calibrated";
+                        uncalibrated: "uncalibrated";
+                    }>;
                     unicode: z.ZodString;
                     icu: z.ZodString;
                     profile: z.ZodRecord<z.ZodString, z.ZodNumber>;

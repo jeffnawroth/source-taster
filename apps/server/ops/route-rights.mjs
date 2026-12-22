@@ -288,8 +288,10 @@ export const paidPlansDeploymentRefused = (
 ];
 
 // The Operator's contact in the User-Agent (#481, #483, #486), shared by
-// Open Library (SOURCE_TASTER_OPENLIBRARY_CONTACT) and the routes whose
-// record sets `userAgentContact` (SOURCE_TASTER_USER_AGENT_CONTACT). Until the
+// Open Library (SOURCE_TASTER_OPENLIBRARY_CONTACT), the routes whose record
+// sets `userAgentContact` and Crossref (SOURCE_TASTER_USER_AGENT_CONTACT).
+// Crossref is always queried, and only identified requests get the polite-pool
+// limits that ADR-0007's caps assume (#299). Until the
 // Owner chooses it, configurations carry this placeholder: non-public runs
 // accept it; a public release refuses it.
 export const contactPlaceholder = "contact@example.invalid";
@@ -335,7 +337,6 @@ export const routesNeedingContact = (routes) =>
     )
     .map(({ route }) => route);
 
-/** A public release enabling such a route needs a real contact. */
-export const contactRefused = (routes, environment) =>
-  routesNeedingContact(routes).length > 0 &&
+/** Every public release needs a real contact, because it queries Crossref. */
+export const contactRefused = (environment) =>
   !contactValid(environment.SOURCE_TASTER_USER_AGENT_CONTACT);

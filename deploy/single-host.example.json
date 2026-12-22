@@ -24,8 +24,10 @@
         "SOURCE_TASTER_WEBSITE_DIRECTORY": "/app/apps/website/dist",
         "SOURCE_TASTER_WEBSITE_HOST": "sourcetaster.com",
         "SOURCE_TASTER_PAID_PLANS_ACTIVE": "false",
-        "SOURCE_TASTER_EUROPEPMC_ENABLED": "true",
-        "SOURCE_TASTER_ARXIV_ENABLED": "true",
+        "SOURCE_TASTER_OPENALEX_ENABLED": "true",
+        "SOURCE_TASTER_OPENLIBRARY_ENABLED": "true",
+        "SOURCE_TASTER_GOOGLEBOOKS_ENABLED": "true",
+        "SOURCE_TASTER_OPENLIBRARY_CONTACT": "contact@example.invalid",
         "SOURCE_TASTER_USER_AGENT_CONTACT": "contact@example.invalid"
       }
     },
@@ -35,8 +37,10 @@
         "SOURCE_TASTER_WEBSITE_DIRECTORY": "/app/apps/website/dist",
         "SOURCE_TASTER_WEBSITE_HOST": "sourcetaster.com",
         "SOURCE_TASTER_PAID_PLANS_ACTIVE": "false",
-        "SOURCE_TASTER_EUROPEPMC_ENABLED": "true",
-        "SOURCE_TASTER_ARXIV_ENABLED": "true",
+        "SOURCE_TASTER_OPENALEX_ENABLED": "true",
+        "SOURCE_TASTER_OPENLIBRARY_ENABLED": "true",
+        "SOURCE_TASTER_GOOGLEBOOKS_ENABLED": "true",
+        "SOURCE_TASTER_OPENLIBRARY_CONTACT": "contact@example.invalid",
         "SOURCE_TASTER_USER_AGENT_CONTACT": "contact@example.invalid"
       }
     }

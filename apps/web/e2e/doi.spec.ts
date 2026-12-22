@@ -57,7 +57,9 @@ for (const language of ["en", "de"] as const) {
         .locator('svg[data-verdict="exists-with-deviations"]'),
     ).toBeVisible();
     await openEvidence(result);
-    await expect(result).toContainText("uncalibrated");
+    await expect(result).toContainText(
+      language === "en" ? "uncalibrated rules" : "unkalibrierte Regeln",
+    );
     await expect(result).toContainText("doi.org");
     await expect(result).toContainText("crossref");
     await expect(result).toContainText("2008");

@@ -27,9 +27,6 @@ export const TARGETS = Object.freeze({
   concurrentChecks: 50,
 });
 
-/** The service's own development scheduling delay (`SOURCE_TASTER_PLACEHOLDER_DELAY_MS`). */
-export const SHIPPED_PLACEHOLDER_DELAY_MS = 500;
-
 export type Category = "findable" | "not-findable" | "degraded";
 /**
  * How a Reference's duration is counted for FA-UEB-40/41.
@@ -565,7 +562,6 @@ export function buildReport(input: ReportInput): LoadReport {
       (hash === defaultHash || !!input.reviewedConfiguration) &&
       !!input.codeVersion &&
       !input.codeVersion.dirty &&
-      input.placeholderDelayMs >= SHIPPED_PLACEHOLDER_DELAY_MS &&
       input.durationBasis === "check-start",
     durationBasis: input.durationBasis,
     ...(input.codeVersion ? { codeVersion: input.codeVersion } : {}),

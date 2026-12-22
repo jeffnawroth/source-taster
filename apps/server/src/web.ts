@@ -21,6 +21,7 @@ import { createQueue } from "./checks/queue.ts";
 import { listenForEvents } from "./checks/events.ts";
 import { createCheckStore } from "./checks/store.ts";
 import { runMain } from "./config.ts";
+import { runtimeConfigurations } from "./quality/activation.ts";
 import { createPrisma } from "./db/prisma.ts";
 import { standaloneEntitlements } from "./entitlements.ts";
 import { createApp } from "./http/app.ts";
@@ -38,9 +39,10 @@ await runMain(async (config) => {
   const db = createPrisma(config.databaseUrl);
   const boss = await createQueue(config.databaseUrl);
   const events = await listenForEvents(config.databaseUrl);
+  const registry = runtimeConfigurations(config);
   const selection =
     config.mode === "hosted" && config.hosted && !config.launchProfile
-      ? configurationSelection(config.hosted, undefined, undefined, db)
+      ? configurationSelection(config.hosted, registry, undefined, db)
       : undefined;
   const checks = createCheckStore(db, boss, {
     configuration: selection,
@@ -120,7 +122,7 @@ await runMain(async (config) => {
   if (authority && config.hosted) {
     mountInternalRoutes(app, authority);
     mountDataSubjectDelivery(app, config.hosted, checks);
-    mountConfigurations(app, db, config.hosted);
+    mountConfigurations(app, db, config.hosted, registry);
   }
   const webDirectory = process.env.SOURCE_TASTER_WEB_DIRECTORY;
   if (webDirectory)
@@ -143,8 +145,7 @@ await runMain(async (config) => {
       port: config.port,
       // Behind the proxied ingress (#473) the TCP port is for in-container
       // health checks only: a TCP peer elsewhere would bypass the proxy.
-      ...((config.doiPreview &&
-        !(config.mode === "hosted" && config.launchProfile)) ||
+      ...((config.doiPreview && config.mode !== "hosted") ||
       config.website?.mode === "preview" ||
       config.proxySocket
         ? { hostname: "127.0.0.1" }

@@ -125,6 +125,9 @@ it("identifies a live URL by its matching title and stops before the Internet Ar
     { source: "url", csl: { title: "Web route witness", URL: page.URL } },
   ]);
   expect(edge.requests.map((r) => r.path)).toEqual(["/page"]);
+  expect(edge.requests[0]!.headers["user-agent"]).toBe(
+    "Source-Taster/0.0.0 (citation verification)",
+  );
 });
 it("identifies an archived page as a deviation and retains original URL and archive provenance", async () => {
   html("/page", "Gone", 410);

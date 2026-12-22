@@ -8,6 +8,7 @@ import {
   readConfigurationFile,
 } from "../quality/configuration.ts";
 import { codeVersion } from "../quality/code-version.ts";
+import { verdictDigest } from "../quality/verdict-digest.ts";
 import { checkRelease } from "../quality/release.ts";
 import { qualifiedAi } from "../quality/extraction.ts";
 import { scoringRulesCalibration } from "../checks/scoring-calibration.ts";
@@ -37,7 +38,7 @@ export async function activeExtraction(): Promise<ExtractionPort | undefined> {
     const release = await checkRelease({
       root: process.env.SOURCE_TASTER_QUALITY_ROOT,
       configurationDigest: (await readConfigurationFile(file)).digest,
-      code: codeVersion(),
+      code: { ...codeVersion(), verdictDigest: verdictDigest() },
       runtimeCalibration: scoringRulesCalibration,
       loadReport: process.env.SOURCE_TASTER_LOAD_REPORT || undefined,
       expected: {

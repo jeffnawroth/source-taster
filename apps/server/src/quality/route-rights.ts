@@ -7,7 +7,6 @@ import {
   enabledRoutes,
   contactValid,
   freeLaunchRoutes,
-  routesNeedingContact,
   openLibraryUseUnconfirmed,
   paidPlansDeploymentRefused,
   paidPlansRefused,
@@ -31,7 +30,7 @@ export interface RouteRightsInput {
  * One reason per route and place that enables a route without a rights
  * record, plus `<route>-with-paid-plans` for Google Books and the Internet
  * Archive while paid Plans are not explicitly inactive, plus `user-agent-contact-unconfirmed` when a public
- * release enables a route that asks for the contact without a real one.
+ * release has no real contact.
  */
 export function routeRightsReasons({
   env,
@@ -41,6 +40,12 @@ export function routeRightsReasons({
   configured = [],
   replayed = [],
 }: RouteRightsInput): string[] {
+  // A hosted public release runs the configuration's sources without stating
+  // them in its environment (#515).
+  const deployedRoutes = (environment: Record<string, string | undefined>) => [
+    ...enabledRoutes(environment),
+    ...(publicRelease ? configured : []),
+  ];
   const places = [
     ["environment", enabledRoutes(env)],
     ...deploymentEnvironments.map(
@@ -59,7 +64,7 @@ export function routeRightsReasons({
     ...paidPlansRefused(all, paidPlansActive),
     ...deploymentEnvironments.flatMap((environment) =>
       paidPlansDeploymentRefused(
-        enabledRoutes(environment),
+        deployedRoutes(environment),
         paidPlansActive,
         environment,
       ),
@@ -71,31 +76,26 @@ export function routeRightsReasons({
     // Every deployment environment that enables a matching route must carry a
     // real contact; without deployment environments, the release environment.
     const contactsValid = (
-      needsContact: (routes: string[]) => boolean,
       setting: string,
-    ) => {
-      const enabling = deploymentEnvironments.filter((e) =>
-        needsContact(enabledRoutes(e)),
-      );
-      return (enabling.length ? enabling : [env]).every((e) =>
+      environments: typeof deploymentEnvironments,
+    ) =>
+      (environments.length ? environments : [env]).every((e) =>
         contactValid(e[setting]),
       );
-    };
     if (
       all.includes("openlibrary") &&
       !contactsValid(
-        (routes) => routes.includes("openlibrary"),
         "SOURCE_TASTER_OPENLIBRARY_CONTACT",
+        deploymentEnvironments.filter((e) =>
+          deployedRoutes(e).includes("openlibrary"),
+        ),
       )
     )
       reasons.push("openlibrary-contact-unconfirmed");
-    // Europe PMC and arXiv identify the Operator by its contact (#481, #486).
+    // Crossref, always queried, and some optional routes identify the Operator
+    // by its contact (#299, #481, #486).
     if (
-      routesNeedingContact(all).length &&
-      !contactsValid(
-        (routes) => routesNeedingContact(routes).length > 0,
-        "SOURCE_TASTER_USER_AGENT_CONTACT",
-      )
+      !contactsValid("SOURCE_TASTER_USER_AGENT_CONTACT", deploymentEnvironments)
     )
       reasons.push("user-agent-contact-unconfirmed");
     if (openLibraryUseUnconfirmed(all))

@@ -10,6 +10,8 @@ The owner delegated this decision to the agent on 2026-12-06. It was taken on #1
 
 **Amended by [#480](https://github.com/jeffnawroth/source-taster/issues/480), recording the [2026-12-12 Owner decision on #114](https://github.com/jeffnawroth/source-taster/issues/114#issuecomment-7656915395).** The Owner revoked the quality part of path C: the product does not launch until a Measured configuration passes the Quality gate at the original targets (95 % invented-source detection, 98 % detection). The free launch, the single host and the Activate paid Plans Trigger of #458 are unchanged. This ADR is amended, not replaced: decisions 4 and 5 stand. Decisions 1 and 2 now hold only until launch, because #222 and #223 run before it. Decisions 3 and 6, "How the launch happens" and the consequences below are rewritten. The title is kept for its links.
 
+**Amended by [#515](https://github.com/jeffnawroth/source-taster/issues/515).** [How a Measured configuration runs on the host](#amendment-22-december-2026-the-qualification-record) and which routes are on at launch.
+
 ## Decision
 
 Amended by [#458](https://github.com/jeffnawroth/source-taster/issues/458). The free preview keeps running costs within €20 gross per month and makes the Owner’s decision to activate paid Plans a separate Trigger from the end of the quality preview.
@@ -35,6 +37,17 @@ Amended by [#458](https://github.com/jeffnawroth/source-taster/issues/458). The 
 ## How the launch happens
 
 Amended by #480. Launch comes after #114 activates a Measured configuration that passes the Quality gate ([spec #479](https://github.com/jeffnawroth/source-taster/issues/479)). Before launch, [#222](https://github.com/jeffnawroth/source-taster/issues/222) retires the development-preview notices and [#223](https://github.com/jeffnawroth/source-taster/issues/223) qualifies the imagery claims. Until then the `public-preview` profile serves only non-public runs. A public single-host deploy goes through the normal release profile with a Measured configuration; [`deploy/single-host.example.json`](../../deploy/single-host.example.json) shows its shape.
+
+## Amendment (22 December 2026, the qualification record)
+
+The hosted runtime repeated the release check, so it needed git, the Reference test set, the measurement logs and the load report. None of these may be on the host ([#515](https://github.com/jeffnawroth/source-taster/issues/515)). The release check stays where the private evidence is, and the host runs its result.
+
+- **The guard decides.** On the normal path the deploy guard runs the full release check and then writes a **qualification record**: the configuration, the Measured configuration summary, the commit, the verdict digest and the configuration digest. The record holds no Reference, no per-record outcome and no path to evidence. Its SHA-256 pins it: the publication names the digest and the host settings carry it. The signed deployment configuration cannot, because the record is created after signing; it binds the commit, the Measured configuration, the configuration digest and the evidence digest.
+- **The image says what it is.** The image build writes the commit and the verdict digest into the image. A checkout asks git and ignores such a file; a program with neither has no identity and refuses.
+- **The host checks identity, not evidence.** Without `public-preview`, web and worker start only with a record whose bytes match the pinned digest, that is eligible, and that names the running commit and verdict digest. Routes, comparison parameters and search settings come from the record; a deployed setting that contradicts it refuses the start. The runtime never reads the Reference test set, the logs or the load report.
+- **Revocation still works.** The guards at dispatch, source and publication check the loaded record and the private service's activation fence. Revoking the Measured configuration stops work without a new deploy. An approval that expires after the deploy no longer stops the host by itself: the Operator revokes the configuration.
+- **One mapping.** The Quality gate runner and the hosted runtime derive the service settings from a configuration file through the same module, so the host runs what was measured.
+- **Routes at launch.** For the routes named here, this replaces the list of launch gates in decision 3; it follows the decisions recorded on the linked issues. On: doi.org, Crossref, OpenAlex, Open Library and Google Books. Off: Europe PMC and arXiv ([#481](https://github.com/jeffnawroth/source-taster/issues/481)), web pages and Internet Archive ([#140](https://github.com/jeffnawroth/source-taster/issues/140)), Semantic Scholar (decision 3) and AI extraction ([#485](https://github.com/jeffnawroth/source-taster/issues/485)). A record cannot carry an AI model; turning AI on later needs a change to covered code and therefore a new measurement.
 
 ## Considered options
 
