@@ -401,16 +401,17 @@ try {
       refuse("selected-configuration-not-qualified");
     // What the host needs of this result (#515), and the digest that pins it.
     // `wx`: a record left by an earlier run is never replaced or passed on.
-    await readOr("qualification-record", async () => {
-      const record = JSON.stringify(qualificationRecord(selected));
-      const file = process.env.OPS_QUALIFICATION_RECORD;
-      await writeFile(file, record, { flag: "wx" });
-      await writeFile(
-        `${file}.sha256`,
-        `${createHash("sha256").update(record).digest("hex")}\n`,
-        { flag: "wx" },
-      );
-    });
+    const qualificationSha256 = await readOr(
+      "qualification-record",
+      async () => {
+        const record = JSON.stringify(qualificationRecord(selected));
+        const digest = createHash("sha256").update(record).digest("hex");
+        const file = process.env.OPS_QUALIFICATION_RECORD;
+        await writeFile(file, record, { flag: "wx" });
+        await writeFile(`${file}.sha256`, `${digest}\n`, { flag: "wx" });
+        return digest;
+      },
+    );
     console.log(
       JSON.stringify({
         version: 1,
@@ -430,6 +431,7 @@ try {
           packet.gates["active-configuration"].evidenceSha256,
         configurationDigest: c.configurationDigest,
         evidenceDigest: c.measuredConfigurationEvidence,
+        qualificationSha256,
         audience: "public",
         complete: true,
       }),

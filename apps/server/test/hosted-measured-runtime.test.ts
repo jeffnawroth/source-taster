@@ -47,6 +47,8 @@ beforeAll(async () => {
         ...image.record(record),
         SOURCE_TASTER_PAID_PLANS_ACTIVE: "false",
         SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@source-taster.test",
+        SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test",
+        SOURCE_TASTER_GOOGLEBOOKS_API_KEY: "synthetic-books-key",
       },
     },
     worker: true,

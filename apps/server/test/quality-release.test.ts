@@ -213,6 +213,9 @@ async function writeMeasured(
   );
 }
 const calibratedCode = {
+  env: {
+    SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.org",
+  } as NodeJS.ProcessEnv,
   loadReport: undefined as string | undefined,
   configurationDigest: `sha256:${"d".repeat(64)}`,
   code: { sha, dirty: false, verdictDigest },
@@ -753,7 +756,10 @@ async function measuredSource(source: OptionalSource, replayMisses = 0) {
     ...calibratedCode,
     expected,
     paidPlansActive: false,
-    env: { SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@source-taster.org" },
+    env: {
+      ...calibratedCode.env,
+      SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@source-taster.org",
+    },
     now: Date.parse("2026-12-14T00:00:00Z"),
   };
 }

@@ -10,6 +10,7 @@ const configured = ["openalex", "openlibrary", "googlebooks"];
 const deployment = {
   SOURCE_TASTER_PAID_PLANS_ACTIVE: "false",
   SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@source-taster.test",
+  SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test",
 };
 const release = (deployed: Record<string, string>) =>
   routeRightsReasons({
@@ -28,6 +29,10 @@ test("refuses it without the real contact or a stated free launch", () => {
   assert.deepEqual(
     release({ ...deployment, SOURCE_TASTER_OPENLIBRARY_CONTACT: "" }),
     ["openlibrary-contact-unconfirmed"],
+  );
+  assert.deepEqual(
+    release({ ...deployment, SOURCE_TASTER_USER_AGENT_CONTACT: "" }),
+    ["user-agent-contact-unconfirmed"],
   );
   assert.deepEqual(
     release({ ...deployment, SOURCE_TASTER_PAID_PLANS_ACTIVE: "true" }),

@@ -154,7 +154,7 @@ export function createDoiAdapters(options: {
   dispatch?: (
     send: () => Promise<SourceDispatch | null>,
   ) => Promise<SourceDispatch | null>;
-  /** Operator contact, sent only to the routes whose terms ask for it (#481). */
+  /** Operator contact in the User-Agent to Crossref and the routes that ask for it (#299, #481). */
   userAgentContact?: string;
   googleBooksAllowed?: (deadline: number) => Promise<boolean>;
   googlebooksApiKey?: string;

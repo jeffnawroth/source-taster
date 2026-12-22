@@ -95,11 +95,11 @@ What each adapter sends, from `apps/server/src/sources/*.ts` and
 
 The request is sent from the program's own server address. Some of these
 services ask polite clients to identify a contact address, and rate limits
-(ADR-0007) depend on a stable client identity. Europe PMC and arXiv requests
-carry the contact from `SOURCE_TASTER_USER_AGENT_CONTACT`. Until the Owner
+(ADR-0007) depend on a stable client identity. Crossref, Europe PMC and
+arXiv requests carry the contact from `SOURCE_TASTER_USER_AGENT_CONTACT`. Until the Owner
 names the real mailbox (#486), the configs hold the placeholder
 `contact@example.invalid`: no contact is sent, and the deploy guard and the
-release check refuse a public release of those sources. Open Library requests
+release check refuse every public release, because Crossref is always queried. Open Library requests
 carry `SOURCE_TASTER_OPENLIBRARY_CONTACT` (#483) under the same placeholder and
 validation. Other requests carry no contact address. Choosing the mailbox
 needs the real domain, so it is part of #258 and the Semantic Scholar rights

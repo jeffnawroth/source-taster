@@ -198,5 +198,12 @@ export function loadQualification(
     contactRefused(environment)
   )
     throw new Error("its Data sources need the Operator's real contact");
+  // Without the key no book catalog search completes, which the Quality gate
+  // measurement refuses as well.
+  if (
+    sources.includes("googlebooks") &&
+    !environment.SOURCE_TASTER_GOOGLEBOOKS_API_KEY?.trim()
+  )
+    throw new Error("Google Books needs SOURCE_TASTER_GOOGLEBOOKS_API_KEY");
   return record;
 }

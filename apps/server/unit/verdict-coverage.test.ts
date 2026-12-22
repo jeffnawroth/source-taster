@@ -107,11 +107,10 @@ test("the guard reports an unknown workspace package or ops module in every impo
 });
 
 test("every listed path exists, so the list cannot go stale", () => {
-  const planned = "apps/server/src/quality/qualification-record.ts";
   const listed = [
     ...verdictPaths.covered,
     ...verdictPaths.excluded.map((entry) => entry.path),
-  ].filter((entry) => entry !== planned);
+  ];
   assert.deepEqual(
     listed.filter(
       (entry) =>

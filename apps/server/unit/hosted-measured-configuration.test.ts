@@ -53,6 +53,8 @@ const hosted = {
   SOURCE_TASTER_AUTH_CONFIG: auth,
   SOURCE_TASTER_PAID_PLANS_ACTIVE: "false",
   SOURCE_TASTER_OPENLIBRARY_CONTACT: "operator@source-taster.test",
+  SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test",
+  SOURCE_TASTER_GOOGLEBOOKS_API_KEY: "synthetic-books-key",
 };
 const launch = {
   enabledSources: ["openalex", "openlibrary", "googlebooks"] as const,
@@ -101,13 +103,16 @@ for (const [name, file] of [
         }),
       );
     const configuration = await resolveConfiguration(path, null);
-    const contact = {
+    const operator = {
       SOURCE_TASTER_OPENLIBRARY_CONTACT:
         hosted.SOURCE_TASTER_OPENLIBRARY_CONTACT,
+      SOURCE_TASTER_USER_AGENT_CONTACT: hosted.SOURCE_TASTER_USER_AGENT_CONTACT,
+      SOURCE_TASTER_GOOGLEBOOKS_API_KEY:
+        hosted.SOURCE_TASTER_GOOGLEBOOKS_API_KEY,
     };
     const measured = loadConfig({
       ...process,
-      ...contact,
+      ...operator,
       SOURCE_TASTER_MODE: "standalone",
       ...serviceEnvironment(configuration, {}),
     });
@@ -219,9 +224,19 @@ for (const [name, change, reason] of [
     /Google Books is allowed only/,
   ],
   [
-    "a placeholder contact",
+    "a placeholder Open Library contact",
     { SOURCE_TASTER_OPENLIBRARY_CONTACT: "contact@example.invalid" },
     /real contact/,
+  ],
+  [
+    "a placeholder User-Agent contact",
+    { SOURCE_TASTER_USER_AGENT_CONTACT: "contact@example.invalid" },
+    /real contact/,
+  ],
+  [
+    "Google Books and no key",
+    { SOURCE_TASTER_GOOGLEBOOKS_API_KEY: " " },
+    /needs SOURCE_TASTER_GOOGLEBOOKS_API_KEY/,
   ],
   [
     "a fixture endpoint in production",

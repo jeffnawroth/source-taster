@@ -1217,7 +1217,6 @@ test("the public single-host guard requires a passed Measured configuration and 
     missing = false,
     runtimeProfile,
     releaseExit = 0,
-    contact = "operator@source-taster.test",
     environment: runtime = {},
     record = recordFile,
   } = {}) {
@@ -1239,7 +1238,10 @@ test("the public single-host guard requires a passed Measured configuration and 
             environment.SOURCE_TASTER_LAUNCH_PROFILE = runtimeProfile;
           // The routes stay unset: the record brings them to the host.
           environment.SOURCE_TASTER_PAID_PLANS_ACTIVE = "false";
-          environment.SOURCE_TASTER_OPENLIBRARY_CONTACT = contact;
+          environment.SOURCE_TASTER_OPENLIBRARY_CONTACT =
+            "operator@source-taster.test";
+          environment.SOURCE_TASTER_USER_AGENT_CONTACT =
+            "operator@source-taster.test";
           Object.assign(environment, runtime);
         }
       },
@@ -1262,9 +1264,24 @@ test("the public single-host guard requires a passed Measured configuration and 
   assertRefused(publicDeploy({ missing: true }), "measured-configuration");
   // #481/#486: the shared placeholder contact never ships publicly.
   assertRefused(
-    publicDeploy({ eligible: true, contact: "contact@example.invalid" }),
+    publicDeploy({
+      eligible: true,
+      environment: {
+        SOURCE_TASTER_OPENLIBRARY_CONTACT: "contact@example.invalid",
+      },
+    }),
     "openlibrary-contact-unconfirmed",
     { releaseCheckRan: [] },
+  );
+  // Crossref is always queried, so this one refuses before the release check.
+  assertRefused(
+    publicDeploy({
+      eligible: true,
+      environment: {
+        SOURCE_TASTER_USER_AGENT_CONTACT: "contact@example.invalid",
+      },
+    }),
+    "user-agent-contact-unconfirmed",
   );
   // Routes that only the configuration names are judged like stated ones.
   assertRefused(
@@ -1278,10 +1295,7 @@ test("the public single-host guard requires a passed Measured configuration and 
   assertRefused(
     publicDeploy({
       eligible: true,
-      environment: {
-        SOURCE_TASTER_ARXIV_ENABLED: "true",
-        SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test",
-      },
+      environment: { SOURCE_TASTER_ARXIV_ENABLED: "true" },
     }),
     "runtime-settings",
     { releaseCheckRan: [] },
@@ -1320,6 +1334,7 @@ test("the public single-host guard requires a passed Measured configuration and 
     readFileSync(`${recordFile}.sha256`, "utf8"),
     `${digest(recordBytes)}\n`,
   );
+  assert.equal(publication.qualificationSha256, digest(recordBytes));
   // A record of an earlier run is never replaced or passed on.
   assertRefused(publicDeploy({ eligible: true }), "qualification-record", {
     releaseCheckRan: [],
@@ -1367,10 +1382,17 @@ test("the deploy examples declare their audience and enable only routes with rig
       name,
     );
     assert.deepEqual(routesWithoutRights(enabledRoutes(environment)), []);
-    // The Owner replaces the placeholder (#486); the guard refuses it.
-    assert.equal(
-      environment.SOURCE_TASTER_OPENLIBRARY_CONTACT,
-      "contact@example.invalid",
-    );
   }
+  // The Owner replaces the placeholders (#486); the guard refuses them.
+  for (const file of ["single-host.example.json", "scalingo.example.json"])
+    for (const name of ["web", "worker"])
+      for (const setting of [
+        "SOURCE_TASTER_OPENLIBRARY_CONTACT",
+        "SOURCE_TASTER_USER_AGENT_CONTACT",
+      ])
+        assert.equal(
+          example(file).processes[name].environment[setting],
+          "contact@example.invalid",
+          `${file} ${name} ${setting}`,
+        );
 });

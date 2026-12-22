@@ -76,27 +76,27 @@ export function routeRightsReasons({
     // Every deployment environment that enables a matching route must carry a
     // real contact; without deployment environments, the release environment.
     const contactsValid = (
-      needsContact: (routes: string[]) => boolean,
       setting: string,
-    ) => {
-      const enabling = deploymentEnvironments.filter((e) =>
-        needsContact(deployedRoutes(e)),
-      );
-      return (enabling.length ? enabling : [env]).every((e) =>
+      environments: typeof deploymentEnvironments,
+    ) =>
+      (environments.length ? environments : [env]).every((e) =>
         contactValid(e[setting]),
       );
-    };
     if (
       all.includes("openlibrary") &&
       !contactsValid(
-        (routes) => routes.includes("openlibrary"),
         "SOURCE_TASTER_OPENLIBRARY_CONTACT",
+        deploymentEnvironments.filter((e) =>
+          deployedRoutes(e).includes("openlibrary"),
+        ),
       )
     )
       reasons.push("openlibrary-contact-unconfirmed");
     // Crossref, always queried, and some optional routes identify the Operator
     // by its contact (#299, #481, #486).
-    if (!contactsValid(() => true, "SOURCE_TASTER_USER_AGENT_CONTACT"))
+    if (
+      !contactsValid("SOURCE_TASTER_USER_AGENT_CONTACT", deploymentEnvironments)
+    )
       reasons.push("user-agent-contact-unconfirmed");
     if (openLibraryUseUnconfirmed(all))
       reasons.push("openlibrary-use-unconfirmed");

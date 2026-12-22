@@ -77,7 +77,7 @@ export interface Config {
   semanticscholarBase?: string;
   arxivEnabled?: boolean;
   arxivBase?: string;
-  /** Operator contact for the User-Agent of the routes that ask for it (#481). */
+  /** Operator contact in the User-Agent to Crossref and the routes that ask for it (#299, #481). */
   userAgentContact?: string;
   openlibraryEnabled?: boolean;
   openlibraryBase?: string;
