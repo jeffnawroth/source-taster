@@ -18,6 +18,7 @@ import {
   measuredConfigurationId,
 } from "./configuration.ts";
 import { evidenceDigest } from "./evidence.ts";
+import { conflictingSettings } from "./qualification-record.ts";
 import { qualifiedAi } from "./extraction.ts";
 import { scoringRules } from "../checks/scoring-rules.ts";
 import { scoringRulesCalibration } from "../checks/scoring-calibration.ts";
@@ -194,10 +195,18 @@ export function measuredConfigurations(
       expected,
     });
     const reasons = [...release.reasons];
+    // A deployment runs the routes and settings of the qualification record
+    // (#515): only what it states itself can differ from the configuration. A
+    // program without a record runs its own, which need the preview settings.
+    const deployment = runtime.environment;
     if (
-      environment.SOURCE_TASTER_DOI_PREVIEW !== "uncalibrated" ||
-      (configuration.enabledSources.length > 0 &&
-        environment.SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW !== "uncalibrated")
+      deployment
+        ? conflictingSettings(configuration, deployment).some(
+            (name) => name !== "SOURCE_TASTER_SEARCH_SETTINGS",
+          )
+        : environment.SOURCE_TASTER_DOI_PREVIEW !== "uncalibrated" ||
+          (configuration.enabledSources.length > 0 &&
+            environment.SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW !== "uncalibrated")
     )
       reasons.push("runtime-route-unavailable");
     if (!qualifiedAi(port?.model ?? null, port?.configuration))
@@ -212,9 +221,10 @@ export function measuredConfigurations(
       reasons.push("measurement-evidence-changed");
     // Process-wide dispatch settings cannot be switched per Check or silently
     // replaced by the currently running pool. Require deployment compatibility.
-    const deployed = parseSearchSettings(
-      environment.SOURCE_TASTER_SEARCH_SETTINGS,
-    );
+    const deployed =
+      deployment && deployment.SOURCE_TASTER_SEARCH_SETTINGS === undefined
+        ? searchSettings
+        : parseSearchSettings(environment.SOURCE_TASTER_SEARCH_SETTINGS);
     if (
       searchSettings.workerConcurrency !== deployed.workerConcurrency ||
       searchSettings.activeReferencesPerCheck !==

@@ -41,6 +41,12 @@ export function routeRightsReasons({
   configured = [],
   replayed = [],
 }: RouteRightsInput): string[] {
+  // A hosted public release runs the configuration's sources without stating
+  // them in its environment (#515).
+  const deployedRoutes = (environment: Record<string, string | undefined>) => [
+    ...enabledRoutes(environment),
+    ...(publicRelease ? configured : []),
+  ];
   const places = [
     ["environment", enabledRoutes(env)],
     ...deploymentEnvironments.map(
@@ -59,7 +65,7 @@ export function routeRightsReasons({
     ...paidPlansRefused(all, paidPlansActive),
     ...deploymentEnvironments.flatMap((environment) =>
       paidPlansDeploymentRefused(
-        enabledRoutes(environment),
+        deployedRoutes(environment),
         paidPlansActive,
         environment,
       ),
@@ -75,7 +81,7 @@ export function routeRightsReasons({
       setting: string,
     ) => {
       const enabling = deploymentEnvironments.filter((e) =>
-        needsContact(enabledRoutes(e)),
+        needsContact(deployedRoutes(e)),
       );
       return (enabling.length ? enabling : [env]).every((e) =>
         contactValid(e[setting]),

@@ -215,7 +215,11 @@ describe("public-preview profile", () => {
           code,
           runtimeCalibration: "uncalibrated",
           env,
-          deploymentEnvironments: [deployment, {}],
+          // Both programs run the configuration's sources, stated or not (#515).
+          deploymentEnvironments: [
+            deployment,
+            { SOURCE_TASTER_USER_AGENT_CONTACT: "operator@source-taster.test" },
+          ],
           expected: {
             configuration: { enabledSources: ["europepmc"] },
             aiModel: null,

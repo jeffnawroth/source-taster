@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Local preflight, no deployment side effects. CI remains the authority for builds.
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { createHash, verify } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
@@ -77,9 +77,11 @@ const measuredEnvironment = [
 // paid Plans to be explicitly inactive in the config and in the runtime
 // environment that the host receives (#140). Applies to both profiles. A public release also needs
 // the real User-Agent contact for the routes that ask for it (#481, #486).
-function checkRoutes(c, environments, publicRelease = false) {
+// `sources` are the routes of the Measured configuration, which the host runs
+// from the qualification record without any route setting (#515).
+function checkRoutes(c, environments, publicRelease = false, sources = []) {
   for (const environment of environments) {
-    const routes = enabledRoutes(environment);
+    const routes = [...new Set([...enabledRoutes(environment), ...sources])];
     const [paidRoute] = paidPlansDeploymentRefused(
       routes,
       c.paidPlansActive,
@@ -333,7 +335,8 @@ try {
       !process.env.SOURCE_TASTER_MEASURED_CONFIGURATIONS ||
       !process.env.SOURCE_TASTER_QUALITY_CONFIGURATION ||
       !process.env.SOURCE_TASTER_QUALITY_ROOT ||
-      !process.env.SOURCE_TASTER_LOAD_REPORT
+      !process.env.SOURCE_TASTER_LOAD_REPORT ||
+      !process.env.OPS_QUALIFICATION_RECORD
     )
       refuse("measured-configuration");
     // The release guard recomputes Quality gate and load evidence, including
@@ -378,12 +381,37 @@ try {
         ).resolve(c.measuredConfiguration, c.measuredConfigurationEvidence);
       },
     );
+    checkRoutes(c, environments, true, selected.configuration.enabledSources);
+    const { conflictingSettings, qualificationRecord } = await readOr(
+      "qualification-record",
+      () => import("../src/quality/qualification-record.ts"),
+    );
+    // The hosted program refuses to start next to such a setting.
+    if (
+      environments.some(
+        (environment) =>
+          conflictingSettings(selected.configuration, environment).length > 0,
+      )
+    )
+      refuse("runtime-settings");
     if (
       !selected.summary.eligible ||
       selected.summary.codeVersion !== c.commit ||
       selected.summary.configurationDigest !== c.configurationDigest
     )
       refuse("selected-configuration-not-qualified");
+    // What the host needs of this result (#515), and the digest that pins it.
+    // `wx`: a record left by an earlier run is never replaced or passed on.
+    await readOr("qualification-record", async () => {
+      const record = JSON.stringify(qualificationRecord(selected));
+      const file = process.env.OPS_QUALIFICATION_RECORD;
+      await writeFile(file, record, { flag: "wx" });
+      await writeFile(
+        `${file}.sha256`,
+        `${createHash("sha256").update(record).digest("hex")}\n`,
+        { flag: "wx" },
+      );
+    });
     console.log(
       JSON.stringify({
         version: 1,
