@@ -380,6 +380,10 @@ export async function startAccountApi(
           DATABASE_URL: appUrl,
           SOURCE_TASTER_PORT: String(options.apiPort ?? apiPort),
           SOURCE_TASTER_AUTH_CONFIG: authPath,
+          // Browser suites observe a Check while it runs; the fixtures answer at once.
+          ...(options.measured
+            ? {}
+            : { SOURCE_TASTER_PLACEHOLDER_DELAY_MS: "500" }),
           ...(options.maintainOnStart
             ? { SOURCE_TASTER_TEST_MAINTAIN_ON_START: "1" }
             : {}),

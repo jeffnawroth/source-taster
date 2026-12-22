@@ -129,6 +129,8 @@ export async function startExtensionVerificationApi() {
         SOURCE_TASTER_PORT:
           process.env.SOURCE_TASTER_ACCOUNT_TEST_API_PORT ?? "4601",
         SOURCE_TASTER_AUTH_CONFIG: auth,
+        // Browser suites observe a Check while it runs; the fixtures answer at once.
+        SOURCE_TASTER_PLACEHOLDER_DELAY_MS: "500",
       }),
       stdio: ["ignore", "pipe", "pipe", "ipc"],
     });
