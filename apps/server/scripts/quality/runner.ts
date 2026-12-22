@@ -80,42 +80,22 @@ export {
   type OptionalSource,
   type GateConfiguration,
 } from "../../src/quality/configuration-types.ts";
-import {
-  optionalSources,
-  type GateConfiguration,
-} from "../../src/quality/configuration-types.ts";
+import type { GateConfiguration } from "../../src/quality/configuration-types.ts";
+import { effectiveSettings } from "../../src/quality/effective-configuration.ts";
 export interface ServiceDatabase {
   adminUrl: string;
   appUrl: string;
 }
 
-function serviceEnvironment(
+/** The settings of the measured service: the shared mapping plus replay endpoints. */
+export function serviceEnvironment(
   configuration: GateConfiguration,
   replay: Record<string, string>,
 ) {
-  const bibliographic =
-    configuration.enabledSources.length > 0 ||
-    configuration.searchSettings !== undefined;
-  const env: Record<string, string> = {
-    ...replay,
-    SOURCE_TASTER_DOI_PREVIEW: "uncalibrated",
-    SOURCE_TASTER_PLACEHOLDER_DELAY_MS: "0",
-  };
+  const env = { ...replay, ...effectiveSettings(configuration) };
   // Web fixture replacement exists only in the bibliographic preview.
-  if (bibliographic) env.SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW = "uncalibrated";
-  else delete env.SOURCE_TASTER_WEB_FIXTURE_BASE_URL;
-  for (const source of optionalSources)
-    env[`SOURCE_TASTER_${source.toUpperCase()}_ENABLED`] = String(
-      configuration.enabledSources.includes(source),
-    );
-  if (configuration.comparisonParameters)
-    env.SOURCE_TASTER_COMPARISON_PARAMETERS = JSON.stringify(
-      configuration.comparisonParameters,
-    );
-  if (configuration.searchSettings)
-    env.SOURCE_TASTER_SEARCH_SETTINGS = JSON.stringify(
-      configuration.searchSettings,
-    );
+  if (!env.SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW)
+    delete env.SOURCE_TASTER_WEB_FIXTURE_BASE_URL;
   return env;
 }
 
