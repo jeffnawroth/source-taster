@@ -108,7 +108,7 @@ export const routeRights = Object.freeze([
       attribution:
         "Display the Powered by Google graphic alongside results and link each result to its Google Books page: https://developers.google.com/books/branding",
       rateLimit:
-        "ADR-0007 cap of 1 request per second and the Books API key quota, whichever is stricter.",
+        "The Books API key quota; the launch settings send at most 1 request per second.",
       recordingPermission: liveOnlyRecording,
       status: { use: "confirmed", recording: "live-only" },
     },
@@ -157,7 +157,7 @@ export const routeRights = Object.freeze([
       attribution:
         'Welcome, not required; we credit "Data from OpenAlex (openalex.org), CC0" as recommended.',
       rateLimit:
-        "30 requests per second with a free key and the $1 daily budget; the launch settings send one request per second and cap searches at 900 per day.",
+        "30 requests per second with a free key and the $1 daily budget; the launch settings send at most 10 requests per second and cap searches at 900 per day.",
       recordingPermission: cc0Recording,
       status: { use: "confirmed", recording: "confirmed" },
     },

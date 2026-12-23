@@ -602,7 +602,8 @@ it("exits 78 from the release check and names every blocking reason", async () =
     });
     expect(result.status).toBe(78);
     expect(result.stderr).toMatch(/^Release refused/m);
-    expect(result.stderr).toMatch(/^- uncalibrated$/m);
+    expect(result.stderr).toMatch(/^- no-measured-configuration$/m);
+    expect(result.stderr).not.toMatch(/^- uncalibrated$/m);
     if (!("SOURCE_TASTER_QUALITY_ROOT" in env))
       expect(result.stderr).toMatch(/^- no-measurement-location$/m);
     else expect(result.stderr).toMatch(/^- no-measurement-log$/m);
