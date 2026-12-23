@@ -52,7 +52,7 @@ These files run the measurement but are only partly in the verdict digest:
 The recording and the measurement command refuse to start on the Reference test set unless all of this holds:
 
 - The Node version, the verdict digest, the harness and the private files are the ones named here.
-- The checkout is clean, its commit is on `main`, and this document in that commit names every one of these values.
+- The checkout is clean, its commit is on `main`, and this document in that commit names the verdict digest, the harness objects, the hashes of the private files and the private commit of the records. The Node version is compared with the private record of this pre-registration.
 - `records.json` has the bytes of the private commit above. For the measurement, the recorded fixtures are committed as `reference-v2` or later.
 
 They then install the dependencies from the lockfile and build the packages again, so no older build output is measured.
@@ -79,7 +79,14 @@ The configuration passes only if **each of three parser runs is valid and meets 
 | Detection (invented and falsified) | ≥ 98 % | 298 of 304 |
 | Detection of invented works | ≥ 95 % | 143 of 150 |
 
-A run is invalid when it has a replay miss, a Reference without a Verdict, or a Not verifiable for which at least one Data source failed. The harness checks such a Reference once more within the same run; only what remains counts. No record is excluded from a rate.
+The harness decides whether a run is valid. A run is invalid when it has a replay miss, or when a record
+
+- has no result, or ends with a Status instead of a Verdict (a failed or cancelled Reference, or a structuring call that failed), or
+- gets Not verifiable while at least one Data source failed.
+
+The harness checks such a Reference once more within the same run; only what remains counts.
+
+A record from which the parser makes no Reference, or several, gets no Verdict either, but it does **not** make the run invalid. It counts against the configuration: as a False alarm if the work is real and correctly cited, as not correct for Correctness, and as not detected if the record is invented or falsified. No record is excluded from a rate.
 
 The report on #114 gives these values for every run, the full Verdict distribution of every class (including the 26 outside-coverage records), the number of invalid records and of replay misses, and the live request and status-code counts of the three runs together. Per-record results stay private.
 
@@ -95,9 +102,9 @@ The calibration on 22 December 2026 ran at commit `3a90c44c`, verdict digest `sh
 | 80 % | yes | 0 | 28/32 | 0/96 | 165/165 | 81/83 |
 | 90 % | no | 16 | 28/32 | 0/96 | 165/165 | 81/83 |
 
-- **Why 85 %.** 85 % and 80 % give the same Verdict on all 267 records, so the data do not separate them. The calibration rule takes the largest smallest margin to a target and, when equal, the first declared point. 85 % was declared first because it was already the product default.
+- **Why 85 %.** 85 % and 80 % give the same Verdict on all 267 records, so the data do not separate them. The calibration rule takes the largest smallest margin to a target and, when equal, the first declared point. The grid declared 85 % first, so it won the tie. That order was set after an earlier calibration had shown the tie, see the next point. The choice of 85 % is therefore a decision, not a result of the data: it keeps the product default. The two thresholds may differ on the Reference test set; only 85 % is measured.
 - **Between calibration and freeze** two covered files changed. `scoring-calibration.ts` now reports `calibrated` instead of `uncalibrated`. `route-rights.mjs` states the launch request rates of OpenAlex and Google Books correctly. Neither text enters a comparison or a search.
-- **Earlier calibration, disclosed.** `calibration/v3/60bbe754b75c7988.json` (SHA-256 `a5a21a0f89e91beac173c7878b3a0979cfbcf0dd2e49a24de51c39068ffa9777`) used the same grid with 1 active Reference per Check. It selected 85 % too, with the same Verdict on all 267 records. It was replaced because 1 active Reference is too slow for the launch. The number of active References and the pacing were then chosen from timing runs and load runs on Development data, not from Verdicts.
+- **Earlier calibration, disclosed.** `calibration/v3/60bbe754b75c7988.json` (SHA-256 `a5a21a0f89e91beac173c7878b3a0979cfbcf0dd2e49a24de51c39068ffa9777`) ran earlier with the same three points in the order 80 %, 85 %, 90 %, and with 1 active Reference per Check. 80 % and 85 % tied there too, so the rule **selected 80 %**, the first declared. On 22 December 2026, before the calibration above, the order was changed to 85 %, 80 %, 90 %, so that a tie keeps the product default. The earlier record gives the same Verdict on all 267 records. It was replaced because 1 active Reference is too slow for the launch. The number of active References and the pacing were then chosen from timing runs and load runs on Development data, not from Verdicts.
 - **In-sample.** All of this was developed on the Development set. It is no evidence that the Reference test set will pass.
 
 ### Rehearsal
@@ -158,8 +165,8 @@ The fixtures of `reference-v1` hold only doi.org and Crossref answers to an olde
 - **If it does not finish.** Every start of the recorder is a session, whichever step it reaches, and is listed in the private repository. If sessions on eight different days do not reach the end, the measurement does not start. The number of open requests and invalid records, by Data source and status code, goes to #485, and the cause is searched on Development data. If that changes the product, a new pre-registration is needed.
 - **Live Data sources.** The exact passes query Open Library and Google Books too, because the product needs their answers to continue as in the measurement. Nothing of theirs is stored.
 - **Result.** Only fixtures are added, as `reference-v2`. `records.json` keeps its bytes, so records, classes and expected outcomes are those of `reference-v1`. Existing fixture entries keep their bytes too, except answers the product could not use (another status, or 2,900 ms and slower): a new recording replaces those, and the merge reports how many. The merge accepts only a recording that has reached its end. The new fixture state is committed in the private repository before the first attempt.
-- **Tested on Development data.** The tools of this commit ran from start to end on 23 December 2026, on a copy of the Development set from which 153 of its 1,532 CC0 answers had been removed.
-  - The product still asked for 121 of them, and the recorder stored exactly these, in sessions on 22 December. The final version of the tools then confirmed the end: one collecting and one exact pass with nothing to store, no replay miss, no open request, no invalid record and no answer 429.
+- **Tested on Development data.** The tools were tested on 22 and 23 December 2026, on a copy of the Development set from which 153 of its 1,532 CC0 answers had been removed.
+  - The product still asked for 121 of them, and earlier versions of the recorder stored exactly these on 22 December. The version named above had nothing left to store. On 23 December it confirmed the end: one collecting and one exact pass with nothing to store, no replay miss, no open request, no invalid record and no answer 429.
   - After the merge, a run with the frozen configuration was valid with no replay miss. It gave the calibration's Verdict on all 267 records. For one record the closest work named beside the same Verdict differed.
 
 ## Attempts, aborts and what follows
@@ -169,7 +176,7 @@ The fixtures of `reference-v1` hold only doi.org and Crossref answers to an olde
 - **What decides.** An attempt without an invalid run is final, whether it passes or misses.
 - **If covered code or the harness changes on `main` before the measurement,** this document is amended first, in a merged pull request: with the new values, the reason, and, for covered code, a new calibration run on the Development set. Until then the command refuses to start.
 - **A target miss is final.** If any valid run misses a target, this configuration is not released, whatever the other runs show.
-- **Repeat only when invalid.** A new attempt is allowed only when every earlier attempt has an invalid run and no valid run missed a target. There are at most three attempts.
+- **Repeat only when invalid.** A new attempt is allowed only when every earlier attempt has an invalid run and no valid run missed a target. There are at most three attempts. The harness counts only attempts with a log, so an attempt without one (*Stopped on purpose*, below) is added by hand from the private log of runs.
 - **Attempts count across fixture states.** If replay misses made an attempt invalid, the missing CC0 answers may be recorded with the same verdict-blind tool, as `reference-v3` and then `reference-v4`, each from a new recording file. The harness then sees a new fixture state and would start a new count. This document does not: the limit of three and the finality of a miss apply to all attempts of this configuration together.
 - **An invalid attempt** has a log with Verdicts. Only its aggregates are read: the target results, the number of invalid records and replay misses, and the failed Data sources. The Verdicts in it are not read before the last attempt is over.
 - **An ending without a log.** The harness writes its log only at the end and prints nothing per record, so such an ending shows no Verdict. What it left behind (test database, process output) is not inspected, except the error message of the harness itself. The reason is noted in the private repository. Then:
@@ -193,7 +200,7 @@ After a final miss, a changed digest alone allows no further measurement. That n
 ## Known limits of this evidence
 
 - **OpenAlex allowance.** The product stops at 900 OpenAlex searches a day by default, about 560 References for all users together at the observed 1.6 searches per Reference. Beyond that a Reference can end as Not verifiable. The measurement does not show this: replayed OpenAlex answers do not count against the cap (ADR-0006, amendment of 19 December 2026, (e)). It is an operating capacity, not a measured quality.
-- **Google Books allowance.** Google Books is live and has a daily allowance that resets at midnight Pacific time. The observed allowance is about 1,000 calls a day, and the measurement needs an estimated 660 to 700 for three runs. It therefore gets a day of its own, apart from the exact passes of the recording. An exhausted allowance usually makes a run invalid. If the run is valid all the same, its result counts.
+- **Google Books allowance.** Google Books is live and has a daily allowance that resets at midnight Pacific time. The observed allowance is about 1,000 calls a day, and the measurement needs an estimated 660 to 700 for three runs. Every start of the measurement, also a restart or a new attempt, therefore gets a Pacific day on which nothing else has used the allowance, neither an exact pass of the recording nor an earlier start that reached the Data sources. The tools do not check this; the log of runs and sessions shows it. An exhausted allowance usually makes a run invalid. If the run is valid all the same, its result counts.
 - **Slow answers of CC0 Data sources.** On the afternoon of 22 December 2026 many Crossref searches without a contact address took longer than the product's limit of 3 seconds. The recording asks again until an answer is faster, so the measurement does not show how often a slow Data source makes a live Reference Not verifiable. The product sends a contact address and reports a failed Data source as such.
 - **Live answers change.** Open Library and Google Books can answer differently between runs. All three runs must pass.
 - **Load.** Speed and behaviour with many concurrent Checks are not measured here. They have their own evidence under [ADR-0007](../adr/0007-search-strategy-latency.md) and [#117](https://github.com/jeffnawroth/source-taster/issues/117).
