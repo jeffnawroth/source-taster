@@ -8,7 +8,7 @@ The rules are those of [ADR-0006](../adr/0006-reference-test-set-quality-gate.md
 
 | Part | Value |
 | --- | --- |
-| Verdict digest | `sha256:f36b60e45d443d97fe1a2e87b66bf05a0271ac42276713282b3ded9edf9146dc` |
+| Verdict digest | `sha256:95aa7a567eea1752e5d5bd84e65894c70c06ff475b782160935e8805c91fcc92` |
 | Measurement harness | The Git objects under [Measurement harness](#measurement-harness) |
 | Path | Parser only. AI extraction is off, so there is no AI provider, model or AI spend. |
 | Parser | `citation-styles/9` |
@@ -103,13 +103,13 @@ The calibration on 22 December 2026 ran at commit `3a90c44c`, verdict digest `sh
 | 90 % | no | 16 | 28/32 | 0/96 | 165/165 | 81/83 |
 
 - **Why 85 %.** 85 % and 80 % give the same Verdict on all 267 records, so the data do not separate them. The calibration rule takes the largest smallest margin to a target and, when equal, the first declared point. The grid declared 85 % first, so it won the tie. That order was set after an earlier calibration had shown the tie, see the next point. The choice of 85 % is therefore a decision, not a result of the data: it keeps the product default. The two thresholds may differ on the Reference test set; only 85 % is measured.
-- **Between calibration and freeze** two covered files changed. `scoring-calibration.ts` now reports `calibrated` instead of `uncalibrated`. `route-rights.mjs` states the launch request rates of OpenAlex and Google Books correctly. Neither text enters a comparison or a search.
+- **Between calibration and freeze** three things changed in covered files. `scoring-calibration.ts` now reports `calibrated` instead of `uncalibrated`. `route-rights.mjs` states the launch request rates of OpenAlex and Google Books correctly. Neither text enters a comparison or a search. `hono` went from 4.13.23 to 4.13.26 in the package manifests and the lockfile, because the dependency audit blocks on the advisory GHSA-fchq-xxfc-3c5m. In the ES modules the product loads, the two releases differ only in the AWS Lambda and Lambda@Edge adapters, which the product does not use. The rehearsal below ran after all three changes and gave the calibration's outcomes.
 - **Earlier calibration, disclosed.** `calibration/v3/60bbe754b75c7988.json` (SHA-256 `a5a21a0f89e91beac173c7878b3a0979cfbcf0dd2e49a24de51c39068ffa9777`) ran earlier with the same three points in the order 80 %, 85 %, 90 %, and with 1 active Reference per Check. 80 % and 85 % tied there too, so the rule **selected 80 %**, the first declared. On 22 December 2026, before the calibration above, the order was changed to 85 %, 80 %, 90 %, so that a tie keeps the product default. The earlier record gives the same Verdict on all 267 records. It was replaced because 1 active Reference is too slow for the launch. The number of active References and the pacing were then chosen from timing runs and load runs on Development data, not from Verdicts.
 - **In-sample.** All of this was developed on the Development set. It is no evidence that the Reference test set will pass.
 
 ### Rehearsal
 
-The measurement command ran on 23 December 2026 at commit `9487979c`, with the verdict digest, harness and private files named above. In place of the Reference test set it used a copy of the Development set.
+The measurement command ran on 23 December 2026 at commit `e1b26aed`, with the verdict digest, harness and private files named above. In place of the Reference test set it used a copy of the Development set.
 
 | Run | Valid | Replay misses | Correctness | False alarms | Detection | Invented |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -117,11 +117,11 @@ The measurement command ran on 23 December 2026 at commit `9487979c`, with the v
 | 2 | yes | 0 | 28/32 | 0/96 | 165/165 | 81/83 |
 | 3 | yes | 0 | 28/32 | 0/96 | 165/165 | 81/83 |
 
-- All three runs gave the calibration's Verdict on all 267 records. One Reference in run 1 was checked once more within the run, as the harness provides.
-- Google Books answered 228 of 231 requests with 200, Open Library 231 of 232. The other four got no answer; there was no 429.
+- All three runs gave the calibration's Verdict on all 267 records. No Reference had to be checked again within a run.
+- Google Books and Open Library each answered all of their 228 requests with 200.
 - The gate refused the release only because the Development set is smaller than the composition floors. No other reason was left.
 - Three runs took 22 minutes. The Reference test set has 2.9 times as many records.
-- An earlier rehearsal on 22 December 2026, at commit `e64ca92f` before the correction in `route-rights.mjs`, was valid too and met every target. One of its runs detected one invented record more (82/83).
+- Two earlier rehearsals were valid too and met every target: on 22 December 2026 at commit `e64ca92f`, before the correction in `route-rights.mjs`, and on 23 December 2026 at commit `9487979c`, before the `hono` update. One run of the first detected one invented record more (82/83). The second gave the calibration's Verdict on all 267 records in every run.
 
 ## Changes since the previous pre-registration
 
@@ -166,7 +166,7 @@ The fixtures of `reference-v1` hold only doi.org and Crossref answers to an olde
 - **Live Data sources.** The exact passes query Open Library and Google Books too, because the product needs their answers to continue as in the measurement. Nothing of theirs is stored.
 - **Result.** Only fixtures are added, as `reference-v2`. `records.json` keeps its bytes, so records, classes and expected outcomes are those of `reference-v1`. Existing fixture entries keep their bytes too, except answers the product could not use (another status, or 2,900 ms and slower): a new recording replaces those, and the merge reports how many. The merge accepts only a recording that has reached its end. The new fixture state is committed in the private repository before the first attempt.
 - **Tested on Development data.** The tools were tested on 22 and 23 December 2026, on a copy of the Development set from which 153 of its 1,532 CC0 answers had been removed.
-  - The product still asked for 121 of them, and earlier versions of the recorder stored exactly these on 22 December. The version named above had nothing left to store. On 23 December it confirmed the end: one collecting and one exact pass with nothing to store, no replay miss, no open request, no invalid record and no answer 429.
+  - The product still asked for 121 of them, and earlier versions of the recorder stored exactly these on 22 December. The version named above had nothing left to store. On 23 December it confirmed the end: one collecting and one exact pass with nothing to store, no replay miss, no open request, no invalid record and no answer 429. These tests ran before the `hono` update.
   - After the merge, a run with the frozen configuration was valid with no replay miss. It gave the calibration's Verdict on all 267 records. For one record the closest work named beside the same Verdict differed.
 
 ## Attempts, aborts and what follows
