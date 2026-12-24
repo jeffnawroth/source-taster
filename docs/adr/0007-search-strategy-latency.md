@@ -141,4 +141,13 @@ What stays the same:
 
 - The caps in the table above, including three concurrent Crossref requests in total. Traffic is not split across pools, contacts or addresses.
 - The searches required for Not found under the 12 December 2026 amendment. A Crossref search that still fails leaves the Verdict Not verifiable.
-- The targets of FA-UEB-40 to FA-UEB-43. While Crossref is as slow as measured, a list that needs many Crossref searches exceeds them (see the [load notes](../implementation/117-load-harness.md#slow-and-rate-limited-crossref-24-december-2026)). Whether the targets allow for a disturbed Data source is an open client decision, not part of this amendment.
+- The targets of FA-UEB-40 to FA-UEB-43. While Crossref is as slow as measured, a list that needs many Crossref searches exceeds them (see the [load notes](../implementation/117-load-harness.md#slow-and-rate-limited-crossref-24-december-2026)). The client decision below says what applies then.
+
+## 2026-12-24 client decision on the performance targets
+
+The client approved two changes for the free launch, recorded in the [requirements specification](../requirements-specification.md#free-public-preview-change-requests) and on [#278](https://github.com/jeffnawroth/source-taster/issues/278):
+
+- **A disturbed Data source.** While a Data source answers slowly or refuses requests, a Check may take longer than FA-UEB-40 to FA-UEB-42 say. In the model of #524, a list of 100 References then takes 333 to 411 s instead of 180 s. The product does not trade decided References for speed.
+- **A smaller load.** The times apply to one Check that runs alone while the Data sources answer normally. FA-UEB-43, the same times with fifty concurrent Checks, is deferred until the capacity Trigger in the specification occurs.
+
+This replaces the live fifty-Check acceptance before launch (F20 above) with a live run of one Check of 100 References. Search settings, deadlines and the searches required for Not found do not change.

@@ -262,7 +262,9 @@ absence, with the seeds 1 to 8:
 
 With 300 ms answers and no refusals, 100 not-findable References still finish
 within 180 s. While Crossref is this slow, such a list therefore misses the 180 s
-of FA-UEB-42, but almost all of its References are decided. Without the second
+of FA-UEB-42, but almost all of its References are decided. The client accepted
+this on 24 December 2026
+([ADR-0007](../adr/0007-search-strategy-latency.md#2026-12-24-client-decision-on-the-performance-targets)). Without the second
 attempt after a timed-out search, 5 to 9 of the 22 stay Not verifiable, so that
 retry stays.
 
