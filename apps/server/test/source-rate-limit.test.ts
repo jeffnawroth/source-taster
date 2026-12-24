@@ -128,6 +128,25 @@ describe("a Crossref 429 without Retry-After (#524)", () => {
     });
   });
 
+  it("still pauses the other workers after the last retry", async () => {
+    const { call, sent } = crossref(({ index }) =>
+      index < 5 ? limited : { status: 200, afterMs: 200 },
+    );
+    const given = await settle(call("combined"));
+    expect(given.attempts).toBe(5);
+    expect((await settle(call("doi"))).reason).toBe("response");
+    expect(sent[5]!.at - given.endedAt).toBeGreaterThanOrEqual(8_000);
+  });
+
+  it("does not report the 429 of an earlier attempt for a timeout", async () => {
+    const { call } = crossref(({ index }) =>
+      index === 0 ? limited : { status: 200, afterMs: 60_000 },
+    );
+    const evidence = await settle(call("combined"));
+    expect(evidence).toMatchObject({ reason: "timeout", attempts: 3 });
+    expect(evidence).not.toHaveProperty("status");
+  });
+
   it("never waits past the Reference deadline", async () => {
     const { call } = crossref(() => limited);
     const began = Date.now();

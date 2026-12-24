@@ -867,7 +867,7 @@ it("versions the Operator's search operating settings with the Search strategy",
     return (await run({ ...stateOfOa, PMCID: "PMC5815332" })).outcome;
   };
   const initial = await identify();
-  // #356 changed which reason a deadline-cut permit wait reports.
+  // #524 changed the reservation and Crossref's search limits.
   expect(initial.searchStrategyVersion).toMatch(/\/lifecycle-5$/u);
   // Initial operating values, recorded with every article result. The
   // scheduling mode is recorded but is not a setting: there is only one.
@@ -896,7 +896,7 @@ it("versions the Operator's search operating settings with the Search strategy",
       "process-local;semanticscholar-window-then-permit;arxiv-until-permit-latest-deadline-carrier;arxiv-record-form-only;entry-demultiplexed-2",
     maxActiveReferencesPerCheck: 3,
     scheduling: "owner-then-check-round-robin-3",
-    // #356: a permit wait cut by the Reference deadline reports deadline.
+    // #524: a reservation no longer shortens the request's own timeout.
     sourceReservation: "fifo-deadline-then-request-4",
   });
   expect(Object.keys(initial.searchConfiguration)).not.toContain(
@@ -969,7 +969,7 @@ it.each([
   // may not take every connection.
   { sources: { openalex: { searchTimeoutMs: 20000 } } },
   { sources: { googlebooks: { rateLimitRetries: 1 } } },
-  { sources: { crossref: { rateLimitRetries: 6 } } },
+  { sources: { crossref: { rateLimitRetries: 5 } } },
   { sources: { crossref: { searchConcurrency: 1 } } },
   { sources: { crossref: { concurrency: 3, searchConcurrency: 3 } } },
   // ADR-0007: at most one retry, honouring a Retry-After of at most 2 s.

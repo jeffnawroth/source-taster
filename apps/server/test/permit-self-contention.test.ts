@@ -51,11 +51,10 @@ type Crossref = (call: { search: boolean; inFlight: number }) => {
 /**
  * Crossref as measured on 23 and 24 December 2026 (#524): searches take 2.6 to
  * 20.8 s, and the more requests are in flight, the more of them end at once in
- * a 429 without Retry-After. Seeded, so every run is the same.
+ * a 429 without Retry-After. The seed makes a run repeatable.
  */
-function disturbedCrossref(): Crossref {
+function disturbedCrossref(seed: number): Crossref {
   const searchSeconds = [2.6, 3.5, 4.5, 5.5, 6.9, 8.5, 10.5, 13, 16.5, 20.8];
-  let seed = 524;
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
   return ({ search, inFlight }) => {
@@ -192,7 +191,6 @@ async function runCheck(options: {
 }
 
 const launch = parseSearchSettings(undefined);
-// The values before #299, built directly: the launch validation refuses them.
 const crossrefBefore524 = {
   requestTimeoutMs: 3000,
   intervalMs: 200,
@@ -200,6 +198,7 @@ const crossrefBefore524 = {
   concurrency: 1,
   maxWaitMs: 10000,
 };
+// The values before #299, built directly: the launch validation refuses them.
 const before: SearchSettings = {
   ...defaultSearchSettings,
   activeReferencesPerCheck: 10,
@@ -337,40 +336,70 @@ describe("one Check's own References (#299, ADR-0029)", () => {
 });
 
 describe("a slow Crossref that refuses parallel requests (#524)", () => {
+  // 22 of 100 References are in no index: only they need Crossref's searches.
   const share = 0.22;
   const missing = Math.round(references * share);
-  const run = (settings: SearchSettings) =>
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+  const run = (settings: SearchSettings, crossref: Crossref) =>
     runCheck({
       settings,
       grants: "fifo",
       latencyMs: 300,
       notFindableShare: share,
-      crossref: disturbedCrossref(),
+      crossref,
     });
   const count = (verdicts: string[], verdict: string) =>
     verdicts.filter((v) => v === verdict).length;
 
-  it("launch pacing still decides the References that need Crossref", async () => {
-    const result = await run(launchPacing);
-    expect(result.verdicts).toHaveLength(references);
-    expect(count(result.verdicts, "not-verifiable")).toBeLessThanOrEqual(2);
-  }, 120_000);
+  // docs/implementation/117-load-harness.md quotes the ranges of these seeds.
+  it.each(seeds)(
+    "launch pacing still decides the References that need Crossref (seed %i)",
+    async (seed) => {
+      const { verdicts, elapsedMs } = await run(
+        launchPacing,
+        disturbedCrossref(seed),
+      );
+      const undecided = count(verdicts, "not-verifiable");
+      expect(undecided).toBeLessThanOrEqual(2);
+      expect(count(verdicts, "not-found")).toBe(missing - undecided);
+      expect(count(verdicts, "correct")).toBe(references - missing);
+      expect(elapsedMs).toBeLessThan(420_000);
+    },
+    120_000,
+  );
 
-  it("the settings before #524 left most of them Not verifiable", async () => {
-    const result = await run({
-      ...launchPacing,
-      sources: {
-        ...launchPacing.sources,
-        crossref: {
-          ...crossrefBefore524,
-          intervalMs: 125,
-          searchIntervalMs: 400,
-          concurrency: 3,
+  it.each(seeds)(
+    "Crossref's settings before #524 left nearly all of them Not verifiable (seed %i)",
+    async (seed) => {
+      const { verdicts } = await run(
+        {
+          ...launchPacing,
+          sources: {
+            ...launchPacing.sources,
+            crossref: {
+              ...crossrefBefore524,
+              intervalMs: 125,
+              searchIntervalMs: 400,
+              concurrency: 3,
+            },
+          },
         },
-      },
-    });
-    expect(count(result.verdicts, "not-verifiable")).toBeGreaterThan(
-      missing / 2,
-    );
+        disturbedCrossref(seed),
+      );
+      expect(count(verdicts, "not-verifiable")).toBeGreaterThanOrEqual(
+        missing - 2,
+      );
+    },
+    120_000,
+  );
+
+  it("a Crossref that never answers delays the Check but does not touch the other References", async () => {
+    const { verdicts, elapsedMs } = await run(launchPacing, () => ({
+      status: 200,
+      latencyMs: 1_000_000,
+    }));
+    expect(count(verdicts, "not-verifiable")).toBe(missing);
+    expect(count(verdicts, "correct")).toBe(references - missing);
+    expect(elapsedMs).toBeLessThan(480_000);
   }, 120_000);
 });

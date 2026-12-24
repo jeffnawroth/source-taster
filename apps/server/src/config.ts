@@ -530,7 +530,7 @@ const sourceSettings = z.strictObject({
 });
 // Identifier batching only exists for the sources that batch (ADR-0007);
 // providers' terms set floors on some sources' rate settings.
-const ownSettings = {
+const extendedSourceSettings = {
   // #524: only Crossref separates its searches from its identifier lookups.
   crossref: sourceSettings.extend({
     searchTimeoutMs: z
@@ -540,7 +540,7 @@ const ownSettings = {
       .max(referenceDeadlineMs)
       .optional(),
     searchConcurrency: z.number().int().min(1).max(99).optional(),
-    rateLimitRetries: z.number().int().min(0).max(5).optional(),
+    rateLimitRetries: z.number().int().min(0).max(4).optional(),
   }),
   semanticscholar: sourceSettings.extend({
     // API bound: 500 identifiers; ADR-0007: collect for at most 200 ms.
@@ -572,7 +572,7 @@ const searchSettingsPatch = z.strictObject({
       Object.fromEntries(
         Object.keys(defaultSearchSettings.sources).map((name) => [
           name,
-          (ownSettings[name] ?? sourceSettings).optional(),
+          (extendedSourceSettings[name] ?? sourceSettings).optional(),
         ]),
       ),
     )

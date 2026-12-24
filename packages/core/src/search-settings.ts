@@ -7,8 +7,8 @@
 import type { SourceName } from "./verification.ts";
 /**
  * ADR-0007 hard deadline per running Reference; not an Operator setting. It
- * only binds while a provider is slow: 120 s let Crossref's three searches
- * finish when each takes up to its own timeout (#524).
+ * leaves room for three Crossref searches at the durations measured for #524;
+ * it can still cut them when every one comes close to its own timeout.
  */
 export const referenceDeadlineMs = 120000;
 /** $0.90 of the $1 daily OpenAlex allowance at $0.001 per search. */

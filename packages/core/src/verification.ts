@@ -130,6 +130,7 @@ export const doiTracerLimits = Object.freeze({
   crossrefSingleRequestsPerSecond: 1000 / crossref.intervalMs,
   crossrefSearchIntervalMs: crossref.searchIntervalMs!,
   crossrefConcurrency: crossref.concurrency!,
+  crossrefRateLimitRetries: crossref.rateLimitRetries!,
   maxResponseBytes: 5242880,
   maxRetries: defaultSearchSettings.maxRetries,
   pool: "public",

@@ -191,10 +191,12 @@ export function createDoiAdapters(options: {
       cacheUntil: number | undefined,
       reasonDetail: DailyCapReached | undefined,
       reason = "deadline";
-    // Counted apart from `attempt`: a 429 without Retry-After says the shared
-    // rate was too high, not that this request failed (#524).
-    let rateLimited = 0;
-    for (let attempt = 0; attempt <= settings.maxRetries; attempt++) {
+    // Counted apart: a 429 without Retry-After says the shared rate was too
+    // high, not that this request failed (#524).
+    const rateLimitRetries = settings.sources[source].rateLimitRetries ?? 0;
+    let failures = 0,
+      rateLimited = 0;
+    while (failures <= settings.maxRetries) {
       options.signal?.throwIfAborted();
       if (handedOver()) handover!.throwIfAborted();
       if (clock.now() >= deadline) break;
@@ -248,6 +250,7 @@ export function createDoiAdapters(options: {
         const send = (timeoutMs: number) => {
           attempts++;
           sentAt = clock.now();
+          status = undefined;
           options.signal?.throwIfAborted();
           options.signal?.addEventListener("abort", cancelRequest, {
             once: true,
@@ -390,14 +393,15 @@ export function createDoiAdapters(options: {
           if (Number.isFinite(delay)) await options.budget.defer(source, delay);
           retry = Number.isFinite(delay) && delay <= settings.retryAfterMaxMs;
         } else if (response.status >= 500) retry = true;
-        else if (
-          response.status === 429 &&
-          rateLimited < (settings.sources[source].rateLimitRetries ?? 0)
-        ) {
-          // The pause holds back every worker's calls to this source.
-          delay = rateLimitPauseMs * 2 ** rateLimited++;
+        else if (response.status === 429 && rateLimitRetries > 0) {
+          // The pause holds back every worker's calls to this source, also
+          // after the last retry.
+          backedOff = true;
+          retry = rateLimited < rateLimitRetries;
+          delay =
+            rateLimitPauseMs *
+            2 ** Math.min(rateLimited++, rateLimitRetries - 1);
           await options.budget.defer(source, delay);
-          retry = backedOff = true;
         }
         reason = response.status === 429 ? "rate-budget" : "http-error";
       } catch (error) {
@@ -420,14 +424,9 @@ export function createDoiAdapters(options: {
         await reader?.cancel().catch(() => {});
         await permit.release();
       }
-      if (
-        !retry ||
-        (!backedOff && attempt === settings.maxRetries) ||
-        clock.now() + delay >= deadline
-      )
-        break;
-      if (backedOff) attempt--;
-      if (delay) {
+      if (!backedOff) failures++;
+      if (!retry || clock.now() + delay >= deadline) break;
+      if (delay && failures <= settings.maxRetries) {
         await clock.sleep(delay, options.signal);
       }
     }
