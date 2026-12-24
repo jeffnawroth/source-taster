@@ -245,7 +245,7 @@ export async function startWorkerRuntime(
                     ? omitLiveResponseData(outcome)
                     : outcome),
                   measuredConfigurationId: attempt.measuredConfiguration?.id,
-                  searchStrategyVersion: `${outcome.searchStrategyVersion}/lifecycle-4${options.authority ? "/guest-authority-1" : ""}`,
+                  searchStrategyVersion: `${outcome.searchStrategyVersion}/lifecycle-5${options.authority ? "/guest-authority-1" : ""}`,
                   searchConfiguration: {
                     ...outcome.searchConfiguration,
                     ...(options.authority
@@ -262,7 +262,7 @@ export async function startWorkerRuntime(
                     // ADR-0029: first-come first-served permit grants; a
                     // wait cut by the Reference deadline reports deadline
                     // with the bibliographic preview (#356).
-                    sourceReservation: "fifo-deadline-then-request-3",
+                    sourceReservation: "fifo-deadline-then-request-4",
                     sourceDispatchMarginMs: 100,
                     workerClaimMs: settings.claimMs,
                     clientLeaseMs: settings.clientLeaseMs,

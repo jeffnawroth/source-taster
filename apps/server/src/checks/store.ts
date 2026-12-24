@@ -20,6 +20,7 @@ import {
 } from "@source-taster/contract-verification";
 import {
   defaultSearchSettings,
+  referenceDeadlineMs,
   ReferenceLimitExceeded,
   type StructuredReference,
   type Structuring,
@@ -261,7 +262,7 @@ export interface LifecycleSettings {
 export const defaultLifecycleSettings: LifecycleSettings = {
   contentRetentionMs: 24 * 60 * 60 * 1000,
   clientLeaseMs: 75_000,
-  claimMs: 45_000,
+  claimMs: referenceDeadlineMs + 15_000,
   maxAttempts: 3,
   activeReferencesPerCheck: defaultSearchSettings.activeReferencesPerCheck,
 };

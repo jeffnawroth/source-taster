@@ -306,8 +306,8 @@ it("a source deadline yields incomplete evidence, not Check cancellation or a la
   await service.stop();
   service = await lifecycleService({
     ...fixtures.env,
-    TEST_CLIENT_LEASE_MS: "100000",
-    TEST_WORKER_CLAIM_MS: "45000",
+    TEST_CLIENT_LEASE_MS: "200000",
+    TEST_WORKER_CLAIM_MS: "135000",
   });
   const path = "/api/handles/10.5555/deadline";
   const gate = fixtures.hold(path);
@@ -319,7 +319,7 @@ it("a source deadline yields incomplete evidence, not Check cancellation or a la
   await worker.ready;
   const created = await create(["10.5555/deadline"]);
   await gate.arrived;
-  await service.advance(31_000);
+  await service.advance(121_000);
   gate.release();
   await expect
     .poll(async () => (await snapshot(created.id)).state)

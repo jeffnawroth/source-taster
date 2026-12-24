@@ -54,9 +54,9 @@ These are configured caps, not a uniform 80% safety margin or vendor guarantees.
 
 Schedule at most ten active References per Check, round-robin between eligible Checks. A Reference waiting for a source budget remains within its allotted execution/deadline; it cannot bypass the global limiter. Fairness and 500 possible active References do not prove throughput, memory safety or a ten-second first Verdict. [ADR-0029](0029-own-check-permit-contention.md) sets the launch value to three active References and grants each Data source's permits first come, first served, so one Check cannot spend a permit wait on its own References.
 
-- Request timeout: three seconds, or five seconds for a URL request.
-- At most one retry per failed call: only timeout, 5xx, or 429 with Retry-After at most two seconds. A retry must still respect the remaining deadline and provider budget; never shorten a provider-required cooldown to fit it.
-- Hard deadline: thirty seconds per running Reference from its first worker execution, including rate waiting, calls, retry delay and remaining route work. A retry does not reset that clock. Record pre-execution queue time separately; it remains part of end-to-end Check duration and cannot be excluded from FA-UEB-42/43 evidence.
+- Request timeout: three seconds, or five seconds for a URL request. A Crossref search has twenty seconds since the [24 December 2026 amendment](#2026-12-24-amendment-on-slow-and-rate-limited-crossref-searches).
+- At most one retry per failed call: only timeout, 5xx, or 429 with Retry-After at most two seconds. A retry must still respect the remaining deadline and provider budget; never shorten a provider-required cooldown to fit it. The 24 December 2026 amendment adds a rule for a Crossref 429 without Retry-After.
+- Hard deadline: 120 seconds (thirty until the 24 December 2026 amendment) per running Reference from its first worker execution, including rate waiting, calls, retry delay and remaining route work. A retry does not reset that clock. Record pre-execution queue time separately; it remains part of end-to-end Check duration and cannot be excluded from FA-UEB-42/43 evidence.
 - At deadline, responsible sources still unqueried/uncompleted are unavailable for that run and are named, with reason `rate-budget` or `deadline` as appropriate. Do not silently skip them or convert a timeout into a confirmed no-match.
 - If every applicable enabled source failed, the result is Not verifiable; billing and later Re-checks follow ADR-0005. Internal execution errors remain Status failed. Results after Check cancellation are discarded.
 
@@ -125,3 +125,20 @@ The [decision for #390](https://github.com/jeffnawroth/source-taster/issues/390)
 After doi.org resolution, look up DOI metadata in Crossref first and fall back to OpenAlex if Crossref does not identify the cited work. This supersedes the OpenAlex DOI lookup precedence above. When the DOI lookups identify the cited work, the Reference ends without a bibliographic search. An unidentified or foreign DOI still proceeds to bibliographic search under the existing OpenAlex daily search cap. Bibliographic search order and the required sources for Not found remain as specified above.
 
 In the [#390 Development set diagnosis](https://github.com/jeffnawroth/source-taster/issues/390), OpenAlex identified the same work in all 19 Correct regressions, but differences in its metadata changed the Verdict. With Crossref first in the simulation, Correct rose from 51/96 to 70/96 and APA Correctness rose from 17/32 to 26/32, above the 77% target. Invented-source detection held at 65/83 and false alarms held at 0/96. Detection moved from 165/165 to 164/165 because a falsified field was absent in the Crossref record. Re-measurement is tracked in #390.
+
+## 2026-12-24 amendment on slow and rate-limited Crossref searches
+
+On 23 and 24 December 2026 Crossref answered bibliographic searches far more slowly than this ADR assumed, and refused some of them ([#524](https://github.com/jeffnawroth/source-taster/issues/524)). Single searches took 2.6 to 20.8 s, with a median near 7 s. With one, two and three requests in flight, about 5 %, 33 % and 60 % were answered 429, always without a Retry-After header. Under the earlier rules nearly every such search failed, and a Reference that needs Crossref to establish absence became Not verifiable. These are small samples from two days, not a statement about Crossref's normal service.
+
+This amendment changes four values, for Crossref only except the last:
+
+- **Search timeout.** One Crossref search may take twenty seconds, including its body. DOI lookups keep three seconds.
+- **429 without Retry-After.** The request is tried again up to four times, after 1, 2, 4 and 8 seconds. Each pause is stored as the shared Crossref cooldown, so it holds back every worker; after the last refusal the pause is stored once more, without another attempt. These retries count apart from the one retry for timeouts and 5xx, and none starts after the Reference deadline. A 429 with Retry-After keeps the rule above.
+- **Own connections for DOI lookups.** The setting `searchConcurrency` limits how many of Crossref's connections searches may use; the others belong to DOI lookups, each group with its own first-come queue. A DOI lookup then never waits behind a slow search. The launch configuration gives searches two of the three connections. Without the setting both share one queue. That is the shipped default, which has a single connection.
+- **Hard deadline.** A running Reference has 120 seconds instead of thirty, so that its three Crossref searches can finish at the durations measured. It can still end a Reference whose searches all come close to twenty seconds. A worker's execution claim is not renewed and must outlast the deadline: it is now 135 seconds instead of 45. A Reference held by a lost worker still ends as failed when the claim expires, only later than before.
+
+What stays the same:
+
+- The caps in the table above, including three concurrent Crossref requests in total. Traffic is not split across pools, contacts or addresses.
+- The searches required for Not found under the 12 December 2026 amendment. A Crossref search that still fails leaves the Verdict Not verifiable.
+- The targets of FA-UEB-40 to FA-UEB-43. While Crossref is as slow as measured, a list that needs many Crossref searches exceeds them (see the [load notes](../implementation/117-load-harness.md#slow-and-rate-limited-crossref-24-december-2026)). Whether the targets allow for a disturbed Data source is an open client decision, not part of this amendment.

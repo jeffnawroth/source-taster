@@ -85,6 +85,8 @@ const crossrefRecord = z.object({
   edition: z.string().optional(),
   URL: z.string().optional(),
 });
+/** First pause after a 429 without Retry-After; each further one doubles. */
+const rateLimitPauseMs = 1000;
 export interface SourceClock {
   now: () => number;
   sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
@@ -189,7 +191,12 @@ export function createDoiAdapters(options: {
       cacheUntil: number | undefined,
       reasonDetail: DailyCapReached | undefined,
       reason = "deadline";
-    for (let attempt = 0; attempt <= settings.maxRetries; attempt++) {
+    // Counted apart: a 429 without Retry-After says the shared rate was too
+    // high, not that this request failed (#524).
+    const rateLimitRetries = settings.sources[source].rateLimitRetries ?? 0;
+    let failures = 0,
+      rateLimited = 0;
+    while (failures <= settings.maxRetries) {
       options.signal?.throwIfAborted();
       if (handedOver()) handover!.throwIfAborted();
       if (clock.now() >= deadline) break;
@@ -213,7 +220,8 @@ export function createDoiAdapters(options: {
       const permit = wait.permit;
       let sentAt = began;
       let retry = false,
-        delay = 0;
+        delay = 0,
+        backedOff = false;
       const requestAbort = new AbortController();
       let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
       let requestTimer: ReturnType<typeof setTimeout> | undefined;
@@ -242,6 +250,7 @@ export function createDoiAdapters(options: {
         const send = (timeoutMs: number) => {
           attempts++;
           sentAt = clock.now();
+          status = undefined;
           options.signal?.throwIfAborted();
           options.signal?.addEventListener("abort", cancelRequest, {
             once: true,
@@ -308,8 +317,7 @@ export function createDoiAdapters(options: {
           : invoke());
         if (!dispatched) {
           // Pacing/cooldown can change during authority checks. Reacquire
-          // outside the Owner guard; no HTTP attempt has been consumed.
-          attempt--;
+          // outside the Owner guard; nothing was sent, so nothing is counted.
           continue;
         }
         if ("blocked" in dispatched) {
@@ -384,6 +392,16 @@ export function createDoiAdapters(options: {
           if (Number.isFinite(delay)) await options.budget.defer(source, delay);
           retry = Number.isFinite(delay) && delay <= settings.retryAfterMaxMs;
         } else if (response.status >= 500) retry = true;
+        else if (response.status === 429 && rateLimitRetries > 0) {
+          // The pause holds back every worker's calls to this source, also
+          // after the last retry.
+          backedOff = true;
+          retry = rateLimited < rateLimitRetries;
+          delay =
+            rateLimitPauseMs *
+            2 ** Math.min(rateLimited++, rateLimitRetries - 1);
+          await options.budget.defer(source, delay);
+        }
         reason = response.status === 429 ? "rate-budget" : "http-error";
       } catch (error) {
         options.signal?.throwIfAborted();
@@ -405,13 +423,9 @@ export function createDoiAdapters(options: {
         await reader?.cancel().catch(() => {});
         await permit.release();
       }
-      if (
-        !retry ||
-        attempt === settings.maxRetries ||
-        clock.now() + delay >= deadline
-      )
-        break;
-      if (delay) {
+      if (!backedOff) failures++;
+      if (!retry || clock.now() + delay >= deadline) break;
+      if (delay && failures <= settings.maxRetries) {
         await clock.sleep(delay, options.signal);
       }
     }

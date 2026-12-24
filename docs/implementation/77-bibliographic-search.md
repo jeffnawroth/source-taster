@@ -120,7 +120,8 @@ account signup, paid access or alternate provider identity is fabricated.
 The Search strategy version prefix is
 `article-search-77-2-supported-identifiers-openalex-crossref-uncalibrated`, with
 existing `/lifecycle-2` (`/lifecycle-3` since ADR-0029's first-come permit grants,
-`/lifecycle-4` since #356 names a deadline-cut permit wait `deadline`) and, for source-only hosted authority tests,
+`/lifecycle-4` since #356 names a deadline-cut permit wait `deadline`,
+`/lifecycle-5` since #524 changed Crossref's search limits) and, for source-only hosted authority tests,
 `/guest-authority-1` suffixes. Disabled OpenAlex has a distinct source-list version.
 Results record source enablement, route/capability scope, allocation, source
 limits, first-execution deadline, retry/body bounds, lifecycle/authority settings
@@ -137,8 +138,8 @@ request. doi.org remains 20/s. PostgreSQL shared cooldown and actual-send pacing
 include the existing 100 ms dispatch margin. Permits cover current-authority
 waits and the complete request/body. Source failures remain distinct from
 cancellation/authority abort. Requests have a three-second timeout, one eligible
-retry, a 5 MiB body ceiling and the original thirty-second hard deadline from
-first execution, including rate waits and recovery. Completed attempt-local
+retry, a 5 MiB body ceiling and one hard deadline from first execution (120
+seconds since #524, which also changed Crossref's search timeout and retries), including rate waits and recovery. Completed attempt-local
 payloads alone provide evidence. Claim, generation, cancellation, lease, fairness
 and current-authority dispatch/commit/output fences remain in force.
 

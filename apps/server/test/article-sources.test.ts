@@ -651,6 +651,12 @@ const s2StateOfOa = {
 };
 
 it("continues past a failing, a timed-out and a rate-limited source and names each", async () => {
+  // The default waits 20 s for each held Crossref search (#524).
+  await service.restart({
+    SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify({
+      sources: { crossref: { searchTimeoutMs: 3000 } },
+    }),
+  });
   openalex.respond("/works", 500, { sentinel: "error" });
   const held = crossref.hold("/works");
   europepmc.respond(epmcSearch, 429, {}, { "retry-after": "3" });
@@ -713,6 +719,7 @@ it("continues past a failing, a timed-out and a rate-limited source and names ea
     expect(semanticscholar.requests).toHaveLength(1);
   } finally {
     held.release();
+    await service.restart({ SOURCE_TASTER_SEARCH_SETTINGS: "" });
   }
 });
 
@@ -860,8 +867,8 @@ it("versions the Operator's search operating settings with the Search strategy",
     return (await run({ ...stateOfOa, PMCID: "PMC5815332" })).outcome;
   };
   const initial = await identify();
-  // #356 changed which reason a deadline-cut permit wait reports.
-  expect(initial.searchStrategyVersion).toMatch(/\/lifecycle-4$/u);
+  // #524 changed the reservation and Crossref's search limits.
+  expect(initial.searchStrategyVersion).toMatch(/\/lifecycle-5$/u);
   // Initial operating values, recorded with every article result. The
   // scheduling mode is recorded but is not a setting: there is only one.
   expect(initial.searchConfiguration).toMatchObject({
@@ -889,8 +896,8 @@ it("versions the Operator's search operating settings with the Search strategy",
       "process-local;semanticscholar-window-then-permit;arxiv-until-permit-latest-deadline-carrier;arxiv-record-form-only;entry-demultiplexed-2",
     maxActiveReferencesPerCheck: 3,
     scheduling: "owner-then-check-round-robin-3",
-    // #356: a permit wait cut by the Reference deadline reports deadline.
-    sourceReservation: "fifo-deadline-then-request-3",
+    // #524: a reservation no longer shortens the request's own timeout.
+    sourceReservation: "fifo-deadline-then-request-4",
   });
   expect(Object.keys(initial.searchConfiguration)).not.toContain(
     "settings.requestTimeoutMs",
@@ -902,7 +909,7 @@ it("versions the Operator's search operating settings with the Search strategy",
     SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify({
       activeReferencesPerCheck: 2,
       sources: {
-        crossref: { requestTimeoutMs: 400 },
+        crossref: { requestTimeoutMs: 400, searchTimeoutMs: 400 },
         europepmc: { maxWaitMs: 5000 },
       },
     }),
@@ -914,6 +921,8 @@ it("versions the Operator's search operating settings with the Search strategy",
       "settings.activeReferencesPerCheck": 2,
       maxActiveReferencesPerCheck: 2,
       "settings.crossref.requestTimeoutMs": 400,
+      "settings.crossref.searchTimeoutMs": 400,
+      "settings.crossref.rateLimitRetries": 4,
       "settings.openalex.requestTimeoutMs": 3000,
       "settings.europepmc.maxWaitMs": 5000,
       "settings.europepmc.intervalMs": 100,
@@ -954,8 +963,15 @@ it.each([
   // Timeouts are per source; there is no global request timeout.
   { requestTimeoutMs: 3000 },
   // A permit wait or a request cannot outlast the Reference deadline.
-  { sources: { crossref: { maxWaitMs: 30001 } } },
-  { sources: { crossref: { requestTimeoutMs: 30001 } } },
+  { sources: { crossref: { maxWaitMs: 120001 } } },
+  { sources: { crossref: { requestTimeoutMs: 120001 } } },
+  // #524: only Crossref has settings of its own for searches, and its searches
+  // may not take every connection.
+  { sources: { openalex: { searchTimeoutMs: 20000 } } },
+  { sources: { googlebooks: { rateLimitRetries: 1 } } },
+  { sources: { crossref: { rateLimitRetries: 5 } } },
+  { sources: { crossref: { searchConcurrency: 1 } } },
+  { sources: { crossref: { concurrency: 3, searchConcurrency: 3 } } },
   // ADR-0007: at most one retry, honouring a Retry-After of at most 2 s.
   { maxRetries: 2 },
   { retryAfterMaxMs: 2001 },
@@ -975,7 +991,7 @@ it.each([
   // One scheduling mode; it is not an Operator setting.
   { fairness: "first-come" },
   // ADR-0029: one Check's own References may not spend a source's permit
-  // wait (Crossref: 10 active References need 30 s, 4 need 10.8 s).
+  // wait (Crossref: 10 active References need 183 s, 4 need 61.8 s).
   { activeReferencesPerCheck: 10 },
   { activeReferencesPerCheck: 4 },
   { sources: { crossref: { maxWaitMs: 7000 } } },

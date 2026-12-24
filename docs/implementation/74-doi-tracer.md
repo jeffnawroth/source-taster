@@ -96,8 +96,9 @@ The Reference clock begins at first worker execution, including the optional
 development delay; it is not reset by source waits or retries.
 
 Requests time out after 3 seconds, with at most one eligible retry inside the
-30-second Reference deadline. Retry-After applies across workers, even when it
-exceeds the permitted two-second retry window. Redirects are refused; endpoints
+120-second Reference deadline (30 seconds before #524). Retry-After applies across workers, even when it
+exceeds the permitted two-second retry window. Since #524 a Crossref 429 without
+Retry-After is retried up to four times behind a shared pause. Redirects are refused; endpoints
 are fixed trusted origins, with loopback-only fixture overrides. Declared wire
 size and actual decoded bytes are bounded to 5 MiB; full pre-decompression wire
 and arbitrary URL/DNS/redirect qualification are not asserted. No metadata cache

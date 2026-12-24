@@ -89,3 +89,21 @@ The launch configuration keeps three active References per Check and paces its t
 - **Crossref's polite pool.** The Crossref values exceed the public pool. The service therefore sends its contact (`SOURCE_TASTER_USER_AGENT_CONTACT`) to Crossref as a `mailto` in the User-Agent, and every public release is refused without a real contact.
 - **Shipped defaults.** They stay at the public-pool values, because a self-hosted or development instance may have no contact.
 - **Scheduling delay.** The service no longer waits 500 ms before each Reference by default (`SOURCE_TASTER_PLACEHOLDER_DELAY_MS`). The delay was a development aid.
+
+## Note — 2026-12-24
+
+[#524](https://github.com/jeffnawroth/source-taster/issues/524) gives a Crossref search a longer timeout than a DOI lookup and can give the two their own connections ([ADR-0007, amendment of 24 December 2026](0007-search-strategy-latency.md#2026-12-24-amendment-on-slow-and-rate-limited-crossref-searches)). The bound keeps its form with these changes:
+
+- **Timeout.** `t` is the longest timeout of the source, for Crossref the 20 s of a search. Crossref's `maxWaitMs` is 45 s instead of 10 s.
+- **Queue.** With `searchConcurrency`, Crossref has two lanes, one for searches and one for DOI lookups. Each has its own first-come queue and its own share of `concurrency`. Startup refuses a `searchConcurrency` that leaves no connection for DOI lookups. The rate-limit cooldown holds back both lanes. The consequence above that a DOI lookup can wait behind a search now applies only without `searchConcurrency`, and there the wait can last as long as the searches ahead of it.
+- **Reservation.** A permit that is granted but not sent expires after at most 30 s, no longer after the whole Reference deadline. The reservation no longer shortens the request's own timeout.
+
+| Active References | Crossref, shipped defaults (`t` = 20 s) | Against `maxWaitMs` 45 s |
+| ---: | --- | --- |
+| 3 | 1.1 + 2 × 20.1 + 0.3 = **41.6 s** | fits |
+| 4 | 1.1 + 3 × 20.1 + 0.4 = 61.8 s | exceeds |
+| 10 | 1.1 + 9 × 20.1 + 1.0 = 183.0 s | exceeds, and exceeds the Reference deadline of 120 s |
+
+The launch configuration sets `searchConcurrency` 2 of its three Crossref connections. At its pacing the Crossref bound is 41.0 s, which replaces the 7.0 s in the note of 22 December. The bound assumes one connection, so it does not credit the second search connection. Cooldowns after a 429 stay outside it.
+
+The worker records `/lifecycle-5` and `fifo-deadline-then-request-4`.

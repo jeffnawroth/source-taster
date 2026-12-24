@@ -45,11 +45,11 @@ Three clocks have separate effects:
   `POST /v1/checks/{id}/lease`. Server heartbeats/output alone cannot renew it.
   Any other authorized live workspace can continue acknowledging the shared lease.
   Disconnect is not cancellation. Expiry cancels all unfinished slots together.
-- The **worker execution claim** initially lasts 45 seconds, configurable through
-  `SOURCE_TASTER_WORKER_CLAIM_MS` with a 31-second minimum. Expired claims fence
+- The **worker execution claim** initially lasts 135 seconds, configurable through
+  `SOURCE_TASTER_WORKER_CLAIM_MS` with a 121-second minimum (45 and 31 seconds before #524). Expired claims fence
   their old generation and recover, bounded to three attempts. Exhaustion is
   internal Status failed, never a Verdict. Queue redelivery is not a client lease.
-- The **source deadline** remains 30 seconds from first execution, including the
+- The **source deadline** is 120 seconds (30 before #524) from first execution, including the
   development scheduling delay. Recovery retains that first start time. Source
   waits/timeouts/deadlines produce incomplete evidence/Not verifiable rather than
   internal failure or Check cancellation.

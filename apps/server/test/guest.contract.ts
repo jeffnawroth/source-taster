@@ -706,7 +706,15 @@ test("service failure during a provider Retry-After wait prevents retry and a la
   expect(snapshot.references[0]?.outcome.kind).toBe("status");
   // A recovered authority outage is a technical failure, never a zero-attempt
   // billable source Verdict after the original Reference deadline.
-  await both.advance(45001);
+  // The worker claim (135 s) outlasts the client lease (75 s): keep the client.
+  for (let step = 0; step < 3; step++) {
+    const renewed = await fetch(
+      `${both.apiUrl}/v1/checks/${created.id}/lease`,
+      { method: "POST", headers: { authorization: `Bearer ${guest.token}` } },
+    );
+    expect(renewed.ok).toBe(true);
+    await both.advance(45001);
+  }
   const { eventually: recovered } = await import("./support/both-programs.ts");
   let terminal = snapshot;
   await recovered(async () => {

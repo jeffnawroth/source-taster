@@ -40,8 +40,8 @@ the `LoadReport` zod schema), and the exit code is:
 | 78 | Configuration or usage error |
 
 Only Data source answers and their latencies are replayed, at the adapters'
-HTTP edge. Latency is waited for real, so the adapters' 3 s timeout, the PG
-source budgets, retries, the 30 s Reference deadline and the Check round-robin
+HTTP edge. Latency is waited for real, so the adapters' request timeouts, the PG
+source budgets, retries, the Reference deadline and the Check round-robin
 all run unmodified. Source base URLs must be bare origins, so one replay port
 serves every source; requests are routed by path and query shape.
 
@@ -213,7 +213,7 @@ Chosen: 3 active References per Check, `workerConcurrency` 5, OpenAlex every
 connections, all within the ADR-0007 caps.
 
 With the default `workerConcurrency` of 20, References compete for the same
-source permits until their 30 s deadline passes. An invented book needs three
+source permits until their deadline (30 s at the time of these runs) passes. An invented book needs three
 Google Books searches about 1.1 s apart, so a worker full of invented books
 spends about 3 × N × 1.1 s there: 26 s at N = 8, 20 s at 6 and 16.5 s at 5,
 before any other source. Runs with 800 ms latency and 10 References per Check:
@@ -242,6 +242,33 @@ References alone took 80 s at N = 5, with the first Verdict after 1 to 2 s.
   References. A run of 50 × 20 passed the cap: every Check still completed, and
   the References after it ended as Not verifiable, with the cap named as the
   reason.
+
+### Slow and rate-limited Crossref (24 December 2026)
+
+[#524](https://github.com/jeffnawroth/source-taster/issues/524) was tested in the
+permit model of `apps/server/test/permit-self-contention.test.ts`: in memory,
+with a fake clock and a synthetic Crossref. These are model results, not
+measurements. The synthetic Crossref follows the live probes of 23 and 24
+December: a search takes 2.6 to 20.8 s, and 5, 30 or 60 % of requests get a 429
+without Retry-After when one, two, or three and more are in flight. One Check of
+100 References at the launch pacing, 22 of which need Crossref to establish
+absence, with the seeds 1 to 8:
+
+| Settings | Last Verdict | Not verifiable, of 22 |
+| --- | --- | --- |
+| Crossref's settings before #524 | 49 to 66 s | 21 to 22 |
+| Since #524 | 333 to 411 s | 0 to 2 |
+| Since #524, if Crossref accepts requests but never answers | 464 s | 22 |
+
+With 300 ms answers and no refusals, 100 not-findable References still finish
+within 180 s. While Crossref is this slow, such a list therefore misses the 180 s
+of FA-UEB-42, but almost all of its References are decided. Without the second
+attempt after a timed-out search, 5 to 9 of the 22 stay Not verifiable, so that
+retry stays.
+
+A Crossref that never answers is the costly case: each Reference that needs it
+holds its slot for two attempts of 20 s. The References that do not need Crossref
+keep their Verdicts, but other Checks wait longer for a slot.
 
 ### Database outage
 

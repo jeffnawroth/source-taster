@@ -496,10 +496,9 @@ if (args.includes("--list")) {
         const base = stageFor(state.stage);
         const inputText =
           state.stage === "running"
-            ? // The product ends every Reference at its 30 s deadline, the
-              // held DOI too. The local sources answer one Reference about
-              // every 4 s, so eight would settle only at that deadline. Four
-              // settle well before it, like D's four done References.
+            ? // The local sources answer one Reference about every 4 s. Four
+              // settle soon, like D's four done References, and well before
+              // the product's Reference deadline ends the held DOI too.
               `${references.split("\n\n").slice(0, 4).join("\n\n")}\n\n${held}`
             : references;
         const hold =
