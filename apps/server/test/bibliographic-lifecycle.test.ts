@@ -22,7 +22,7 @@ beforeEach(async () => {
     SOURCE_TASTER_OPENALEX_ENABLED: "true",
     SOURCE_TASTER_OPENALEX_BASE_URL:
       openalex.env.SOURCE_TASTER_CROSSREF_BASE_URL,
-    TEST_CLIENT_LEASE_MS: "75000",
+    TEST_CLIENT_LEASE_MS: "200000",
     TEST_WORKER_CLAIM_MS: "135000",
   });
 });
@@ -61,7 +61,7 @@ it("names sources unfinished at the original hard deadline without sending later
   await worker.ready;
   const created = await create();
   await held.arrived;
-  await service.advance(30001);
+  await service.advance(120_001);
   held.release();
   await expect
     .poll(async () => (await snapshot(created.id)).state)
