@@ -32,7 +32,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function crossref(provider: Provider, settings: SearchSettings = launch) {
+function crossref(
+  provider: Provider,
+  settings: SearchSettings = launch,
+  dispatch?: Parameters<typeof createDoiAdapters>[0]["dispatch"],
+) {
   const sent: { at: number; search: boolean }[] = [];
   let inFlight = 0;
   const peak = { all: 0, searches: 0 };
@@ -83,6 +87,7 @@ function crossref(provider: Provider, settings: SearchSettings = launch) {
       timeoutReason: "timeout",
       permitDeadlineReason: "deadline",
       clock,
+      dispatch,
     });
   const call = (operation: Evidence["operation"], deadlineMs = 90_000) =>
     worker()
@@ -126,6 +131,21 @@ describe("a Crossref 429 without Retry-After (#524)", () => {
       status: 429,
       attempts: 5,
     });
+  });
+
+  it("counts a permit that was not dispatched as no attempt", async () => {
+    let withheld = 0;
+    const { call, sent } = crossref(
+      () => ({ status: 200, afterMs: 200 }),
+      launch,
+      async (invoke) => (withheld++ < 5 ? null : invoke()),
+    );
+    expect(await settle(call("combined"))).toMatchObject({
+      reason: "response",
+      attempts: 1,
+    });
+    expect(withheld).toBe(6);
+    expect(sent).toHaveLength(1);
   });
 
   it("still pauses the other workers after the last retry", async () => {

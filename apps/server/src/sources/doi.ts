@@ -317,8 +317,7 @@ export function createDoiAdapters(options: {
           : invoke());
         if (!dispatched) {
           // Pacing/cooldown can change during authority checks. Reacquire
-          // outside the Owner guard; no HTTP attempt has been consumed.
-          attempt--;
+          // outside the Owner guard; nothing was sent, so nothing is counted.
           continue;
         }
         if ("blocked" in dispatched) {
