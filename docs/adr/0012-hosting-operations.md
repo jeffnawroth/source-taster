@@ -59,7 +59,7 @@ The [free-preview decision](https://github.com/jeffnawroth/source-taster/issues/
   - the restore test before launch;
   - the named deputy;
   - the external monitor and status page.
-- **Capacity proof.** The small stage must pass the live 50-Check test of [ADR-0007](0007-search-strategy-latency.md) before launch. Otherwise the capacity trigger applies at launch.
+- **Capacity proof.** For the free launch, the small stage must pass the live run of one 100-Reference Check in [ADR-0007](0007-search-strategy-latency.md#2026-12-24-client-decision-on-the-performance-targets) (client decision of 24 December 2026). The live 50-Check test returns with the obligation of FA-UEB-43.
 
 ## Database
 
@@ -200,7 +200,7 @@ The [free-preview decision](https://github.com/jeffnawroth/source-taster/issues/
   - Scalingo support confirms PostgreSQL 18;
   - the restore test proves the key table is empty after restore;
   - DPAs and the data-location matrix are in place for every provider, including Stripe and the AI provider, with contract evidence for FA-UEB-12;
-  - the small stage passes the live 50-Check test;
+  - the small stage passes the live load run (see Capacity proof above);
   - a named deputy exists;
   - Scalingo's SLA counting is clarified.
 - **Requirements interpretations:**
