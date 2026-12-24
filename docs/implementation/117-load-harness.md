@@ -40,7 +40,7 @@ the `LoadReport` zod schema), and the exit code is:
 | 78 | Configuration or usage error |
 
 Only Data source answers and their latencies are replayed, at the adapters'
-HTTP edge. Latency is waited for real, so the adapters' 3 s timeout, the PG
+HTTP edge. Latency is waited for real, so the adapters' request timeouts, the PG
 source budgets, retries, the Reference deadline and the Check round-robin
 all run unmodified. Source base URLs must be bare origins, so one replay port
 serves every source; requests are routed by path and query shape.
@@ -252,16 +252,23 @@ measurements. The synthetic Crossref follows the live probes of 23 and 24
 December: a search takes 2.6 to 20.8 s, and 5, 30 or 60 % of requests get a 429
 without Retry-After when one, two, or three and more are in flight. One Check of
 100 References at the launch pacing, 22 of which need Crossref to establish
-absence, with eight random seeds:
+absence, with the seeds 1 to 8:
 
 | Settings | Last Verdict | Not verifiable, of 22 |
 | --- | --- | --- |
-| Before #524 | 49 to 66 s | 21 to 22 |
-| Since #524 | 339 to 411 s | 0 to 2 |
+| Crossref's settings before #524 | 49 to 66 s | 21 to 22 |
+| Since #524 | 333 to 411 s | 0 to 2 |
+| Since #524, if Crossref accepts requests but never answers | 464 s | 22 |
 
 With 300 ms answers and no refusals, 100 not-findable References still finish
 within 180 s. While Crossref is this slow, such a list therefore misses the 180 s
-of FA-UEB-42, but its Verdicts are right.
+of FA-UEB-42, but almost all of its References are decided. Without the second
+attempt after a timed-out search, 5 to 9 of the 22 stay Not verifiable, so that
+retry stays.
+
+A Crossref that never answers is the costly case: each Reference that needs it
+holds its slot for two attempts of 20 s. The References that do not need Crossref
+keep their Verdicts, but other Checks wait longer for a slot.
 
 ### Database outage
 

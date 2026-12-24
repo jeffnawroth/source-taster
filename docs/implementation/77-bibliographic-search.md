@@ -138,8 +138,8 @@ request. doi.org remains 20/s. PostgreSQL shared cooldown and actual-send pacing
 include the existing 100 ms dispatch margin. Permits cover current-authority
 waits and the complete request/body. Source failures remain distinct from
 cancellation/authority abort. Requests have a three-second timeout, one eligible
-retry, a 5 MiB body ceiling and the original thirty-second hard deadline from
-first execution, including rate waits and recovery. Completed attempt-local
+retry, a 5 MiB body ceiling and one hard deadline from first execution (120
+seconds since #524, which also changed Crossref's search timeout and retries), including rate waits and recovery. Completed attempt-local
 payloads alone provide evidence. Claim, generation, cancellation, lease, fairness
 and current-authority dispatch/commit/output fences remain in force.
 

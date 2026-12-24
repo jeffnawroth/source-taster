@@ -133,9 +133,9 @@ On 23 and 24 December 2026 Crossref answered bibliographic searches far more slo
 This amendment changes four values, for Crossref only except the last:
 
 - **Search timeout.** One Crossref search may take twenty seconds, including its body. DOI lookups keep three seconds.
-- **429 without Retry-After.** The request is tried again up to four times, after 1, 2, 4 and 8 seconds. Each pause is stored as the shared Crossref cooldown, so it holds back every worker. These retries count apart from the one retry for timeouts and 5xx, and none starts after the Reference deadline. A 429 with Retry-After keeps the rule above.
-- **Own connections for DOI lookups.** Where three connections are configured, searches may use two of them and DOI lookups one, each with its own first-come queue. A DOI lookup then never waits behind a slow search. With a single connection, the shipped default, both still share it.
-- **Hard deadline.** A running Reference has 120 seconds instead of thirty, so that its three Crossref searches can finish. The deadline binds only while a source is slow. A worker's execution claim is not renewed and must outlast it: it is now 135 seconds, so a Reference held by a lost worker is recovered later than before.
+- **429 without Retry-After.** The request is tried again up to four times, after 1, 2, 4 and 8 seconds. Each pause is stored as the shared Crossref cooldown, so it holds back every worker; after the last refusal the pause is stored once more, without another attempt. These retries count apart from the one retry for timeouts and 5xx, and none starts after the Reference deadline. A 429 with Retry-After keeps the rule above.
+- **Own connections for DOI lookups.** The setting `searchConcurrency` limits how many of Crossref's connections searches may use; the others belong to DOI lookups, each group with its own first-come queue. A DOI lookup then never waits behind a slow search. The launch configuration gives searches two of the three connections. Without the setting both share one queue. That is the shipped default, which has a single connection.
+- **Hard deadline.** A running Reference has 120 seconds instead of thirty, so that its three Crossref searches can finish at the durations measured. It can still end a Reference whose searches all come close to twenty seconds. A worker's execution claim is not renewed and must outlast the deadline: it is now 135 seconds instead of 45. A Reference held by a lost worker still ends as failed when the claim expires, only later than before.
 
 What stays the same:
 

@@ -104,6 +104,6 @@ The launch configuration keeps three active References per Check and paces its t
 | 4 | 1.1 + 3 × 20.1 + 0.4 = 61.8 s | exceeds |
 | 10 | 1.1 + 9 × 20.1 + 1.0 = 183.0 s | exceeds, and exceeds the Reference deadline of 120 s |
 
-At the launch pacing the Crossref bound is 41.0 s, which replaces the 7.0 s in the note of 22 December. The bound assumes one connection, so it does not credit the second search connection. Cooldowns after a 429 stay outside it.
+The launch configuration sets `searchConcurrency` 2 of its three Crossref connections. At its pacing the Crossref bound is 41.0 s, which replaces the 7.0 s in the note of 22 December. The bound assumes one connection, so it does not credit the second search connection. Cooldowns after a 429 stay outside it.
 
 The worker records `/lifecycle-5` and `fifo-deadline-then-request-4`.

@@ -75,7 +75,7 @@ Scalingo's published container isolation does not prove the required per-parser 
 
 ## Untrusted web retrieval
 
-Refine [ADR-0007](0007-search-strategy-latency.md) with the profile's five-redirect and 5 MiB response ceilings. Bound streaming reads both before and after decompression and keep the existing five-second URL request timeout and thirty-second Reference deadline; redirects/retries do not reset the Reference clock. Qualify the complete redirect/connection timing and total resource behavior rather than assuming a per-hop limit alone bounds a route.
+Refine [ADR-0007](0007-search-strategy-latency.md) with the profile's five-redirect and 5 MiB response ceilings. Bound streaming reads both before and after decompression and keep the existing five-second URL request timeout and Reference deadline (120 seconds since ADR-0007's amendment of 24 December 2026); redirects/retries do not reset the Reference clock. Qualify the complete redirect/connection timing and total resource behavior rather than assuming a per-hop limit alone bounds a route.
 
 For arbitrary cited URLs/redirects, permit only HTTP/HTTPS, send no ambient credentials and reject embedded credential forwarding. Validate destinations for every connection and redirect, including all resolved address forms; exclude private, loopback, link-local and infrastructure/metadata destinations and defend against DNS rebinding and mixed public/private answers. The address actually connected to must satisfy the check, not only an earlier DNS response. Credentials for named responsible Data source adapters retain their separate trusted-provider scope and must never follow an arbitrary redirect.
 
