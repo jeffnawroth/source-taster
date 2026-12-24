@@ -5,19 +5,36 @@
 // These settings are the single source of truth for what runs; the Version 1
 // DOI tracer limits are derived from the defaults below.
 import type { SourceName } from "./verification.ts";
-/** ADR-0007 hard deadline per running Reference; not an Operator setting. */
-export const referenceDeadlineMs = 30000;
+/**
+ * ADR-0007 hard deadline per running Reference; not an Operator setting. It
+ * only binds while a provider is slow: 120 s let Crossref's three searches
+ * finish when each takes up to its own timeout (#524).
+ */
+export const referenceDeadlineMs = 120000;
 /** $0.90 of the $1 daily OpenAlex allowance at $0.001 per search. */
 export const defaultOpenAlexDailySearchCap = 900;
 export interface SourceSettings {
   /** Bound of one request, including its complete body (ADR-0007: 3 s). */
   requestTimeoutMs: number;
+  /** Crossref only: the longer bound of one bibliographic search (#524). */
+  searchTimeoutMs?: number;
   /** Minimum spacing between actual sends, shared by all workers. */
   intervalMs: number;
   /** Crossref keeps a separate, slower spacing for bibliographic queries. */
   searchIntervalMs?: number;
   /** Concurrent in-flight requests across all workers; absent is unbounded. */
   concurrency?: number;
+  /**
+   * Crossref only: how many of `concurrency` bibliographic searches may use.
+   * The others belong to DOI lookups, which then never wait behind a slow
+   * search (#524). Absent: both share all of them in one queue.
+   */
+  searchConcurrency?: number;
+  /**
+   * Crossref only: retries after a 429 that names no Retry-After, each after a
+   * doubled pause that holds back every worker (#524). Absent is none.
+   */
+  rateLimitRetries?: number;
   /**
    * Longest wait for a permit before this source is unavailable
    * (rate-budget). The wait always ends at the Reference deadline as well;
@@ -55,9 +72,10 @@ export interface SearchSettings {
 //
 // ADR-0029 (#299): three active References per Check is the largest value at
 // which one Check's own References cannot exhaust a 10 s permit wait on a
-// single-connection source with a 3 s request timeout. Crossref searches need
-// 1.1 s + 2 x 3.1 s + 3 x 0.1 s = 7.6 s, arXiv 9.6 s; four active References
-// would need 10.8 s on Crossref. The server refuses inconsistent settings.
+// single-connection source with a 3 s request timeout (arXiv needs 9.6 s).
+// Crossref searches may take 20 s (#524), so Crossref's permit wait is longer:
+// 1.1 s + 2 x 20.1 s + 3 x 0.1 s = 41.6 s. The server refuses inconsistent
+// settings.
 export const defaultSearchSettings: SearchSettings = Object.freeze({
   maxRetries: 1,
   retryAfterMaxMs: 2000,
@@ -67,10 +85,12 @@ export const defaultSearchSettings: SearchSettings = Object.freeze({
     "doi.org": { requestTimeoutMs: 3000, intervalMs: 50, maxWaitMs: 10000 },
     crossref: {
       requestTimeoutMs: 3000,
+      searchTimeoutMs: 20000,
       intervalMs: 200,
       searchIntervalMs: 1000,
       concurrency: 1,
-      maxWaitMs: 10000,
+      rateLimitRetries: 4,
+      maxWaitMs: 45000,
     },
     openalex: {
       requestTimeoutMs: 3000,
@@ -134,10 +154,10 @@ export const permitGrantSlackMs = 100;
  * Reference has at most one call per source outstanding, so at most N - 1
  * other References of the Check are in flight or queued ahead of it. Each of
  * them holds the head of the queue for at most one step: the larger rate
- * spacing, or, with a connection bound, the request timeout plus the dispatch
- * margin (the permit is held until the response ends). The source's last
+ * spacing, or, with a connection bound, the longest request timeout plus the
+ * dispatch margin (the permit is held until the response ends). The source's last
  * send, possibly this Reference's own previous call, adds one spacing. Waits
- * behind other Checks and provider Retry-After cooldowns are not included:
+ * behind other Checks and provider rate-limit cooldowns are not included:
  * they are load, not self-contention.
  */
 export function ownCheckPermitWaitMs(
@@ -150,7 +170,11 @@ export function ownCheckPermitWaitMs(
   const step =
     source.concurrency === undefined
       ? spacing
-      : Math.max(spacing, source.requestTimeoutMs + permitDispatchMarginMs);
+      : Math.max(
+          spacing,
+          Math.max(source.requestTimeoutMs, source.searchTimeoutMs ?? 0) +
+            permitDispatchMarginMs,
+        );
   const others = settings.activeReferencesPerCheck - 1;
   return (
     spacing +

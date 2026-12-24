@@ -508,8 +508,9 @@ export function loadConfig(
     workerClaimMs: integer(
       env,
       "SOURCE_TASTER_WORKER_CLAIM_MS",
-      45_000,
-      31_000,
+      // A claim is not renewed, so it must outlast one Reference's deadline.
+      referenceDeadlineMs + 15_000,
+      referenceDeadlineMs + 1000,
     ),
   };
 }
@@ -529,7 +530,18 @@ const sourceSettings = z.strictObject({
 });
 // Identifier batching only exists for the sources that batch (ADR-0007);
 // providers' terms set floors on some sources' rate settings.
-const batchedSettings = {
+const ownSettings = {
+  // #524: only Crossref separates its searches from its identifier lookups.
+  crossref: sourceSettings.extend({
+    searchTimeoutMs: z
+      .number()
+      .int()
+      .min(100)
+      .max(referenceDeadlineMs)
+      .optional(),
+    searchConcurrency: z.number().int().min(1).max(99).optional(),
+    rateLimitRetries: z.number().int().min(0).max(5).optional(),
+  }),
   semanticscholar: sourceSettings.extend({
     // API bound: 500 identifiers; ADR-0007: collect for at most 200 ms.
     batchSize: z.number().int().min(1).max(500).optional(),
@@ -560,7 +572,7 @@ const searchSettingsPatch = z.strictObject({
       Object.fromEntries(
         Object.keys(defaultSearchSettings.sources).map((name) => [
           name,
-          (batchedSettings[name] ?? sourceSettings).optional(),
+          (ownSettings[name] ?? sourceSettings).optional(),
         ]),
       ),
     )
@@ -594,6 +606,14 @@ export function parseSearchSettings(raw: string | undefined): SearchSettings {
     ),
     sources: merged,
   };
+  const { concurrency, searchConcurrency } = settings.sources.crossref;
+  if (
+    searchConcurrency !== undefined &&
+    (concurrency === undefined || searchConcurrency >= concurrency)
+  )
+    throw new Error(
+      `crossref searchConcurrency ${searchConcurrency} leaves no connection for DOI lookups; concurrency must be larger.`,
+    );
   // ADR-0029: one Check's own References must never exhaust a permit wait.
   const contended = selfContendedSources(settings);
   if (contended.length)

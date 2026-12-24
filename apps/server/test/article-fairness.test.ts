@@ -49,7 +49,7 @@ const start = async (settings: object) =>
       openalex.env.SOURCE_TASTER_CROSSREF_BASE_URL,
     SOURCE_TASTER_SEARCH_SETTINGS: JSON.stringify(settings),
     TEST_CLIENT_LEASE_MS: "75000",
-    TEST_WORKER_CLAIM_MS: "45000",
+    TEST_WORKER_CLAIM_MS: "135000",
   }));
 async function create(owner: string, numbers: number[]) {
   const response = await fetch(`${service!.apiUrl}/v1/checks`, {

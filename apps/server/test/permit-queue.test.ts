@@ -178,3 +178,91 @@ it("paces Open Library ISBN and search sends through one PostgreSQL budget even 
   times.sort((a, b) => a - b);
   expect(times[3]! - times[0]!).toBeGreaterThanOrEqual(1000);
 });
+
+// #524: Crossref searches and DOI lookups with their own connections.
+const lanes = (): SearchSettings => {
+  const own = settings(45_000);
+  own.sources.crossref = {
+    ...own.sources.crossref,
+    concurrency: 3,
+    searchConcurrency: 2,
+    intervalMs: 0,
+    searchIntervalMs: 0,
+  };
+  return own;
+};
+/** Sends the permit's request and returns the timeout it was given. */
+const sendTimeout = async (permit: SourcePermit) => {
+  for (;;) {
+    let timeout = 0;
+    const dispatched = await permit.dispatch((timeoutMs) => {
+      timeout = timeoutMs;
+      return Promise.resolve(new Response());
+    });
+    if (dispatched) return timeout;
+    await pause(25);
+  }
+};
+
+it("keeps a connection for DOI lookups while the searches use all of theirs", async () => {
+  const budget = sourceBudget(db, undefined, undefined, lanes());
+  const deadline = Date.now() + 120_000;
+  const search = () => granted(budget.acquire("crossref", "title", deadline));
+  const first = await search();
+  await sendTimeout(first);
+  const second = await search();
+  await sendTimeout(second);
+  let third: SourcePermit | undefined;
+  const waiting = search().then((permit) => (third = permit));
+  await pause(200);
+  const lookup = await granted(budget.acquire("crossref", "doi", deadline));
+  expect(third).toBeUndefined();
+  await lookup.release();
+  await pause(200);
+  // The lookup's connection does not serve the waiting search.
+  expect(third).toBeUndefined();
+  await first.release();
+  await (await waiting).release();
+  await second.release();
+});
+
+it("gives a search its own timeout and a DOI lookup the short one", async () => {
+  const budget = sourceBudget(db, undefined, undefined, lanes());
+  const deadline = Date.now() + 120_000;
+  const search = await granted(budget.acquire("crossref", "title", deadline));
+  expect(await sendTimeout(search)).toBe(20_000);
+  const lookup = await granted(budget.acquire("crossref", "doi", deadline));
+  expect(await sendTimeout(lookup)).toBe(3_000);
+  await search.release();
+  await lookup.release();
+});
+
+it("a reservation that was never sent ends after 30 s, not at the deadline", async () => {
+  const budget = sourceBudget(db, undefined, undefined, lanes());
+  const permit = await granted(
+    budget.acquire("crossref", "title", Date.now() + 120_000),
+  );
+  const [row] = await db.$queryRaw<{ seconds: number }[]>`
+    SELECT EXTRACT(EPOCH FROM max(expires_at)-clock_timestamp())::float8 AS seconds
+    FROM verification.source_requests`;
+  expect(row!.seconds).toBeGreaterThan(25);
+  expect(row!.seconds).toBeLessThanOrEqual(30);
+  await permit.release();
+});
+
+it("a cooldown of the source holds back searches and DOI lookups", async () => {
+  const budget = sourceBudget(db, undefined, undefined, lanes());
+  const deadline = Date.now() + 120_000;
+  await (await granted(budget.acquire("crossref", "doi", deadline))).release();
+  const began = performance.now();
+  await budget.defer("crossref", 1_000);
+  await Promise.all(
+    (["doi", "title"] as const).map(async (operation) => {
+      const permit = await granted(
+        budget.acquire("crossref", operation, deadline),
+      );
+      expect(performance.now() - began).toBeGreaterThanOrEqual(950);
+      await permit.release();
+    }),
+  );
+});

@@ -43,12 +43,40 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Answers a Crossref call instead of the fixture's plain latency. */
+type Crossref = (call: { search: boolean; inFlight: number }) => {
+  status: number;
+  latencyMs: number;
+};
+/**
+ * Crossref as measured on 23 and 24 December 2026 (#524): searches take 2.6 to
+ * 20.8 s, and the more requests are in flight, the more of them end at once in
+ * a 429 without Retry-After. Seeded, so every run is the same.
+ */
+function disturbedCrossref(): Crossref {
+  const searchSeconds = [2.6, 3.5, 4.5, 5.5, 6.9, 8.5, 10.5, 13, 16.5, 20.8];
+  let seed = 524;
+  const random = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  return ({ search, inFlight }) => {
+    const refused = inFlight === 1 ? 0.05 : inFlight === 2 ? 0.3 : 0.6;
+    if (random() < refused) return { status: 429, latencyMs: 300 };
+    return {
+      status: 200,
+      latencyMs: search
+        ? 1000 * searchSeconds[Math.floor(random() * searchSeconds.length)]!
+        : 300,
+    };
+  };
+}
+
 /** Runs one Check through its pool of active References on a fake clock. */
 async function runCheck(options: {
   settings: SearchSettings;
   grants: "fifo" | "first-poll";
   latencyMs: number;
   notFindableShare: number;
+  crossref?: Crossref;
 }) {
   vi.useFakeTimers({
     toFake: [
@@ -64,6 +92,7 @@ async function runCheck(options: {
     notFindableLatencyMs: options.latencyMs,
   });
   const requests: string[] = [];
+  let crossrefInFlight = 0;
   vi.stubGlobal(
     "fetch",
     (input: URL | string, init?: RequestInit) =>
@@ -73,19 +102,30 @@ async function runCheck(options: {
         requests.push(source);
         const answer = policy({ source, url, method: init?.method ?? "GET" });
         if (!answer) throw new Error(`No fixture for ${source}`);
+        const crossref = source === "crossref" ? options.crossref : undefined;
+        const { status, latencyMs } =
+          crossref?.({
+            search: url.pathname === "/works",
+            inFlight: ++crossrefInFlight,
+          }) ?? answer;
+        const end = () => {
+          if (crossref) crossrefInFlight -= 1;
+        };
         const signal = init?.signal ?? undefined;
         signal?.throwIfAborted();
         const timer = setTimeout(() => {
           signal?.removeEventListener("abort", abort);
+          end();
           resolve(
             new Response(JSON.stringify(answer.body), {
-              status: answer.status,
+              status,
               headers: { "content-type": "application/json" },
             }),
           );
-        }, answer.latencyMs);
+        }, latencyMs);
         function abort() {
           clearTimeout(timer);
+          end();
           reject(signal!.reason as Error);
         }
         signal?.addEventListener("abort", abort, { once: true });
@@ -113,6 +153,7 @@ async function runCheck(options: {
     structuring: { path: "user", version: "load-fixture" },
   }));
   const evidence: Evidence[] = [];
+  const verdicts: string[] = [];
   let finished = 0;
   // The Check's active References: each slot takes the next one when free.
   const slots = Array.from(
@@ -120,7 +161,10 @@ async function runCheck(options: {
     async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
         const outcome = await verify(next, { startedAt: Date.now() });
-        if (outcome.kind === "verdict") evidence.push(...outcome.evidence);
+        if (outcome.kind === "verdict") {
+          evidence.push(...outcome.evidence);
+          verdicts.push(outcome.verdict);
+        }
         finished += 1;
       }
     },
@@ -131,13 +175,14 @@ async function runCheck(options: {
     await vi.advanceTimersByTimeAsync(25);
     // Let stream work scheduled outside the faked timers settle.
     await new Promise<void>((resolve) => setImmediate(resolve));
-    if (Date.now() - started > 3_600_000) throw new Error("Check stalled");
+    if (Date.now() - started > 7_200_000) throw new Error("Check stalled");
   }
   await done;
   const failed = (reason: string) =>
     evidence.filter((e) => e.outcome === "unavailable" && e.reason === reason);
   return {
     evidence,
+    verdicts,
     requests,
     rateBudget: failed("rate-budget"),
     deadline: failed("deadline"),
@@ -148,9 +193,17 @@ async function runCheck(options: {
 
 const launch = parseSearchSettings(undefined);
 // The values before #299, built directly: the launch validation refuses them.
+const crossrefBefore524 = {
+  requestTimeoutMs: 3000,
+  intervalMs: 200,
+  searchIntervalMs: 1000,
+  concurrency: 1,
+  maxWaitMs: 10000,
+};
 const before: SearchSettings = {
   ...defaultSearchSettings,
   activeReferencesPerCheck: 10,
+  sources: { ...defaultSearchSettings.sources, crossref: crossrefBefore524 },
 };
 
 const launchPacing = parseSearchSettings(
@@ -164,11 +217,11 @@ describe("one Check's own References (#299, ADR-0029)", () => {
       expect(ownCheckPermitWaitMs(launch, source)).toBeLessThanOrEqual(
         source.maxWaitMs,
       );
-    expect(ownCheckPermitWaitMs(launch, launch.sources.crossref)).toBe(7600);
+    expect(ownCheckPermitWaitMs(launch, launch.sources.crossref)).toBe(41600);
     expect(ownCheckPermitWaitMs(before, before.sources.crossref)).toBe(30000);
     expect(() =>
       parseSearchSettings(JSON.stringify({ activeReferencesPerCheck: 10 })),
-    ).toThrow(/crossref needs 30000 ms, maxWaitMs is 10000 ms/u);
+    ).toThrow(/crossref needs 183000 ms, maxWaitMs is 45000 ms/u);
   });
 
   it("launch settings: no rate-budget and no deadline from the Check itself", async () => {
@@ -192,7 +245,7 @@ describe("one Check's own References (#299, ADR-0029)", () => {
   }, 120_000);
 
   it("launch settings: no permit wait runs out of maxWaitMs even when every answer nears the request timeout", async () => {
-    // Answers this slow end Reference runs at their 30 s deadline. A permit
+    // Searches this slow end Reference runs at their 120 s deadline. A permit
     // wait cut by the deadline is source latency, not contention: it reports
     // `deadline`, and no wait runs out of its own wait budget (#356).
     const run = await runCheck({
@@ -200,6 +253,7 @@ describe("one Check's own References (#299, ADR-0029)", () => {
       grants: "fifo",
       latencyMs: 2900,
       notFindableShare: 1,
+      crossref: () => ({ status: 200, latencyMs: 19_900 }),
     });
     expect(run.stats.waitBudgetSpent).toEqual({});
     expect(run.rateBudget).toEqual([]);
@@ -279,5 +333,44 @@ describe("one Check's own References (#299, ADR-0029)", () => {
       notFindableShare: 1,
     });
     expect(run.stats.waitBudgetSpent.crossref).toBeGreaterThan(0);
+  }, 120_000);
+});
+
+describe("a slow Crossref that refuses parallel requests (#524)", () => {
+  const share = 0.22;
+  const missing = Math.round(references * share);
+  const run = (settings: SearchSettings) =>
+    runCheck({
+      settings,
+      grants: "fifo",
+      latencyMs: 300,
+      notFindableShare: share,
+      crossref: disturbedCrossref(),
+    });
+  const count = (verdicts: string[], verdict: string) =>
+    verdicts.filter((v) => v === verdict).length;
+
+  it("launch pacing still decides the References that need Crossref", async () => {
+    const result = await run(launchPacing);
+    expect(result.verdicts).toHaveLength(references);
+    expect(count(result.verdicts, "not-verifiable")).toBeLessThanOrEqual(2);
+  }, 120_000);
+
+  it("the settings before #524 left most of them Not verifiable", async () => {
+    const result = await run({
+      ...launchPacing,
+      sources: {
+        ...launchPacing.sources,
+        crossref: {
+          ...crossrefBefore524,
+          intervalMs: 125,
+          searchIntervalMs: 400,
+          concurrency: 3,
+        },
+      },
+    });
+    expect(count(result.verdicts, "not-verifiable")).toBeGreaterThan(
+      missing / 2,
+    );
   }, 120_000);
 });

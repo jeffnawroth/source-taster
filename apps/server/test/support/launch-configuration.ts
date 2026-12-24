@@ -13,7 +13,12 @@ export const launchConfiguration: GateConfiguration = {
     workerConcurrency: 5,
     sources: {
       openalex: { intervalMs: 100, concurrency: 3 },
-      crossref: { intervalMs: 125, searchIntervalMs: 400, concurrency: 3 },
+      crossref: {
+        intervalMs: 125,
+        searchIntervalMs: 400,
+        concurrency: 3,
+        searchConcurrency: 2,
+      },
     },
   },
 };

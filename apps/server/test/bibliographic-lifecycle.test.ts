@@ -23,7 +23,7 @@ beforeEach(async () => {
     SOURCE_TASTER_OPENALEX_BASE_URL:
       openalex.env.SOURCE_TASTER_CROSSREF_BASE_URL,
     TEST_CLIENT_LEASE_MS: "75000",
-    TEST_WORKER_CLAIM_MS: "45000",
+    TEST_WORKER_CLAIM_MS: "135000",
   });
 });
 afterEach(async () => {

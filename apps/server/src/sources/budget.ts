@@ -3,28 +3,69 @@ import {
   defaultSearchSettings,
   defaultOpenAlexDailySearchCap,
   permitDispatchMarginMs,
-  referenceDeadlineMs,
+  type Evidence,
   type SearchSettings,
+  type SourceName,
+  type SourceSettings,
 } from "@source-taster/core";
 import { randomUUID } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import type { Db } from "../db/prisma.ts";
 import type { PermitWaitEnd, SourceBudget, SourcePermit } from "./doi.ts";
 
-// A reservation covers the remaining Reference execution, including authority
-// waits. Its durable expiry is the hard deadline, not a timeout started before
-// dispatch. A holder lost before dispatch recovers within at most 30 seconds;
+// A reservation covers authority waits before the send. Its durable expiry ends
+// at the Reference deadline and after at most 30 seconds, so a holder lost before
+// dispatch recovers within that time. It is not the request's timeout:
 // dispatch preparation narrows the lease to the request/body timeout plus its margin.
 // A bounded dispatch window is durably prepared before HTTP. No provider lock
 // is held at invocation or across response/body I/O. The Owner guard still fences
 // invocation, but waits for neither headers nor the body.
 //
-// ADR-0029: permits are granted first come, first served per Data source. A
+// #524: a source with `searchConcurrency` has two lanes, one for its searches
+// and one for its identifier lookups, each with its own queue and connections.
+// The source-wide cooldown always holds back both.
+//
+// ADR-0029: permits are granted first come, first served per lane. A
 // waiter keeps its place from its first poll until its permit is dispatched,
 // released or abandoned, so no later caller, in this process or another, can
 // overtake it. A waiter left behind by a lost process expires with its wait
 // budget (before a grant) or with its reservation (after one).
 
+/** Longest life of a reservation that has not been sent. */
+export const permitReservationMs = 30_000;
+/**
+ * The limits of one operation, shared with the permit model of the tests:
+ * its rate key, spacing, request timeout, and the lane whose queue and
+ * connections it uses.
+ */
+export function permitLimits(
+  source: SourceName,
+  operation: Evidence["operation"],
+  limits: SourceSettings,
+) {
+  const search = source === "crossref" && operation !== "doi";
+  const key =
+    source === "doi.org" || source === "crossref"
+      ? `${source}:${operation === "doi" ? "doi" : "combined"}`
+      : `${source}:all`;
+  const { concurrency, searchConcurrency } = limits;
+  const separate = concurrency !== undefined && searchConcurrency !== undefined;
+  return {
+    key,
+    intervalMs: search
+      ? (limits.searchIntervalMs ?? limits.intervalMs)
+      : limits.intervalMs,
+    timeoutMs: search
+      ? (limits.searchTimeoutMs ?? limits.requestTimeoutMs)
+      : limits.requestTimeoutMs,
+    lane: separate ? key : source,
+    concurrency: !separate
+      ? concurrency
+      : search
+        ? searchConcurrency
+        : concurrency - searchConcurrency,
+  };
+}
 /** The grant rule shared by the budget and the permit model of the tests. */
 export function permitGrantable(state: {
   now: number;
@@ -32,10 +73,10 @@ export function permitGrantable(state: {
   rateNextAt: number;
   /** Source-wide cooldown, e.g. from a provider Retry-After. */
   cooldownNextAt: number;
-  /** Reservations in flight; only read when the source has a connection bound. */
+  /** Reservations in flight; only read when the lane has a connection bound. */
   inFlight: number;
   concurrency?: number;
-  /** Waiters of the same source that asked earlier and are still waiting. */
+  /** Waiters of the same lane that asked earlier and are still waiting. */
   ahead: number;
 }) {
   return (
@@ -88,20 +129,19 @@ export function sourceBudget(
           : undefined;
       if (dailyCap !== undefined && (await searchCapReached(dailyCap)))
         return { permit: null, ended: "daily-search-cap-reached" };
-      const key =
-        source === "doi.org" || source === "crossref"
-          ? `${source}:${operation === "doi" ? "doi" : "combined"}`
-          : `${source}:all`;
       const limits = settings.sources[source];
+      const { key, lane, concurrency, ...own } = permitLimits(
+        source,
+        operation,
+        limits,
+      );
       const interval =
-        source === "crossref" && operation !== "doi"
-          ? (limits.searchIntervalMs ?? limits.intervalMs)
-          : source === "openlibrary" || source === "googlebooks"
-            ? Math.max(
-                limits.intervalMs,
-                defaultSearchSettings.sources[source].intervalMs,
-              )
-            : limits.intervalMs;
+        source === "openlibrary" || source === "googlebooks"
+          ? Math.max(
+              own.intervalMs,
+              defaultSearchSettings.sources[source].intervalMs,
+            )
+          : own.intervalMs;
       // A source whose permit is not granted within its wait budget becomes
       // unavailable (rate-budget); the search continues with other sources.
       // A wait the Reference deadline ends first is reported as such (#356).
@@ -112,7 +152,7 @@ export function sourceBudget(
       };
       const [place] = await db.$queryRaw<{ seq: bigint }[]>`
         INSERT INTO verification.source_waiters(id,source,expires_at)
-        VALUES (${waiter}::uuid,${source},clock_timestamp()+${Math.max(0, waitUntil - clock.now()) + waiterExpiryMarginMs}*interval '1 millisecond')
+        VALUES (${waiter}::uuid,${lane},clock_timestamp()+${Math.max(0, waitUntil - clock.now()) + waiterExpiryMarginMs}*interval '1 millisecond')
         RETURNING seq`;
       const seq = place!.seq;
       let granted = false;
@@ -138,12 +178,12 @@ export function sourceBudget(
             if (clock.now() >= waitUntil) return false;
             stop?.throwIfAborted();
             await tx.sourceRequest.deleteMany({
-              where: { source, expiresAt: { lte: now } },
+              where: { source: lane, expiresAt: { lte: now } },
             });
-            await tx.$executeRaw`DELETE FROM verification.source_waiters WHERE source=${source} AND expires_at<=${now}`;
+            await tx.$executeRaw`DELETE FROM verification.source_waiters WHERE source=${lane} AND expires_at<=${now}`;
             const [queue] = await tx.$queryRaw<{ ahead: bigint }[]>`
             SELECT count(*) AS ahead FROM verification.source_waiters
-            WHERE source=${source} AND seq<${seq}`;
+            WHERE source=${lane} AND seq<${seq}`;
             const rate = await tx.sourceRate.findUniqueOrThrow({
               where: { source: key },
             });
@@ -156,22 +196,24 @@ export function sourceBudget(
                 rateNextAt: rate.nextAt.getTime(),
                 cooldownNextAt: cooldown.nextAt.getTime(),
                 ahead: Number(queue!.ahead),
-                concurrency: limits.concurrency,
+                concurrency,
                 inFlight:
-                  limits.concurrency === undefined
+                  concurrency === undefined
                     ? 0
-                    : await tx.sourceRequest.count({ where: { source } }),
+                    : await tx.sourceRequest.count({ where: { source: lane } }),
               })
             )
               return false;
             const expiresAt = new Date(
               now.getTime() +
                 Math.min(
-                  referenceDeadlineMs,
+                  permitReservationMs,
                   Math.max(0, deadline - clock.now()),
                 ),
             );
-            await tx.sourceRequest.create({ data: { id, source, expiresAt } });
+            await tx.sourceRequest.create({
+              data: { id, source: lane, expiresAt },
+            });
             // The holder keeps the head until it sends. A holder lost before
             // its send stops blocking the queue after one request timeout.
             const headUntil = new Date(
@@ -215,13 +257,14 @@ export function sourceBudget(
                   // Leave a bounded dispatch margin inside the durable lease. Timeout
                   // includes the complete body, and begins only inside send(). Expired
                   // reservations cannot dispatch even after a paused process resumes.
-                  const remaining = Math.min(
-                    deadline - clock.now(),
+                  const remaining = deadline - clock.now() - 100;
+                  const live =
                     (reservation?.expiresAt.getTime() ?? 0) -
                       now.getTime() -
-                      100,
-                  );
+                      100 >
+                    0;
                   if (
+                    !live ||
                     remaining <= 0 ||
                     rate.nextAt > now ||
                     cooldown.nextAt > now
@@ -246,10 +289,7 @@ export function sourceBudget(
                         WHERE openalex_search_days.searches < ${dailyCap}`;
                     if (updated === 0) return "daily-search-cap-reached";
                   }
-                  const timeoutMs = Math.min(
-                    limits.requestTimeoutMs,
-                    remaining,
-                  );
+                  const timeoutMs = Math.min(own.timeoutMs, remaining);
                   await tx.sourceRequest.update({
                     where: { id },
                     data: {
@@ -264,7 +304,7 @@ export function sourceBudget(
                       ),
                     },
                   });
-                  // Sent: the next waiter of this source moves to the head.
+                  // Sent: the next waiter of this lane moves to the head.
                   await tx.$executeRaw`DELETE FROM verification.source_waiters WHERE id=${waiter}::uuid`;
                   return timeoutMs;
                 });

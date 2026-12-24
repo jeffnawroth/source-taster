@@ -5,11 +5,15 @@
 // `permitGrantable` rule. Timers are the global ones, so fake timers drive it.
 import {
   permitDispatchMarginMs,
-  referenceDeadlineMs,
   type SearchSettings,
   type SourceName,
 } from "@source-taster/core";
-import { permitGrantable, permitWaitEnded } from "../../src/sources/budget.ts";
+import {
+  permitGrantable,
+  permitLimits,
+  permitReservationMs,
+  permitWaitEnded,
+} from "../../src/sources/budget.ts";
 import type { SourceBudget } from "../../src/sources/doi.ts";
 
 export interface PermitModelStats {
@@ -34,11 +38,8 @@ export function permitModel(
   options: { grants: "fifo" | "first-poll" },
 ): SourceBudget & { stats: PermitModelStats } {
   const nextAt = new Map<string, number>();
-  const reservations = new Map<
-    string,
-    { source: SourceName; expiresAt: number }
-  >();
-  const waiters = new Map<SourceName, number[]>();
+  const reservations = new Map<string, { lane: string; expiresAt: number }>();
+  const waiters = new Map<string, number[]>();
   const stats: PermitModelStats = {
     longestGrantWaitMs: {},
     waitBudgetSpent: {},
@@ -46,8 +47,8 @@ export function permitModel(
   };
   let sequence = 0;
   let reservationId = 0;
-  const leave = (source: SourceName, seq: number) => {
-    const queue = waiters.get(source) ?? [];
+  const leave = (lane: string, seq: number) => {
+    const queue = waiters.get(lane) ?? [];
     const index = queue.indexOf(seq);
     if (index >= 0) queue.splice(index, 1);
   };
@@ -74,20 +75,17 @@ export function permitModel(
       return Promise.resolve();
     },
     acquire: async (source, operation, deadline, handover) => {
-      const key =
-        source === "doi.org" || source === "crossref"
-          ? `${source}:${operation === "doi" ? "doi" : "combined"}`
-          : `${source}:all`;
       const limits = settings.sources[source];
-      const interval =
-        source === "crossref" && operation !== "doi"
-          ? (limits.searchIntervalMs ?? limits.intervalMs)
-          : limits.intervalMs;
+      const { key, lane, concurrency, intervalMs, ...own } = permitLimits(
+        source,
+        operation,
+        limits,
+      );
       const began = clock.now();
       const waitUntil = Math.min(deadline, began + limits.maxWaitMs);
       const seq = ++sequence;
-      const queue = waiters.get(source) ?? [];
-      waiters.set(source, queue);
+      const queue = waiters.get(lane) ?? [];
+      waiters.set(lane, queue);
       queue.push(seq);
       let granted = false;
       try {
@@ -95,10 +93,9 @@ export function permitModel(
           handover?.throwIfAborted();
           const now = clock.now();
           for (const [id, r] of reservations)
-            if (r.source === source && r.expiresAt <= now)
-              reservations.delete(id);
+            if (r.lane === lane && r.expiresAt <= now) reservations.delete(id);
           const inFlight = [...reservations.values()].filter(
-            (r) => r.source === source,
+            (r) => r.lane === lane,
           ).length;
           if (
             permitGrantable({
@@ -106,7 +103,7 @@ export function permitModel(
               rateNextAt: nextAt.get(key) ?? 0,
               cooldownNextAt: nextAt.get(source) ?? 0,
               inFlight,
-              concurrency: limits.concurrency,
+              concurrency,
               ahead:
                 options.grants === "fifo"
                   ? queue.filter((other) => other < seq).length
@@ -120,15 +117,15 @@ export function permitModel(
             );
             const id = String(++reservationId);
             reservations.set(id, {
-              source,
+              lane,
               expiresAt:
                 now +
-                Math.min(referenceDeadlineMs, Math.max(0, deadline - now)),
+                Math.min(permitReservationMs, Math.max(0, deadline - now)),
             });
             return {
               permit: {
                 release: () => {
-                  leave(source, seq);
+                  leave(lane, seq);
                   reservations.delete(id);
                   return Promise.resolve();
                 },
@@ -139,23 +136,18 @@ export function permitModel(
                   await sleep(1);
                   const now = clock.now();
                   const reservation = reservations.get(id);
-                  const remaining = Math.min(
-                    deadline - now,
-                    (reservation?.expiresAt ?? 0) - now - 100,
-                  );
+                  const remaining = deadline - now - 100;
                   if (
+                    (reservation?.expiresAt ?? 0) - now - 100 <= 0 ||
                     remaining <= 0 ||
                     (nextAt.get(key) ?? 0) > now ||
                     (nextAt.get(source) ?? 0) > now
                   )
                     return null;
-                  const timeoutMs = Math.min(
-                    limits.requestTimeoutMs,
-                    remaining,
-                  );
+                  const timeoutMs = Math.min(own.timeoutMs, remaining);
                   reservation!.expiresAt = now + timeoutMs + 100;
-                  nextAt.set(key, now + interval + permitDispatchMarginMs);
-                  leave(source, seq);
+                  nextAt.set(key, now + intervalMs + permitDispatchMarginMs);
+                  leave(lane, seq);
                   return {
                     pending: send(Math.min(timeoutMs, deadline - now)),
                   };
@@ -176,7 +168,7 @@ export function permitModel(
         counted[source] = (counted[source] ?? 0) + 1;
         return { permit: null, ended };
       } finally {
-        if (!granted) leave(source, seq);
+        if (!granted) leave(lane, seq);
       }
     },
   };

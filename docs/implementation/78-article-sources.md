@@ -53,7 +53,7 @@ A permit wait cut by the Reference deadline before its bound is `deadline` since
 #356, and the Reference has no time left for the source.
 Later operations for that source are recorded as `unavailable` /
 `after-source-failure` and send no request. The other sources continue. This
-keeps one slow provider from consuming the 30-second Reference deadline once
+keeps one slow provider from consuming the Reference deadline once
 per search kind. An HTTP error (`http-error`) or an unreachable source
 (`request-unavailable`) is retried at most once per call, and the source's
 later operations still run (ADR-0007; corrected in review).
@@ -86,6 +86,9 @@ They are the single source of truth; the Version 1 DOI tracer limits are
 derived from them:
 
 - 3 s request timeout per source, one retry, a Retry-After bound of 2 s.
+- For Crossref only, since #524: 20 s for a search (`searchTimeoutMs`), up to four
+  retries after a 429 without Retry-After (`rateLimitRetries`), and optionally
+  separate connections for searches (`searchConcurrency`, not set by default).
 - At most 10 running References per Check, 20 References per worker.
 - Owner-then-Check round robin.
 - Per-source interval, concurrency and maximum permit wait. The values are
@@ -113,7 +116,7 @@ The budget reads per-source settings and grants each source's permits first
 come, first served (ADR-0029). The Check store applies
 `activeReferencesPerCheck` (three since ADR-0029) and orders dispatch by the Owner's latest running
 Check dispatch order first. Owners therefore alternate before one Owner's Checks
-do. This needs no migration. The 30-second hard deadline is not an operator
+do. This needs no migration. The hard deadline (120 seconds since #524) is not an operator
 setting (see deviations).
 
 ### Retraction hook
@@ -186,7 +189,7 @@ Existing #77 tests changed in three ways:
 - **Semantic Scholar as the arXiv index.** It is the index ahead of the arXiv
   API, chosen from ADR-0007's route list. Its data licence for a paid product
   is unresolved (research note), and no Semantic Scholar payload is stored.
-- **Deadline not a setting.** The 30-second Reference deadline remains the
+- **Deadline not a setting.** The Reference deadline remains the
   ADR-0007 constant.
 - **Timeout per source.** Resolved in review: `requestTimeoutMs` is a
   per-source setting.
