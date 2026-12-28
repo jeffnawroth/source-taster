@@ -7,6 +7,12 @@ refuse() {
   exit 78
 }
 
+# Without an argument: a verification release from this checkout. `service`: the
+# combined release of an overlay in SERVICE_STACK_DIR (absolute path) on top of
+# the verification release that the signed service configuration names.
+mode=${1:-verification}
+[[ "$mode" == verification || "$mode" == service ]] || refuse mode
+
 [[ "${SSH_HOST:-}" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || refuse ssh-configuration
 [[ "${SSH_USER:-}" =~ ^[a-z_][a-z0-9_-]*$ ]] || refuse ssh-configuration
 [[ -n "${SSH_PRIVATE_KEY:-}" ]] || refuse ssh-configuration
@@ -23,7 +29,34 @@ read -r _ fingerprint _ <<< "$pinned"
 printf '%s\n' "$SSH_PRIVATE_KEY" > "$work/identity"
 unset SSH_PRIVATE_KEY
 
-release=$(node --input-type=module - "$work" <<'JS'
+scripts=$PWD/deploy/single-host
+if [[ "$mode" == service ]]; then
+  release=$(node --input-type=module <<'JS'
+import { readFileSync } from "node:fs";
+const config = JSON.parse(readFileSync(process.env.OPS_DEPLOY_CONFIG));
+const prepared = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/prepared/release.json"));
+const digest = /^sha256:[a-f0-9]{64}$/;
+if (!digest.test(config.stackDigest) || !digest.test(config.serviceImage) || !digest.test(config.serviceStackDigest) ||
+    !/^[a-f0-9]{64}$/.test(config.verificationConfigSha256) ||
+    prepared.service !== config.serviceImage || prepared.serviceStackDigest !== config.serviceStackDigest) {
+  console.error(JSON.stringify({code: "deployment-refused", reason: "service-stack-digest"}));
+  process.exit(78);
+}
+console.log(config.stackDigest, config.verificationConfigSha256, config.serviceImage, config.serviceStackDigest);
+JS
+)
+  read -r -a arguments <<< "$release"
+  actual=$(node "$scripts/stack-digest.mjs" --stack "${arguments[0]}" --service "${arguments[2]}" \
+    --service-dir "$SERVICE_STACK_DIR") || refuse service-stack-digest
+  [[ "$actual" == "${arguments[3]}" ]] || refuse service-stack-digest
+  mkdir "$work/service"
+  cp "$SERVICE_STACK_DIR/Caddyfile" "$SERVICE_STACK_DIR/compose.yaml" "$work/service/"
+  archive=(-C "$RUNNER_TEMP/prepared" images.tar
+    -C "$work" service/Caddyfile service/compose.yaml
+    -C "$scripts" operational-probe.mjs)
+else
+  release=$(node --input-type=module - "$work" <<'JS'
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
 function refuse(reason) {
@@ -31,7 +64,8 @@ function refuse(reason) {
   process.exit(78);
 }
 
-const config = JSON.parse(readFileSync(process.env.OPS_DEPLOY_CONFIG));
+const configBytes = readFileSync(process.env.OPS_DEPLOY_CONFIG);
+const config = JSON.parse(configBytes);
 const images = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/prepared/stack.json"));
 const imageId = /^sha256:[a-f0-9]{64}$/;
 if (!imageId.test(images.extractor) || images.extractor !== config.extraction.image) refuse("isolation");
@@ -61,20 +95,20 @@ for (const key of keys) {
   programEnv += `${key}='${value}'\n`;
 }
 writeFileSync(process.argv[2] + "/program.env", programEnv);
-console.log(images.app, images.extractor, config.stackDigest);
+console.log(config.stackDigest, createHash("sha256").update(configBytes).digest("hex"), images.app, images.extractor);
 JS
 )
-read -r app extractor digest <<< "$release"
-actual=$(node deploy/single-host/stack-digest.mjs --app "$app" --extractor "$extractor") || refuse stack-digest
-[[ "$actual" == "$digest" ]] || refuse stack-digest
+  read -r -a arguments <<< "$release"
+  actual=$(node "$scripts/stack-digest.mjs" --app "${arguments[2]}" --extractor "${arguments[3]}") || refuse stack-digest
+  [[ "$actual" == "${arguments[0]}" ]] || refuse stack-digest
+  archive=(-C "$RUNNER_TEMP/prepared" images.tar
+    -C "$scripts" Caddyfile compose.yaml extractor-seccomp.json stack-digest.mjs
+    -C "$work" program.env)
+fi
 
-remote_script=$(cat deploy/single-host/activate-release.sh)
-printf -v remote_command 'bash -c %q -- %q %q %q %q' \
-  "$remote_script" /srv/source-taster "$app" "$extractor" "$digest"
-tar -cf - \
-  -C "$RUNNER_TEMP/prepared" images.tar \
-  -C "$PWD/deploy/single-host" Caddyfile compose.yaml extractor-seccomp.json stack-digest.mjs \
-  -C "$work" program.env |
+remote_script=$(cat "$scripts/activate-release.sh")
+printf -v remote_command '%q ' bash -c "$remote_script" -- "$mode" /srv/source-taster "${arguments[@]}"
+tar -cf - "${archive[@]}" |
   ssh -F /dev/null -T -i "$work/identity" \
     -o BatchMode=yes -o IdentitiesOnly=yes -o ForwardAgent=no \
     -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o HostKeyAlgorithms=ssh-ed25519 \

@@ -109,6 +109,26 @@ cd deploy/single-host && {
 
 `apps/server/test/operations/stack-digest.test.mjs` checks that the script and this recipe agree.
 
+### Combined stack digest
+
+A release that adds the service overlay pins a second digest on top of the stack digest, which itself stays unchanged. `--service-dir` names the directory with the overlay's `Caddyfile` and `compose.yaml`:
+
+```sh
+node deploy/single-host/stack-digest.mjs --stack sha256:<stack digest> --service sha256:<service image ID> --service-dir <overlay directory>
+```
+
+The manifest has the same form:
+
+```text
+source-taster-service-stack/1
+stack sha256:<64 hex>
+file Caddyfile <sha256 hex of the overlay Caddyfile>
+file compose.yaml <sha256 hex of the overlay compose.yaml>
+image service sha256:<64 hex>
+```
+
+The overlay may use `${SOURCE_TASTER_SERVICE_IMAGE:?}` and images pinned by digest; the script refuses anything else with the exit codes above. The [combined service release](116-deployment-backup-status.md#combined-service-release) describes how the host uses it.
+
 ## CI
 
 The job sets `SOURCE_TASTER_STACK_BACKUP=1` for the backup drill. This loads [`compose.backup-ci.yaml`](../../deploy/single-host/compose.backup-ci.yaml), whose digest-pinned MinIO fixture has a versioned Object Lock bucket. The drill runs the stack scheduler once, restores the locked export into a fresh fenced database and checks a retained row and empty transient-key storage. The production Compose file is the stack digest input and the CI override lives outside that digest.

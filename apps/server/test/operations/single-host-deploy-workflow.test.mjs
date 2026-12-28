@@ -356,10 +356,12 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
       "bash",
       [
         join(root, "deploy/single-host/activate-release.sh"),
+        "verification",
         dir,
+        digest,
+        "a".repeat(64),
         app,
         extractor,
-        digest,
       ],
       {
         env: { ...process.env, PATH: bin + ":" + process.env.PATH },
