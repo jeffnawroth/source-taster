@@ -114,15 +114,17 @@ describe("load replay release guard", () => {
     expect((await check(none)).reasons).toContain("load-scope-reduced");
   });
 
-  it("holds every Check of a larger run to the targets", async () => {
+  it("refuses several Checks and References that count in neither mean", async () => {
     const several = passingReport({}, launchObservations(undefined, 5));
-    expect((await check(several)).ok).toBe(true);
-    const slow = tamper(several, (r) => {
-      r.checks[3]!.durationMs = 200_000;
-    });
-    expect((await check(slow)).reasons).toContain(
-      "load-target-missed:FA-UEB-42-list",
-    );
+    expect((await check(several)).reasons).toEqual(["load-scope-reduced"]);
+    const [observed] = launchObservations();
+    for (const r of observed!.references.slice(2)) {
+      r.category = "degraded";
+      r.outcome = { kind: "status", status: "failed", unavailable: [] };
+    }
+    expect((await check(passingReport({}, [observed!]))).reasons).toEqual([
+      "load-scope-reduced",
+    ]);
   });
 
   it("recomputes each target from the report's own measurements", async () => {
@@ -287,5 +289,12 @@ describe("load replay release guard", () => {
     expect(
       (await check(passingReport(), { expected: undefined })).reasons,
     ).toEqual([]);
+    // Without a reviewed configuration only the shipped settings are released.
+    const eased = passingReport({
+      searchSettings: { ...defaultSearchSettings, activeReferencesPerCheck: 2 },
+    });
+    expect((await check(eased, { expected: undefined })).reasons).toEqual([
+      "load-configuration-mismatch",
+    ]);
   });
 });

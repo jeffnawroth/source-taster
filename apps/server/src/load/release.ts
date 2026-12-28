@@ -3,8 +3,8 @@
 // runs the clock- and limiter-aware replay on every release and makes the
 // operating budgets part of the measured configuration, with no blanket
 // exemption. The guard therefore accepts a report only when it was produced by
-// recorded, authorized evidence at launch scale (at least one Check, each of at
-// least 100 References; FA-UEB-43 is Deferred) on the qualifying clock for
+// recorded, authorized evidence at launch scale (one Check of at least 100
+// References that runs alone; FA-UEB-43 is Deferred) on the qualifying clock for
 // exactly this clean code version, with exactly the production
 // configuration that #94 measures: the same optional Data sources and the same
 // effective search settings. Every number is recomputed from the report's own
@@ -13,6 +13,7 @@ import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { parseSearchSettings } from "../config.ts";
 import {
+  launchScale,
   LoadReport,
   serviceInterrupted,
   TARGETS,
@@ -95,8 +96,11 @@ export async function checkLoadReplay(
 
   // Launch scale, from the Checks actually observed.
   if (
-    !report.checks.length ||
-    report.checks.some((c) => c.references < TARGETS.listReferences)
+    !launchScale(
+      report.checks,
+      report.diagnostics.findable.count,
+      report.diagnostics.notFindable.count,
+    )
   )
     reasons.push("load-scope-reduced");
 
@@ -139,37 +143,36 @@ export async function checkLoadReplay(
     reasons.push("load-code-version-mismatch");
 
   // The exact production configuration measured by the Quality gate (#94).
-  if (input.expected) {
-    if (
-      input.expected.configurationDigest &&
-      report.configuration.reviewed?.digest !==
-        input.expected.configurationDigest
-    )
-      reasons.push("load-configuration-digest-mismatch");
-    let effective: unknown;
-    try {
-      effective = JSON.parse(
-        JSON.stringify(
-          parseSearchSettings(
-            JSON.stringify(input.expected.searchSettings ?? {}),
-          ),
+  // Without one, only the shipped search settings are released.
+  if (
+    input.expected?.configurationDigest &&
+    report.configuration.reviewed?.digest !== input.expected.configurationDigest
+  )
+    reasons.push("load-configuration-digest-mismatch");
+  let effective: unknown;
+  try {
+    effective = JSON.parse(
+      JSON.stringify(
+        parseSearchSettings(
+          JSON.stringify(input.expected?.searchSettings ?? {}),
         ),
-      );
-    } catch {
-      reasons.push("load-configuration-invalid");
-    }
-    if (
-      effective !== undefined &&
-      !isDeepStrictEqual(effective, report.configuration.searchSettings)
-    )
-      reasons.push("load-configuration-mismatch");
-    if (
-      !isDeepStrictEqual(
-        [...(report.configuration.enabledSources ?? [])].sort(),
-        [...input.expected.enabledSources].sort(),
-      )
-    )
-      reasons.push("load-sources-mismatch");
+      ),
+    );
+  } catch {
+    reasons.push("load-configuration-invalid");
   }
+  if (
+    effective !== undefined &&
+    !isDeepStrictEqual(effective, report.configuration.searchSettings)
+  )
+    reasons.push("load-configuration-mismatch");
+  if (
+    input.expected &&
+    !isDeepStrictEqual(
+      [...(report.configuration.enabledSources ?? [])].sort(),
+      [...input.expected.enabledSources].sort(),
+    )
+  )
+    reasons.push("load-sources-mismatch");
   return result(reasons);
 }

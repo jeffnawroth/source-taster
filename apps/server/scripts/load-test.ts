@@ -160,10 +160,11 @@ async function main() {
     const eased = [
       basis !== "slot-eligible" && "--duration-basis",
       values.settings && "--settings",
+      checks !== 1 && "--checks",
     ].filter(Boolean);
     if (eased.length)
       throw new UsageError(
-        `--release measures the reviewed configuration on the qualifying clock; remove ${eased.join(", ")}.`,
+        `--release measures the reviewed configuration with one Check on the qualifying clock; remove ${eased.join(", ")}.`,
       );
     const missing = [
       !recordingPath &&
@@ -182,6 +183,11 @@ async function main() {
     const { recording, digest } = await loadRecording(recordingPath);
     if (!recording.workload.length)
       throw new UsageError("The recording contains no workload.");
+    // A repeated Reference is answered from the cache.
+    if (values.release && recording.workload.length < references)
+      throw new UsageError(
+        `--release needs ${references} different References; the recording holds ${recording.workload.length}.`,
+      );
     workload = Array.from({ length: checks }, (_, c) =>
       Array.from({ length: references }, (_, r) => {
         const entry =

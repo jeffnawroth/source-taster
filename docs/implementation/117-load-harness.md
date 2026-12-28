@@ -54,7 +54,10 @@ option changes them: mean per findable Reference ≤ 3 s (FA-UEB-40), mean per
 Reference that cannot be found ≤ 15 s (FA-UEB-41), longest first Verdict per
 Check ≤ 10 s and longest 100-Reference list ≤ 180 s (FA-UEB-42). The worst Check
 decides the FA-UEB-42 targets. The list target is measured only for lists of 100
-References. Launch scope is at least one such list; the default is one Check. The
+References. Launch scope is exactly one Check with such a list, the default. Each
+Reference must be findable or not findable, with at least 20 of each, so none
+drops out of the two means. Several Checks are a diagnostic run: their shared
+means could hide a slow Check. The
 peak overlap of Checks is a diagnostic (`diagnostics.peakConcurrentChecks`),
 because FA-UEB-43 is Deferred.
 
@@ -98,9 +101,9 @@ recorded evidence (digest and authorization metadata), an identified clean code
 version (`codeVersion` from git), operating settings that are either the shipped
 defaults or taken from a named reviewed configuration file (see
 [Release path](#release-path-and-configuration-binding-completion)), and the
-`slot-eligible` basis. `--settings` and `--duration-basis` exist for diagnosis;
-with `--release` they are refused
-(exit 78), synthetic evidence is refused, and a pass that cannot qualify exits 1.
+`slot-eligible` basis. `--settings`, `--duration-basis` and more than one Check
+exist for diagnosis; with `--release` they are refused
+(exit 78), as is a recording with fewer different References than the list, synthetic evidence is refused, and a pass that cannot qualify exits 1.
 
 Recorded replay reads one JSON file from a private location
 (`--recording` or `SOURCE_TASTER_LOAD_RECORDING`): `authorization`, exact

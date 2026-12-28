@@ -93,9 +93,9 @@ Emit per-Reference progress identifying the current source. Check content follow
 
 ## Performance evidence and activation gates
 
-Use the live EU-region FA-UEB-40/41/42 sets from ADR-0006, with Check time beginning after Structuring at automatic Check start. Measure live before releases changing search, sources, concurrency or hosting, and monthly with the drift run. Run the fifty-Check replay load exercise on every release, with the actual global limiter and recorded source latency.
+Use the live EU-region FA-UEB-40/41/42 sets from ADR-0006, with Check time beginning after Structuring at automatic Check start (for FA-UEB-40 and FA-UEB-41 replaced by the [decision of 28 December 2026](#2026-12-28-the-clock-of-fa-ueb-40-and-fa-ueb-41)). Measure live before releases changing search, sources, concurrency or hosting, and monthly with the drift run. Run the fifty-Check replay load exercise on every release, with the actual global limiter and recorded source latency (one Check of 100 References for the free launch, [decision of 24 December 2026](#2026-12-24-client-decision-on-the-performance-targets)).
 
-F20 adds a live fifty-Check load test before launch under the approved acceptance workload and provider terms, respecting the shared limits. Repeat live validation after material capacity/configuration changes. Replay remains regression evidence, not a substitute for the live FA-UEB-43 acceptance result. A limiter makes the traffic compliant; it does not make the target feasible. If validation fails, revise capacity or routing and rerun the gates; any relaxation of the required targets needs an explicit client-approved specification change.
+F20 adds a live fifty-Check load test before launch under the approved acceptance workload and provider terms, respecting the shared limits. For the free launch one live Check of 100 References replaces it, and FA-UEB-43 is Deferred ([decision of 24 December 2026](#2026-12-24-client-decision-on-the-performance-targets)). Repeat live validation after material capacity/configuration changes. Replay remains regression evidence, not a substitute for the live FA-UEB-43 acceptance result. A limiter makes the traffic compliant; it does not make the target feasible. If validation fails, revise capacity or routing and rerun the gates; any relaxation of the required targets needs an explicit client-approved specification change.
 
 Neither replay nor prepaid credits proves live supplier throughput. For 50 × 100 References in 180 seconds, the required completion rate is about 27.78 References/s. An ambiguous no-cache route with one combined plus two fallback queries costs up to three requests **per source**. The starting budgets therefore need an explicit capacity/quality validation, not a claim that I/O concurrency makes the requirements hold. Waiting until deadline and producing unavailable-source results is not evidence of successful coverage or the required quality.
 
@@ -154,7 +154,7 @@ This replaces the live fifty-Check acceptance before launch (F20 above) with a l
 
 ## 2026-12-28 the clock of FA-UEB-40 and FA-UEB-41
 
-A Check runs three References at a time ([ADR-0029](0029-own-check-permit-contention.md)); the others wait for their turn. Counted from the start of the Check, the mean over a list of 100 is about 17 times the duration per Reference. A mean of 3 s would then need the whole list in about 6 s, while FA-UEB-42 allows 180 s for the same list. The two requirements contradict each other on that clock.
+A Check runs three References at a time ([ADR-0029](0029-own-check-permit-contention.md)); the others wait for their turn. Counted from the start of the Check, the mean over a list of 100 is about 17 times the duration per Reference. A mean of 3 s would then need the whole list in about 6 s, while FA-UEB-42 allows 180 s for the same list. On that clock, FA-UEB-40 would be about 30 times stricter than FA-UEB-42.
 
 **Decision** (made under the client's delegation of product and technical decisions, and reported to the client):
 

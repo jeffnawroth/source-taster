@@ -25,6 +25,8 @@ export const TARGETS = Object.freeze({
   /** FA-UEB-42: a list of 100 References is finished. */
   listCompletionMs: 180_000,
   listReferences: 100,
+  /** Fewest findable and fewest not findable References behind a launch mean (#278). */
+  categorySamples: 20,
 });
 
 export type Category = "findable" | "not-findable" | "degraded";
@@ -226,6 +228,22 @@ export const serviceInterrupted = (diagnostics: {
   reconnects: number;
 }) => diagnostics.failedRequests > 0 || diagnostics.reconnects > 0;
 
+/**
+ * Launch scale, from what was observed: one Check that runs alone, of at least
+ * 100 References. Every Reference counts in one of the two means, so a degraded
+ * one cannot leave them unnoticed. A second Check could hide a slow one in the
+ * means.
+ */
+export const launchScale = (
+  checks: { references: number }[],
+  findable: number,
+  notFindable: number,
+) =>
+  checks.length === 1 &&
+  checks[0]!.references >= TARGETS.listReferences &&
+  findable + notFindable === checks[0]!.references &&
+  Math.min(findable, notFindable) >= TARGETS.categorySamples;
+
 /** Enabled Data sources that no request reached: nothing about them was measured. */
 export const unaskedSources = (
   enabledSources: string[],
@@ -418,7 +436,9 @@ export function buildReport(input: ReportInput): LoadReport {
   );
   const peak = peakConcurrency(checks);
 
-  const listScope = scope.referencesPerCheck >= TARGETS.listReferences;
+  const listScope =
+    checks.length > 0 &&
+    checks.every((c) => c.references.length >= TARGETS.listReferences);
   const measuredOf = (
     values: (number | null)[],
     complete: boolean,
@@ -496,7 +516,11 @@ export function buildReport(input: ReportInput): LoadReport {
     ),
   ];
 
-  const launch = scope.concurrentChecks >= 1 && listScope;
+  const launch = launchScale(
+    checks.map((c) => ({ references: c.references.length })),
+    findable.rows.length,
+    notFindable.rows.length,
+  );
   const missed = targets.some(
     (t) => t.status === "missed" || t.status === "invalid-evidence",
   );
@@ -531,7 +555,7 @@ export function buildReport(input: ReportInput): LoadReport {
     );
   if (!launch)
     limitations.push(
-      `Reduced scope (${scope.concurrentChecks} Checks, ${scope.referencesPerCheck} References each): a miss still fails, but the run cannot pass.`,
+      `Not launch scope (${scope.concurrentChecks} Checks, ${scope.referencesPerCheck} References each; ${findable.rows.length} findable, ${notFindable.rows.length} not findable, ${degraded.rows.length} degraded finished): a miss still fails, but the run cannot pass.`,
     );
   if (interrupted)
     limitations.push(
