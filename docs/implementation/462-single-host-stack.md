@@ -65,6 +65,8 @@ Requirements: a Linux host with Docker Engine and the Compose plugin, ports 80 a
 
 5. Stop with `docker compose --env-file … -f deploy/single-host/compose.yaml down`. Add `--volumes` only to discard the database and the certificates.
 
+Steps 4 and 5 are for a stack without the service overlay. Once `/srv/source-taster/combined` exists, starting this Compose file alone recreates the proxy without the service. Use the [combined service release](116-deployment-backup-status.md#combined-service-release) instead.
+
 For a local trial use `SOURCE_TASTER_SITE=localhost` and `SOURCE_TASTER_TLS=internal`, then trust Caddy's root for the request instead of disabling verification:
 
 ```sh
