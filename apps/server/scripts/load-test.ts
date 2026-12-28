@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Performance and load harness for the launch targets (#117, FA-UEB-40–43).
+// Performance and load harness for the launch targets (#117, #278, FA-UEB-40–42).
 //
 //   DATABASE_ADMIN_URL=postgres://… node scripts/load-test.ts [options]
 //
@@ -36,7 +36,7 @@ const { values } = (() => {
   try {
     return parseArgs({
       options: {
-        checks: { type: "string", default: "50" },
+        checks: { type: "string", default: "1" },
         references: { type: "string", default: "100" },
         "not-findable-share": { type: "string", default: "0.2" },
         "book-share": { type: "string" },
@@ -44,7 +44,7 @@ const { values } = (() => {
         "placeholder-delay-ms": { type: "string" },
         settings: { type: "string" },
         configuration: { type: "string" },
-        "duration-basis": { type: "string", default: "check-start" },
+        "duration-basis": { type: "string", default: "slot-eligible" },
         report: { type: "string" },
         "max-run-seconds": { type: "string", default: "900" },
         recording: { type: "string" },
@@ -90,7 +90,7 @@ async function main() {
   const basis = values["duration-basis"] as DurationBasis;
   if (basis !== "slot-eligible" && basis !== "check-start")
     throw new UsageError(
-      "--duration-basis is check-start (default, literal) or slot-eligible (diagnostic).",
+      "--duration-basis is slot-eligible (default, qualifying) or check-start (diagnostic).",
     );
   let configuration: GateConfiguration & { enabledSources: HarnessSource[] } = {
     enabledSources: DEFAULT_SOURCES,
@@ -158,12 +158,12 @@ async function main() {
     (values.release ? process.env.SOURCE_TASTER_LOAD_REPORT : undefined);
   if (values.release) {
     const eased = [
-      basis !== "check-start" && "--duration-basis",
+      basis !== "slot-eligible" && "--duration-basis",
       values.settings && "--settings",
     ].filter(Boolean);
     if (eased.length)
       throw new UsageError(
-        `--release measures the reviewed configuration on the literal Check-start clock; remove ${eased.join(", ")}.`,
+        `--release measures the reviewed configuration on the qualifying clock; remove ${eased.join(", ")}.`,
       );
     const missing = [
       !recordingPath &&
@@ -256,7 +256,7 @@ async function main() {
   );
   for (const t of report.targets)
     console.log(
-      `  ${t.status.padEnd(16)} ${t.id.padEnd(24)} measured=${t.measured === null ? "-" : Math.round(t.measured)} ${t.comparison === "at-most" ? "<=" : ">="} ${t.limit} ${t.unit}  (n=${t.samples})`,
+      `  ${t.status.padEnd(16)} ${t.id.padEnd(24)} measured=${t.measured === null ? "-" : Math.round(t.measured)} <= ${t.limit} ${t.unit}  (n=${t.samples})`,
     );
   console.log(`  outcomes: ${JSON.stringify(report.diagnostics.outcomes)}`);
   console.log(

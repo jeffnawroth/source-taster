@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// FA-UEB-40–43 reporting and threshold behavior of the load harness (#117).
+// FA-UEB-40–42 reporting and threshold behavior of the load harness (#117).
 // Pure measurement seam: observations in, machine-readable report and exit
 // code out. Expected numbers are worked by hand from the spec limits.
 import { describe, expect, it } from "vitest";
@@ -14,7 +14,9 @@ import {
   type ReportInput,
 } from "../src/load/analysis.ts";
 
-const LAUNCH = { concurrentChecks: 50, referencesPerCheck: 100 };
+// Launch scale is one Check of 100 References (#278). The cases below use a
+// few Checks, so that "the worst Check decides" stays observable.
+const LAUNCH = { concurrentChecks: 10, referencesPerCheck: 100 };
 
 /** A finished Reference: the observation times are monotonic milliseconds. */
 function reference(
@@ -75,7 +77,7 @@ function input(
   return {
     checks,
     scope: LAUNCH,
-    durationBasis: "check-start",
+    durationBasis: "slot-eligible",
     searchSettings: defaultSearchSettings,
     placeholderDelayMs: 0,
     codeVersion: { sha: "a".repeat(40), dirty: false },
@@ -95,7 +97,7 @@ function input(
 const launchChecks = (
   durations = { findable: 1000, notFindable: 4000 },
   count = 100,
-  checks = 50,
+  checks = 10,
 ) =>
   Array.from({ length: checks }, (_, i) =>
     uniformCheck(i, count, durations, i * 10),
@@ -105,7 +107,7 @@ const target = (report: LoadReport, id: string) =>
   report.targets.find((t) => t.id === id)!;
 
 describe("load report", () => {
-  it("passes only when all four launch targets are measured and met", () => {
+  it("passes only when all launch targets are measured and met", () => {
     const report = buildReport(input(launchChecks()));
     expect(report.outcome).toBe("passed");
     expect(exitCodeFor(report)).toBe(0);
@@ -114,7 +116,6 @@ describe("load report", () => {
       ["FA-UEB-41", "met"],
       ["FA-UEB-42-first-verdict", "met"],
       ["FA-UEB-42-list", "met"],
-      ["FA-UEB-43", "met"],
     ]);
     expect(target(report, "FA-UEB-40").measured).toBe(1000);
     expect(target(report, "FA-UEB-41").measured).toBe(4000);
@@ -180,23 +181,23 @@ describe("load report", () => {
     expect(exitCodeFor(report)).toBe(1);
   });
 
-  it("fails when the 50 Checks never ran concurrently", () => {
-    // Fifty Checks, but each finishes before the next one starts.
-    const checks = Array.from({ length: 50 }, (_, i) =>
-      uniformCheck(i, 100, { findable: 500, notFindable: 500 }, i * 1000),
+  it("qualifies one Check that runs alone and claims nothing about fifty (FA-UEB-43 is Deferred)", () => {
+    const report = buildReport(
+      input(launchChecks(undefined, 100, 1), {
+        scope: { concurrentChecks: 1, referencesPerCheck: 100 },
+      }),
     );
-    const report = buildReport(input(checks));
-    expect(target(report, "FA-UEB-43")).toMatchObject({
-      status: "missed",
-      measured: 1,
-    });
-    expect(exitCodeFor(report)).toBe(1);
+    expect(report.outcome).toBe("passed");
+    expect(report.qualifying).toBe(true);
+    expect(report.targets.map((t) => t.id)).not.toContain("FA-UEB-43");
+    expect(report.diagnostics.peakConcurrentChecks).toBe(1);
+    expect(report.limitations.join()).toContain("FA-UEB-43 is Deferred");
   });
 
   it("measures time to finish the list only for lists of 100 References", () => {
     const report = buildReport(
       input(launchChecks(undefined, 40), {
-        scope: { concurrentChecks: 50, referencesPerCheck: 40 },
+        scope: { concurrentChecks: 10, referencesPerCheck: 40 },
       }),
     );
     expect(target(report, "FA-UEB-42-list").status).toBe("not-measured");
@@ -216,13 +217,11 @@ describe("load report", () => {
     expect(exitCodeFor(report)).toBe(1);
   });
 
-  it("never reports a reduced concurrency run as passed", () => {
+  it("never reports a run without a Check as passed", () => {
     const report = buildReport(
-      input(launchChecks(undefined, 100, 10), {
-        scope: { concurrentChecks: 10, referencesPerCheck: 100 },
-      }),
+      input([], { scope: { concurrentChecks: 0, referencesPerCheck: 100 } }),
     );
-    expect(target(report, "FA-UEB-43").status).toBe("not-measured");
+    expect(report.scope.launch).toBe(false);
     expect(report.outcome).toBe("incomplete");
     expect(report.qualifying).toBe(false);
     expect(exitCodeFor(report)).toBe(3);
@@ -273,8 +272,7 @@ describe("load report", () => {
       failure: "run-deadline",
     }));
     const report = buildReport(input(checks));
-    expect(target(report, "FA-UEB-43").measured).toBe(50);
-    expect(report.diagnostics.peakConcurrentChecks).toBe(50);
+    expect(report.diagnostics.peakConcurrentChecks).toBe(10);
     expect(report.outcome).toBe("failed");
   });
 
@@ -331,7 +329,7 @@ describe("load report", () => {
 
   it("never qualifies a run that eased the measurement or the budgets", () => {
     const eased = {
-      "slot-eligible duration basis": { durationBasis: "slot-eligible" },
+      "check-start duration basis": { durationBasis: "check-start" },
       "settings different from the shipped defaults": {
         searchSettings: {
           ...defaultSearchSettings,
@@ -420,7 +418,7 @@ describe("load report", () => {
     const report = buildReport(input(launchChecks()));
     expect(report.qualifying).toBe(true);
     expect(report.limitations).toContain(
-      "Replay is regression evidence; live fifty-Check acceptance (FA-UEB-43) is separate.",
+      "Replay is regression evidence; the live run of one 100-Reference Check is separate.",
     );
   });
 

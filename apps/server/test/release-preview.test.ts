@@ -2,7 +2,7 @@
 // #404 public-preview release profile (ADR-0030). The profile waives exactly
 // one requirement, an eligible Measured configuration, and refuses unless the
 // notices are shipped in both clients, no imagery claim is qualified, no
-// deferred Data source or AI route is enabled, and the fifty-Check replay
+// deferred Data source or AI route is enabled, and the load replay
 // passes. Synthetic fixtures only; the repository files are built in a tmp dir.
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -305,7 +305,7 @@ describe("public-preview profile", () => {
     );
     const small = join(root, "small.json");
     const report = passingReport({ enabledSources: [] });
-    report.checks = report.checks.slice(0, 10);
+    report.checks[0]!.references = 99;
     await writeFile(small, JSON.stringify(report));
     expect((await preview({ loadReport: small })).reasons).toContain(
       "load-scope-reduced",
