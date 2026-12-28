@@ -151,3 +151,15 @@ The client approved two changes for the free launch, recorded in the [requiremen
 - **A smaller load.** The times apply to one Check that runs alone while the Data sources answer normally. FA-UEB-43, the same times with fifty concurrent Checks, is deferred until the capacity Trigger in the specification occurs.
 
 This replaces the live fifty-Check acceptance before launch (F20 above) with a live run of one Check of 100 References. Search settings, deadlines and the searches required for Not found do not change.
+
+## 2026-12-28 the clock of FA-UEB-40 and FA-UEB-41
+
+A Check runs three References at a time ([ADR-0029](0029-own-check-permit-contention.md)); the others wait for their turn. Counted from the start of the Check, the mean over a list of 100 is about 17 times the duration per Reference. A mean of 3 s would then need the whole list in about 6 s, while FA-UEB-42 allows 180 s for the same list. The two requirements contradict each other on that clock.
+
+**Decision** (made under the client's delegation of product and technical decisions, and reported to the client):
+
+- The duration of a Reference in FA-UEB-40 and FA-UEB-41 starts when its turn in the Check comes. For the first three this is the start of the Check, for each later one the end of the Reference that freed the place. Every wait after that counts: for the worker, for a permit, for a Data source and for retries.
+- FA-UEB-42 still counts from the start of the Check. It limits what the user waits for, including the turn.
+- The report states the mean from Check start next to it, so the difference stays visible.
+
+This is easier to meet than the earlier reading. The limits of 3 s and 15 s do not change.
