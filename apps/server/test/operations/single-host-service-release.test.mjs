@@ -686,6 +686,8 @@ test("the SSH release sends only the prepared service image and the signed overl
         env: {
           ...process.env,
           PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+          // On the runner the script insists on the deploy firewall token.
+          GITHUB_ACTIONS: "",
           RUNNER_TEMP: dir,
           OPS_DEPLOY_CONFIG: join(dir, "config.json"),
           SERVICE_STACK_DIR: join(dir, "overlay"),
