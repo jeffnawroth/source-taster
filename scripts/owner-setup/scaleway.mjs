@@ -173,14 +173,20 @@ export async function createKey(api, project, role) {
 async function main([command, role]) {
   const env = process.env;
   if (command === "qualify") {
-    // A new policy can take a moment to apply.
+    // Scaleway: a new Object Storage permission can take five minutes to apply.
     const target = storage({ endpoint: S3, bucket: env.BACKUP_BUCKET });
+    const start = Date.now();
     for (let attempt = 1; ; attempt++)
       try {
         return await target.qualify();
       } catch (error) {
-        if (attempt === 6) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 5000));
+        const refused = error.message === "storage-request";
+        if (!refused || Date.now() - start > 6 * 60_000) throw error;
+        if (attempt === 1)
+          console.error(
+            "  Waiting until the new key works. This can take up to six minutes.",
+          );
+        await new Promise((resolve) => setTimeout(resolve, 10_000));
       }
   }
   const { SCW_ACCESS_KEY: accessKey, SCW_SECRET_KEY: secretKey } = env;

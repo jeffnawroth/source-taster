@@ -24,7 +24,7 @@ Lege bereit:
 - Ausweis, Kreditkarte oder anderes Zahlungsmittel
 - dein Handy mit einer App für die Zwei-Faktor-Anmeldung
 - deinen Passwortmanager
-- einen verschlüsselten USB-Stick und einen Drucker
+- einen verschlüsselten USB-Stick
 - die Zugänge zu Cloudflare, Google und GitHub
 
 Öffne das Terminal im Projektordner. Probiere den Ablauf zuerst ohne Folgen aus:
@@ -49,16 +49,21 @@ Du kannst jederzeit mit Ctrl-C abbrechen und den Befehl erneut starten. Was scho
 2. **Deine Angaben fürs Impressum.** Gib deinen Namen und eine Adresse ein, unter der dich Post erreicht. Die Angaben bleiben vorerst auf deinem Rechner. Später stehen sie öffentlich im Impressum.
 3. **Schlüssel sichern.** Der Assistent erzeugt zwei wichtige Schlüssel. Mit dem einen gibst du neue Versionen frei, mit dem anderen lassen sich Backups lesen.
    - Kopiere `approval-private.pem` und `backup-private.pem` auf den USB-Stick.
-   - Drucke `backup-private.pem` aus und bewahre den Ausdruck an einem anderen Ort auf.
+   - Öffne `backup-private.pem` in einem Texteditor und speichere den ganzen Text als sichere Notiz im Passwortmanager.
    - Speichere `ssh/operator_ed25519` im Passwortmanager. Das ist dein Zugang zum Server.
-   - Lösche danach die beiden Dateien, deren Name auf `-private.pem` endet, von deinem Rechner.
+   - Der Assistent prüft beide Kopien. Dafür steckst du den Stick einmal neu ein und fügst den Schlüssel aus dem Passwortmanager wieder ein. Der Text bleibt dabei unsichtbar.
+   - Erst wenn beide Kopien stimmen, bietet der Assistent an, die zwei Dateien von deinem Rechner zu löschen.
+   - Hast du gerade keinen Stick, drücke bei den Fragen nur die Eingabetaste. Der Assistent fragt beim nächsten Start wieder.
    - **Ohne den Backup-Schlüssel kann niemand ein Backup lesen, auch kein Anbieter.**
 4. **Hetzner-Konto.** Lege das Konto an, hinterlege ein Zahlungsmittel und schalte die Zwei-Faktor-Anmeldung ein. Erstelle ein Projekt und darin einen API-Token mit Lese- und Schreibrecht. Der Token ist ein Passwort für den Assistenten, damit er den Server bestellen kann. Hetzner kann deine Identität prüfen. Dauert das länger, antworte auf die Frage nach dem Konto mit `n` und mach mit Scaleway weiter. Starte den Befehl später noch einmal, um den Server zu bestellen.
-5. **Server bestellen.** Der Assistent zeigt Modell und Preis. Erst wenn du mit `y` bestätigst, bestellt er. Sieh danach bei Hetzner nach, dass Backups und Snapshots ausgeschaltet sind. Das Projekt macht eigene, verschlüsselte Backups.
+5. **Server bestellen.** Der Assistent zeigt Modell, Standort in Deutschland und Preis. Erst wenn du mit `y` bestätigst, bestellt er. Ist das Modell gerade ausverkauft, schlägt er das nächste vor und fragt neu. Sieh danach bei Hetzner nach, dass Backups und Snapshots ausgeschaltet sind. Das Projekt macht eigene, verschlüsselte Backups.
 6. **Scaleway-Konto.** Lege auch hier Konto, Zahlungsmittel, Zwei-Faktor-Anmeldung und ein Projekt an. Erstelle dann einen API-Schlüssel mit möglichst kurzer Laufzeit.
-7. **Backup-Speicher.** Wähle einen Namen für den Speicher. Er muss weltweit einmalig sein. Der Assistent richtet ihn so ein, dass 13 Tage lang niemand ein Backup löschen kann, auch du nicht. Danach löscht er deinen API-Schlüssel wieder. Speichere `RESTORE_ACCESS_KEY` und `RESTORE_SECRET_KEY` aus der Datei `owner-values.env` im Passwortmanager.
+7. **Backup-Speicher.** Wähle einen Namen für den Speicher. Er muss weltweit einmalig sein. Der Assistent richtet ihn so ein, dass 13 Tage lang niemand ein Backup löschen kann, auch du nicht. Danach löscht er deinen API-Schlüssel wieder. Die Prüfung am Ende kann bis zu sechs Minuten dauern, weil Scaleway neue Rechte verzögert freischaltet. Speichere `RESTORE_ACCESS_KEY` und `RESTORE_SECRET_KEY` aus der Datei `owner-values.env` im Passwortmanager.
 8. **E-Mail-Versand.** Füge bei Scaleway die Domain `mail.sourcetaster.com` hinzu. Von dort kommen später die Anmeldecodes. Dein Postfach `support@sourcetaster.com` ändert sich nicht. Lass die Seite mit den angezeigten Einträgen offen.
 9. **Neue DNS-Einträge bei Cloudflare.** Trage die Einträge ein, die der Assistent nennt. Schalte bei jedem die orangefarbene Wolke aus, damit dort „DNS only“ („Nur DNS“) steht. Beachte dazu den nächsten Abschnitt.
+   - Der neue MX-Eintrag heißt genau `mail`, **niemals `@`**. Unter `@` würde er Mails an `support@sourcetaster.com` endgültig verschlucken.
+   - Gib danach den DKIM-Namen ein, den Scaleway zeigt. Der Assistent prüft alle Einträge. Zeigt er `FAIL`, korrigiere den Eintrag und lass ihn noch einmal prüfen.
+   - Starte zum Schluss bei Scaleway die Überprüfung der Domain.
 
 Scaleway braucht bis zu 48 Stunden, um die E-Mail-Domain zu bestätigen. Deshalb gehört dieser Schritt auf den Dienstag.
 
@@ -87,7 +92,9 @@ scripts/owner-setup.sh --part2
 11. **Google Books.** Erstelle im Google-Projekt deines vorhandenen Schlüssels einen zweiten. Beschränke ihn auf die Adresse des Servers und auf die Books API. Der Assistent zeigt dir die Adresse.
 12. **Better Stack.** Lege ein kostenloses Konto an. Erstelle die Überwachung und die Statusseite, wie der Assistent es beschreibt, und füge die beiden angezeigten Hinweistexte ein. Schalte die Überwachung bis zum Start auf Pause.
 13. **GitHub.** Der Assistent richtet den geschützten Bereich für Veröffentlichungen ein. Danach muss dort jede neue Version auf deine Freigabe warten. Zwei Dinge machst du selbst: Du schaltest die Umgehung für Administratoren aus und erstellst einen Lese-Token. Den Namen des Repositorys und den Commit nennt dir dein Agent.
-14. **Abschluss.** Der Assistent prüft die DNS-Einträge noch einmal. Lösche den API-Token bei Hetzner. Prüfe vor dem Start auch, ob sich der ausgedruckte Backup-Schlüssel wieder in eine Datei übertragen lässt; der Assistent zeigt dir den Befehl zum Vergleichen. Speichere `owner-values.env` und `ssh/deploy_ed25519` im Passwortmanager. Am Ende siehst du eine Liste mit allem, was noch offen ist.
+14. **Abschluss.** Der Assistent prüft die DNS-Einträge noch einmal. Lösche den API-Token bei Hetzner. Falls die beiden privaten Schlüssel noch auf deinem Rechner liegen, sicherst du sie jetzt. Speichere `owner-values.env` und `ssh/deploy_ed25519` im Passwortmanager. Am Ende siehst du eine Liste mit allem, was noch offen ist.
+
+**Falls sich später deine Internetadresse zu Hause ändert,** kommst du nicht mehr auf den Server. Trage dann bei Hetzner unter „Firewalls“ für Port 22 deine neue Adresse ein. Die Website läuft währenddessen normal weiter.
 
 Sag deinem Agenten Bescheid, wenn du fertig bist. Schicke ihm keine Passwörter, Token oder Schlüssel.
 
@@ -105,7 +112,7 @@ Ab dann erreichen Besucher unter `sourcetaster.com` die neue Website statt der a
 
 - **Menüs und Beschriftungen.** Die Schritte bei Hetzner, Scaleway, Cloudflare, Google, Better Stack und GitHub stammen aus öffentlichen Anleitungen, nicht aus einem echten Konto. Beschriftungen können abweichen. Halte dich dann an den Zweck des Schritts und frag im Zweifel deinen Agenten.
 - **Bestellung und Speicher.** Die automatischen Schritte wurden nur mit nachgebildeten Anbietern getestet.
-- **Verfügbarkeit.** Ob das Modell CX23 am Dienstag lieferbar ist, zeigt sich erst bei der Bestellung. Sonst schlägt der Assistent CX33 vor.
+- **Verfügbarkeit.** Ob das Modell CX23 am Dienstag lieferbar ist, zeigt sich erst bei der Bestellung. Sonst schlägt der Assistent einen anderen deutschen Standort oder CX33 vor. Möglicherweise kommt für die IPv4-Adresse ein kleiner Monatsbetrag hinzu.
 - **Preise von Scaleway.** Die Preisseite ließ sich nicht direkt abrufen; die Angaben stammen aus Suchergebnissen.
 - **Eintrag der Hauptdomain.** Möglicherweise verwaltet ein anderes Cloudflare-Produkt den Eintrag für `sourcetaster.com`. Dann sieht die Umstellung am Starttag anders aus.
 

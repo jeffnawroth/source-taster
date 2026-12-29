@@ -4,13 +4,15 @@
 // Cloud API. HCLOUD_TOKEN arrives in the environment, never in argv.
 //
 //   node hetzner.mjs plan     prints TYPE, PRICE_GROSS and LOCATION; changes nothing
+//                             SOLD_OUT lists type@location pairs to leave out
 //   node hetzner.mjs create   SSH key, firewall and server; safe to repeat
+//                             exit 3: this type is sold out, ask plan again
 //   node hetzner.mjs firewall applies SSH_SOURCE_IP to an existing firewall
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const NAME = "source-taster-preview";
-const LOCATION = "nbg1"; // Nuremberg: the German location that offers the CX line
+const LOCATIONS = ["nbg1", "fsn1"]; // Nuremberg and Falkenstein, both Germany
 const TYPES = ["cx23", "cx33"]; // x86-64, cheapest first, both inside the €20 ceiling
 const ipv4 = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/;
 
@@ -28,8 +30,11 @@ export function client(token, base = "https://api.hetzner.cloud/v1") {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok)
-      throw Error(
-        `Hetzner refused ${method} ${path}: ${data.error?.code ?? response.status} ${data.error?.message ?? ""}`,
+      throw Object.assign(
+        Error(
+          `Hetzner refused ${method} ${path}: ${data.error?.code ?? response.status} ${data.error?.message ?? ""}`,
+        ),
+        { code: data.error?.code },
       );
     return data;
   };
@@ -53,17 +58,21 @@ export function firewallRules(operatorIp) {
   ];
 }
 
-export async function plan(api) {
+export async function plan(api, soldOut = []) {
   for (const name of TYPES) {
     const [type] = (await api("GET", `/server_types?name=${name}`))
       .server_types;
-    const place = type?.locations?.find((l) => l.name === LOCATION);
-    const price = type?.prices?.find((p) => p.location === LOCATION);
-    if (type?.architecture !== "x86" || !place?.available || !price) continue;
-    return { type: name, gross: Number(price.price_monthly.gross) };
+    if (type?.architecture !== "x86") continue;
+    for (const location of LOCATIONS) {
+      const place = type.locations?.find((l) => l.name === location);
+      const price = type.prices?.find((p) => p.location === location);
+      if (!place?.available || !price) continue;
+      if (soldOut.includes(`${name}@${location}`)) continue;
+      return { type: name, location, gross: Number(price.price_monthly.gross) };
+    }
   }
   throw Error(
-    `neither ${TYPES.join(" nor ")} is available in ${LOCATION} right now; try again later`,
+    `neither ${TYPES.join(" nor ")} is available in Germany right now; try again later`,
   );
 }
 
@@ -76,7 +85,10 @@ async function applyFirewall(api, operatorIp) {
   return found.id;
 }
 
-export async function create(api, { type, operatorKey, hostKey, operatorIp }) {
+export async function create(
+  api,
+  { type, location, operatorKey, hostKey, operatorIp },
+) {
   const firewall = await applyFirewall(api, operatorIp);
   const body = operatorKey.trim().split(" ").slice(0, 2).join(" ");
   const keys = (await api("GET", "/ssh_keys?per_page=50")).ssh_keys;
@@ -98,7 +110,7 @@ export async function create(api, { type, operatorKey, hostKey, operatorIp }) {
       await api("POST", "/servers", {
         name: NAME,
         server_type: type,
-        location: LOCATION,
+        location,
         image: "ubuntu-24.04",
         ssh_keys: [key.id],
         firewalls: [{ firewall }],
@@ -124,14 +136,15 @@ async function main([command]) {
   if (!env.HCLOUD_TOKEN) throw Error("HCLOUD_TOKEN is missing");
   const api = client(env.HCLOUD_TOKEN);
   if (command === "plan") {
-    const { type, gross } = await plan(api);
+    const { type, location, gross } = await plan(api, env.SOLD_OUT?.split(" "));
     console.log(
-      `TYPE=${type}\nPRICE_GROSS=${gross.toFixed(2)}\nLOCATION=${LOCATION}`,
+      `TYPE=${type}\nPRICE_GROSS=${gross.toFixed(2)}\nLOCATION=${location}`,
     );
   } else if (command === "create") {
     const read = (file) => readFileSync(file, "utf8");
     const result = await create(api, {
       type: env.SERVER_TYPE,
+      location: env.SERVER_LOCATION,
       operatorIp: env.SSH_SOURCE_IP,
       operatorKey: read(env.OPERATOR_KEY_FILE),
       hostKey: {
@@ -150,5 +163,9 @@ async function main([command]) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href)
   main(process.argv.slice(2)).catch((error) => {
     console.error(error.message);
-    process.exitCode = 1;
+    process.exitCode = ["resource_unavailable", "placement_error"].includes(
+      error.code,
+    )
+      ? 3
+      : 1;
   });

@@ -25,14 +25,14 @@ Everything it captures goes to `$HOME/source-taster-owner-setup` (mode 0700, out
 | --- | ------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | 1   | Preflight          | Reads what will happen.                                       | Checks tools and the `gh` sign-in.                                                                                   |
 | 2   | Operator details   | Types name and address for the legal notice.                  | Saves `SELLER_*`. A human copies them into `apps/website/publication.json` after the legal review.                   |
-| 3   | Offline keys       | Stores the private keys on a USB stick and on paper.          | Creates the approval, backup and two SSH keys.                                                                       |
+| 3   | Offline keys       | Stores the private keys on a USB stick, and the backup key also in the password manager. | Creates the approval, backup and two SSH keys. Reads both copies back before it offers to delete the originals. |
 | 4   | Hetzner account    | Account, payment, two-factor sign-in, project, API token.     | Saves the token until stage 14.                                                                                      |
-| 5   | Hetzner server     | Confirms the price it shows. Checks that backups are off.     | Orders CX23 (or CX33 if CX23 is sold out) in `nbg1`, IPv4 only, with a firewall.                                     |
+| 5   | Hetzner server     | Confirms the price it shows. Checks that backups are off.     | Orders CX23, or CX33 if CX23 is sold out, in `nbg1` or `fsn1`, IPv4 only, with a firewall. Each offer needs its own confirmation. |
 | 6   | Scaleway account   | Account, payment, two-factor sign-in, project, temporary key. | Keeps the temporary key in memory only.                                                                              |
 | 7   | Scaleway storage   | Chooses a bucket name. Stores the restore key in the vault.   | Creates the bucket, Object Lock, lifecycle and three keys, runs the backup job's own check, deletes the temporary key. |
 | 8   | Sending domain     | Adds `mail.<domain>` in the console.                          | Nothing.                                                                                                             |
-| 9   | Cloudflare DNS     | Adds the new records.                                         | Checks them with public DNS queries.                                                                                 |
-| 10  | Host               | Waits.                                                        | Runs [`bootstrap-host.sh`](../../deploy/single-host/bootstrap-host.sh): `prepare`, `lockdown`, `configure`, `check`. |
+| 9   | Cloudflare DNS     | Adds the new records, starts the verification at Scaleway.    | Checks them at the zone's own name servers, also without a server, and that the mailbox's root records are intact.   |
+| 10  | Host               | Waits.                                                        | Runs [`bootstrap-host.sh`](../../deploy/single-host/bootstrap-host.sh): `prepare`, `rotate`, `lockdown`, `configure`, `check`. |
 | 11  | Google Books       | Creates a key restricted to the host's address.               | Saves it.                                                                                                            |
 | 12  | Better Stack       | Account, heartbeat, monitor, status page with both notices.   | Saves the two addresses.                                                                                             |
 | 13  | GitHub environment | Turns off the administrator bypass, creates a read token.     | Creates `single-host-preview` with its secrets and variables.                                                        |
@@ -43,15 +43,23 @@ Everything it captures goes to `$HOME/source-taster-owner-setup` (mode 0700, out
 [`deploy/single-host/bootstrap-host.sh`](../../deploy/single-host/bootstrap-host.sh) implements the hardening of the [runbook](468-single-operator-runbook.md) on Ubuntu 24.04 LTS x86-64. Every phase can be run again.
 
 - `prepare` removes the stock `ubuntu` account if it holds UID 1000, installs Docker and Node.js, turns on automatic security updates and the host firewall, and creates two users and the directories. `stadmin` is the Operator with sudo. `stdeploy` (UID 1000, the UID in the app image) is the release user in the Docker group, without sudo. Docker group membership is equivalent to root, so the deploy key needs the same care as a root key.
-- `lockdown` closes root login. It refuses to run unless it is called through sudo from a `stadmin` login.
+- `rotate` replaces the first SSH host key with the one that `prepare` announced.
+- `lockdown` closes root login. It refuses to run before `rotate`, and unless it is called through sudo from a `stadmin` login.
 - `configure` writes the backup files and `stack.env`. It never overwrites an existing `stack.env` or a different backup public key.
 - `check` reports the state and changes nothing.
 
 Each SSH change is checked with `sshd -t` and `sshd -T` before the reload. If a check fails, the previous file returns and nothing is reloaded.
 
-The first login needs no fingerprint comparison: the wizard generates the first host key locally and passes it to the server at creation. `prepare` replaces that key and announces the new one over the authenticated connection. The new key goes to `SINGLE_HOST_SSH_HOST_KEY`; its fingerprint belongs in `sshHostKeyFingerprint` of the signed configuration.
+The first login needs no fingerprint comparison: the wizard generates the first host key locally and passes it to the server at creation. `prepare` announces the next key over the authenticated connection, the wizard stores it, and only then `rotate` puts it into effect. A dropped connection therefore never leaves a host the wizard does not know. The new key goes to `SINGLE_HOST_SSH_HOST_KEY`; its fingerprint belongs in `sshHostKeyFingerprint` of the signed configuration.
 
-Ports that Docker publishes bypass `ufw`. The Hetzner firewall is therefore the outer boundary, and it limits port 22 to the Operator's address.
+Ports that Docker publishes bypass `ufw`. The Hetzner firewall is therefore the outer boundary, and it limits port 22 to the Operator's address. If that address changes after the API token is deleted, the Owner edits the firewall in the Hetzner console.
+
+Routine work on the host:
+
+- Ubuntu's security updates install themselves. The host never reboots by itself, so reboot it when `/var/run/reboot-required` exists.
+- Docker's own repository is not part of the automatic updates. Update Docker by hand.
+- On launch day, restart Caddy after the DNS change, so that it asks for the website's certificate at once.
+- The backup writer key can lengthen a retention period but never shorten one. A stolen key could therefore run up storage costs, not delete an export.
 
 ## GitHub names it sets
 
@@ -87,7 +95,7 @@ The zone stays at Cloudflare for launch. Nothing in the code, the deployment fil
 | Deployment approval | Ed25519   | `apps/server/ops/deployment.mjs` verifies the signature with `verify(null, …)` and a base64 signature file, which is what `sign-approval.mjs` writes.      |
 | Backup             | RSA-3072  | `apps/server/ops/backup.mjs` refuses a public key below 3072 bits and wraps with OAEP SHA-256.                                                            |
 
-The wizard sends only the approval public key to GitHub. Neither private key is sent anywhere. Losing `backup-private.pem` makes every export unreadable, so the wizard asks for a second offline copy and records an open item if the owner declines.
+The wizard sends only the approval public key to GitHub. Neither private key is sent anywhere. Losing `backup-private.pem` makes every export unreadable, so the wizard reads back two copies, one on the stick and one in the password manager, and keeps an open item until both are right.
 
 ## Managed path
 
@@ -113,11 +121,11 @@ The wizard sends only the approval public key to GitHub. Neither private key is 
 
 Checked on 28 December 2026:
 
-- `bash -n` with macOS Bash 3.2, and ShellCheck on both scripts. The remaining error, SC1087, is a false positive in the wizard library, which is byte-identical to the template.
+- `bash -n` with macOS Bash 3.2, and ShellCheck on both scripts (again on 29 December). The remaining error, SC1087, is a false positive in the wizard library, which is byte-identical to the template.
 - `--dry-run` of all three paths, with stubs in place of `gh`, `open` and `curl`. The single-host path called none of them.
-- Part 1 against simulated endpoints: rerun after completion, Hetzner deferred, no server type available, failed key creation, failed storage check and Ctrl-C. Each rerun finished without a second server or bucket.
+- Part 1 against simulated endpoints: rerun after completion, Hetzner deferred, no server type available, a type that sells out during the order, a storage permission that applies late, failed key creation, failed storage check and Ctrl-C. Each rerun finished without a second server or bucket.
 - `prepare` on an Ubuntu 24.04 image that still has the stock `ubuntu` account.
-- Both parts as a real run against simulated Hetzner, Scaleway and GitHub endpoints, with a real SSH login to an Ubuntu 24.04 x86-64 container. A second `prepare` changed nothing. An invalid SSH configuration was refused, and a conflicting one was rolled back.
+- Both parts as a real run against simulated Hetzner, Scaleway and GitHub endpoints, with a real SSH login to an Ubuntu 24.04 x86-64 container. A second `prepare` changed nothing. A connection lost during `rotate` was recovered by running part 2 again. An invalid SSH configuration was refused, and a conflicting one was rolled back.
 - The bucket set-up and the backup job's own policy check against a local MinIO server.
 - The first-boot data against the cloud-init schema.
 

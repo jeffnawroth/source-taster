@@ -215,6 +215,23 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HELPERS="$ROOT_DIR/scripts/owner-setup"
 BOOTSTRAP="$ROOT_DIR/deploy/single-host/bootstrap-host.sh"
 
+# Two library functions, replaced here because the library stays as generated.
+# confirm also takes the German j. _existing restores an apostrophe on Bash 3.2.
+confirm() {
+  local reply=""
+  printf '  %s? %s [y/N] ' "$YELLOW" "$1"
+  read -r reply || true
+  [[ "$reply" =~ ^[YyJj] ]]
+}
+_existing() {
+  [[ -f "$ENV_FILE" ]] || return 1
+  local line value sq="'\\''" quote="'"
+  line=$(grep -E "^${1}=" "$ENV_FILE" | tail -n1) || return 1
+  value="${line#*=}"
+  if [[ "$value" == \'*\' ]]; then value="${value:1:${#value}-2}"; fi
+  printf '%s' "${value//"$sq"/$quote}"
+}
+
 # put_env_secret NAME VALUE: environment secret on $GH_ENV (never the repo level).
 put_env_secret() {
   local name="$1" value="$2"
@@ -287,7 +304,7 @@ public_half() { cut -d' ' -f1,2 "$1.pub"; }
 # on_host USER COMMAND: only our key, only the pinned host key.
 on_host() {
   ssh -i "$SSHDIR/operator_ed25519" -o IdentitiesOnly=yes -o IdentityAgent=none \
-    -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=15 -o ControlPath=none -o StrictHostKeyChecking=yes \
+    -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 -o ControlPath=none -o StrictHostKeyChecking=yes \
     -o HostKeyAlgorithms=ssh-ed25519 -o UpdateHostKeys=no \
     -o UserKnownHostsFile="$SSHDIR/known_hosts" -o GlobalKnownHostsFile=/dev/null \
     "$1@$HOST_IP" "$2"
@@ -310,6 +327,23 @@ trust_host_keys() { # KEY…
   for key in "$@"; do printf '%s %s\n' "$HOST_IP" "$key"; done > "$SSHDIR/known_hosts"
 }
 
+# trust_announced_key: sets NEW_KEY to the key that prepare announced, and
+# trusts it beside the first one. The host then stays known at any interruption.
+trust_announced_key() {
+  NEW_KEY=$(field HOST_KEY < "$SSHDIR/prepare.log" 2>/dev/null || true)
+  [[ "$NEW_KEY" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+$ ]] || return 1
+  trust_host_keys "$NEW_KEY" "$(public_half "$SSHDIR/initial_host_ed25519")"
+}
+
+# check_dns: repeats until every record is right or the owner goes on.
+check_dns() {
+  until node "$HELPERS/dns.mjs" "$DOMAIN" "$HOST_IP" "$(_existing DKIM_NAME || true)"; do
+    warn "Something is missing or wrong. Compare the lines marked FAIL with Cloudflare."
+    note "A line about $DOMAIN itself failed? Then a new record has the name @. Its name must be mail."
+    confirm "Corrected? Check again?" || return 1
+  done
+}
+
 # operator_ip: this connection's public IPv4, confirmed by the owner.
 operator_ip() {
   local found
@@ -326,21 +360,29 @@ order_server() {
     note "dry-run: would show the price, ask, then order the server"
     HOST_IP=192.0.2.20; return
   fi
-  local offer server type price initial="$SSHDIR/initial_host_ed25519"
+  local offer server type location price rc sold_out="" initial="$SSHDIR/initial_host_ed25519"
   operator_ip || return 1
-  offer=$(hetzner plan) || return 1
-  type=$(field TYPE <<<"$offer"); price=$(field PRICE_GROSS <<<"$offer")
-  say "Available: $type for EUR $price a month including VAT, as Hetzner reports it."
-  note "An existing server named source-taster-preview is reused, not ordered twice."
-  confirm "Order this server now, with costs?" || return 1
   new_ssh_key "$initial" || return 1
-  server=$(SERVER_TYPE="$type" SSH_SOURCE_IP="$SSH_SOURCE_IP" \
-    OPERATOR_KEY_FILE="$SSHDIR/operator_ed25519.pub" HOST_KEY_FILE="$initial" hetzner create) || return 1
+  note "An existing server named source-taster-preview is reused, not ordered twice."
+  while true; do
+    offer=$(SOLD_OUT="$sold_out" hetzner plan) || return 1
+    type=$(field TYPE <<<"$offer"); location=$(field LOCATION <<<"$offer"); price=$(field PRICE_GROSS <<<"$offer")
+    say "Available: $type in $location for EUR $price a month including VAT, as Hetzner reports it."
+    note "Hetzner can add a small monthly amount for the IPv4 address."
+    confirm "Order this server now, with costs?" || return 1
+    rc=0
+    server=$(SERVER_TYPE="$type" SERVER_LOCATION="$location" SSH_SOURCE_IP="$SSH_SOURCE_IP" \
+      OPERATOR_KEY_FILE="$SSHDIR/operator_ed25519.pub" HOST_KEY_FILE="$initial" hetzner create) || rc=$?
+    (( rc == 3 )) || break
+    warn "Hetzner has just run out of this one. Nothing was ordered."
+    sold_out="$sold_out $type@$location"
+  done
+  (( rc == 0 )) || return 1
+  HOST_IP=$(field HOST_IP <<<"$server")
+  [[ -n "$HOST_IP" ]] || return 1
   if [[ $(field CREATED <<<"$server") == true || ! -e "$SSHDIR/known_hosts" ]]; then
     trust_host_keys "$(public_half "$initial")" || return 1
   fi
-  HOST_IP=$(field HOST_IP <<<"$server")
-  [[ -n "$HOST_IP" ]]
 }
 
 create_storage() {
@@ -374,20 +416,98 @@ revoke_temporary_key() {
   fi
 }
 
+# Creates each missing key pair. A private key is never replaced or deleted here.
 # shellcheck disable=SC2016 # JavaScript template strings
 generate_offline_keys() {
   KEYDIR="$KEYDIR" node --input-type=module -e '
-    import { generateKeyPairSync } from "node:crypto";
-    import { writeFileSync } from "node:fs";
-    const d = process.env.KEYDIR;
-    const out = (name, k) => writeFileSync(`${d}/${name}`, k, { mode: 0o600, flag: "wx" });
-    const a = generateKeyPairSync("ed25519");
-    out("approval-private.pem", a.privateKey.export({ type: "pkcs8", format: "pem" }));
-    out("approval-public.pem", a.publicKey.export({ type: "spki", format: "pem" }));
-    const b = generateKeyPairSync("rsa", { modulusLength: 3072 });
-    out("backup-private.pem", b.privateKey.export({ type: "pkcs8", format: "pem" }));
-    out("backup-public.pem", b.publicKey.export({ type: "spki", format: "pem" }));
+    import { createPublicKey, generateKeyPairSync } from "node:crypto";
+    import { existsSync, readFileSync, writeFileSync } from "node:fs";
+    const pem = (key, type) => key.export({ type, format: "pem" });
+    for (const [name, ...kind] of [
+      ["approval", "ed25519"],
+      ["backup", "rsa", { modulusLength: 3072 }],
+    ]) {
+      const file = (half) => `${process.env.KEYDIR}/${name}-${half}.pem`;
+      if (existsSync(file("public"))) continue;
+      if (!existsSync(file("private")))
+        writeFileSync(file("private"), pem(generateKeyPairSync(...kind).privateKey, "pkcs8"), { mode: 0o600, flag: "wx" });
+      writeFileSync(file("public"), pem(createPublicKey(readFileSync(file("private"))), "spki"), { mode: 0o600 });
+    }
   '
+}
+
+device_of() { df -P "$1" | awk 'NR==2 {print $1}'; }
+
+# check_stick: both private keys can be read back from another disk.
+check_stick() {
+  local folder name
+  step "Eject the stick, then plug it in again. That proves the files are really on it."
+  while true; do
+    ask folder "Drag the stick's folder with the two files into this window, then Enter (empty = later):" || return 1
+    folder="${folder%"${folder##*[![:space:]]}"}"; folder="${folder//\\/}" # as the macOS Terminal pastes it
+    folder="${folder#\'}"; folder="${folder%\'}"
+    [[ -n "$folder" ]] || return 1
+    if [[ ! -d "$folder" ]]; then warn "This folder does not exist: $folder"; continue; fi
+    if [[ $(device_of "$folder") == "$(device_of "$KEYDIR")" ]]; then
+      warn "This folder is on this computer, not on the stick."; continue
+    fi
+    for name in approval backup; do
+      if ! cmp -s "$KEYDIR/$name-private.pem" "$folder/$name-private.pem"; then
+        warn "$name-private.pem is missing there or differs."; continue 2
+      fi
+    done
+    say "Both keys on the stick are correct."; return
+  done
+}
+
+# check_second_copy: the backup key can be read back from the password manager.
+# shellcheck disable=SC2016 # JavaScript template strings
+check_second_copy() {
+  local line="" pasted
+  while true; do
+    say "Copy the saved key out of the password manager and paste it here (hidden)."
+    printf '  Paste, then Enter (empty = later): '
+    # Echo stays off for the whole paste; read -s would switch it on between lines.
+    pasted=$(
+      trap 'stty echo' EXIT; trap 'exit 130' INT
+      stty -echo
+      while IFS= read -r line && [[ -n "$line" ]]; do
+        printf '%s\n' "$line"
+        [[ "$line" != *"-----END"* ]] || break
+      done
+    )
+    printf '\n'
+    [[ -n "$pasted" ]] || return 1
+    if printf '%s' "$pasted" | KEYDIR="$KEYDIR" node --input-type=module -e '
+      import { createPublicKey } from "node:crypto";
+      import { readFileSync } from "node:fs";
+      const saved = readFileSync(`${process.env.KEYDIR}/backup-public.pem`, "utf8");
+      const pem = createPublicKey(readFileSync(0)).export({ type: "spki", format: "pem" });
+      process.exit(pem === saved ? 0 : 1);
+    ' 2>/dev/null; then say "The saved backup key is correct."; return; fi
+    warn "This is not the complete backup key. Copy it from BEGIN to END, including both lines."
+  done
+}
+
+# store_offline_keys: the private keys leave this computer only after both
+# copies were read back.
+store_offline_keys() {
+  if [[ ! -e "$KEYDIR/approval-private.pem" && ! -e "$KEYDIR/backup-private.pem" ]]; then
+    say "The two private keys are already stored and no longer on this computer."; return
+  fi
+  if [[ ! -e "$KEYDIR/approval-private.pem" || ! -e "$KEYDIR/backup-private.pem" ]]; then
+    warn "Only one of the two private keys is still in $KEYDIR. Check that the other one is on the stick."
+    return 1
+  fi
+  say "Store the two private keys now. They are in $KEYDIR."
+  step "Copy approval-private.pem and backup-private.pem to an encrypted USB stick."
+  step "Open backup-private.pem in a text editor. Save the whole text as a secure note in your password manager."
+  warn "Without backup-private.pem no backup can ever be read. Nobody can replace it."
+  pause "Both done?"
+  check_stick && check_second_copy || return 1
+  confirm "Delete both private keys from this computer now?" || return 1
+  rm -f "$KEYDIR/approval-private.pem" "$KEYDIR/backup-private.pem"
+  say "Deleted. Keep the stick and the password manager in different places."
 }
 
 # ══ Single-host preview, part 1: accounts, server, storage, mail, DNS ══════
@@ -432,14 +552,10 @@ say " - approval key (Ed25519): you sign each release with it."
 say " - backup key (RSA-3072): the only way to read a backup."
 say " - two SSH keys: one for you, one for automatic releases."
 if (( DRY_RUN )); then
-  note "dry-run: keys not generated"
+  note "dry-run: no keys. You would store them on a USB stick and in your password manager; the wizard checks both copies."
 else
   (umask 077 && mkdir -p "$KEYDIR" "$SSHDIR")
-  if [[ -e "$KEYDIR/approval-public.pem" && -e "$KEYDIR/backup-public.pem" ]]; then
-    say "The offline keys already exist. They were not replaced."
-  else
-    generate_offline_keys
-  fi
+  generate_offline_keys
   new_ssh_key "$SSHDIR/operator_ed25519"
   new_ssh_key "$SSHDIR/deploy_ed25519"
 fi
@@ -450,14 +566,11 @@ import { sign } from "node:crypto";
 const [keyFile, packetFile] = process.argv.slice(2);
 process.stdout.write(sign(null, readFileSync(packetFile), readFileSync(keyFile)).toString("base64"));
 SIGN
-say "Now store them. The files are in $KEYDIR and $SSHDIR."
-step "Copy approval-private.pem and backup-private.pem to an encrypted USB stick."
-step "Print backup-private.pem on paper and keep it in a different place."
-step "Save ssh/operator_ed25519 in your password manager: it is your way into the server."
-step "Then delete the two *-private.pem files from this computer. Keep the public ones."
-warn "Without backup-private.pem no backup can ever be read. Nobody can replace it."
-confirm "Both private keys are on the stick, and the backup key is on paper?" ||
-  SKIPPED+=("store approval-private.pem and backup-private.pem offline, then delete them from $KEYDIR")
+step "Save ssh/operator_ed25519 from $OUTDIR in your password manager: it is your way into the server."
+if (( ! DRY_RUN )); then
+  store_offline_keys || SKIPPED+=("store the two private keys: run scripts/owner-setup.sh again")
+fi
+pause
 
 # ── 4 Hetzner account ─────────────────────────────────────────────────────
 stage "Hetzner: account and access token"
@@ -484,7 +597,7 @@ stage "Hetzner: order the server"
 if [[ -n "$HOST_IP" ]]; then
   say "Already done: $HOST_IP."
 elif (( hetzner_ready )); then
-  say "One small server in Nuremberg, Germany: x86-64, Ubuntu 24.04, no provider"
+  say "One small server in Germany: x86-64, Ubuntu 24.04, no provider"
   say "backups. Its firewall lets everyone reach the website ports, and only your"
   say "own internet address reach the login port."
   order_server || warn "The server is not ordered. You can still finish the other stages today."
@@ -575,18 +688,22 @@ else note "The app record needs the server's address. Run the wizard again after
 step "TXT   mail          v=spf1 include:_spf.tem.scaleway.com -all   (compare with Scaleway)"
 step "TXT   the DKIM name and value that Scaleway shows"
 step "TXT   _dmarc.mail   v=DMARC1; p=none"
-step "MX    mail          blackhole.tem.scaleway.com, priority 10   (only if Scaleway asks for one)"
+step "MX    mail          blackhole.tem.scaleway.com, priority 10"
+warn "The name is exactly 'mail', never '@'. An MX record on '@' would swallow mail to $SUPPORT_ADDRESS for good."
 warn "Do NOT change or delete: api, www, docs, the MX records, apple-domain,"
 warn "google-site-verification, sig1._domainkey, the existing SPF record, or the"
-warn "website record $DOMAIN. The old product still uses them."
+warn "website record $DOMAIN. The old product and your mailbox still use them."
 note "Never add a second SPF record to the same name. If a sender ever needs $DOMAIN itself, extend the existing record."
 note "The website record changes on launch day only."
 pause "All records added?"
+get DKIM_NAME "The DKIM name as Scaleway shows it (contains _domainkey; empty = later):" "example._domainkey.mail" '_domainkey|^$'
 if (( DRY_RUN )); then note "dry-run: would check the public DNS records"
-elif [[ -z "$HOST_IP" ]]; then note "The record check runs once the server exists."
-elif ! node "$HELPERS/dns.mjs" "$DOMAIN" "$HOST_IP"; then
-  warn "Some records are not visible yet. That can take a while; stage 14 checks again."
-fi
+else check_dns || SKIPPED+=("DNS: a record is missing or wrong, see stage 9"); fi
+open_url "https://console.scaleway.com/transactional-email/domains"
+step "Open mail.$DOMAIN and start the verification of the DNS records. Labels may differ."
+step "If Scaleway shows an error for a record, compare that record with Cloudflare."
+(( DRY_RUN )) || confirm "Is the verification running or finished, without an error?" ||
+  SKIPPED+=("start the DNS verification of mail.$DOMAIN at Scaleway, or tell your agent which error it shows")
 say ""
 say "That was the last stage of part 1. Scaleway can need up to 48 hours to confirm the mail domain."
 }
@@ -602,31 +719,39 @@ say "Nothing to click. The wizard logs in, installs Docker, turns on updates and
 say "firewall, creates two users and then closes the root login. Leave the window open until it stops."
 operator_ip
 if (( DRY_RUN )); then
-  note "dry-run: would run bootstrap-host.sh prepare, lockdown, configure and check"
+  note "dry-run: would run bootstrap-host.sh prepare, rotate, lockdown, configure and check"
   SINGLE_HOST_SSH_HOST_KEY="ssh-ed25519 example"
 else
-  if [[ -n "$HCLOUD_TOKEN" ]]; then SSH_SOURCE_IP="$SSH_SOURCE_IP" hetzner firewall
-  else note "The Hetzner token is gone, so the firewall keeps the address it already allows."; fi
-  local user=root tries=0 new_key OPERATOR_KEY DEPLOY_KEY SITE ACME_EMAIL BACKUP_PUBLIC_KEY
+  # Keeps the Mac awake until the wizard ends.
+  if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -w $$ >/dev/null 2>&1 & fi
+  if [[ -z "$HCLOUD_TOKEN" ]]; then note "The Hetzner token is gone, so the firewall keeps the address it already allows."
+  elif ! SSH_SOURCE_IP="$SSH_SOURCE_IP" hetzner firewall; then
+    warn "The firewall was not updated. It keeps the address it already allows."
+  fi
+  local user=root tries=0 prepared=0 NEW_KEY="" OPERATOR_KEY DEPLOY_KEY SITE ACME_EMAIL BACKUP_PUBLIC_KEY
   OPERATOR_KEY=$(public_half "$SSHDIR/operator_ed25519"); DEPLOY_KEY=$(public_half "$SSHDIR/deploy_ed25519")
-  until on_host root true 2>/dev/null </dev/null || { on_host stadmin true 2>/dev/null </dev/null && user=stadmin; }; do
+  trust_announced_key || true # an earlier run can have stopped after the key change
+  until on_host root true 2>/dev/null </dev/null || { on_host stadmin true 2>"$SSHDIR/login-error.log" </dev/null && user=stadmin; }; do
     tries=$((tries + 1))
-    if (( tries > 20 )); then warn "No login to $HOST_IP. Is the server running, and is your address allowed in its firewall?"; return 1; fi
+    if (( tries > 20 )); then
+      warn "No login to $HOST_IP. Is the server running, and does its Hetzner firewall allow $SSH_SOURCE_IP on port 22?"
+      note "Last answer: $(tail -n1 "$SSHDIR/login-error.log")"
+      return 1
+    fi
     sleep 5
   done
-  local prepared=0
   bootstrap "$user" prepare OPERATOR_KEY DEPLOY_KEY | tee "$SSHDIR/prepare.log" || prepared=$?
-  # The host announces its final key over the login that is already verified.
-  new_key=$(field HOST_KEY < "$SSHDIR/prepare.log")
-  if [[ "$new_key" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+$ ]]; then
-    trust_host_keys "$new_key" "$(public_half "$SSHDIR/initial_host_ed25519")"
+  if ! trust_announced_key || (( prepared )) || ! bootstrap "$user" rotate; then
+    warn "The set-up stopped. Your login still works; run --part2 again."; return 1
   fi
-  if (( prepared )); then warn "The set-up stopped. Root login is still open for you; run --part2 again."; return 1; fi
-  SINGLE_HOST_SSH_HOST_KEY="$new_key"
-  trust_host_keys "$new_key"
+  trust_host_keys "$NEW_KEY"
+  SINGLE_HOST_SSH_HOST_KEY="$NEW_KEY"
   on_host stadmin "sudo -n true" </dev/null || { warn "The new operator login failed, so root login stays open."; return 1; }
   say "Your own login works. Closing the root login."
-  bootstrap stadmin lockdown
+  bootstrap stadmin lockdown || { warn "Closing the root login failed; run --part2 again."; return 1; }
+  if ! on_host stadmin true </dev/null || on_host root true 2>/dev/null </dev/null; then
+    warn "After the change, your login must work and root's must not. Stop here and tell your agent."; return 1
+  fi
   SITE="app.$DOMAIN, $DOMAIN"; ACME_EMAIL="$SUPPORT_ADDRESS"
   BACKUP_PUBLIC_KEY=$(cat "$KEYDIR/backup-public.pem")
   bootstrap stadmin configure SITE ACME_EMAIL BACKUP_BUCKET BACKUP_PUBLIC_KEY BACKUP_ACCESS_KEY BACKUP_SECRET_KEY
@@ -708,9 +833,7 @@ pause
 # ── 14 Final checks ───────────────────────────────────────────────────────
 stage "Final checks and clean-up"
 if (( DRY_RUN )); then note "dry-run: would check the public DNS records"
-elif ! node "$HELPERS/dns.mjs" "$DOMAIN" "$HOST_IP"; then
-  SKIPPED+=("DNS: a record is missing or wrong, see stage 9")
-fi
+else check_dns || SKIPPED+=("DNS: a record is missing or wrong, see stage 9"); fi
 open_url "https://console.scaleway.com/transactional-email/domains"
 confirm "Does Scaleway show mail.$DOMAIN as verified?" || SKIPPED+=("wait for Scaleway to verify mail.$DOMAIN (up to 48 hours)")
 open_url "https://console.hetzner.com/"
@@ -719,10 +842,10 @@ if confirm "Have you deleted the API token in the Hetzner project (Security > AP
 else
   SKIPPED+=("delete the Hetzner API token")
 fi
-say "Before launch, prove that the paper backup key can be read back. Rebuild it as a"
-say "file on an offline computer. This command must print nothing:"
-say "  openssl pkey -in rebuilt.pem -pubout | diff - backup-public.pem"
-confirm "Have you done that?" || SKIPPED+=("before launch: rebuild backup-private.pem from paper and compare it with backup-public.pem")
+note "If your home internet address changes later, enter the new one in the Hetzner console: Firewalls > port 22."
+if (( ! DRY_RUN )); then
+  store_offline_keys || SKIPPED+=("before launch: store the two private keys; run scripts/owner-setup.sh --part2 again")
+fi
 step "Save $OUTDIR/owner-values.env and ssh/deploy_ed25519 in your password manager."
 if (( DRY_RUN )); then note "dry-run output folder: $OUTDIR (temporary, safe to delete)"; fi
 say "Tell your agent that part 2 is finished. Launch day is a separate step."

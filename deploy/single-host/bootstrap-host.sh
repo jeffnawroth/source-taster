@@ -6,6 +6,7 @@
 # by hand, copy it to the host and run it as root:
 #
 #   OPERATOR_KEY='ssh-ed25519 …' DEPLOY_KEY='ssh-ed25519 …' ./bootstrap-host.sh prepare
+#   ./bootstrap-host.sh rotate      # after you noted the HOST_KEY that prepare prints
 #   ./bootstrap-host.sh lockdown    # through sudo, from a new `stadmin` login
 #   ./bootstrap-host.sh configure   # host files; see the variables in configure()
 #   ./bootstrap-host.sh check       # read-only report, exit 1 on a failed check
@@ -25,6 +26,7 @@ NODE_SHA256=41cd79bb7877c81605a9e68ec4c91547774f46a40c67a17e34d7179ef11729df
 DOCKER_KEY_FINGERPRINT=9DC858229FC7DD38854AE2D88D81803C0EBFCD88
 SSHD_DROPIN=/etc/ssh/sshd_config.d/00-source-taster.conf # first match wins in sshd
 STATE=/var/lib/source-taster
+NEXT_HOST_KEY=/etc/ssh/.source-taster-next
 
 log() { printf '[bootstrap] %s\n' "$*"; }
 die() { printf '[bootstrap] ERROR: %s\n' "$*" >&2; exit 1; }
@@ -214,23 +216,35 @@ configure_sshd() {
 
 # The first host key arrives in the server's user data, which any process on the
 # host can read back. It only authenticates the first login; replace it once.
-rotate_host_key() {
+# prepare announces the next key and rotate puts it into effect, so the caller
+# can store it first: a dropped session then never leaves an unknown key.
+announce_host_key() {
   install -d -m 0700 "$STATE"
+  local public=/etc/ssh/ssh_host_ed25519_key.pub
   if [[ ! -e "$STATE/host-key-rotated" ]]; then
-    local dir
-    dir=$(mktemp -d /etc/ssh/.rotate.XXXXXX)
-    ssh-keygen -q -t ed25519 -N '' -C '' -f "$dir/key"
-    # Announce the key before it takes effect, so a dropped session cannot lose it.
-    printf 'HOST_KEY=%s\n' "$(cut -d' ' -f1,2 "$dir/key.pub")"
-    mv -f "$dir/key" /etc/ssh/ssh_host_ed25519_key
-    mv -f "$dir/key.pub" /etc/ssh/ssh_host_ed25519_key.pub
-    rmdir "$dir"
+    if [[ ! -e "$NEXT_HOST_KEY/key.pub" ]]; then
+      local dir
+      dir=$(mktemp -d /etc/ssh/.next.XXXXXX)
+      ssh-keygen -q -t ed25519 -N '' -C '' -f "$dir/key"
+      rm -rf "$NEXT_HOST_KEY"
+      mv "$dir" "$NEXT_HOST_KEY"
+    fi
+    public="$NEXT_HOST_KEY/key.pub"
+  fi
+  printf 'HOST_KEY=%s\n' "$(cut -d' ' -f1,2 "$public")"
+}
+
+rotate() {
+  if [[ ! -e "$STATE/host-key-rotated" ]]; then
+    [[ -e "$NEXT_HOST_KEY/key.pub" ]] || die "run prepare first; it announces the next host key"
+    put_file /etc/ssh/ssh_host_ed25519_key 0600 root:root < "$NEXT_HOST_KEY/key"
+    put_file /etc/ssh/ssh_host_ed25519_key.pub 0644 root:root < "$NEXT_HOST_KEY/key.pub"
     rm -f /etc/ssh/ssh_host_{rsa,ecdsa}_key{,.pub}
     touch "$STATE/host-key-rotated"
     log "replaced the SSH host keys"
-  else
-    printf 'HOST_KEY=%s\n' "$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
   fi
+  rm -rf "$NEXT_HOST_KEY"
+  reload_sshd
 }
 
 prepare() {
@@ -248,14 +262,15 @@ prepare() {
   # A rerun after lockdown must not reopen root's login.
   local root_login=prohibit-password
   if [[ -e "$STATE/locked-down" ]]; then root_login=no; fi
-  rotate_host_key
   configure_sshd "$root_login"
+  announce_host_key
   log "prepare finished"
 }
 
 lockdown() {
   [[ "${SUDO_USER:-}" == "$ADMIN_USER" ]] ||
     die "run lockdown with sudo from a new $ADMIN_USER login; that login proves you keep access when root is closed"
+  [[ -e "$STATE/host-key-rotated" ]] || die "run rotate first; the host still uses its first key"
   configure_sshd no
   touch "$STATE/locked-down"
   log "root login is closed"
@@ -329,8 +344,8 @@ check() {
 main() {
   umask 022
   case "${1:-}" in
-    prepare | lockdown | configure | check) require_host; "$1" ;;
-    *) die "usage: bootstrap-host.sh prepare|lockdown|configure|check" ;;
+    prepare | rotate | lockdown | configure | check) require_host; "$1" ;;
+    *) die "usage: bootstrap-host.sh prepare|rotate|lockdown|configure|check" ;;
   esac
 }
 
