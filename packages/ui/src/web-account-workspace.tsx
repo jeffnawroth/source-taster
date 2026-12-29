@@ -37,6 +37,7 @@ import {
 } from "./primitives/index.ts";
 import type { VerificationClientOptions } from "@source-taster/contract-verification/client";
 import { CheckWorkspace, type SelectionIntake } from "./check-workspace.tsx";
+import { TermsNotice } from "./information.tsx";
 import {
   alwaysGranted,
   useAccountPreferences,
@@ -82,7 +83,9 @@ function SignInDialog({
   language,
   preferences,
   sendPreferences = alwaysGranted.granted,
+  siteUrl,
 }: {
+  siteUrl?: string;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onPreferencesChange: (patch: Partial<Preferences>) => void;
@@ -232,6 +235,13 @@ function SignInDialog({
                 </TextFieldRoot>
               </>
             )}
+            <p className="account-sign-in-terms">
+              <TermsNotice
+                occasion="sign-in"
+                language={language}
+                siteUrl={siteUrl}
+              />
+            </p>
             <Button type="submit" variant="primary" isPending={pending}>
               {pending
                 ? m.auth_pending()
@@ -941,7 +951,8 @@ export function AccountWorkspace({
                       language={preferences.language}
                     />
                   )}
-                  {client.invoices && (
+                  {/* Invoices exist only where something is sold. */}
+                  {client.invoices && localizedUpgradeUrl && (
                     <InvoiceControls
                       key={session.accountId}
                       client={client.invoices}
@@ -973,6 +984,7 @@ export function AccountWorkspace({
           preferences={preferences}
           client={client}
           sendPreferences={preferenceSync.granted}
+          siteUrl={siteUrl}
           changed={changed}
         />
       )}

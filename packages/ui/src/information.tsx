@@ -44,6 +44,50 @@ export function informationLinks(language: InformationLanguage, siteUrl = "") {
     },
   ];
 }
+/** The terms in force when a Guest starts a Check or a person signs in. */
+export function TermsNotice({
+  occasion,
+  language,
+  siteUrl,
+}: {
+  occasion: "check" | "sign-in";
+  language: InformationLanguage;
+  siteUrl?: string;
+}) {
+  const locale = { locale: language };
+  // The catalogs order the sentence; the marks show where each link goes.
+  const marks = { terms: "\ue000", privacy: "\ue001" };
+  const sentence =
+    occasion === "check"
+      ? m.terms_notice_check(marks, locale)
+      : m.terms_notice_sign_in(marks, locale);
+  const labels = {
+    terms: m.terms_notice_terms({}, locale),
+    privacy: m.terms_notice_privacy({}, locale),
+  };
+  const links = informationLinks(language, siteUrl);
+  return sentence.split(/([\ue000\ue001])/u).map((part) => {
+    const id =
+      part === marks.terms
+        ? "terms"
+        : part === marks.privacy
+          ? "privacy"
+          : undefined;
+    return id ? (
+      <a
+        key={id}
+        href={links.find((link) => link.id === id)!.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline underline-offset-4"
+      >
+        {labels[id]}
+      </a>
+    ) : (
+      part
+    );
+  });
+}
 export function InformationLinks({
   language,
   siteUrl,

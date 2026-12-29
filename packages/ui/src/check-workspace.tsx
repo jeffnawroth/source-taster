@@ -92,7 +92,11 @@ import {
   type PreferenceStorage,
 } from "./preferences.ts";
 import { GuestIdentityError } from "./guest-identity.ts";
-import { InformationLinks, informationLinks } from "./information.tsx";
+import {
+  InformationLinks,
+  informationLinks,
+  TermsNotice,
+} from "./information.tsx";
 import { SourceAndLicences } from "./source-and-licences.tsx";
 import type { SourceOffer } from "./source-offer.ts";
 import {
@@ -1215,13 +1219,14 @@ export function CheckWorkspace({
       <span>{m.skeleton_notice()}</span>
     </p>
   );
-  // #194 D notes(withAi): on the intake a Guest also learns that AI
-  // extraction is unavailable before anything is structured. Only the
-  // structuring result offers a Plan, on the server's upgrade signal (#428).
-  const guestAiNote = guestNote && (
+  // #257: a Guest's first Check concludes the contract, so the terms stand
+  // beside the Check button. Account holders see them when they sign in.
+  const guestTerms = guestNote && (
     <p className="note-row">
       <Info aria-hidden="true" size={16} />
-      <span>{m.ai_guest_intake()}</span>
+      <span>
+        <TermsNotice occasion="check" language={locale} siteUrl={siteUrl} />
+      </span>
     </p>
   );
   // D has no legal links; the product keeps them reachable on every screen
@@ -1237,8 +1242,8 @@ export function CheckWorkspace({
   );
   const notes = (
     <div className="workspace-notes intake-notes">
+      {guestTerms}
       {guestNote}
-      {guestAiNote}
       {devNote}
       {storageNote}
       {quotaLine}

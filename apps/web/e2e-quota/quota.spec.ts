@@ -79,7 +79,7 @@ async function open(page: Page) {
   // #99: Quota and consumption are visible before the first start.
   await page.goto(url);
   await expect(page.getByTestId("quota-summary")).toContainText(
-    "20 of 20 checks left",
+    "20 of 20 references left",
   );
 }
 const guestTokens = (page: Page) => {
@@ -99,13 +99,13 @@ test("the Guest sees count and consumption before the start and the balance afte
   await page.getByRole("textbox").fill(references(2));
   await check(page);
   await expect(page.getByTestId("quota-note")).toContainText(
-    "2 references use 2 of your 20 remaining checks. 18 remain afterwards.",
+    "This check uses 2 of your 20 remaining references. 18 remain afterwards.",
   );
   await expect(page.getByTestId("quota-meter")).toBeVisible();
   await expect(page.locator("#results-title")).toBeVisible();
   // The debit lands after the last Verdict; the meter follows without a reload.
   await expect(page.getByTestId("quota-summary")).toContainText(
-    "18 of 20 checks left",
+    "18 of 20 references left",
     { timeout: 30000 },
   );
   expect(
@@ -127,10 +127,10 @@ test("a start beyond the balance asks: first N in input order, or upgrade; warni
     "counted-consumption",
   );
   await expect(body).toContainText("You entered 23 references");
-  await expect(body).toContainText("20 checks left");
+  await expect(body).toContainText("can check only 20 more");
   // Nothing was reserved by merely asking.
   await expect(page.getByTestId("quota-summary")).toContainText(
-    "20 of 20 checks left",
+    "20 of 20 references left",
   );
   expect(
     (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
@@ -143,7 +143,7 @@ test("a start beyond the balance asks: first N in input order, or upgrade; warni
     timeout: 45000,
   });
   await expect(page.getByTestId("quota-summary")).toContainText(
-    "0 of 20 checks left",
+    "0 of 20 references left",
     { timeout: 45000 },
   );
   // New check cancels a running Check and releases its reservations, so the
@@ -158,7 +158,7 @@ test("a start beyond the balance asks: first N in input order, or upgrade; warni
   await check(page);
   // #194 D: the counted strip carries the sentence that describes the choice.
   await expect(page.getByTestId("quota-choice")).toHaveAccessibleDescription(
-    /no checks left/,
+    /your quota is used up/,
   );
   await expect(
     page.getByRole("button", { name: /Check the first/ }),
@@ -173,7 +173,7 @@ test("80 percent of the Quota raises an upgrade warning", async ({ page }) => {
     timeout: 45000,
   });
   await expect(page.getByTestId("quota-summary")).toContainText(
-    "4 of 20 checks left",
+    "4 of 20 references left",
     { timeout: 45000 },
   );
 });
@@ -188,7 +188,7 @@ test("the interface speaks German", async ({ page }) => {
     .click();
   await expect(page.getByTestId("quota-meter")).toBeVisible();
   await expect(page.getByTestId("quota-summary")).toContainText(
-    "von 20 Prüfungen übrig",
+    "von 20 Referenzen übrig",
   );
 });
 
@@ -199,13 +199,13 @@ test("a returning Guest sees the real, already reduced balance before starting a
   await page.getByRole("textbox").fill(references(2));
   await check(page);
   await expect(page.getByTestId("quota-summary")).toContainText(
-    "18 of 20 checks left",
+    "18 of 20 references left",
     { timeout: 30000 },
   );
   await page.reload();
   // Not the catalog value: the service's journal for this Guest, before any start.
   await expect(page.getByTestId("quota-summary")).toContainText(
-    "18 of 20 checks left",
+    "18 of 20 references left",
   );
   await expect(page.locator("#results-title")).toHaveCount(0);
 });
@@ -228,11 +228,11 @@ test("a signed-in Account sees its Free Quota before starting and never reads as
     page.getByText("quota-reader@example.invalid", { exact: true }),
   ).toBeVisible();
   await expect(page.getByTestId("quota-summary")).toContainText(
-    "100 of 100 checks left",
+    "100 of 100 references left",
   );
   await page.reload();
   await expect(page.getByTestId("quota-summary")).toContainText(
-    "100 of 100 checks left",
+    "100 of 100 references left",
   );
   expect(minted).toEqual([]);
 });
@@ -260,7 +260,7 @@ test("while the session is still pending nothing reads Quota or mints a Guest", 
   release();
   // Resolved as Guest: only now the Guest path reads its real balance.
   await expect(page.getByTestId("quota-summary")).toContainText(
-    "20 of 20 checks left",
+    "20 of 20 references left",
   );
   expect(minted).toHaveLength(1);
 });
