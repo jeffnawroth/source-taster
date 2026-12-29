@@ -34,7 +34,7 @@ test("native panel with a real Account offers private-web management", async () 
     await writeFile(b.serviceConfigPath, JSON.stringify(b.serviceConfig));
     await b.restartService();
     const panel = await browser.openPanel();
-    await panel.waitForText("main", undefined, "20 of 20 checks left");
+    await panel.waitForText("main", undefined, "20 of 20 references left");
     const code = async () =>
       (await b.mail()).at(-1)!.text.match(/\b[0-9]{6}\b/)![0];
     await panel.click("button", "Sign in");

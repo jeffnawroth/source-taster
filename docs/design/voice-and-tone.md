@@ -87,7 +87,7 @@ German uses **Sie** everywhere, including sign-in, import, Quota and DPA texts t
 
 ### Limits and Quota
 
-- Show numbers, not adjectives: „80 % verbraucht“, „5 Prüfungen übrig für 12 Referenzen“.
+- Show numbers, not adjectives: „80 % verbraucht“, „5 Referenzen übrig, 12 eingegeben“.
 - Upsell only at a point of need, and once. Offer the alternative too: a Check pack, or checking the first *n*.
 - Say exactly which References were left out and that they were not checked.
 - A rate limit gives the time it lifts: „Weiter ab 14:32 Uhr“.

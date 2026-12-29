@@ -48,7 +48,7 @@ for (const language of ["en", "de"] as const) {
             refresh: "Refresh history",
             open: "Open check",
             restart: "Start as a new check",
-            confirm: "Start new billable check",
+            confirm: "Start new check (uses quota)",
             revoke: "Revoke history",
             remove: "Delete all history",
           }
@@ -57,7 +57,7 @@ for (const language of ["en", "de"] as const) {
             refresh: "Verlauf aktualisieren",
             open: "Prüfung öffnen",
             restart: "Als neue Prüfung starten",
-            confirm: "Neue kostenpflichtige Prüfung starten",
+            confirm: "Neue Prüfung starten (verbraucht Kontingent)",
             revoke: "Verlauf widerrufen",
             remove: "Gesamten Verlauf löschen",
           };

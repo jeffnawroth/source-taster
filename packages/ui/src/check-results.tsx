@@ -38,6 +38,7 @@ import {
 } from "./correction-suggestions.tsx";
 import { ReferenceExports } from "./reference-exports.tsx";
 import type { OwnerQuota } from "./quota.ts";
+import { reportFeature } from "@source-taster/contract-verification/report";
 import { ReportDownload } from "./report-download.tsx";
 import { HowItWorksDialog } from "./how-it-works.tsx";
 import { PanelRight } from "lucide-react";
@@ -331,6 +332,11 @@ function CheckResultsStage({
     });
   }
   const stop = <StopButton onStop={onStop} pending={stopping} />;
+  // A hosted service that neither includes nor sells the report never names it.
+  const reportOffered =
+    transport.credentials === undefined ||
+    !!upgradeUrl ||
+    !!quota?.features.includes(reportFeature);
   const actions: StripAction[] = [
     {
       id: "stop",
@@ -351,12 +357,16 @@ function CheckResultsStage({
       icon: <Download aria-hidden="true" size={16} />,
       onAction: () => setDialog("export"),
     },
-    {
-      id: "report",
-      label: m.shell_report(),
-      icon: <FileDown aria-hidden="true" size={16} />,
-      onAction: () => setDialog("report"),
-    },
+    ...(reportOffered
+      ? [
+          {
+            id: "report",
+            label: m.shell_report(),
+            icon: <FileDown aria-hidden="true" size={16} />,
+            onAction: () => setDialog("report"),
+          },
+        ]
+      : []),
     {
       id: "bibliography",
       label: m.bibliography_heading(),

@@ -117,7 +117,15 @@ export async function openFirefoxSignIn(browser: NativeFirefox) {
     await browser.click(
       await browser.find("pushbutton", /^(Account: Guest|Konto: Gast)$/),
     );
-  await browser.click(await browser.find("pushbutton", /^(Sign in|Anmelden)$/));
+  // The intake note below offers its own "Sign in", which comes first in the tree.
+  await browser.click(
+    await browser.find(
+      "pushbutton",
+      /^(Sign in|Anmelden)$/,
+      undefined,
+      /^(Account|Konto)$/,
+    ),
+  );
   await browser.find("dialog", /^(Sign in|Anmelden)$/);
 }
 

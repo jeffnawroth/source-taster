@@ -272,7 +272,7 @@ for (const language of ["en", "de"] as const)
       const privateDownload = privacyMain.getByRole("button", {
         name: en
           ? "Download Account and billing data"
-          : "Account- und Abrechnungsdaten herunterladen",
+          : "Konto- und Abrechnungsdaten herunterladen",
         exact: true,
       });
       await expect(privateDownload).toBeVisible();
@@ -284,7 +284,7 @@ for (const language of ["en", "de"] as const)
         [
           en
             ? "Download Account and billing data"
-            : "Account- und Abrechnungsdaten herunterladen",
+            : "Konto- und Abrechnungsdaten herunterladen",
           "source-taster-service-data-subject-v1",
         ],
         [

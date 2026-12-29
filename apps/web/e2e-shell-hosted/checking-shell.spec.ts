@@ -287,8 +287,8 @@ for (const locale of ["en", "de"] as const) {
     await confirm
       .getByRole("button", {
         name: en
-          ? "Start new billable check"
-          : "Neue kostenpflichtige Prüfung starten",
+          ? "Start new check (uses quota)"
+          : "Neue Prüfung starten (verbraucht Kontingent)",
         exact: true,
       })
       .click();
@@ -423,8 +423,8 @@ for (const locale of ["en", "de"] as const)
     );
     expect(beforeSearch).toContain(
       en
-        ? "1 references use 1 of your 20 remaining checks"
-        : "1 Referenzen verbrauchen 1 Ihrer 20 verbleibenden Prüfungen",
+        ? "This check uses 1 of your 20 remaining references"
+        : "Diese Prüfung verbraucht 1 von 20 verbleibenden Referenzen",
     );
     await page.unroute("**/v1/checks");
     await newCheck(page);

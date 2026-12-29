@@ -120,6 +120,23 @@ export function DpaControls({
     // Each Account mounts its own controls; only language or opening reloads state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, language, client]);
+  // The entry appears only while the service offers a packet or holds a record
+  // of this Account. A failed read offers nothing; the next opening asks again.
+  useEffect(() => {
+    if (open) return;
+    let active = true;
+    void client
+      .state(language)
+      .then((next) => {
+        if (active) setState((current) => current ?? next);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+    // Once per mount: opening the entry reads the state for itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, language]);
   async function run(action: () => Promise<void>) {
     setPending(true);
     setError("");
@@ -189,6 +206,13 @@ export function DpaControls({
       await refresh(party);
     });
   }
+  if (
+    !open &&
+    !state?.packet &&
+    !state?.agreements.length &&
+    !state?.notices.length
+  )
+    return null;
   return (
     <div className="mt-4">
       <button
@@ -210,7 +234,6 @@ export function DpaControls({
           className="mt-3 rounded border border-border-emphasis p-3"
         >
           <h3 className="font-semibold">{m.dpa_title()}</h3>
-          <p>{m.dpa_legal_review()}</p>
           {pending && <p role="status">{m.auth_pending()}</p>}
           {error && <p role="alert">{error}</p>}
           {notice && <p role="status">{notice}</p>}
