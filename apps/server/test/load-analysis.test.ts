@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// FA-UEB-40–43 reporting and threshold behavior of the load harness (#117).
+// FA-UEB-40–42 reporting and threshold behavior of the load harness (#117).
 // Pure measurement seam: observations in, machine-readable report and exit
 // code out. Expected numbers are worked by hand from the spec limits.
 import { describe, expect, it } from "vitest";
@@ -14,7 +14,8 @@ import {
   type ReportInput,
 } from "../src/load/analysis.ts";
 
-const LAUNCH = { concurrentChecks: 50, referencesPerCheck: 100 };
+// Launch scale is one Check of 100 References that runs alone (#278).
+const LAUNCH = { concurrentChecks: 1, referencesPerCheck: 100 };
 
 /** A finished Reference: the observation times are monotonic milliseconds. */
 function reference(
@@ -75,7 +76,7 @@ function input(
   return {
     checks,
     scope: LAUNCH,
-    durationBasis: "check-start",
+    durationBasis: "slot-eligible",
     searchSettings: defaultSearchSettings,
     placeholderDelayMs: 0,
     codeVersion: { sha: "a".repeat(40), dirty: false },
@@ -95,7 +96,7 @@ function input(
 const launchChecks = (
   durations = { findable: 1000, notFindable: 4000 },
   count = 100,
-  checks = 50,
+  checks = 1,
 ) =>
   Array.from({ length: checks }, (_, i) =>
     uniformCheck(i, count, durations, i * 10),
@@ -105,7 +106,7 @@ const target = (report: LoadReport, id: string) =>
   report.targets.find((t) => t.id === id)!;
 
 describe("load report", () => {
-  it("passes only when all four launch targets are measured and met", () => {
+  it("passes only when all launch targets are measured and met", () => {
     const report = buildReport(input(launchChecks()));
     expect(report.outcome).toBe("passed");
     expect(exitCodeFor(report)).toBe(0);
@@ -114,12 +115,9 @@ describe("load report", () => {
       ["FA-UEB-41", "met"],
       ["FA-UEB-42-first-verdict", "met"],
       ["FA-UEB-42-list", "met"],
-      ["FA-UEB-43", "met"],
     ]);
     expect(target(report, "FA-UEB-40").measured).toBe(1000);
     expect(target(report, "FA-UEB-41").measured).toBe(4000);
-    // The worst Check decides the first-Verdict target: all send at i*10 ms
-    // and the first Verdict arrives 1000 ms later.
     expect(target(report, "FA-UEB-42-first-verdict").measured).toBe(1000);
     expect(report.scope.launch).toBe(true);
     // Round-trips as machine-readable JSON against its own schema.
@@ -153,7 +151,7 @@ describe("load report", () => {
   });
 
   it("fails when any Check shows its first Verdict later than 10 s", () => {
-    const checks = launchChecks();
+    const checks = launchChecks(undefined, 100, 10);
     // One Check's References all begin and end at 10.5 s.
     checks[7] = uniformCheck(7, 100, { findable: 500, notFindable: 500 }, 0);
     for (const r of checks[7].references) {
@@ -170,7 +168,7 @@ describe("load report", () => {
   });
 
   it("fails when a 100-Reference list needs longer than 3 minutes", () => {
-    const checks = launchChecks();
+    const checks = launchChecks(undefined, 100, 10);
     checks[3]!.endedAtMs = checks[3]!.sentAtMs + 180_001;
     const report = buildReport(input(checks));
     expect(target(report, "FA-UEB-42-list")).toMatchObject({
@@ -180,23 +178,20 @@ describe("load report", () => {
     expect(exitCodeFor(report)).toBe(1);
   });
 
-  it("fails when the 50 Checks never ran concurrently", () => {
-    // Fifty Checks, but each finishes before the next one starts.
-    const checks = Array.from({ length: 50 }, (_, i) =>
-      uniformCheck(i, 100, { findable: 500, notFindable: 500 }, i * 1000),
-    );
-    const report = buildReport(input(checks));
-    expect(target(report, "FA-UEB-43")).toMatchObject({
-      status: "missed",
-      measured: 1,
-    });
-    expect(exitCodeFor(report)).toBe(1);
+  it("qualifies one Check that runs alone and claims nothing about fifty (FA-UEB-43 is Deferred)", () => {
+    const report = buildReport(input(launchChecks()));
+    expect(report.outcome).toBe("passed");
+    expect(report.qualifying).toBe(true);
+    expect(report.targets.map((t) => t.id)).not.toContain("FA-UEB-43");
+    expect(report.diagnostics.peakConcurrentChecks).toBe(1);
+    expect(report.limitations.join()).toContain("FA-UEB-43 is Deferred");
   });
 
   it("measures time to finish the list only for lists of 100 References", () => {
     const report = buildReport(
       input(launchChecks(undefined, 40), {
-        scope: { concurrentChecks: 50, referencesPerCheck: 40 },
+        // The observed Check decides, not the claimed scope.
+        scope: LAUNCH,
       }),
     );
     expect(target(report, "FA-UEB-42-list").status).toBe("not-measured");
@@ -216,16 +211,40 @@ describe("load report", () => {
     expect(exitCodeFor(report)).toBe(1);
   });
 
-  it("never reports a reduced concurrency run as passed", () => {
+  it("never reports a run without a Check as passed", () => {
     const report = buildReport(
-      input(launchChecks(undefined, 100, 10), {
-        scope: { concurrentChecks: 10, referencesPerCheck: 100 },
-      }),
+      input([], { scope: { concurrentChecks: 0, referencesPerCheck: 100 } }),
     );
-    expect(target(report, "FA-UEB-43").status).toBe("not-measured");
+    expect(report.scope.launch).toBe(false);
     expect(report.outcome).toBe("incomplete");
     expect(report.qualifying).toBe(false);
     expect(exitCodeFor(report)).toBe(3);
+  });
+
+  it("never passes several Checks, whose shared means could hide a slow one", () => {
+    const checks = launchChecks(undefined, 100, 5);
+    checks[4] = uniformCheck(4, 100, { findable: 9000, notFindable: 9000 });
+    const report = buildReport(input(checks));
+    expect(target(report, "FA-UEB-40").measured).toBe(2600);
+    expect(report.outcome).toBe("incomplete");
+    expect(report.qualifying).toBe(false);
+  });
+
+  it("never passes a list whose References are missing from the two means", () => {
+    const degraded = launchChecks();
+    degraded[0]!.references[1]!.category = "degraded";
+    const onlyOne = launchChecks();
+    for (const r of onlyOne[0]!.references.slice(2)) {
+      r.category = "findable";
+      r.outcome = { kind: "verdict", verdict: "correct", unavailable: [] };
+      r.endedAtMs = 1000;
+    }
+    for (const checks of [degraded, onlyOne]) {
+      const report = buildReport(input(checks));
+      expect(report.invalidEvidence).toEqual([]);
+      expect(report.outcome).toBe("incomplete");
+      expect(report.qualifying).toBe(false);
+    }
   });
 
   it("does not let a fast outage stand in for a completed negative search", () => {
@@ -252,7 +271,7 @@ describe("load report", () => {
 
   it("does not accept a findable Reference that was not identified", () => {
     const checks = launchChecks();
-    checks[2]!.references[0]!.outcome = {
+    checks[0]!.references[0]!.outcome = {
       kind: "verdict",
       verdict: "not-found",
       unavailable: [],
@@ -266,21 +285,20 @@ describe("load report", () => {
   });
 
   it("counts Checks still running at the run deadline as concurrent", () => {
-    const checks = launchChecks().map((check) => ({
+    const checks = launchChecks(undefined, 100, 10).map((check) => ({
       ...check,
       endedAtMs: undefined,
       endReason: undefined,
       failure: "run-deadline",
     }));
     const report = buildReport(input(checks));
-    expect(target(report, "FA-UEB-43").measured).toBe(50);
-    expect(report.diagnostics.peakConcurrentChecks).toBe(50);
+    expect(report.diagnostics.peakConcurrentChecks).toBe(10);
     expect(report.outcome).toBe("failed");
   });
 
   it("rejects a Check that did not complete, e.g. lease expiry", () => {
     const checks = launchChecks();
-    checks[5]!.endReason = "lease-expired";
+    checks[0]!.endReason = "lease-expired";
     const report = buildReport(input(checks));
     expect(report.invalidEvidence).toContainEqual(
       expect.objectContaining({ code: "check-not-completed", count: 1 }),
@@ -290,8 +308,8 @@ describe("load report", () => {
 
   it("rejects a Reference that never reached an outcome", () => {
     const checks = launchChecks();
-    delete checks[1]!.references[3]!.endedAtMs;
-    delete checks[1]!.references[3]!.outcome;
+    delete checks[0]!.references[3]!.endedAtMs;
+    delete checks[0]!.references[3]!.outcome;
     const report = buildReport(input(checks));
     expect(report.invalidEvidence).toContainEqual(
       expect.objectContaining({ code: "reference-unfinished", count: 1 }),
@@ -331,7 +349,7 @@ describe("load report", () => {
 
   it("never qualifies a run that eased the measurement or the budgets", () => {
     const eased = {
-      "slot-eligible duration basis": { durationBasis: "slot-eligible" },
+      "check-start duration basis": { durationBasis: "check-start" },
       "settings different from the shipped defaults": {
         searchSettings: {
           ...defaultSearchSettings,
@@ -420,7 +438,7 @@ describe("load report", () => {
     const report = buildReport(input(launchChecks()));
     expect(report.qualifying).toBe(true);
     expect(report.limitations).toContain(
-      "Replay is regression evidence; live fifty-Check acceptance (FA-UEB-43) is separate.",
+      "Replay is regression evidence; the live run of one 100-Reference Check is separate.",
     );
   });
 
@@ -505,6 +523,23 @@ describe("load report", () => {
     expect(strict.diagnostics.findable.meanSlotEligibleMs).toBe(3250);
     expect(eligible.durationBasis).toBe("slot-eligible");
     expect(strict.durationBasis).toBe("check-start");
+  });
+
+  it("counts the wait between a free place and the start of a Reference", () => {
+    const check = uniformCheck(0, 2, { findable: 1000, notFindable: 1000 });
+    // One place: the second Reference could start at 1 s, but starts at 3 s.
+    check.references[1] = reference(2, "not-findable", 3000, 4000);
+    check.endedAtMs = 4000;
+    const report = buildReport(
+      input([check], {
+        searchSettings: {
+          ...defaultSearchSettings,
+          activeReferencesPerCheck: 1,
+        },
+      }),
+    );
+    expect(target(report, "FA-UEB-41").measured).toBe(3000);
+    expect(report.diagnostics.notFindable.meanExecutionMs).toBe(1000);
   });
 
   it("counts the outcomes and the unavailable reasons behind a failure", () => {
