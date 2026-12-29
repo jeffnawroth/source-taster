@@ -16,7 +16,7 @@ export async function lifecycleService(
 ) {
   const { adminUrl, appUrl } = options.database ?? testDatabase();
   const port =
-    options.port ?? process.env.SOURCE_TASTER_TEST_LIFECYCLE_PORT ?? "54182";
+    options.port ?? process.env.SOURCE_TASTER_TEST_LIFECYCLE_PORT ?? "24182";
   if (!options.database) await setupDatabase(adminUrl, appUrl);
   let now = options.now ?? Date.now(),
     sequence = 0;
