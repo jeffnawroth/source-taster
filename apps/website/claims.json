@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "scope": "Public preview (ADR-0030); no accuracy, detection-rate or quality claim is asserted",
+  "scope": "Free public preview (ADR-0030); states that accuracy was measured, without a figure or a quality certification",
   "claims": {
     "availability": {
       "requirements": ["FA-EIN-01"],
@@ -9,7 +9,7 @@
         "../../docs/adr/0020-website-documentation-help.md",
         "../../docs/adr/0030-public-preview-launch.md"
       ],
-      "state": "hosted public preview via web app and extension; uncalibrated rules, unmeasured accuracy, deferred routes Not checked or Not verifiable, PDF upload and pasted full-text bibliography detection withdrawn at launch (#429), DOCX and pasted reference lists offered; no price, URL or quality claim"
+      "state": "free hosted public preview via the web app; extension not offered at launch; calibrated rules and accuracy measured on the Reference test set (#114, #485); uncovered references end Not verifiable or Not checked; DOCX and pasted reference lists offered; no price or URL"
     },
     "help": {
       "requirements": ["FA-UEB-02"],
@@ -18,7 +18,7 @@
         "../web/e2e/information.spec.ts",
         "../../packages/ui/src/information.tsx"
       ],
-      "state": "local website; web links via the shared UI seam; extension not built yet"
+      "state": "website; web links via the shared UI seam; extension not offered at launch"
     },
     "skeleton": {
       "requirements": [
@@ -39,7 +39,7 @@
         "../../docs/implementation/74-doi-tracer.md",
         "../../docs/adr/0030-public-preview-launch.md"
       ],
-      "state": "public-preview uncalibrated DOI resolution via doi.org and Crossref, Crossref article searches; no calibration, quality, source-rights or full-search claim"
+      "state": "DOI resolution via doi.org and Crossref, searches in Crossref, OpenAlex, Open Library and Google Books; calibrated rules and accuracy measured on the Reference test set (#114, #485); no source-rights claim"
     },
     "structuring": {
       "requirements": ["FA-ERF-01", "FA-ERF-12", "FA-STR-01"],
@@ -48,7 +48,7 @@
         "../web/e2e/structuring.spec.ts",
         "../../docs/implementation/72-parser.md"
       ],
-      "state": "author-date preview (APA, Harvard, Chicago, MLA) only; original text kept, not durable Reference slots; no search, Verdict or Quota"
+      "state": "all eleven citation styles of FA-STR-02; original text kept, not durable Reference slots; no search, Verdict or Quota"
     },
     "preferences": {
       "requirements": ["FA-KON-01", "FA-KON-03"],
@@ -77,12 +77,12 @@
         "../../docs/implementation/94-quality-measurement.md",
         "../../docs/adr/0030-public-preview-launch.md"
       ],
-      "state": "no checking on the website; checks run in the public preview's web app or extension with uncalibrated rules and unmeasured accuracy; no human-decision substitute"
+      "state": "no checking on the website; checks run in the public preview's web app; calibrated rules and accuracy measured on the Reference test set (#114, #485); no human-decision substitute"
     },
     "support": {
       "requirements": ["FA-UEB-20", "FA-UEB-23"],
       "evidence": ["../../docs/adr/0020-website-documentation-help.md"],
-      "state": "not available; intended retention requires legal/provider qualification"
+      "state": "monitored support mailbox; the publication gate requires its address, the privacy policy states the retention"
     },
     "accessibility": {
       "requirements": ["FA-UEB-04"],

@@ -17,7 +17,7 @@
   "status_connection_lost": "Connection lost",
   "status_cancelled": "Cancelled",
   "status_failed": "Technical error",
-  "skeleton_notice": "Public preview with uncalibrated comparison rules. Article searches may also use Crossref. Some source types cannot yet be fully checked. Accuracy has not been measured.",
+  "skeleton_notice": "Free public preview. When no data source covers a reference, the result says so. Check the evidence before you decide.",
   "problem_input_empty": "Paste a reference first.",
   "problem_invalid_request": "Review your input and try again. The request could not be understood.",
   "problem_check_not_found": "Start a new check with your references. This check is no longer available.",
@@ -87,7 +87,7 @@
   "verdict_short_doi_conflict": "DOI conflict",
   "verdict_short_not_found": "Not found",
   "verdict_short_not_verifiable": "Not verifiable",
-  "doi_uncalibrated": "Public preview: uncalibrated rules. Not qualified for decisions or release.",
+  "doi_uncalibrated": "This result is an aid, not proof. Check the evidence before you decide.",
   "reason_outside_coverage": "This source type is outside coverage; no DOI verification is required.",
   "reason_doi_nonexistent": "The neutral doi.org Handle resolver confirms that the supplied DOI does not exist.",
   "reason_foreign_doi": "The DOI points to a different source. Independent title and author evidence identifies the intended source.",
@@ -698,7 +698,7 @@
   "source_offer_revision": "This build was made from commit",
   "source_offer_source": "Source code of this build",
   "source_offer_notices": "Third-party licenses and notices of this build",
-  "source_offer_clients": "The web app and the browser extension each link the commit of their own build under the same name.",
+  "source_offer_clients": "The web app links the commit of its own build under the same name.",
   "source_offer_source_website": "Source code of this website build",
   "source_offer_notices_website": "Interface licenses and notices of this website"
 }

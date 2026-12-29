@@ -30,7 +30,7 @@ export const guideNavigation = {
     availability: {
       question: "What is available today?",
       sections: [
-        "Checking and extension",
+        "Checking in the web app",
         "Account and purchases",
         "History and storage",
       ],
@@ -72,7 +72,7 @@ export const guideNavigation = {
     availability: {
       question: "Was ist bereits verfügbar?",
       sections: [
-        "Prüfung und Erweiterung",
+        "Prüfung in der Web-App",
         "Account und Käufe",
         "Verlauf und Speicherung",
       ],

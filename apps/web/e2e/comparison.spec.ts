@@ -139,7 +139,7 @@ for (const language of ["en", "de"] as const)
     await expect(author).toContainText("Ben");
     await expect(author).toContainText("Greta");
     await expect(result).toContainText(
-      language === "en" ? "uncalibrated rules" : "unkalibrierte Regeln",
+      language === "en" ? "an aid, not proof" : "eine Hilfe, kein Beweis",
     );
     expect(
       (await new AxeBuilder({ page }).withTags(wcagTags).analyze()).violations,
