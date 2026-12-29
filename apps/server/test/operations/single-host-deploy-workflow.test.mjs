@@ -48,6 +48,14 @@ test("only a manual exact-commit release can use the protected single-host envir
     (step) => step.run?.match(/image-identity\.sh/g) ?? [],
   );
   assert.equal(identities.length, 2);
+  // It also loads only one of several unnamed images of one archive.
+  const archives = preparation.flatMap(
+    (step) => step.run?.match(/(?<=docker save -o ).*/g) ?? [],
+  );
+  assert.deepEqual(archives, [
+    '"$RUNNER_TEMP/prepared/app.tar" "$app_image"',
+    '"$RUNNER_TEMP/prepared/extractor.tar" "$extractor_image"',
+  ]);
 
   for (const job of [workflow.jobs.prepare, workflow.jobs.deploy]) {
     const checkout = job.steps.find((step) =>
@@ -181,7 +189,8 @@ test("the SSH release checks the approved fingerprint before connecting", async 
     join(dir, "prepared/stack.json"),
     JSON.stringify({ app: image, extractor: image, stackDigest }),
   );
-  await writeFile(join(dir, "prepared/images.tar"), "fixture");
+  for (const name of ["app", "extractor"])
+    await writeFile(join(dir, `prepared/${name}.tar`), "fixture");
   // What the guard wrote for the configuration that is about to be released.
   const record = '{"synthetic":"qualification record"}';
   const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -284,7 +293,8 @@ test("the SSH release checks the approved fingerprint before connecting", async 
   }
   await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
   const sent = [
-    "images.tar",
+    "app.tar",
+    "extractor.tar",
     "Caddyfile",
     "compose.yaml",
     "extractor-seccomp.json",
@@ -328,7 +338,6 @@ test("the host verifies its loaded image identities and stack bytes before start
     [bin, release, join(dir, "releases")].map((path) => mkdir(path)),
   );
   await writeFile(join(dir, "stack.env"), "");
-  await writeFile(join(release, "images.tar"), "fixture");
   await writeFile(
     join(release, "program.env"),
     "SOURCE_TASTER_LAUNCH_PROFILE='public-preview'\nSOURCE_TASTER_WEBSITE_HOST='preview.example.org'\nFIXTURE_LITERAL='a $b $$ # c = d'\n",
@@ -349,6 +358,12 @@ test("the host verifies its loaded image identities and stack bytes before start
     );
   const app = "sha256:" + "1".repeat(64);
   const extractor = "sha256:" + "2".repeat(64);
+  // The stand-in for docker load prints the archive.
+  await writeFile(join(release, "app.tar"), `Loaded image ID: ${app}\n`);
+  await writeFile(
+    join(release, "extractor.tar"),
+    `Loaded image ID: ${extractor}\n`,
+  );
   const digest = spawnSync(
     process.execPath,
     ["stack-digest.mjs", "--app", app, "--extractor", extractor],
@@ -379,7 +394,7 @@ test("the host verifies its loaded image identities and stack bytes before start
       "#!/bin/bash",
       'cd "$(dirname "$0")/.."',
       'case "$1" in',
-      `  load) echo load >> events; printf 'Loaded image ID: %s\\n' ${app} ${extractor} ;;`,
+      '  load) echo load >> events; cat "$3" ;;',
       '  image) for arg in "$@"; do :; done; printf "%s\\n" "$arg" ;;',
       // The classic image store: the image ID is the configuration digest.
       `  save) saved=$(mktemp -d); echo '[{"Config":"blobs/sha256/'"\${2#sha256:}"'"}]' > "$saved/manifest.json"`,
@@ -417,7 +432,8 @@ test("the host verifies its loaded image identities and stack bytes before start
       "-C",
       release,
       ...files,
-      "images.tar",
+      "app.tar",
+      "extractor.tar",
       "program.env",
     ]);
     assert.equal(archive.status, 0, archive.stderr?.toString());
@@ -446,7 +462,7 @@ test("the host verifies its loaded image identities and stack bytes before start
   const refused = activate();
   assert.equal(refused.status, 78, refused.stderr);
   assert.match(refused.stderr, /"reason":"stack-digest"/);
-  assert.equal(await readFile(eventLog, "utf8"), "load\n");
+  assert.equal(await readFile(eventLog, "utf8"), "load\nload\n");
   await writeFile(caddy, original);
   await writeFile(join(dir, "fail-legal"), "");
   const missingLegal = activate();
@@ -464,6 +480,7 @@ test("the host verifies its loaded image identities and stack bytes before start
   ])
     assert.equal((await stat(join(dir, "current", file))).mode & 0o777, mode);
   assert.deepEqual((await readFile(eventLog, "utf8")).trim().split("\n"), [
+    "load",
     "load",
     "up",
     "https://app.preview.example.org/health/ready",

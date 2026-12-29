@@ -102,7 +102,7 @@ image app sha256:<64 hex>
 image extractor sha256:<64 hex>
 ```
 
-The app image is not reproducible across builds (package downloads and file times change it), so a host must not rebuild the images. Build them once from the released commit and move them to the host with `docker save` and `docker load`, which keep the image identity; the host then recomputes the same digest.
+The app image is not reproducible across builds (package downloads and file times change it), so a host must not rebuild the images. Build them once from the released commit and move them to the host with `docker save` and `docker load`, which keep the image identity. Save each image into its own archive: the classic store lists only the last of several images without a name in the `index.json` of the archive, and the containerd store loads only what that file lists. The host then recomputes the same digest.
 
 So it covers the exact bytes of the three stack files and the two images. Third-party images are covered through their digests inside `compose.yaml`. It does not cover the host settings, the secrets or the program settings; those are configuration, bound by the signed deployment configuration (`configSha256`). The script refuses (exit 64) an image reference that is not a `sha256:` digest, and (exit 65) a `compose.yaml` with a `build:` key or an `image:` that is neither digest-pinned nor one of the two own images. A host without Node can recompute the digest with coreutils:
 

@@ -321,14 +321,14 @@ trap 'if [[ "$retain" == false ]]; then rm -rf "$release"; fi' EXIT
 if [[ "$mode" == service ]]; then
   base=$(pointer verification) || refuse verification-release
   [[ "$(identity "$base" config)" == "$config" && "$(identity "$base" stack)" == "$stack" ]] || refuse verification-release
-  tar -xf - -C "$release" images.tar service/Caddyfile service/compose.yaml
+  tar -xf - -C "$release" service.tar service/Caddyfile service/compose.yaml
   cp "$base"/{Caddyfile,compose.yaml,extractor-seccomp.json,stack-digest.mjs,image-identity.sh,operational-probe.mjs,activate-release.sh,program.env} "$release/"
   if [[ "$(identity "$base" qualification)" != - ]]; then cp "$base/qualification.json" "$release/"; fi
   grep -Ev '^(service|combined) ' "$base/identity" > "$release/identity"
   printf 'service %s\ncombined %s\n' "$3" "$4" >> "$release/identity"
   chmod 0644 "$release/service/Caddyfile"
 else
-  files=(images.tar Caddyfile compose.yaml extractor-seccomp.json stack-digest.mjs image-identity.sh operational-probe.mjs activate-release.sh program.env)
+  files=(app.tar extractor.tar Caddyfile compose.yaml extractor-seccomp.json stack-digest.mjs image-identity.sh operational-probe.mjs activate-release.sh program.env)
   if [[ "$5" != - ]]; then files+=(qualification.json); fi
   tar -xf - -C "$release" "${files[@]}"
   printf 'config %s\nstack %s\napp %s\nextractor %s\nqualification %s\nprogram %s\n' \
@@ -340,15 +340,18 @@ if [[ -e "$release/qualification.json" ]]; then chmod 0644 "$release/qualificati
 
 # The ID of a loaded image depends on the image store of this host. Find each
 # image by its approved identity and use the local ID from here on.
-loaded=$(docker load -i "$release/images.tar") || refuse images
-rm "$release/images.tar"
+# Each archive holds one image: the classic store lists only the last one of
+# several images without a name in the index that the containerd store reads.
 images=""
-while read -r reference; do
+for archive in "$release"/*.tar; do
+  loaded=$(docker load -i "$archive") || refuse images
+  rm "$archive"
+  reference=$(sed -nE 's/^Loaded image( ID)?: //p' <<< "$loaded")
   image=$(docker image inspect --format '{{.Id}}' "$reference") || refuse images
   echo "$image" >> "$root/releases/images"
   name=$(bash "$release/image-identity.sh" "$image") || refuse images
   images+="$name $image"$'\n'
-done <<< "$(sed -nE 's/^Loaded image( ID)?: //p' <<< "$loaded")"
+done
 local_image() { awk -v identity="$1" '$1 == identity { print $2; found = 1; exit } END { exit !found }' <<< "$images"; }
 
 if [[ "$mode" == service ]]; then

@@ -83,10 +83,10 @@ async function host(t) {
   for (const path of [bin, candidate, join(dir, "releases")]) await mkdir(path);
   await writeFile(join(dir, "stack.env"), "");
   // The stand-in for docker load prints the archive.
-  const images = (...identities) =>
+  const save = (name, identity) =>
     writeFile(
-      join(candidate, "images.tar"),
-      identities.map((name) => `Loaded image ID: ${local(name)}\n`).join(""),
+      join(candidate, `${name}.tar`),
+      `Loaded image ID: ${local(identity)}\n`,
     );
   await writeFile(
     join(dir, "store"),
@@ -224,7 +224,6 @@ async function host(t) {
   return {
     dir,
     candidate,
-    images,
     render,
     steady,
     events,
@@ -238,10 +237,12 @@ async function host(t) {
     flag: (name, text = "") => writeFile(join(dir, name), text),
     clear: (name) => rm(join(dir, name)),
     verification: async ({ config = configSha256, qualification } = {}) => {
-      await images(app, extractor);
+      await save("app", app);
+      await save("extractor", extractor);
       return activate(
         [
-          "images.tar",
+          "app.tar",
+          "extractor.tar",
           ...verificationFiles,
           "program.env",
           ...(qualification ? ["qualification.json"] : []),
@@ -262,9 +263,9 @@ async function host(t) {
       combined = serviceStackDigest,
       image = service,
     } = {}) => {
-      await images(image);
+      await save("service", image);
       return activate(
-        ["images.tar", "service/Caddyfile", "service/compose.yaml"],
+        ["service.tar", "service/Caddyfile", "service/compose.yaml"],
         ["service", dir, stackDigest, config, service, combined],
       );
     },
@@ -586,7 +587,7 @@ test("the SSH release sends only the prepared service image and the signed overl
     '#!/bin/bash\nprintf "%s\\n" "$@" > "$RUNNER_TEMP/ssh-args"\ntar -tf - > "$RUNNER_TEMP/ssh-files"\n',
     { mode: 0o700 },
   );
-  await writeFile(join(dir, "prepared/images.tar"), "fixture");
+  await writeFile(join(dir, "prepared/service.tar"), "fixture");
   const serviceStackDigest = digest(
     "--stack",
     stackDigest,
@@ -663,7 +664,7 @@ test("the SSH release sends only the prepared service image and the signed overl
   );
   assert.deepEqual(
     (await readFile(join(dir, "ssh-files"), "utf8")).trim().split("\n"),
-    ["images.tar", "service/Caddyfile", "service/compose.yaml"],
+    ["service.tar", "service/Caddyfile", "service/compose.yaml"],
   );
 });
 

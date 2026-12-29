@@ -51,7 +51,7 @@ JS
   [[ "$actual" == "${arguments[3]}" ]] || refuse service-stack-digest
   mkdir "$work/service"
   cp "$SERVICE_STACK_DIR/Caddyfile" "$SERVICE_STACK_DIR/compose.yaml" "$work/service/"
-  archive=(-C "$RUNNER_TEMP/prepared" images.tar
+  archive=(-C "$RUNNER_TEMP/prepared" service.tar
     -C "$work" service/Caddyfile service/compose.yaml)
 else
   release=$(node --input-type=module - "$work" <<'JS'
@@ -115,7 +115,7 @@ JS
   read -r -a arguments <<< "$release"
   actual=$(node "$scripts/stack-digest.mjs" --app "${arguments[2]}" --extractor "${arguments[3]}") || refuse stack-digest
   [[ "$actual" == "${arguments[0]}" ]] || refuse stack-digest
-  archive=(-C "$RUNNER_TEMP/prepared" images.tar
+  archive=(-C "$RUNNER_TEMP/prepared" app.tar extractor.tar
     -C "$scripts" Caddyfile compose.yaml extractor-seccomp.json stack-digest.mjs
     image-identity.sh operational-probe.mjs activate-release.sh
     -C "$work" program.env)
