@@ -1,0 +1,29 @@
+{
+  "language": "en",
+  "id": "terms",
+  "version": "draft-2026-12-29.1",
+  "status": "draft",
+  "approval": null,
+  "title": "Terms",
+  "summary": "Terms for using the free public preview of Source Taster.",
+  "paragraphs": [
+    "1. Provider and scope. These terms apply to the use of the web app app.sourcetaster.com as a Guest or with an Account. Your contracting party is the provider named in the legal notice.",
+    "2. Free preview. Source Taster is a public preview and free of charge. Nothing is sold during the preview. You have no obligation to pay anything.",
+    "3. Conclusion of the contract. The contract for use is concluded when you start a Check as a Guest or sign in with an Account for the first time. You can read these terms in German and in English and open them on the website at any time.",
+    "4. What the service does. You paste a list of References or select a file. The web app shows which file formats are possible. Source Taster compares the details with public data sources and shows a Verdict with the evidence found for every fully checked Reference.",
+    "5. What a Verdict means. A Verdict is an automatic assessment and can be wrong. Data sources can be incomplete, incorrect or temporarily unavailable. If nothing is found for a Reference, this does not prove that the Source does not exist. Please review the evidence yourself before you draw conclusions, above all when other people are concerned.",
+    "6. Guest and Account. As a Guest you use the service without signing in. For an Account you need an e-mail address that you have access to. Do not pass on sign-in codes. Please tell us if you suspect that someone else is using your Account.",
+    "7. Quota. The number of References you can check is limited. The web app shows your Quota and the part you have used before you start a Check. We can change the Quota for future periods.",
+    "8. Your content. You keep the rights to your texts and files. We use them only to provide the service to you. Submit only content that you are allowed to use for this purpose and, where possible, only the References rather than the whole document.",
+    "9. Professional and business use. You may also use the service for your work. We do not currently offer a data processing agreement under Art. 28 GDPR. Therefore, do not submit personal data for which you need such an agreement with us. If you have questions about this, write to support@sourcetaster.com.",
+    "10. Permitted use. You must not disrupt the service, circumvent its limits and safeguards, or burden it with automated bulk requests. We do not currently offer a public programming interface (API). If there are too many requests, we can limit access temporarily.",
+    "11. Availability and changes. We make every effort to keep the service running without disruption but do not promise a particular availability. As this is a preview, we can change, add or discontinue functions. If we discontinue the service altogether, we will announce this on the website with reasonable notice. Your statutory rights remain unaffected.",
+    "12. End of use. You can stop using the service at any time. We delete your Account when you write to support@sourcetaster.com from the e-mail address of the Account. We can terminate the contract by e-mail with 14 days' notice. The right of both sides to terminate without notice for good cause remains unaffected.",
+    "13. Liability. We are liable without limitation for intent and gross negligence, for injury to life, body or health, under the German Product Liability Act (Produkthaftungsgesetz), for defects that were fraudulently concealed, and to the extent of any guarantee we have given.",
+    "In the case of simple negligence, we are liable only if we breach an essential contractual obligation. This is an obligation whose fulfilment makes the proper performance of the contract possible in the first place and on which you may regularly rely. In this case our liability is limited to the foreseeable damage that is typical for this kind of contract. Otherwise we are not liable for simple negligence. This also applies to people who act for us.",
+    "14. Free software. The source code of the web app and the checking program is licensed under AGPL-3.0-or-later. These terms govern only the use of our service and do not restrict your rights under that licence.",
+    "15. Changes to these terms. New terms apply to contracts concluded after the change. They apply to an existing contract only if you agree to them. We do not treat your silence as agreement.",
+    "16. Applicable law. German law applies. If you are a consumer living in another country, you keep the protection of the mandatory rules that apply there.",
+    "17. Consumer dispute resolution. We are neither willing nor obliged to take part in dispute resolution proceedings before a consumer arbitration board."
+  ]
+}

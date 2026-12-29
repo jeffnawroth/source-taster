@@ -1,0 +1,15 @@
+{
+  "language": "de",
+  "id": "withdrawal",
+  "version": "draft-2026-12-29.1",
+  "status": "draft",
+  "approval": null,
+  "title": "Widerrufsbelehrung",
+  "summary": "Informationen zum Widerruf in der kostenlosen öffentlichen Vorschau.",
+  "paragraphs": [
+    "Die öffentliche Vorschau ist kostenlos. Während der Vorschau wird nichts verkauft: Es gibt keine bezahlten Pläne, keine Abonnements und keine Zahlungen.",
+    "Sie können die Nutzung jederzeit und ohne Angabe von Gründen beenden. Als Gast genügt es, den Dienst nicht mehr zu nutzen. Ein Konto löschen wir, wenn Sie uns von der E-Mail-Adresse des Kontos an support@sourcetaster.com schreiben.",
+    "Gesetzliche Rechte, die Ihnen als Verbraucherin oder Verbraucher zustehen, bleiben unberührt. Wenn Sie einen Vertrag mit uns widerrufen möchten oder Fragen dazu haben, genügt eine formlose E-Mail an support@sourcetaster.com.",
+    "Sollten wir später bezahlte Angebote machen, informieren wir Sie vor einer Bestellung über Preis, Laufzeit und Widerrufsrecht."
+  ]
+}
