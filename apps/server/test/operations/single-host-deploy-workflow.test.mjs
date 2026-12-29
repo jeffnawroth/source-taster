@@ -89,7 +89,22 @@ test("only a manual exact-commit release can use the protected single-host envir
   assert.equal(route.if, "github.ref == 'refs/heads/main'");
   assert.equal(route.environment, workflow.jobs.deploy.environment);
   assert.deepEqual(route.concurrency, workflow.jobs.deploy.concurrency);
-  assert.deepEqual(route.steps.at(-1).env, deploy[ssh].env);
+  assert.deepEqual(
+    route.steps.find((step) => step.run?.includes("release-over-ssh.sh")).env,
+    deploy[ssh].env,
+  );
+  // A cancelled job may be killed before the script closes its own route.
+  for (const steps of [route.steps, deploy]) {
+    const last = steps.findLastIndex((step) =>
+      step.run?.endsWith("release-route.mjs close"),
+    );
+    assert.ok(
+      last > steps.findIndex((s) => s.run?.includes("release-over-ssh.sh")),
+    );
+    assert.equal(steps[last].if, "always()");
+    assert.equal(steps[last].env.HCLOUD_TOKEN, deploy[ssh].env.HCLOUD_TOKEN);
+    assert.equal(steps[last].env.SSH_HOST, deploy[ssh].env.SSH_HOST);
+  }
   assert.equal(
     deploy[ssh].env.HCLOUD_TOKEN,
     "${{ secrets.HCLOUD_DEPLOY_TOKEN }}",
@@ -200,6 +215,8 @@ test("the SSH release checks the approved fingerprint before connecting", async 
     ...process.env,
     PATH: join(dir, "bin") + ":" + process.env.PATH,
     RUNNER_TEMP: dir,
+    // This test may itself run in GitHub Actions.
+    GITHUB_ACTIONS: "",
     OPS_DEPLOY_CONFIG: configFile,
     SSH_HOST: "preview.example.org",
     SSH_USER: "deploy",
@@ -377,6 +394,11 @@ test("the SSH release checks the approved fingerprint before connecting", async 
 
   // With a Hetzner token, port 22 is open only around the connection (#477).
   await routeEvents();
+  env.GITHUB_ACTIONS = "true";
+  const withoutToken = await release();
+  assert.equal(withoutToken.status, 78, withoutToken.stderr);
+  assert.match(withoutToken.stderr, /"reason":"ssh-route"/);
+  assert.deepEqual(await routeEvents(), []);
   env.HCLOUD_TOKEN = "fixture";
   assert.equal((await release()).status, 255);
   assert.deepEqual(await routeEvents(), ["open", "ssh", "close"]);
@@ -387,7 +409,7 @@ test("the SSH release checks the approved fingerprint before connecting", async 
   assert.deepEqual(await routeEvents(), ["open", "close"]);
   await rm(join(dir, "fail-open"));
   await writeFile(join(dir, "fail-close"), "");
-  assert.match((await release()).stderr, /::error::The deploy route is still/);
+  assert.match((await release()).stderr, /::error::The deploy route may still/);
   await rm(join(dir, "fail-close"));
   await routeEvents();
 

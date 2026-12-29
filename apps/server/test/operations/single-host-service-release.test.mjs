@@ -176,7 +176,7 @@ async function host(t) {
       '    *" run --rm --no-deps -T "*)',
       '      all="$*"; echo "${all#* -T }" >> events',
       '      if [ -f fail-backup ]; then case " $* " in *"$(cat fail-backup)"*) exit 1 ;; esac; fi ;;',
-      '    *" exec -T postgres psql "*) cat > /dev/null; cat schema ;;',
+      '    *" exec -T postgres psql "*) cat > /dev/null; cat schema; [ ! -f fail-schema ] ;;',
       "    *) exit 99 ;;",
       "  esac ;;",
       "  *) exit 99 ;;",
@@ -402,8 +402,9 @@ test("the release pointer moves only after the service, public TLS and operation
     SOURCE_TASTER_APP_SITE: `app.${website}`,
   });
   const seen = await h.events();
-  assert.deepEqual(seen.slice(0, 3), [
+  assert.deepEqual(seen.slice(0, 4), [
     "load",
+    "up-postgres",
     "backup node backup.mjs --once",
     "up-combined",
   ]);
@@ -561,6 +562,10 @@ test("a failed migration or a stopped database is named before any program start
     refused(result, "migration-failed");
     assert.match(result.stderr, /^unfinished 20270102/m);
   }
+  // Also if the rest of the schema cannot be read.
+  await h.flag("fail-schema");
+  refused(await h.service(), "migration-failed");
+  await h.clear("fail-schema");
   await h.flag("schema", "20270101_first|checksum\n");
   await h.flag("fail-database");
   refused(await h.service(), "database");
@@ -585,6 +590,19 @@ test("a failed backup is skipped only before the first release has passed its pr
   passed(repeated, "deployment-activation-pending");
   assert.match(repeated.stderr, /"code":"backup-skipped"/);
   // From here on an Operator and Accounts can exist.
+  refused(await h.service(), "backup");
+});
+
+test("a confirm that reaches the activation also ends the time without a backup", async (t) => {
+  const h = await host(t);
+  const qualification = sha256(record);
+  passed(await h.verification({ qualification }), "deployment-staged");
+  await h.flag("fail-probe", "3");
+  await h.flag("fail-curl", `public https://${website}/`);
+  refused(await h.service(), "public-tls");
+  await h.clear("fail-curl");
+  refused(h.operator("confirm"), "configuration-not-active");
+  await h.flag("fail-backup", "backup.mjs");
   refused(await h.service(), "backup");
 });
 

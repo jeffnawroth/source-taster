@@ -7,6 +7,7 @@ import {
   answers,
   close,
   open,
+  patiently,
   ROUTE,
 } from "../../../../deploy/single-host/release-route.mjs";
 import {
@@ -112,6 +113,37 @@ test("nothing opens for an unknown address or a server of another project", asyn
   const { api, firewalls } = project({ ip: "192.0.2.99" });
   await assert.rejects(open(api, host, runner), /project/);
   assert.deepEqual(firewalls, []);
+});
+
+test("a busy project is asked again, and any other refusal ends at once", async () => {
+  const { api, firewalls } = project({ firewalls: [operator()] });
+  // Hetzner refuses a change while an earlier one of the same firewall runs.
+  let refusals = 0;
+  const refusing = (code, times) => async (method, path, body) => {
+    if (method === "POST" && refusals < times) {
+      refusals += 1;
+      throw Object.assign(Error(`Hetzner refused: ${code}`), { code });
+    }
+    return api(method, path, body);
+  };
+  await patiently(() => open(refusing("conflict", 3), host, runner), 0);
+  assert.equal(firewalls.length, 2);
+  assert.deepEqual(firewalls[1].rules[0].source_ips, [`${runner}/32`]);
+  refusals = 0;
+  await patiently(() => close(refusing("locked", 3)), 0);
+  assert.deepEqual(firewalls[1].rules, []);
+
+  for (const [code, attempts] of [
+    ["conflict", 5],
+    ["forbidden", 1],
+  ]) {
+    refusals = 0;
+    await assert.rejects(
+      patiently(() => close(refusing(code, Infinity)), 0),
+      { code },
+    );
+    assert.equal(refusals, attempts, code);
+  }
 });
 
 test("an answering port is told apart from a closed one", async () => {

@@ -163,7 +163,7 @@ Set these environment secrets.
 | --- | --- |
 | `SINGLE_HOST_SSH_PRIVATE_KEY` | Dedicated deployment client's OpenSSH private key. Install its public half for the host deployment user. |
 | `SINGLE_HOST_SSH_HOST_KEY` | Host Ed25519 public key, exactly `ssh-ed25519 <base64-key>`, with no host name or comment. |
-| `HCLOUD_DEPLOY_TOKEN` | Hetzner API token of the preview project, only for the [route of the deploy job](#route-of-the-deploy-job). |
+| `HCLOUD_DEPLOY_TOKEN` | Hetzner API token with the permission "Read & Write", created in the preview project. Only for the [route of the deploy job](#route-of-the-deploy-job). |
 | `DEPLOY_CONFIGURATION_JSON` | Exact reviewed bytes of the verification configuration, based on `deploy/single-host.example.json` for public launch or `deploy/single-host-preview.example.json` for non-public pre-launch runs. |
 | `DEPLOY_APPROVAL_JSON`, `DEPLOY_APPROVAL_SIGNATURE` | Exact short-lived Operator packet bytes and its base64 Ed25519 signature. |
 | `QUALIFICATION_READ_TOKEN` | Read-only token scoped to the private qualification repository. |
@@ -181,8 +181,9 @@ Allow SSH port 22 only from the Operator and the protected Actions deploy job ov
 
 A GitHub-hosted runner has another address in every run. [`release-route.mjs`](../../deploy/single-host/release-route.mjs) therefore keeps a second Hetzner firewall, `source-taster-preview-deploy`, on the server. The deploy job sets its only rule to port 22 from its own address, connects, and removes the rule when it ends, also after a failure. The firewall with the Operator's rule never changes. Key-only login and the pinned host key apply as before.
 
-- If a runner disappears before it closes the route, one address stays admitted until the next run or the next route check. The job reports `The deploy route is still open` if closing failed.
+- If a runner disappears before it closes the route, one address stays admitted until the next run or the next route check. A cancelled or timed-out job closes the route in its last step. The job reports `The deploy route may still be open` if closing failed; the last step then tries once more.
 - Run the workflow `check-release-route.yml` from `main` after the host is set up, after a change of the host key or the token, and after a run that did not close the route. It proves that port 22 does not answer the runner, opens the route, logs in with the pinned host key, closes the route and proves again that the port does not answer. It changes nothing on the host and needs no approved release.
+- Without `HCLOUD_DEPLOY_TOKEN`, a release job stops with `ssh-route` before it connects. It also does so if Hetzner refuses the change five times.
 - A Hetzner token covers its whole project and can also delete the server. The Owner accepts this for the preview: only jobs that the Operator approves in the protected environment can read it, the same jobs already hold host administrator rights through SSH, and the backups are at another provider. Give the project no other resources. Use a token of its own for this purpose. After a release, revoke it if no further release is planned, and store a new one before the next release.
 - Do not run the verification and the service deploy at the same time. The one that ends first closes the route of the other.
 
@@ -214,7 +215,7 @@ Record the first command's output in the protected host-key secret and the secon
 A service overlay with its own image is released on top of a verification release that is already on the host. Its source, image archive and release workflow stay in the service repository. That workflow checks out these scripts at the signed verification commit and runs `release-over-ssh.sh service` with `SERVICE_STACK_DIR` set to the overlay directory. The same SSH checks apply.
 
 1. The job sends the service image and the two overlay files. The host copies everything else from the release that `/srv/source-taster/verification` names, so the new directory is complete. The host refuses the release if the SHA-256 of the public configuration, the public stack digest or the [combined stack digest](462-single-host-stack.md#combined-stack-digest) differs from the signed one, or if the app, website and service names are not distinct.
-2. Every backup service of the running release takes a fresh off-site backup, because the next step may migrate the databases. The release stops with `backup` if that fails. Only a host on which no combined release has passed its probes yet continues without one and reports `backup-skipped`.
+2. Every backup service of the running release takes a fresh off-site backup, because the next step may migrate the databases. The release stops with `backup` if that fails. Only a host without the file `/srv/source-taster/served` and without the link `current` continues without one and reports `backup-skipped`. `served` appears when a combined release first waits for its activation, because from then on an Operator and Accounts can exist. If the first release has a broken backup and was never confirmed, every later release stops with `backup`. Then export both databases by hand, check the exports, remove `served` and release the corrected version.
 3. Compose starts both programs and waits until they are healthy. From the first combined start, the file `/srv/source-taster/combined` makes every later verification release stage only. To return to a stack without the service, remove that file first.
 4. The host probes app readiness, the website and its legal pages through the local proxy. It then waits 40 seconds and refuses with `container-state` if a long-running container is not running or has restarted. A program that restarts in a loop can answer the probes, because a worker counts as ready for 30 seconds after its last sign of life.
 5. The host probes service readiness, repeats the three names through public DNS and runs [`operational-probe.mjs`](../../deploy/single-host/operational-probe.mjs), which gets a Guest token and follows one synthetic Check to its Verdict. It waits up to two minutes for a new abuse authority.
@@ -226,9 +227,10 @@ The `active-configuration` gate of the approval cannot attest to the activation 
 
 #### Work on the host
 
-Log in as the deployment user and run the script of the release that was started last:
+Log in as the administrator `stadmin`, become the deployment user, and run the script of the release that was started last. `stadmin` itself can neither read `/srv/source-taster` nor use Docker:
 
 ```sh
+sudo -iu stdeploy
 cd /srv/source-taster
 bash started/activate-release.sh confirm "$PWD"
 bash started/activate-release.sh recover "$PWD" current
@@ -242,7 +244,7 @@ bash started/activate-release.sh compose "$PWD" started ps
 
 An older program never runs on a newer schema, because migrations have no way back and nothing tests that combination. Each verified release therefore stores the migrations that were applied when it passed. The version of each queue schema counts too, because pg-boss migrates it when a program starts. `recover` compares them with the databases and refuses with `schema-changed` if they differ. Then release a corrected version, or restore the backup from step 2 with the [isolated restore](#isolated-restore-and-traffic-fence) before you recover the old release.
 
-A migration that fails partway blocks every later start, also of a corrected release, because Prisma refuses a database with a failed migration. The next release and `recover` then stop with `migration-failed` and name it. Read in the database what the migration has already changed, and undo that. Then mark it as rolled back with the program that failed, and continue with `recover` or a corrected release:
+A migration that fails partway blocks every later start, also of a corrected release, because Prisma refuses a database with a failed migration. The next release and `recover` then stop with `migration-failed` and print `unfinished <name>|<checksum>`. The command below needs only the name. Read in the database what the migration has already changed, and undo that. Then mark it as rolled back with the program that failed, and continue with `recover` or a corrected release:
 
 ```sh
 cd /srv/source-taster && bash started/activate-release.sh compose "$PWD" started \
@@ -252,7 +254,7 @@ cd /srv/source-taster && bash started/activate-release.sh compose "$PWD" started
 
 The release and `recover` start PostgreSQL themselves if it is stopped, and stop with `database` if it does not come up. If the disk is full, free space first.
 
-If the SSH connection drops during a release, look at the containers. If all of them run, use `confirm`, and check that its output names the new release. Otherwise run the deploy job again with the same documents.
+If the SSH connection drops during a release, the script on the host may still run. Then `confirm` stops with `host-busy`: wait and repeat it. Compare the `combined` line of `started/identity` with `serviceStackDigest` of the signed configuration. If they are equal and all containers run, the new release has started and `confirm` finishes it. `configuration-not-active` then only means that the activation is still open. If they differ, or a container does not run, run the deploy job again with the same documents.
 
 A release that fails after step 3 leaves its containers running, reports `deployment-left-running` and prints the `recover` command. The host does not go back on its own, because the failed release may have migrated a database. Keep the failed release only as long as you need it to find the cause; the next verified release deletes it. Follow the [Operator runbook](468-single-operator-runbook.md) if recovery needs a replacement host.
 

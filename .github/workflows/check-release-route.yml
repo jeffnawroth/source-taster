@@ -29,3 +29,9 @@ jobs:
           SSH_PRIVATE_KEY: ${{ secrets.SINGLE_HOST_SSH_PRIVATE_KEY }}
           SSH_HOST_KEY: ${{ secrets.SINGLE_HOST_SSH_HOST_KEY }}
           HCLOUD_TOKEN: ${{ secrets.HCLOUD_DEPLOY_TOKEN }}
+      - name: Close the deploy route, also after a cancelled run
+        if: always()
+        env:
+          SSH_HOST: ${{ vars.SINGLE_HOST_SSH_HOST }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_DEPLOY_TOKEN }}
+        run: node deploy/single-host/release-route.mjs close

@@ -64,6 +64,31 @@ export async function close(api) {
   if (firewall) await setRules(api, firewall, []);
 }
 
+const temporary = new Set([
+  "conflict",
+  "locked",
+  "rate_limit_exceeded",
+  "service_error",
+  "timeout",
+  "unavailable",
+]);
+/** Repeats `open` or `close`, which both may start over, while Hetzner is busy
+ * with an earlier change or does not answer. */
+export async function patiently(step, pause = 5000) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await step();
+    } catch (error) {
+      const passing =
+        temporary.has(error.code) ||
+        error.name === "TimeoutError" ||
+        error.message === "fetch failed";
+      if (!passing || attempt === 5) throw error;
+      await delay(pause);
+    }
+  }
+}
+
 export function answers(host, port = 22) {
   return new Promise((resolve) => {
     const socket = connect({ host, port });
@@ -93,9 +118,9 @@ async function main([command]) {
   if (!HCLOUD_TOKEN) throw Error("HCLOUD_TOKEN is missing");
   const api = client(HCLOUD_TOKEN);
   if (command === "open") {
-    await open(api, SSH_HOST, await ownAddress());
+    await patiently(async () => open(api, SSH_HOST, await ownAddress()));
     await wait(SSH_HOST, true);
-  } else if (command === "close") await close(api);
+  } else if (command === "close") await patiently(() => close(api));
   else throw Error("usage: release-route.mjs open|close|closed");
 }
 

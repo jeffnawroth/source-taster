@@ -185,8 +185,9 @@ back_up_before_migrations() {
   local current running live
   running=$(pointer started) || return 0
   database_up || refuse database
-  # An unreadable schema is no reason to stop a release that may repair it.
-  live=$(schema "$running" "$(describe "$running")") || live=""
+  # An unreadable schema is no reason to stop a release that may repair it, but
+  # a failed migration in the part that was read is.
+  live=$(schema "$running" "$(describe "$running")") || true
   refuse_failed_migration "$live"
   if back_up "$running"; then return; fi
   if ! current=$(pointer current); then
@@ -283,9 +284,10 @@ finish() {
     node "$release/operational-probe.mjs" "https://app.$site" "https://$service_site" >&2 || status=$?
     steady "$before"
     if [[ "$status" == 3 && "$(identity "$release" qualification)" != - ]]; then
-      # New Checks wait for the Measured configuration of this release.
-      [[ "$1" != confirm ]] || refuse configuration-not-active
+      # New Checks wait for the Measured configuration of this release. From here
+      # on an Operator can exist, whichever command got this far.
       touch "$root/served"
+      [[ "$1" != confirm ]] || refuse configuration-not-active
       outcome deployment-activation-pending ',"next":"activate-configuration-then-confirm"'
       return
     fi

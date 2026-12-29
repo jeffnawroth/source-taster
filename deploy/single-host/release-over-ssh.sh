@@ -18,6 +18,8 @@ mode=${1:-verification}
 [[ "${SSH_USER:-}" =~ ^[a-z_][a-z0-9_-]*$ ]] || refuse ssh-configuration
 [[ -n "${SSH_PRIVATE_KEY:-}" ]] || refuse ssh-configuration
 [[ "${SSH_HOST_KEY:-}" =~ ^ssh-ed25519\ [A-Za-z0-9+/]+={0,2}$ ]] || refuse host-key-fingerprint
+# A job of GitHub Actions has no other route than the one it opens itself.
+[[ -n "${HCLOUD_TOKEN:-}" || "${GITHUB_ACTIONS:-}" != true ]] || refuse ssh-route
 
 umask 077
 work=$(mktemp -d "$RUNNER_TEMP/single-host-ssh.XXXXXXXX")
@@ -30,7 +32,7 @@ clean_up() {
   rm -rf "$work"
   if [[ "$opened" == true ]] && ! route close; then
     # The outcome of the release stands, but somebody has to look at the firewall.
-    echo '::error::The deploy route is still open. Run the route check, or empty the deploy firewall by hand.' >&2
+    echo '::error::The deploy route may still be open. Run the route check, or empty the deploy firewall by hand.' >&2
   fi
 }
 trap clean_up EXIT
