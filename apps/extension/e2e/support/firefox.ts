@@ -545,7 +545,15 @@ export async function launchFirefox(
               if (index < 0) return "false";
               objects[index].scrollTo(Ci.nsIAccessibleScrollType.SCROLL_TYPE_ANYWHERE);
               await new Promise((r) => setTimeout(r, 300));
-              const [x, y] = centre(objects[index]);
+              // A click goes to these coordinates, so the node must have
+              // stopped moving: an opening popover is still in transition.
+              let [x, y] = centre(objects[index]);
+              for (;;) {
+                await new Promise((r) => setTimeout(r, 100));
+                const [nextX, nextY] = centre(objects[index]);
+                if (nextX === x && nextY === y) break;
+                [x, y] = [nextX, nextY];
+              }
               return JSON.stringify({ ...nodes[index], x, y });
             })()`),
           `No ${role} named ${String(name)} in the sidebar`,
