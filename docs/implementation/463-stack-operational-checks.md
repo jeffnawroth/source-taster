@@ -14,7 +14,7 @@ Part of spec #458. Two operational checks run against the single-host stack from
 - `stack.test.mjs` loads the override in every run, so no environment variable selects it. The client-address checks of #473 need the stand-in as well. [`apps/server/test/operations/single-host-checks.test.mjs`](../../apps/server/test/operations/single-host-checks.test.mjs) checks the following without Docker:
   - production `compose.yaml` has neither a mail capture nor a stand-in;
   - the capture is pinned by digest;
-  - the override adds only certificate trust to production services;
+  - the override adds only certificate trust to web and worker, and only moves the proxy's ports to `127.0.0.1`;
   - both new ports are loopback-only;
   - the stack test always loads the override and skips none of its cases;
   - the stand-in's origin limit leaves room for the test host's own requests.
@@ -55,7 +55,7 @@ For web and worker the override adds three things:
 - the read-only volume that holds that certificate;
 - a dependency on the healthy stand-in.
 
-The added trust covers only a certificate for `service.example.invalid`, which exists only inside this override. Images, commands, ports, networks and every other setting stay as in `compose.yaml`.
+The added trust covers only a certificate for `service.example.invalid`, which exists only inside this override. The proxy publishes ports 80 and 443 on `127.0.0.1` only, because some GitHub runners keep their own proxy on `127.0.0.2:443`. Images, commands, networks and every other setting stay as in `compose.yaml`.
 
 ## Running it
 
