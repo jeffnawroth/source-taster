@@ -319,6 +319,61 @@ operator_ip() {
   else ask SSH_SOURCE_IP "Your public IPv4 address (search the web for 'my IPv4'):"; fi
 }
 
+# order_server: sets HOST_IP. Any failure returns 1, so the mail domain, which
+# can need 48 hours, does not wait for Hetzner.
+order_server() {
+  if (( DRY_RUN )); then
+    note "dry-run: would show the price, ask, then order the server"
+    HOST_IP=192.0.2.20; return
+  fi
+  local offer server type price initial="$SSHDIR/initial_host_ed25519"
+  operator_ip || return 1
+  offer=$(hetzner plan) || return 1
+  type=$(field TYPE <<<"$offer"); price=$(field PRICE_GROSS <<<"$offer")
+  say "Available: $type for EUR $price a month including VAT, as Hetzner reports it."
+  note "An existing server named source-taster-preview is reused, not ordered twice."
+  confirm "Order this server now, with costs?" || return 1
+  new_ssh_key "$initial" || return 1
+  server=$(SERVER_TYPE="$type" SSH_SOURCE_IP="$SSH_SOURCE_IP" \
+    OPERATOR_KEY_FILE="$SSHDIR/operator_ed25519.pub" HOST_KEY_FILE="$initial" hetzner create) || return 1
+  if [[ $(field CREATED <<<"$server") == true || ! -e "$SSHDIR/known_hosts" ]]; then
+    trust_host_keys "$(public_half "$initial")" || return 1
+  fi
+  HOST_IP=$(field HOST_IP <<<"$server")
+  [[ -n "$HOST_IP" ]]
+}
+
+create_storage() {
+  local role prefix issued
+  BACKUP_BUCKET="$BACKUP_BUCKET" scaleway bucket || return 1
+  for role in writer restore smtp; do
+    case "$role" in writer) prefix=BACKUP ;; restore) prefix=RESTORE ;; *) prefix=SMTP ;; esac
+    if _existing "${prefix}_ACCESS_KEY" >/dev/null; then say "The $role key already exists."; continue; fi
+    issued=$(SCW_PROJECT_ID="$SCW_PROJECT_ID" scaleway key "$role") || return 1
+    # The access key marks the pair as complete, so it is written last.
+    write_env "${prefix}_SECRET_KEY" "$(field SECRET_KEY <<<"$issued")"
+    if [[ "$role" == smtp ]]; then
+      write_env SMTP_USER "$SCW_PROJECT_ID"; write_env SMTP_PASSWORD "$SMTP_SECRET_KEY"
+    fi
+    write_env "${prefix}_ACCESS_KEY" "$(field ACCESS_KEY <<<"$issued")"
+  done
+}
+
+check_storage() {
+  recall BACKUP_BUCKET BACKUP_ACCESS_KEY BACKUP_SECRET_KEY || return 1
+  say "Checking the bucket with the restricted key, exactly as the backup job does."
+  AWS_ACCESS_KEY_ID="$BACKUP_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$BACKUP_SECRET_KEY" \
+    BACKUP_BUCKET="$BACKUP_BUCKET" node "$HELPERS/scaleway.mjs" qualify
+}
+
+revoke_temporary_key() {
+  if scaleway revoke; then say "The temporary Scaleway key is deleted."
+  else
+    warn "Delete your temporary Scaleway API key by hand (IAM > API keys)."
+    SKIPPED+=("delete your temporary Scaleway API key in the console (IAM > API keys)")
+  fi
+}
+
 # shellcheck disable=SC2016 # JavaScript template strings
 generate_offline_keys() {
   KEYDIR="$KEYDIR" node --input-type=module -e '
@@ -406,87 +461,94 @@ confirm "Both private keys are on the stick, and the backup key is on paper?" ||
 
 # ── 4 Hetzner account ─────────────────────────────────────────────────────
 stage "Hetzner: account and access token"
-say "Hetzner rents you the server. Sign-up can include an identity check, so start here."
-open_url "https://console.hetzner.com/"
-step "Create the account, add a payment method, turn on two-factor sign-in."
-step "Create a project, for example source-taster."
-step "In the project: Security > API tokens > create a token with read and write access. Labels may differ."
-get HCLOUD_TOKEN "Paste the token (hidden):" "example-token" '^[A-Za-z0-9]{20,}$' secret
-note "The token is only for this setup. Stage 14 reminds you to delete it."
+HOST_IP=$(_existing HOST_IP || true)
+local hetzner_ready=1
+if [[ -n "$HOST_IP" ]]; then
+  say "Your server is already ordered ($HOST_IP). Nothing to do here."
+else
+  say "Hetzner rents you the server. Sign-up can include an identity check."
+  open_url "https://console.hetzner.com/"
+  step "Create the account, add a payment method, turn on two-factor sign-in."
+  step "Create a project, for example source-taster."
+  if (( DRY_RUN )) || confirm "Is the account open? With 'n' you go on without the server and order it later."; then
+    step "In the project: Security > API tokens > create a token with read and write access. Labels may differ."
+    get HCLOUD_TOKEN "Paste the token (hidden):" "example-token" '^[A-Za-z0-9]{20,}$' secret
+    note "The token is only for this setup. Stage 14 reminds you to delete it."
+  else
+    hetzner_ready=0
+  fi
+fi
 
 # ── 5 Hetzner server ──────────────────────────────────────────────────────
 stage "Hetzner: order the server"
-say "One small server in Nuremberg, Germany: x86-64, Ubuntu 24.04, no provider"
-say "backups. Its firewall lets everyone reach the website ports, and only your"
-say "own internet address reach the login port."
-operator_ip
-if (( DRY_RUN )); then
-  note "dry-run: would show the price, ask, then order the server"
-  HOST_IP=192.0.2.20
-else
-  local offer server initial="$SSHDIR/initial_host_ed25519"
-  offer=$(hetzner plan)
-  local SERVER_TYPE PRICE_GROSS
-  SERVER_TYPE=$(field TYPE <<<"$offer"); PRICE_GROSS=$(field PRICE_GROSS <<<"$offer")
-  say "Available: $SERVER_TYPE for EUR $PRICE_GROSS a month including VAT, as Hetzner reports it."
-  note "An existing server named source-taster-preview is reused, not ordered twice."
-  confirm "Order this server now, with costs?" || { warn "Stopped before ordering."; return 1; }
-  new_ssh_key "$initial"
-  server=$(SERVER_TYPE="$SERVER_TYPE" SSH_SOURCE_IP="$SSH_SOURCE_IP" \
-    OPERATOR_KEY_FILE="$SSHDIR/operator_ed25519.pub" HOST_KEY_FILE="$initial" hetzner create)
-  HOST_IP=$(field HOST_IP <<<"$server")
-  if [[ $(field CREATED <<<"$server") == true || ! -e "$SSHDIR/known_hosts" ]]; then trust_host_keys "$(public_half "$initial")"; fi
+if [[ -n "$HOST_IP" ]]; then
+  say "Already done: $HOST_IP."
+elif (( hetzner_ready )); then
+  say "One small server in Nuremberg, Germany: x86-64, Ubuntu 24.04, no provider"
+  say "backups. Its firewall lets everyone reach the website ports, and only your"
+  say "own internet address reach the login port."
+  order_server || warn "The server is not ordered. You can still finish the other stages today."
 fi
-write_env HOST_IP "$HOST_IP"
-say "In the Hetzner console, open the server and look at Backups and Snapshots."
-step "Both must be off. The project has its own encrypted backups."
+if [[ -n "$HOST_IP" ]]; then
+  write_env HOST_IP "$HOST_IP"
+  say "In the Hetzner console, open the server and look at Backups and Snapshots."
+  step "Both must be off. The project has its own encrypted backups."
+else
+  SKIPPED+=("order the server: run scripts/owner-setup.sh again; finished stages are kept")
+fi
 pause
 
 # ── 6 Scaleway account ────────────────────────────────────────────────────
 stage "Scaleway: account and temporary key"
-say "Scaleway (Paris) stores the encrypted backups and sends the sign-in e-mails."
-open_url "https://console.scaleway.com/"
-step "Create the account, add a payment method, turn on two-factor sign-in."
-step "Create a project, for example source-taster. Copy its Project ID from the project settings."
-get SCW_PROJECT_ID "Project ID:" "00000000-0000-4000-8000-000000000000" '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-open_url "https://console.scaleway.com/iam/api-keys"
-step "Create an API key for yourself (not for an application). Labels may differ."
-step "Choose the shortest expiry. When asked about Object Storage, choose the project above."
-if (( DRY_RUN )); then SCW_ACCESS_KEY=example SCW_SECRET_KEY=example; else
-  ask SCW_ACCESS_KEY "Access key (starts SCW):"
-  ask_secret SCW_SECRET_KEY "Secret key (hidden):"
+local storage_done=0
+if _existing BACKUP_ACCESS_KEY >/dev/null && _existing RESTORE_ACCESS_KEY >/dev/null && _existing SMTP_ACCESS_KEY >/dev/null; then
+  storage_done=1
+  say "The bucket and its keys already exist. No new temporary key is needed."
+else
+  say "Scaleway (Paris) stores the encrypted backups and sends the sign-in e-mails."
+  open_url "https://console.scaleway.com/"
+  step "Create the account, add a payment method, turn on two-factor sign-in."
+  step "Create a project, for example source-taster. Copy its Project ID from the project settings."
+  get SCW_PROJECT_ID "Project ID:" "00000000-0000-4000-8000-000000000000" '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+  open_url "https://console.scaleway.com/iam/api-keys"
+  step "Create an API key for yourself (not for an application). Labels may differ."
+  step "Choose the shortest expiry. When asked about Object Storage, choose the project above."
+  if (( ! DRY_RUN )); then
+    while true; do
+      ask SCW_ACCESS_KEY "Access key (starts SCW):"
+      ask_secret SCW_SECRET_KEY "Secret key (hidden):"
+      if [[ -n "$SCW_ACCESS_KEY" && -n "$SCW_SECRET_KEY" ]]; then break; fi
+      warn "Both values are needed."
+    done
+    trap revoke_temporary_key EXIT # also after Ctrl-C or an error
+  fi
+  note "This key is not saved. The wizard deletes it after the next stage."
 fi
-note "This key is not saved. The next stage uses it and then deletes it."
 
 # ── 7 Scaleway storage ────────────────────────────────────────────────────
 stage "Scaleway: backup bucket and restricted keys"
-say "The wizard now creates the bucket with Object Lock (nobody can delete a backup"
-say "for 13 days, not even you), its clean-up rule, and three keys that can each do"
-say "one job: write backups, read backups, send e-mail."
-get BACKUP_BUCKET "New bucket name, unique worldwide (small letters, digits, hyphens):" "example-st-verification" '^[a-z0-9][a-z0-9-]{2,62}$'
-(( DRY_RUN )) || confirm "Create the bucket and the keys?" || { warn "Stopped before creating anything at Scaleway."; return 1; }
+if (( ! storage_done )); then
+  say "The wizard now creates the bucket with Object Lock (nobody can delete a backup"
+  say "for 13 days, not even you), its clean-up rule, and three keys that can each do"
+  say "one job: write backups, read backups, send e-mail."
+  get BACKUP_BUCKET "New bucket name, unique worldwide (small letters, digits, hyphens):" "example-st-verification" '^[a-z0-9][a-z0-9-]{2,62}$'
+fi
 if (( DRY_RUN )); then
   note "dry-run: would create the bucket, the rule and the three keys"
   write_env BACKUP_ACCESS_KEY example; write_env BACKUP_SECRET_KEY example
   write_env SMTP_USER "$SCW_PROJECT_ID"; write_env SMTP_PASSWORD example
 else
-  BACKUP_BUCKET="$BACKUP_BUCKET" scaleway bucket
-  local role prefix issued
-  for role in writer restore smtp; do
-    case "$role" in writer) prefix=BACKUP ;; restore) prefix=RESTORE ;; *) prefix=SMTP ;; esac
-    if _existing "${prefix}_ACCESS_KEY" >/dev/null; then say "The $role key already exists."; continue; fi
-    issued=$(SCW_PROJECT_ID="$SCW_PROJECT_ID" scaleway key "$role")
-    write_env "${prefix}_SECRET_KEY" "$(field SECRET_KEY <<<"$issued")"
-    write_env "${prefix}_ACCESS_KEY" "$(field ACCESS_KEY <<<"$issued")"
-  done
-  recall BACKUP_ACCESS_KEY BACKUP_SECRET_KEY SMTP_SECRET_KEY
-  write_env SMTP_USER "$SCW_PROJECT_ID"; write_env SMTP_PASSWORD "$SMTP_SECRET_KEY"
-  say "Checking the bucket with the restricted key, exactly as the backup job does."
-  AWS_ACCESS_KEY_ID="$BACKUP_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$BACKUP_SECRET_KEY" \
-    BACKUP_BUCKET="$BACKUP_BUCKET" node "$HELPERS/scaleway.mjs" qualify
-  say "The bucket meets the backup rules."
-  scaleway revoke && say "The temporary key is deleted." ||
-    SKIPPED+=("delete your temporary Scaleway API key in the console (IAM > API keys)")
+  if (( ! storage_done )); then
+    if confirm "Create the bucket and the keys?" && create_storage; then storage_done=1; fi
+    revoke_temporary_key
+    trap - EXIT
+  fi
+  if (( storage_done )) && check_storage; then
+    say "The bucket meets the backup rules."
+  else
+    warn "The storage is not ready yet. You can still finish the other stages today."
+    SKIPPED+=("finish the backup storage: run scripts/owner-setup.sh again; finished stages are kept")
+  fi
 fi
 step "Save RESTORE_ACCESS_KEY and RESTORE_SECRET_KEY from the values file in your password manager."
 note "This bucket belongs to the public preview. The private service gets its own bucket and keys later."
@@ -508,7 +570,8 @@ stage "Cloudflare: add new DNS records only"
 say "The domain stays at Cloudflare. Add these records. Switch the orange cloud"
 say "off for each of them, so it shows 'DNS only'."
 open_url "https://dash.cloudflare.com/"
-step "A     app           $HOST_IP"
+if [[ -n "$HOST_IP" ]]; then step "A     app           $HOST_IP"
+else note "The app record needs the server's address. Run the wizard again after the server is ordered."; fi
 step "TXT   mail          v=spf1 include:_spf.tem.scaleway.com -all   (compare with Scaleway)"
 step "TXT   the DKIM name and value that Scaleway shows"
 step "TXT   _dmarc.mail   v=DMARC1; p=none"
@@ -520,11 +583,12 @@ note "Never add a second SPF record to the same name. If a sender ever needs $DO
 note "The website record changes on launch day only."
 pause "All records added?"
 if (( DRY_RUN )); then note "dry-run: would check the public DNS records"
+elif [[ -z "$HOST_IP" ]]; then note "The record check runs once the server exists."
 elif ! node "$HELPERS/dns.mjs" "$DOMAIN" "$HOST_IP"; then
   warn "Some records are not visible yet. That can take a while; stage 14 checks again."
 fi
 say ""
-say "Part 1 is done. Scaleway can need up to 48 hours to confirm the mail domain."
+say "That was the last stage of part 1. Scaleway can need up to 48 hours to confirm the mail domain."
 }
 
 # ══ Single-host preview, part 2: host, monitoring, GitHub ══════════════════
@@ -655,6 +719,10 @@ if confirm "Have you deleted the API token in the Hetzner project (Security > AP
 else
   SKIPPED+=("delete the Hetzner API token")
 fi
+say "Before launch, prove that the paper backup key can be read back. Rebuild it as a"
+say "file on an offline computer. This command must print nothing:"
+say "  openssl pkey -in rebuilt.pem -pubout | diff - backup-public.pem"
+confirm "Have you done that?" || SKIPPED+=("before launch: rebuild backup-private.pem from paper and compare it with backup-public.pem")
 step "Save $OUTDIR/owner-values.env and ssh/deploy_ed25519 in your password manager."
 if (( DRY_RUN )); then note "dry-run output folder: $OUTDIR (temporary, safe to delete)"; fi
 say "Tell your agent that part 2 is finished. Launch day is a separate step."
@@ -964,6 +1032,11 @@ TOTAL_STAGES=14
 if [[ "$mode" == all ]]; then
   banner "Source Taster: single-host preview"
   single_host_part1
+  if [[ -z "$HOST_IP" ]] || ! _existing BACKUP_ACCESS_KEY >/dev/null; then
+    finish
+    say "Part 2 needs the server and the storage. Run scripts/owner-setup.sh again first."
+    return 0
+  fi
   if ! confirm "Go on with part 2 now?"; then
     finish
     say "Continue later with: scripts/owner-setup.sh --part2"

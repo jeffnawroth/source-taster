@@ -15,6 +15,8 @@ scripts/owner-setup.sh --managed   # the managed platform, after the paid Plans 
 
 It needs `node`, `curl` and `ssh`, and for stage 13 `gh` signed in as a repository admin. Stop with Ctrl-C and run it again: Enter keeps a saved value, and existing keys, servers and buckets are reused.
 
+A delay at Hetzner, such as an identity check or a sold-out server type, does not block part 1. The Owner goes on with storage, mail and DNS, and runs the same command again later to order the server. This matters because Scaleway can need 48 hours to verify the mail domain. Once both halves of the temporary Scaleway key are entered, the wizard deletes that key after creating the storage, or when it stops before that. If the deletion fails, it says so.
+
 Everything it captures goes to `$HOME/source-taster-owner-setup` (mode 0700, outside the repository): `owner-values.env` (mode 0600), `offline-keys/`, `ssh/` and `sign-approval.mjs`.
 
 ## Single-host stages
@@ -40,7 +42,7 @@ Everything it captures goes to `$HOME/source-taster-owner-setup` (mode 0700, out
 
 [`deploy/single-host/bootstrap-host.sh`](../../deploy/single-host/bootstrap-host.sh) implements the hardening of the [runbook](468-single-operator-runbook.md) on Ubuntu 24.04 LTS x86-64. Every phase can be run again.
 
-- `prepare` installs Docker and Node.js, turns on automatic security updates and the host firewall, and creates two users and the directories. `stadmin` is the Operator with sudo. `stdeploy` (UID 1000, the UID in the app image) is the release user in the Docker group, without sudo. Docker group membership is equivalent to root, so the deploy key needs the same care as a root key.
+- `prepare` removes the stock `ubuntu` account if it holds UID 1000, installs Docker and Node.js, turns on automatic security updates and the host firewall, and creates two users and the directories. `stadmin` is the Operator with sudo. `stdeploy` (UID 1000, the UID in the app image) is the release user in the Docker group, without sudo. Docker group membership is equivalent to root, so the deploy key needs the same care as a root key.
 - `lockdown` closes root login. It refuses to run unless it is called through sudo from a `stadmin` login.
 - `configure` writes the backup files and `stack.env`. It never overwrites an existing `stack.env` or a different backup public key.
 - `check` reports the state and changes nothing.
@@ -113,6 +115,8 @@ Checked on 28 December 2026:
 
 - `bash -n` with macOS Bash 3.2, and ShellCheck on both scripts. The remaining error, SC1087, is a false positive in the wizard library, which is byte-identical to the template.
 - `--dry-run` of all three paths, with stubs in place of `gh`, `open` and `curl`. The single-host path called none of them.
+- Part 1 against simulated endpoints: rerun after completion, Hetzner deferred, no server type available, failed key creation, failed storage check and Ctrl-C. Each rerun finished without a second server or bucket.
+- `prepare` on an Ubuntu 24.04 image that still has the stock `ubuntu` account.
 - Both parts as a real run against simulated Hetzner, Scaleway and GitHub endpoints, with a real SSH login to an Ubuntu 24.04 x86-64 container. A second `prepare` changed nothing. An invalid SSH configuration was refused, and a conflicting one was rolled back.
 - The bucket set-up and the backup job's own policy check against a local MinIO server.
 - The first-boot data against the cloud-init schema.

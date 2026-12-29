@@ -43,7 +43,7 @@ Starte mit:
 scripts/owner-setup.sh
 ```
 
-Du kannst jederzeit mit Ctrl-C abbrechen und den Befehl erneut starten. Gespeicherte Eingaben behältst du mit der Eingabetaste. Die Nummern unten entsprechen den Stufen im Assistenten.
+Du kannst jederzeit mit Ctrl-C abbrechen und den Befehl erneut starten. Was schon fertig ist, bleibt erhalten. Gespeicherte Eingaben behältst du mit der Eingabetaste. Die Nummern unten entsprechen den Stufen im Assistenten.
 
 1. **Vorprüfung.** Der Assistent prüft, ob die nötigen Programme da sind. Meldet er, dass GitHub nicht angemeldet ist, führe `gh auth login` aus.
 2. **Deine Angaben fürs Impressum.** Gib deinen Namen und eine Adresse ein, unter der dich Post erreicht. Die Angaben bleiben vorerst auf deinem Rechner. Später stehen sie öffentlich im Impressum.
@@ -53,7 +53,7 @@ Du kannst jederzeit mit Ctrl-C abbrechen und den Befehl erneut starten. Gespeich
    - Speichere `ssh/operator_ed25519` im Passwortmanager. Das ist dein Zugang zum Server.
    - Lösche danach die beiden Dateien, deren Name auf `-private.pem` endet, von deinem Rechner.
    - **Ohne den Backup-Schlüssel kann niemand ein Backup lesen, auch kein Anbieter.**
-4. **Hetzner-Konto.** Lege das Konto an, hinterlege ein Zahlungsmittel und schalte die Zwei-Faktor-Anmeldung ein. Erstelle ein Projekt und darin einen API-Token mit Lese- und Schreibrecht. Der Token ist ein Passwort für den Assistenten, damit er den Server bestellen kann. Beginne früh damit, denn Hetzner kann deine Identität prüfen.
+4. **Hetzner-Konto.** Lege das Konto an, hinterlege ein Zahlungsmittel und schalte die Zwei-Faktor-Anmeldung ein. Erstelle ein Projekt und darin einen API-Token mit Lese- und Schreibrecht. Der Token ist ein Passwort für den Assistenten, damit er den Server bestellen kann. Hetzner kann deine Identität prüfen. Dauert das länger, antworte auf die Frage nach dem Konto mit `n` und mach mit Scaleway weiter. Starte den Befehl später noch einmal, um den Server zu bestellen.
 5. **Server bestellen.** Der Assistent zeigt Modell und Preis. Erst wenn du mit `y` bestätigst, bestellt er. Sieh danach bei Hetzner nach, dass Backups und Snapshots ausgeschaltet sind. Das Projekt macht eigene, verschlüsselte Backups.
 6. **Scaleway-Konto.** Lege auch hier Konto, Zahlungsmittel, Zwei-Faktor-Anmeldung und ein Projekt an. Erstelle dann einen API-Schlüssel mit möglichst kurzer Laufzeit.
 7. **Backup-Speicher.** Wähle einen Namen für den Speicher. Er muss weltweit einmalig sein. Der Assistent richtet ihn so ein, dass 13 Tage lang niemand ein Backup löschen kann, auch du nicht. Danach löscht er deinen API-Schlüssel wieder. Speichere `RESTORE_ACCESS_KEY` und `RESTORE_SECRET_KEY` aus der Datei `owner-values.env` im Passwortmanager.
@@ -87,7 +87,7 @@ scripts/owner-setup.sh --part2
 11. **Google Books.** Erstelle im Google-Projekt deines vorhandenen Schlüssels einen zweiten. Beschränke ihn auf die Adresse des Servers und auf die Books API. Der Assistent zeigt dir die Adresse.
 12. **Better Stack.** Lege ein kostenloses Konto an. Erstelle die Überwachung und die Statusseite, wie der Assistent es beschreibt, und füge die beiden angezeigten Hinweistexte ein. Schalte die Überwachung bis zum Start auf Pause.
 13. **GitHub.** Der Assistent richtet den geschützten Bereich für Veröffentlichungen ein. Danach muss dort jede neue Version auf deine Freigabe warten. Zwei Dinge machst du selbst: Du schaltest die Umgehung für Administratoren aus und erstellst einen Lese-Token. Den Namen des Repositorys und den Commit nennt dir dein Agent.
-14. **Abschluss.** Der Assistent prüft die DNS-Einträge noch einmal. Lösche den API-Token bei Hetzner. Speichere `owner-values.env` und `ssh/deploy_ed25519` im Passwortmanager. Am Ende siehst du eine Liste mit allem, was noch offen ist.
+14. **Abschluss.** Der Assistent prüft die DNS-Einträge noch einmal. Lösche den API-Token bei Hetzner. Prüfe vor dem Start auch, ob sich der ausgedruckte Backup-Schlüssel wieder in eine Datei übertragen lässt; der Assistent zeigt dir den Befehl zum Vergleichen. Speichere `owner-values.env` und `ssh/deploy_ed25519` im Passwortmanager. Am Ende siehst du eine Liste mit allem, was noch offen ist.
 
 Sag deinem Agenten Bescheid, wenn du fertig bist. Schicke ihm keine Passwörter, Token oder Schlüssel.
 

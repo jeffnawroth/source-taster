@@ -114,6 +114,12 @@ authorize() { # USER LINE: exactly one key, so a rerun with a new key rotates it
 create_users() {
   local holder
   holder=$(getent passwd "$DEPLOY_UID" | cut -d: -f1 || true)
+  # Ubuntu images can ship an unused default account on this UID.
+  if [[ "$holder" == ubuntu ]]; then
+    userdel --remove ubuntu 2>/dev/null || die "could not remove the image's default account ubuntu"
+    log "removed the image's default account ubuntu"
+    holder=""
+  fi
   [[ -z "$holder" || "$holder" == "$DEPLOY_USER" ]] ||
     die "UID $DEPLOY_UID belongs to $holder, but the containers need it for $DEPLOY_USER; start from a fresh Ubuntu image"
   id "$DEPLOY_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash --uid "$DEPLOY_UID" --user-group "$DEPLOY_USER"
