@@ -429,7 +429,7 @@
   "sensitive_delete_notice_retention": "Abrechnungsdaten, die wir gesetzlich aufbewahren müssen, werden für jede andere Nutzung gesperrt und acht Jahre aufbewahrt. Diese Löschung entfernt sie nicht.",
   "sensitive_delete_notice_quota": "Ihr verbleibendes Kontingent ({remaining} Prüfungen) geht verloren und wird nicht wiederhergestellt.",
   "sensitive_delete_notice_quota_unknown": "Ihr verbleibendes Kontingent geht verloren und wird nicht wiederhergestellt.",
-  "sensitive_delete_ack": "Ich verstehe, dass Abrechnungsdaten acht Jahre aufbewahrt werden und dass diese Löschung nicht rückgängig zu machen ist.",
+  "sensitive_delete_ack": "Ich verstehe, dass vorhandene Abrechnungsdaten acht Jahre aufbewahrt werden und dass diese Löschung nicht rückgängig zu machen ist.",
   "sensitive_delete_confirm": "Konto endgültig löschen",
   "sensitive_deleting": "Wird gelöscht …",
   "sensitive_deleted": "Ihr Konto wurde gelöscht. Nichts daraus wurde in die Gastnutzung übernommen.",
