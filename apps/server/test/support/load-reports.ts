@@ -12,11 +12,12 @@ import {
 
 export const syntheticSha = "a".repeat(40);
 
-/** Fifty Checks of 100 References, each finished within a few seconds. */
+/** Checks of 100 References, each finished within a few seconds; launch scale is one. */
 export function launchObservations(
   durations = { findable: 1000, notFindable: 4000 },
+  checks = 1,
 ): CheckObservation[] {
-  return Array.from({ length: 50 }, (_, index) => {
+  return Array.from({ length: checks }, (_, index) => {
     const sentAtMs = index * 10;
     const references = Array.from({ length: 100 }, (_, i) => {
       const findable = i % 2 === 0;
@@ -57,8 +58,8 @@ export function passingReport(
   const enabledSources = changes.enabledSources ?? ["europepmc", "openalex"];
   return buildReport({
     checks,
-    scope: { concurrentChecks: 50, referencesPerCheck: 100 },
-    durationBasis: "check-start",
+    scope: { concurrentChecks: checks.length, referencesPerCheck: 100 },
+    durationBasis: "slot-eligible",
     searchSettings: defaultSearchSettings,
     placeholderDelayMs: 0,
     codeVersion: { sha: syntheticSha, dirty: false },

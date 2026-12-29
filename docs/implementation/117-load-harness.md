@@ -1,5 +1,7 @@
 # #117: Performance and load harness for the launch targets
 
+> **Changed by [#278](https://github.com/jeffnawroth/source-taster/issues/278) (28 December 2026).** For the free launch the targets apply to one Check of 100 References that runs alone, and FA-UEB-43 is Deferred ([ADR-0007](../adr/0007-search-strategy-latency.md#2026-12-24-client-decision-on-the-performance-targets)). The sections on targets, clock, qualification and release path describe the current state. The dated run records further down keep the scope and clock they were measured with.
+
 Implements [#117](https://github.com/jeffnawroth/source-taster/issues/117), part
 of #70, on `t3/public-program-load-harness` in
 `/Users/jeffnawroth/.t3/worktrees/source-taster/t3-8ece6347`. Public program
@@ -7,9 +9,9 @@ only. No pushes, PRs, ticket mutations, live Data source requests, private
 service edits or predecessor access were involved.
 
 Read first: [ADR-0007](../adr/0007-search-strategy-latency.md) (replay must
-exercise clock, waiting and limiter; fifty-Check replay every release, live
+exercise clock, waiting and limiter; replay every release, live
 acceptance separate), [ADR-0012](../adr/0012-hosting-operations.md) and the
-FA-UEB-40–43 rows in `docs/requirements-traceability.md`.
+FA-UEB-40–42 rows in `docs/requirements-traceability.md`.
 
 ## What exists
 
@@ -34,7 +36,7 @@ the `LoadReport` zod schema), and the exit code is:
 
 | Code | Meaning |
 | ---- | ------- |
-| 0 | All five launch measurements taken and met |
+| 0 | All four launch measurements taken and met |
 | 1 | A target missed or evidence invalid (also a `--release` pass that cannot qualify) |
 | 3 | Reduced scope, nothing missed (never a pass) |
 | 78 | Configuration or usage error |
@@ -47,12 +49,17 @@ serves every source; requests are routed by path and query shape.
 
 ## Targets and measurements
 
-The five targets are constants in `src/load/analysis.ts` (`TARGETS`) and no
+The four targets are constants in `src/load/analysis.ts` (`TARGETS`) and no
 option changes them: mean per findable Reference ≤ 3 s (FA-UEB-40), mean per
 Reference that cannot be found ≤ 15 s (FA-UEB-41), longest first Verdict per
-Check ≤ 10 s and longest 100-Reference list ≤ 180 s (FA-UEB-42), and peak
-overlap of Checks ≥ 50 (FA-UEB-43). The worst Check decides the FA-UEB-42
-targets. The list target is measured only for lists of 100 References.
+Check ≤ 10 s and longest 100-Reference list ≤ 180 s (FA-UEB-42). The worst Check
+decides the FA-UEB-42 targets. The list target is measured only for lists of 100
+References. Launch scope is exactly one Check with such a list, the default. Each
+Reference must be findable or not findable, with at least 20 of each, so none
+drops out of the two means. Several Checks are a diagnostic run: their shared
+means could hide a slow Check. The
+peak overlap of Checks is a diagnostic (`diagnostics.peakConcurrentChecks`),
+because FA-UEB-43 is Deferred.
 
 Evidence-validity gates fail the run instead of excluding data: unmatched
 replay requests, a Check not ending `completed` (lease expiry, cancellation,
@@ -71,24 +78,21 @@ needs no change for this, but `rate-budget` counts from runs before #356
 A target missed at a reduced scope still fails (more load cannot make it
 faster). A reduced scope can never pass; it reports `incomplete`.
 
-### Duration basis (open spec question)
+### Duration basis (settled by #278)
 
-FA-UEB-40/41 say the clock starts at auto-start with queue wait included. The
-gating default, `check-start`, takes that literally: every Reference's duration
-runs from the start of its Check. ADR-0007 allowed ten active References per
-Check, so in a 100-Reference list the mean from Check start was about 5.5 × the
-per-Reference duration and a 3 s mean needed roughly 0.55 s per Reference.
-ADR-0029 lowers the launch value to three: the mean is now about 17 × the
-per-Reference duration, so a 3 s mean needs about 0.17 s per Reference. That is demanding rather than impossible, but it is a real tension
-between the per-Check pacing and the 3 s mean that the requirements owner
-should confirm.
+`slot-eligible` is the default and the only basis that can qualify. A Reference
+counts from the moment its turn in the Check comes: Check start for the first
+three, afterwards the end of the Check's own earlier Reference that freed the
+place. Every wait after that counts, for the worker as well as for a Data
+source. The reasons are in
+[ADR-0007](../adr/0007-search-strategy-latency.md#2026-12-28-the-clock-of-fa-ueb-40-and-fa-ueb-41).
 
-`slot-eligible` (the clock starts when the Reference could first run: Check
-start for the first ten, the end of the Check's own earlier Reference
-afterwards) is a diagnostic only. Both means are always in the report
-(`diagnostics.*.meanFromCheckStartMs`, `meanSlotEligibleMs`) with the queue and
-execution split. A run measured with `slot-eligible` never qualifies. It is a
-lever for diagnosis, not a redefinition of the requirement.
+`check-start` also counts the References in front. With three active References
+per Check (ADR-0029), the mean of a 100-Reference list is then about 17 × the
+duration per Reference. It is a diagnostic and never qualifies. Both means are
+always in the report (`diagnostics.*.meanSlotEligibleMs`,
+`meanFromCheckStartMs`) with the queue and execution split. FA-UEB-42 counts from
+Check start on either basis.
 
 ## Qualification and provenance
 
@@ -97,9 +101,9 @@ recorded evidence (digest and authorization metadata), an identified clean code
 version (`codeVersion` from git), operating settings that are either the shipped
 defaults or taken from a named reviewed configuration file (see
 [Release path](#release-path-and-configuration-binding-completion)), and the
-`check-start` basis. `--settings` and `--duration-basis` exist for diagnosis;
-with `--release` they are refused
-(exit 78), synthetic evidence is refused, and a pass that cannot qualify exits 1.
+`slot-eligible` basis. `--settings`, `--duration-basis` and more than one Check
+exist for diagnosis; with `--release` they are refused
+(exit 78), as is a recording with fewer different References than the list, synthetic evidence is refused, and a pass that cannot qualify exits 1.
 
 Recorded replay reads one JSON file from a private location
 (`--recording` or `SOURCE_TASTER_LOAD_RECORDING`): `authorization`, exact
@@ -119,7 +123,7 @@ committed.
 run here uses the built-in synthetic latency witness (150 ms findable, 300 ms
 not-findable, invented titles). Such a report is `synthetic-witness`,
 `qualifying: false`, and says so in `limitations`. Replay is regression
-evidence; live fifty-Check acceptance (FA-UEB-43) is separate and still open,
+evidence; the live run of one 100-Reference Check is separate and still open,
 and so are the existing #140/#114, #138/#136/#116 and Better Auth release gates.
 
 ## Test-first evidence
@@ -262,7 +266,9 @@ absence, with the seeds 1 to 8:
 
 With 300 ms answers and no refusals, 100 not-findable References still finish
 within 180 s. While Crossref is this slow, such a list therefore misses the 180 s
-of FA-UEB-42, but almost all of its References are decided. Without the second
+of FA-UEB-42, but almost all of its References are decided. The client accepted
+this on 24 December 2026
+([ADR-0007](../adr/0007-search-strategy-latency.md#2026-12-24-client-decision-on-the-performance-targets)). Without the second
 attempt after a timed-out search, 5 to 9 of the 22 stay Not verifiable, so that
 retry stays.
 
@@ -337,8 +343,7 @@ qualified.
 
 ## Release path and configuration binding (completion)
 
-Completes the "fifty-Check replay on every release" requirement (ADR-0007,
-FA-UEB-43) on top of the committed `b56c757` harness (merged unchanged: its 48
+Completes the "replay on every release" requirement (ADR-0007) on top of the committed `b56c757` harness (merged unchanged: its 48
 regression cases and the failed synthetic launch-scale reports above stay as
 evidence) and the [#94 exact-configuration guard](94-quality-measurement.md).
 
@@ -380,9 +385,9 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
   unauthorized (`load-synthetic-evidence`); evidence is invalid or a Check did
   not complete (`load-invalid-evidence`, `load-check-not-completed`); a client had
   to recover from a server error or a broken stream (`load-service-interrupted`);
-  an enabled Data source received no request (`load-source-not-asked:<source>`); fewer
-  than 50 Checks or lists below 100 References (`load-scope-reduced`); the
-  clock is not `check-start` (`load-duration-basis`); a target limit was changed
+  an enabled Data source received no request (`load-source-not-asked:<source>`); no
+  Check or a list below 100 References (`load-scope-reduced`); the
+  clock is not `slot-eligible` (`load-duration-basis`); a target limit was changed
   or removed (`load-target-changed:<id>`), a measurement misses its limit or
   disagrees with the report's own Checks/diagnostics
   (`load-target-missed:<id>`, `load-target-inconsistent:<id>`); the report is not
@@ -404,9 +409,8 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
   "before activating changes; there is no blanket exemption". ADR-0006/0025 and
   the #94 guard supply the exact-configuration mechanism, so the replay uses the
   same file and the guard compares effective settings and sources by value.
-- **Clock:** the literal Check-start clock remains the only qualifying basis
-  (traceability FA-UEB-40/41: "queue wait included"; ADR-0007: queue time "cannot
-  be excluded from FA-UEB-42/43 evidence"). Unchanged.
+- **Clock:** settled by #278, see
+  [Duration basis](#duration-basis-settled-by-278).
 - **Targets, budgets, defaults:** untouched. The shipped defaults still differ
   from ADR-0007's initial caps (documented in
   `packages/core/src/search-settings.ts`); only a reviewed configuration file can
@@ -414,13 +418,8 @@ pnpm --filter @source-taster/server build:release  # guard (exit 78) then build
 
 ### Precise remaining ambiguities (for the requirements/operations owner)
 
-1. **FA-UEB-40/41 clock with the active-References cap.** ADR-0029's three
-   active References per Check make a 100-Reference list's mean from Check start
-   about 17 × the per-Reference execution time (5.5 × at ADR-0007's ten), so a
-   3 s mean needs about 0.17 s per Reference. The text says "queue wait included"; whether the per-Check
-   pacing queue counts for the *per-Reference* means (rather than only for
-   FA-UEB-42/43) is not stated. The harness keeps the literal reading and reports
-   both means; I did not choose the alternative.
+1. **FA-UEB-40/41 clock with the active-References cap.** Settled by #278, see
+   [Duration basis](#duration-basis-settled-by-278).
 2. **Development scheduling delay.** Settled with #299: the delay is a
    development and test aid, off by default in the service and in the harness.
    A qualifying run no longer needs it; if it is set, the run is only slower.
@@ -488,11 +487,8 @@ private inputs from its protected environment.
 - **Recorded launch qualification:** a rights-cleared latency recording and a
   `load:release` pass on it (#140/#114; no recording exists in this
   environment). Until then no report can qualify.
-- **Live acceptance:** live EU-region FA-UEB-40/41/42 sets and the live
-  fifty-Check provider-compliant test (FA-UEB-43, ADR-0007 F20).
-- **Capacity:** the shipped development budgets cannot meet 50 × 100 in 180 s
-  (OpenAlex alone at 1 req/s); a reviewed production configuration with
-  provider-compliant allowances must be chosen and qualified by both gates.
+- **Live acceptance:** the live run of one 100-Reference Check on the release
+  host (#278). The live fifty-Check test returns with FA-UEB-43.
 - **Harness scope:** replay of the sources outside the launch scope (ambiguity 3), host
   CPU/memory/connection measurement and the ADR-0012 single-container topology,
   multi-worker runs.

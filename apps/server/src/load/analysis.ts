@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Measurement and reporting for the FA-UEB-40–43 load harness (#117, ADR-0007).
+// Measurement and reporting for the FA-UEB-40–42 load harness (#117, ADR-0007).
 // Pure: monotonic observations in, machine-readable report and exit code out.
 // A target missed at a reduced scope is still a failure (more load cannot make
 // it faster); a reduced scope can never pass, only report `incomplete`.
 // The targets below are the approved requirement values. They are constants,
-// not settings: no option of the harness can loosen them.
+// not settings: no option of the harness can loosen them. For the free launch
+// they apply to one Check that runs alone; FA-UEB-43 is Deferred (client
+// decision of 24 December 2026), so concurrency is a diagnostic only (#278).
 
 import { createHash } from "node:crypto";
 import {
@@ -23,22 +25,22 @@ export const TARGETS = Object.freeze({
   /** FA-UEB-42: a list of 100 References is finished. */
   listCompletionMs: 180_000,
   listReferences: 100,
-  /** FA-UEB-43: Checks running concurrently (initial value). */
-  concurrentChecks: 50,
+  /** Fewest findable and fewest not findable References behind a launch mean (#278). */
+  categorySamples: 20,
 });
 
 export type Category = "findable" | "not-findable" | "degraded";
 /**
  * How a Reference's duration is counted for FA-UEB-40/41.
- * - `check-start`: the literal requirement reading and the only basis that can
- *   qualify. The clock starts when the Check starts and includes every wait,
- *   among them the Check's own per-Check pacing (ADR-0029: three active
- *   References per Check). With 100-Reference lists the mean sits near 17 x
- *   the per-Reference duration, a tension the handoff raises as a spec question.
- * - `slot-eligible`: a diagnostic reading from the moment the Reference could
- *   first run (Check start for the first `activeReferencesPerCheck` runs, the
- *   end of the Check's own earlier Reference that freed its slot afterwards).
- *   It is easier to pass, so a run measured this way never qualifies.
+ * - `slot-eligible`: the only basis that can qualify (#278). The clock starts
+ *   when the Reference's turn in its Check comes: Check start for the first
+ *   `activeReferencesPerCheck` runs, afterwards the end of the Check's own
+ *   earlier Reference that freed the slot. Every wait from then on counts, for
+ *   the worker as well as for a Data source.
+ * - `check-start`: a diagnostic reading that also counts the References in
+ *   front. With three active References per Check (ADR-0029) the mean of a
+ *   100-Reference list is about 17 x the duration per Reference, so it says how
+ *   long the list is. FA-UEB-42 limits the list from Check start on either basis.
  */
 export type DurationBasis = "slot-eligible" | "check-start";
 
@@ -109,8 +111,8 @@ const TargetResult = z.object({
   id: z.string(),
   requirement: z.string(),
   description: z.string(),
-  unit: z.enum(["ms", "checks"]),
-  comparison: z.enum(["at-most", "at-least"]),
+  unit: z.literal("ms"),
+  comparison: z.literal("at-most"),
   limit: z.number(),
   measured: z.number().nullable(),
   samples: z.number().int().nonnegative(),
@@ -225,6 +227,22 @@ export const serviceInterrupted = (diagnostics: {
   failedRequests: number;
   reconnects: number;
 }) => diagnostics.failedRequests > 0 || diagnostics.reconnects > 0;
+
+/**
+ * Launch scale, from what was observed: one Check that runs alone, of at least
+ * 100 References. Every Reference counts in one of the two means, so a degraded
+ * one cannot leave them unnoticed. A second Check could hide a slow one in the
+ * means.
+ */
+export const launchScale = (
+  checks: { references: number }[],
+  findable: number,
+  notFindable: number,
+) =>
+  checks.length === 1 &&
+  checks[0]!.references >= TARGETS.listReferences &&
+  findable + notFindable === checks[0]!.references &&
+  Math.min(findable, notFindable) >= TARGETS.categorySamples;
 
 /** Enabled Data sources that no request reached: nothing about them was measured. */
 export const unaskedSources = (
@@ -418,8 +436,9 @@ export function buildReport(input: ReportInput): LoadReport {
   );
   const peak = peakConcurrency(checks);
 
-  const launchConcurrency = scope.concurrentChecks >= TARGETS.concurrentChecks;
-  const listScope = scope.referencesPerCheck >= TARGETS.listReferences;
+  const listScope =
+    checks.length > 0 &&
+    checks.every((c) => c.references.length >= TARGETS.listReferences);
   const measuredOf = (
     values: (number | null)[],
     complete: boolean,
@@ -432,8 +451,6 @@ export function buildReport(input: ReportInput): LoadReport {
     id: string,
     requirement: string,
     description: string,
-    unit: "ms" | "checks",
-    comparison: "at-most" | "at-least",
     limit: number,
     measured: number | null,
     samples: number,
@@ -443,15 +460,13 @@ export function buildReport(input: ReportInput): LoadReport {
     let status: z.infer<typeof TargetResult>["status"];
     if (!applicable || measured === null) status = "not-measured";
     else if (invalidEvidence) status = "invalid-evidence";
-    else if (comparison === "at-most")
-      status = measured <= limit ? "met" : "missed";
-    else status = measured >= limit ? "met" : "missed";
+    else status = measured <= limit ? "met" : "missed";
     return {
       id,
       requirement,
       description,
-      unit,
-      comparison,
+      unit: "ms",
+      comparison: "at-most",
       limit,
       measured,
       samples,
@@ -465,8 +480,6 @@ export function buildReport(input: ReportInput): LoadReport {
       "FA-UEB-40",
       "FA-UEB-40",
       "Mean duration per findable Reference",
-      "ms",
-      "at-most",
       TARGETS.findableMeanMs,
       basisMean(findable.rows),
       findable.rows.length,
@@ -477,8 +490,6 @@ export function buildReport(input: ReportInput): LoadReport {
       "FA-UEB-41",
       "FA-UEB-41",
       "Mean duration per Reference that cannot be found",
-      "ms",
-      "at-most",
       TARGETS.notFindableMeanMs,
       basisMean(notFindable.rows),
       notFindable.rows.length,
@@ -489,8 +500,6 @@ export function buildReport(input: ReportInput): LoadReport {
       "FA-UEB-42-first-verdict",
       "FA-UEB-42",
       "Longest time from Check start to the first Verdict",
-      "ms",
-      "at-most",
       TARGETS.firstVerdictMs,
       measuredOf(firstVerdicts, true),
       firstVerdicts.length,
@@ -500,27 +509,18 @@ export function buildReport(input: ReportInput): LoadReport {
       "FA-UEB-42-list",
       "FA-UEB-42",
       "Longest time to finish a list of 100 References",
-      "ms",
-      "at-most",
       TARGETS.listCompletionMs,
       measuredOf(durations, true),
       durations.length,
-      listScope && launchConcurrency,
-    ),
-    target(
-      "FA-UEB-43",
-      "FA-UEB-43",
-      "Peak number of Checks running concurrently",
-      "checks",
-      "at-least",
-      TARGETS.concurrentChecks,
-      checks.length ? peak : null,
-      checks.length,
-      launchConcurrency,
+      listScope,
     ),
   ];
 
-  const launch = launchConcurrency && listScope;
+  const launch = launchScale(
+    checks.map((c) => ({ references: c.references.length })),
+    findable.rows.length,
+    notFindable.rows.length,
+  );
   const missed = targets.some(
     (t) => t.status === "missed" || t.status === "invalid-evidence",
   );
@@ -541,20 +541,21 @@ export function buildReport(input: ReportInput): LoadReport {
   const hash = settingsHash(input.searchSettings);
   const defaultHash = settingsHash(defaultSearchSettings);
   const limitations = [
-    "Replay is regression evidence; live fifty-Check acceptance (FA-UEB-43) is separate.",
+    "Replay is regression evidence; the live run of one 100-Reference Check is separate.",
+    "FA-UEB-43 is Deferred: the run says nothing about fifty concurrent Checks.",
     "Host CPU, memory, connection and parser-isolation capacity are not measured by this harness.",
   ];
   if (evidence.provenance === "synthetic-witness")
     limitations.push(
       "Synthetic latency witnesses are not recorded latencies and give no qualification.",
     );
-  if (input.durationBasis !== "check-start")
+  if (input.durationBasis !== "slot-eligible")
     limitations.push(
-      "The slot-eligible duration basis is a diagnostic reading, not the literal Check-start clock; it gives no qualification.",
+      "The check-start duration basis is a diagnostic reading that also counts the References in front; it gives no qualification.",
     );
   if (!launch)
     limitations.push(
-      `Reduced scope (${scope.concurrentChecks} concurrent Checks, ${scope.referencesPerCheck} References each): a miss still fails, but the run cannot pass.`,
+      `Not launch scope (${scope.concurrentChecks} Checks, ${scope.referencesPerCheck} References each; ${findable.rows.length} findable, ${notFindable.rows.length} not findable, ${degraded.rows.length} degraded finished): a miss still fails, but the run cannot pass.`,
     );
   if (interrupted)
     limitations.push(
@@ -584,7 +585,7 @@ export function buildReport(input: ReportInput): LoadReport {
     outcome,
     // Qualification needs a pass on authorized recordings, of an identified
     // clean code version, under either the shipped operating budgets or a
-    // named reviewed configuration, and the literal measurement, with every
+    // named reviewed configuration, and the qualifying clock, with every
     // enabled Data source asked and no service failure on the way. Easing any
     // of them, for diagnosis, can never produce a qualifying report. Whether
     // a reviewed configuration is the exact production configuration is the
@@ -597,7 +598,7 @@ export function buildReport(input: ReportInput): LoadReport {
       (hash === defaultHash || !!input.reviewedConfiguration) &&
       !!input.codeVersion &&
       !input.codeVersion.dirty &&
-      input.durationBasis === "check-start" &&
+      input.durationBasis === "slot-eligible" &&
       !interrupted &&
       !unasked.length,
     durationBasis: input.durationBasis,
