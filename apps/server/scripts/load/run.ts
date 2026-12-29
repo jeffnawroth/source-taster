@@ -70,7 +70,7 @@ export interface RunOptions {
   maxRunMs: number;
   /** Written as machine-readable JSON when set. */
   reportPath?: string;
-  /** Concurrent Checks required by the launch scope; defaults to the 50 target. */
+  /** Scope the report states; defaults to the size of the workload. */
   scope?: { concurrentChecks: number; referencesPerCheck: number };
   log?: (line: string) => void;
 }
