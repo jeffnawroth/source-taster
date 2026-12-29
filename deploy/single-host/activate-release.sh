@@ -139,17 +139,35 @@ describe() {
 }
 fact() { sed -n "s/^$1 //p" <<< "$2"; }
 
-# The applied migrations of every database of a release.
+# A failed release or a full disk can leave PostgreSQL stopped. Everything below
+# asks it, with the files that it was started with last.
+database_up() {
+  local dir
+  dir=$(pointer started) || return 0
+  compose "$dir" up --detach --wait --wait-timeout 60 --no-build postgres </dev/null >&2
+}
+
+# The applied migrations of every database of a release, and the version of each
+# queue schema, which pg-boss migrates itself when a program starts. A migration
+# that failed partway appears as "unfinished".
 schema() {
   local dir=$1 database
   for database in $(fact database "$2"); do
     echo "database $database"
     compose "$dir" exec -T postgres psql --username postgres --dbname "$database" \
       --no-psqlrc --tuples-only --no-align --set ON_ERROR_STOP=1 <<'SQL' || return 1
-SELECT format('SELECT migration_name, checksum FROM %I._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name', table_schema)
+SELECT format($q$SELECT CASE WHEN finished_at IS NULL THEN 'unfinished ' ELSE '' END || migration_name, checksum FROM %I._prisma_migrations WHERE rolled_back_at IS NULL ORDER BY migration_name$q$, table_schema)
 FROM information_schema.tables WHERE table_name = '_prisma_migrations' ORDER BY table_schema \gexec
+SELECT format('SELECT %L, version FROM %I.version', table_schema, table_schema)
+FROM information_schema.tables WHERE table_name = 'version' AND table_schema LIKE '%\_boss' ORDER BY table_schema \gexec
 SQL
   done
+}
+
+# Prisma applies nothing to a database with a failed migration, so neither an
+# old nor a corrected release can start before the Operator has settled it.
+refuse_failed_migration() {
+  if grep '^unfinished ' <<< "$1" >&2; then refuse migration-failed; fi
 }
 
 # Migrations have no way back, so a verified release may be replaced only after
@@ -164,11 +182,16 @@ back_up() {
   done <<< "$(fact backup "$facts")"
 }
 back_up_before_migrations() {
-  local current running
+  local current running live
   running=$(pointer started) || return 0
+  database_up || refuse database
+  # An unreadable schema is no reason to stop a release that may repair it.
+  live=$(schema "$running" "$(describe "$running")") || live=""
+  refuse_failed_migration "$live"
   if back_up "$running"; then return; fi
   if ! current=$(pointer current); then
-    # Nothing was ever verified here, so there is no published data to lose.
+    # Before the first release passed its probes, nobody had an Account here.
+    [[ ! -e "$root/served" ]] || refuse backup
     echo '{"code":"backup-skipped","reason":"no-verified-release"}' >&2
     return
   fi
@@ -262,6 +285,7 @@ finish() {
     if [[ "$status" == 3 && "$(identity "$release" qualification)" != - ]]; then
       # New Checks wait for the Measured configuration of this release.
       [[ "$1" != confirm ]] || refuse configuration-not-active
+      touch "$root/served"
       outcome deployment-activation-pending ',"next":"activate-configuration-then-confirm"'
       return
     fi
@@ -300,7 +324,9 @@ case "$mode" in
     facts=$(describe "$release") || refuse program-environment
     if [[ "$mode" == recover ]]; then
       # An older program never runs on a newer schema: nothing proves that it can.
+      database_up || refuse database
       live=$(schema "$release" "$facts") || refuse schema
+      refuse_failed_migration "$live"
       [[ "$live" == "$(cat "$release/schema")" ]] || refuse schema-changed
       start
     else

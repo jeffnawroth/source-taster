@@ -167,6 +167,7 @@ async function host(t) {
       "  ps) echo container ;;",
       "  inspect) cat containers ;;",
       '  compose) case " $* " in',
+      '    *" up --detach --wait "*" postgres "*) echo up-postgres >> events; [ ! -f fail-database ] ;;',
       '    *" up --detach --wait "*)',
       '      case " $* " in *"/service/compose.yaml "*) echo up-combined ;; *) echo up-verification ;; esac >> events',
       '      while [ "$1" != -f ]; do case "$1" in */release.env) cp "$1" up-environment ;; esac; shift; done',
@@ -490,7 +491,11 @@ test("a release needs a fresh backup, and a verified release starts again only o
 
   await h.flag("fail-backup", "backup.mjs");
   refused(await h.service(), "backup");
-  assert.deepEqual(await h.events(), ["load", "backup node backup.mjs --once"]);
+  assert.deepEqual(await h.events(), [
+    "load",
+    "up-postgres",
+    "backup node backup.mjs --once",
+  ]);
   await h.clear("fail-backup");
 
   // A release that fails after its start names the way back.
@@ -506,8 +511,9 @@ test("a release needs a fresh backup, and a verified release starts again only o
   await h.events();
   passed(await h.service(), "deployment-verified");
   const second = await h.link("current");
-  assert.deepEqual((await h.events()).slice(0, 4), [
+  assert.deepEqual((await h.events()).slice(0, 5), [
     "load",
+    "up-postgres",
     "backup node backup.mjs --once",
     "backup node backup.mjs --once",
     "up-combined",
@@ -530,7 +536,10 @@ test("a release needs a fresh backup, and a verified release starts again only o
   const recovered = h.operator("recover", "previous");
   passed(recovered, "deployment-verified");
   assert.equal(JSON.parse(recovered.stdout).combined, h.serviceStackDigest);
-  assert.equal((await h.events())[0], "up-combined");
+  assert.deepEqual((await h.events()).slice(0, 2), [
+    "up-postgres",
+    "up-combined",
+  ]);
   assert.deepEqual(
     [
       await h.link("started"),
@@ -539,6 +548,44 @@ test("a release needs a fresh backup, and a verified release starts again only o
     ],
     [first, first, second],
   );
+});
+
+test("a failed migration or a stopped database is named before any program starts", async (t) => {
+  const h = await host(t);
+  passed(await h.verification(), "deployment-verified");
+  passed(await h.service(), "deployment-verified");
+  await h.events();
+
+  await h.flag("schema", "20270101_first|checksum\nunfinished 20270102|c\n");
+  for (const result of [await h.service(), h.operator("recover", "current")]) {
+    refused(result, "migration-failed");
+    assert.match(result.stderr, /^unfinished 20270102/m);
+  }
+  await h.flag("schema", "20270101_first|checksum\n");
+  await h.flag("fail-database");
+  refused(await h.service(), "database");
+  refused(h.operator("recover", "current"), "database");
+  await h.clear("fail-database");
+  const events = await h.events();
+  assert.ok(!events.includes("up-combined"));
+  assert.ok(!events.some((event) => event.startsWith("backup")));
+  passed(h.operator("recover", "current"), "deployment-verified");
+});
+
+test("a failed backup is skipped only before the first release has passed its probes", async (t) => {
+  const h = await host(t);
+  const qualification = sha256(record);
+  passed(await h.verification({ qualification }), "deployment-staged");
+  await h.flag("fail-up");
+  refused(await h.service(), "start");
+  await h.clear("fail-up");
+  await h.flag("fail-backup", "backup.mjs");
+  await h.flag("fail-probe", "3");
+  const repeated = await h.service();
+  passed(repeated, "deployment-activation-pending");
+  assert.match(repeated.stderr, /"code":"backup-skipped"/);
+  // From here on an Operator and Accounts can exist.
+  refused(await h.service(), "backup");
 });
 
 test("the host keeps the releases that a pointer names and only their images", async (t) => {

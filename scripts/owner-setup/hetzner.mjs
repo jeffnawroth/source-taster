@@ -14,7 +14,8 @@ import { pathToFileURL } from "node:url";
 export const NAME = "source-taster-preview";
 const LOCATIONS = ["nbg1", "fsn1"]; // Nuremberg and Falkenstein, both Germany
 const TYPES = ["cx23", "cx33"]; // x86-64, cheapest first, both inside the €20 ceiling
-const ipv4 = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/;
+export const ipv4 =
+  /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/;
 
 export function client(token, base = "https://api.hetzner.cloud/v1") {
   return async (method, path, body) => {
@@ -40,19 +41,23 @@ export function client(token, base = "https://api.hetzner.cloud/v1") {
   };
 }
 
+const rule = (port, source, description) => ({
+  direction: "in",
+  protocol: "tcp",
+  port,
+  source_ips: [source],
+  description,
+});
+/** SSH from exactly one IPv4 address. */
+export const sshRule = (address, description) =>
+  rule("22", `${address}/32`, description);
+
 /** SSH only from the Operator, web ports from any IPv4. No IPv6 until #476. */
 export function firewallRules(operatorIp) {
   if (!ipv4.test(operatorIp ?? ""))
     throw Error("SSH_SOURCE_IP must be one IPv4 address");
-  const rule = (port, source, description) => ({
-    direction: "in",
-    protocol: "tcp",
-    port,
-    source_ips: [source],
-    description,
-  });
   return [
-    rule("22", `${operatorIp}/32`, "SSH: Operator"),
+    sshRule(operatorIp, "SSH: Operator"),
     rule("80", "0.0.0.0/0", "HTTP"),
     rule("443", "0.0.0.0/0", "HTTPS"),
   ];

@@ -17,13 +17,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
-const workflow = parse(
-  await readFile(
-    new URL(
-      "../../../../.github/workflows/deploy-single-host.yml",
-      import.meta.url,
+const [workflow, routeCheck] = await Promise.all(
+  ["deploy-single-host.yml", "check-release-route.yml"].map(async (name) =>
+    parse(
+      await readFile(
+        new URL(`../../../../.github/workflows/${name}`, import.meta.url),
+        "utf8",
+      ),
     ),
-    "utf8",
   ),
 );
 
@@ -83,6 +84,16 @@ test("only a manual exact-commit release can use the protected single-host envir
     deploy[ssh].env.SSH_HOST_KEY,
     "${{ secrets.SINGLE_HOST_SSH_HOST_KEY }}",
   );
+  const { route } = routeCheck.jobs;
+  assert.deepEqual(Object.keys(routeCheck.on), ["workflow_dispatch"]);
+  assert.equal(route.if, "github.ref == 'refs/heads/main'");
+  assert.equal(route.environment, workflow.jobs.deploy.environment);
+  assert.deepEqual(route.concurrency, workflow.jobs.deploy.concurrency);
+  assert.deepEqual(route.steps.at(-1).env, deploy[ssh].env);
+  assert.equal(
+    deploy[ssh].env.HCLOUD_TOKEN,
+    "${{ secrets.HCLOUD_DEPLOY_TOKEN }}",
+  );
 });
 
 test("each release workflow lets the guard write the qualification record, which is no uploaded evidence (#515)", async () => {
@@ -136,9 +147,20 @@ test("the SSH release checks the approved fingerprint before connecting", async 
   await mkdir(join(dir, "bin"));
   await writeFile(
     join(dir, "bin/ssh"),
-    '#!/bin/sh\nprintf "%s\\n" "$@" > "$RUNNER_TEMP/ssh-args"\ntar -tf - > "$RUNNER_TEMP/ssh-files"\nexit 255\n',
+    '#!/bin/sh\necho ssh >> "$RUNNER_TEMP/route"\nprintf "%s\\n" "$@" > "$RUNNER_TEMP/ssh-args"\n[ ! -f "$RUNNER_TEMP/ssh-works" ] || exit 0\ntar -tf - > "$RUNNER_TEMP/ssh-files"\nexit 255\n',
     { mode: 0o700 },
   );
+  // Only the route talks to Hetzner; every other script runs for real.
+  await writeFile(
+    join(dir, "bin/node"),
+    `#!/bin/sh\ncase "$1" in */release-route.mjs) echo "$2" >> "$RUNNER_TEMP/route"; [ ! -f "$RUNNER_TEMP/fail-$2" ] ;; *) exec '${process.execPath}' "$@" ;; esac\n`,
+    { mode: 0o700 },
+  );
+  const routeEvents = async () => {
+    const text = await readFile(join(dir, "route"), "utf8").catch(() => "");
+    await rm(join(dir, "route"), { force: true });
+    return text.split("\n").filter(Boolean);
+  };
   const image = "sha256:" + "1".repeat(64);
   const stackDigest = spawnSync(
     process.execPath,
@@ -281,6 +303,31 @@ test("the SSH release checks the approved fingerprint before connecting", async 
     configFile,
     JSON.stringify({ ...config, sshHostKeyFingerprint: fingerprint }),
   );
+  for (const apiKey of [undefined, " ", "REQUIRES_OPENALEX_API_KEY"]) {
+    const keyless = {
+      ...environment,
+      SOURCE_TASTER_OPENALEX_ENABLED: "true",
+      SOURCE_TASTER_OPENALEX_API_KEY: apiKey,
+    };
+    await writeFile(
+      configFile,
+      JSON.stringify({
+        ...config,
+        sshHostKeyFingerprint: fingerprint,
+        processes: {
+          web: { environment: keyless },
+          worker: { environment: keyless },
+        },
+      }),
+    );
+    const refusedKey = await release();
+    assert.equal(refusedKey.status, 78, refusedKey.stderr);
+    assert.match(refusedKey.stderr, /"reason":"source-key"/);
+  }
+  await writeFile(
+    configFile,
+    JSON.stringify({ ...config, sshHostKeyFingerprint: fingerprint }),
+  );
   for (const [receipt, reason] of [
     [{ complete: false }, "receipt"],
     [{ configSha256: "b".repeat(64) }, "receipt"],
@@ -327,6 +374,51 @@ test("the SSH release checks the approved fingerprint before connecting", async 
   assert.ok(args.includes("StrictHostKeyChecking=yes"));
   assert.ok(args.includes("GlobalKnownHostsFile=/dev/null"));
   assert.ok(args.includes("HostKeyAlgorithms=ssh-ed25519"));
+
+  // With a Hetzner token, port 22 is open only around the connection (#477).
+  await routeEvents();
+  env.HCLOUD_TOKEN = "fixture";
+  assert.equal((await release()).status, 255);
+  assert.deepEqual(await routeEvents(), ["open", "ssh", "close"]);
+  await writeFile(join(dir, "fail-open"), "");
+  const unreachable = await release();
+  assert.equal(unreachable.status, 78, unreachable.stderr);
+  assert.match(unreachable.stderr, /"reason":"ssh-route"/);
+  assert.deepEqual(await routeEvents(), ["open", "close"]);
+  await rm(join(dir, "fail-open"));
+  await writeFile(join(dir, "fail-close"), "");
+  assert.match((await release()).stderr, /::error::The deploy route is still/);
+  await rm(join(dir, "fail-close"));
+  await routeEvents();
+
+  const checkRoute = () =>
+    spawnSync("bash", [sshRelease, "route"], {
+      cwd: dir,
+      env: { ...env, OPS_DEPLOY_CONFIG: "" },
+      encoding: "utf8",
+    });
+  const noLogin = checkRoute();
+  assert.equal(noLogin.status, 78, noLogin.stderr);
+  assert.match(noLogin.stderr, /"reason":"ssh-login"/);
+  assert.equal((await routeEvents()).at(-1), "close");
+  await writeFile(join(dir, "ssh-works"), "");
+  const checked = checkRoute();
+  assert.equal(checked.status, 0, checked.stderr);
+  assert.deepEqual(JSON.parse(checked.stdout), {
+    code: "deployment-route-verified",
+    hostKey: fingerprint,
+  });
+  assert.deepEqual(await routeEvents(), [
+    "close",
+    "closed",
+    "open",
+    "ssh",
+    "close",
+    "closed",
+  ]);
+  await writeFile(join(dir, "fail-closed"), "");
+  assert.match(checkRoute().stderr, /"reason":"ssh-route-open"/);
+  assert.deepEqual(await routeEvents(), ["close", "closed"]);
 });
 
 test("the host verifies its loaded image identities and stack bytes before starting Compose", async (t) => {

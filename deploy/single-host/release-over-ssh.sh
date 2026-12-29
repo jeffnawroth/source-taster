@@ -9,9 +9,10 @@ refuse() {
 
 # Without an argument: a verification release from this checkout. `service`: the
 # combined release of an overlay in SERVICE_STACK_DIR (absolute path) on top of
-# the verification release that the signed service configuration names.
+# the verification release that the signed service configuration names. `route`:
+# only prove that this machine reaches the host, and that nobody does afterwards.
 mode=${1:-verification}
-[[ "$mode" == verification || "$mode" == service ]] || refuse mode
+[[ "$mode" == verification || "$mode" == service || "$mode" == route ]] || refuse mode
 
 [[ "${SSH_HOST:-}" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || refuse ssh-configuration
 [[ "${SSH_USER:-}" =~ ^[a-z_][a-z0-9_-]*$ ]] || refuse ssh-configuration
@@ -20,16 +21,56 @@ mode=${1:-verification}
 
 umask 077
 work=$(mktemp -d "$RUNNER_TEMP/single-host-ssh.XXXXXXXX")
-trap 'rm -rf "$work"' EXIT
+scripts=$PWD/deploy/single-host
+# With HCLOUD_TOKEN, port 22 is open to this machine only while the script runs
+# (#477). Without it, the caller already has a route to the host.
+opened=false
+route() { node "$scripts/release-route.mjs" "$1" || return 1; }
+clean_up() {
+  rm -rf "$work"
+  if [[ "$opened" == true ]] && ! route close; then
+    # The outcome of the release stands, but somebody has to look at the firewall.
+    echo '::error::The deploy route is still open. Run the route check, or empty the deploy firewall by hand.' >&2
+  fi
+}
+trap clean_up EXIT
+open_route() {
+  if [[ -n "${HCLOUD_TOKEN:-}" ]]; then
+    opened=true
+    route open || refuse ssh-route
+  fi
+}
 printf 'source-taster-preview %s\n' "$SSH_HOST_KEY" > "$work/known_hosts"
 pinned=$(ssh-keygen -l -E sha256 -f "$work/known_hosts") || refuse host-key-fingerprint
-approved=$(node -p 'JSON.parse(require("node:fs").readFileSync(process.env.OPS_DEPLOY_CONFIG)).sshHostKeyFingerprint')
 read -r _ fingerprint _ <<< "$pinned"
-[[ "$fingerprint" == "$approved" ]] || refuse host-key-fingerprint
+if [[ "$mode" != route ]]; then
+  approved=$(node -p 'JSON.parse(require("node:fs").readFileSync(process.env.OPS_DEPLOY_CONFIG)).sshHostKeyFingerprint')
+  [[ "$fingerprint" == "$approved" ]] || refuse host-key-fingerprint
+fi
 printf '%s\n' "$SSH_PRIVATE_KEY" > "$work/identity"
 unset SSH_PRIVATE_KEY
 
-scripts=$PWD/deploy/single-host
+on_host() {
+  ssh -F /dev/null -T -i "$work/identity" \
+    -o BatchMode=yes -o IdentitiesOnly=yes -o ForwardAgent=no \
+    -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 \
+    -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o HostKeyAlgorithms=ssh-ed25519 \
+    -o HostKeyAlias=source-taster-preview -o GlobalKnownHostsFile=/dev/null \
+    -o UserKnownHostsFile="$work/known_hosts" \
+    -l "$SSH_USER" "$SSH_HOST" "$1"
+}
+
+if [[ "$mode" == route ]]; then
+  [[ -n "${HCLOUD_TOKEN:-}" ]] || refuse ssh-route
+  # Also ends a route that a stopped job left open.
+  route close && route closed || refuse ssh-route-open
+  open_route
+  on_host true </dev/null || refuse ssh-login
+  route close && opened=false && route closed || refuse ssh-route-open
+  printf '{"code":"deployment-route-verified","hostKey":"%s"}\n' "$fingerprint"
+  exit
+fi
+
 if [[ "$mode" == service ]]; then
   release=$(node --input-type=module <<'JS'
 import { readFileSync } from "node:fs";
@@ -94,6 +135,12 @@ for (const key of keys) {
     refuse("program-environment");
   programEnv += `${key}='${value}'\n`;
 }
+// Without its key, OpenAlex runs on a far smaller allowance and nothing says so.
+for (const source of ["OPENALEX", "GOOGLEBOOKS"]) {
+  const apiKey = web[`SOURCE_TASTER_${source}_API_KEY`]?.trim();
+  if (web[`SOURCE_TASTER_${source}_ENABLED`] === "true" && (!apiKey || apiKey.startsWith("REQUIRES_")))
+    refuse("source-key");
+}
 writeFileSync(process.argv[2] + "/program.env", programEnv);
 
 // The guard recomputed the qualification record from the signed configuration.
@@ -124,10 +171,5 @@ fi
 
 remote_script=$(cat "$scripts/activate-release.sh")
 printf -v remote_command '%q ' bash -c "$remote_script" -- "$mode" /srv/source-taster "${arguments[@]}"
-tar -cf - "${archive[@]}" |
-  ssh -F /dev/null -T -i "$work/identity" \
-    -o BatchMode=yes -o IdentitiesOnly=yes -o ForwardAgent=no \
-    -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o HostKeyAlgorithms=ssh-ed25519 \
-    -o HostKeyAlias=source-taster-preview -o GlobalKnownHostsFile=/dev/null \
-    -o UserKnownHostsFile="$work/known_hosts" \
-    -l "$SSH_USER" "$SSH_HOST" "$remote_command"
+open_route
+tar -cf - "${archive[@]}" | on_host "$remote_command"

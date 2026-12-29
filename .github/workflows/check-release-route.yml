@@ -1,0 +1,31 @@
+name: Check the SSH route to the single host
+# Opens port 22 for this runner, logs in with the pinned host key, closes the
+# port and proves that it no longer answers (#477). Changes nothing on the host.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  route:
+    if: github.ref == 'refs/heads/main'
+    environment: single-host-preview
+    concurrency:
+      group: single-host-preview
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: bash deploy/single-host/release-over-ssh.sh route
+        env:
+          SSH_HOST: ${{ vars.SINGLE_HOST_SSH_HOST }}
+          SSH_USER: ${{ vars.SINGLE_HOST_SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SINGLE_HOST_SSH_PRIVATE_KEY }}
+          SSH_HOST_KEY: ${{ secrets.SINGLE_HOST_SSH_HOST_KEY }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_DEPLOY_TOKEN }}

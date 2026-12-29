@@ -52,7 +52,7 @@ Each SSH change is checked with `sshd -t` and `sshd -T` before the reload. If a 
 
 The first login needs no fingerprint comparison: the wizard generates the first host key locally and passes it to the server at creation. `prepare` announces the next key over the authenticated connection, the wizard stores it, and only then `rotate` puts it into effect. A dropped connection therefore never leaves a host the wizard does not know. The new key goes to `SINGLE_HOST_SSH_HOST_KEY`; its fingerprint belongs in `sshHostKeyFingerprint` of the signed configuration.
 
-Ports that Docker publishes bypass `ufw`. The Hetzner firewall is therefore the outer boundary, and it limits port 22 to the Operator's address. If that address changes after the API token is deleted, the Owner edits the firewall in the Hetzner console.
+Ports that Docker publishes bypass `ufw`. The Hetzner firewall is therefore the outer boundary, and it limits port 22 to the Operator's address. A running deploy job opens its own [short-lived route](116-deployment-backup-status.md#route-of-the-deploy-job) with a separate token, which is stored before the first release. If that address changes after the API token is deleted, the Owner edits the firewall in the Hetzner console.
 
 Routine work on the host:
 
