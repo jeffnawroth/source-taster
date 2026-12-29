@@ -203,11 +203,34 @@ finish() {
 # UI labels in third-party dashboards change: where a step says "labels may
 # differ", follow the intent, not the exact words. Nothing here is verified
 # against a live account.
+#
+# Default: the free single-host preview, in two parts. --managed: the paid
+# platform of ADR-0012, for later.
 
 DRY_RUN=0
 REPO="${REPO:-jeffnawroth/source-taster}"
-GH_ENV="scalingo-paris-verification"
+GH_ENV="single-host-preview"
 OUTDIR_DEFAULT="$HOME/source-taster-owner-setup"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HELPERS="$ROOT_DIR/scripts/owner-setup"
+BOOTSTRAP="$ROOT_DIR/deploy/single-host/bootstrap-host.sh"
+
+# Two library functions, replaced here because the library stays as generated.
+# confirm also takes the German j. _existing restores an apostrophe on Bash 3.2.
+confirm() {
+  local reply=""
+  printf '  %s? %s [y/N] ' "$YELLOW" "$1"
+  read -r reply || true
+  [[ "$reply" =~ ^[YyJj] ]]
+}
+_existing() {
+  [[ -f "$ENV_FILE" ]] || return 1
+  local line value sq="'\\''" quote="'"
+  line=$(grep -E "^${1}=" "$ENV_FILE" | tail -n1) || return 1
+  value="${line#*=}"
+  if [[ "$value" == \'*\' ]]; then value="${value:1:${#value}-2}"; fi
+  printf '%s' "${value//"$sq"/$quote}"
+}
 
 # put_env_secret NAME VALUE: environment secret on $GH_ENV (never the repo level).
 put_env_secret() {
@@ -237,33 +260,610 @@ put_env_var() {
   fi
 }
 
-run_wizard() {
+# get KEY PROMPT EXAMPLE PATTERN [secret]: asks until the value fits, then
+# saves it. A dry run takes the example and asks nothing.
+get() {
+  local key="$1" prompt="$2" example="$3" pattern="$4" kind="${5:-}"
+  if (( DRY_RUN )); then
+    printf -v "$key" '%s' "$example"
+  else
+    while true; do
+      if [[ "$kind" == secret ]]; then ask_secret "$key" "$prompt" || return 1
+      else ask "$key" "$prompt" || return 1; fi
+      if [[ "${!key}" =~ $pattern ]]; then break; fi
+      warn "That does not look right. Example of the form: $example"
+    done
+  fi
+  write_env "$key" "${!key}"
+}
 
-local arg
-for arg in "$@"; do
-  case "$arg" in
-    --dry-run) DRY_RUN=1 ;;
-    -h|--help)
-      printf 'Usage: scripts/owner-setup.sh [--dry-run]\n'
-      printf '  --dry-run  write nothing to GitHub, generate no real keys, use a temporary output folder\n'
-      printf '  REPO=owner/name overrides the GitHub repository (default %s)\n' "$REPO"
-      return 0 ;;
-    *) printf 'unknown option: %s\n' "$arg" >&2; return 2 ;;
-  esac
-done
+# recall KEY…: values saved by part 1.
+recall() {
+  local key value
+  for key in "$@"; do
+    if ! value=$(_existing "$key"); then
+      if (( DRY_RUN )); then value="example"; else warn "$key is not saved yet: finish part 1 first."; return 1; fi
+    fi
+    printf -v "$key" '%s' "$value"
+  done
+}
 
-local OUTDIR="$OUTDIR_DEFAULT"
-if (( DRY_RUN )); then OUTDIR=$(mktemp -d); fi
-if [[ -L "$OUTDIR" ]]; then
-  warn "Refusing a symbolic-link output directory: $OUTDIR"; return 1
+# field NAME reads NAME=value from a helper's output on stdin.
+field() { sed -n "s/^$1=//p" | tail -n1; }
+
+hetzner() { HCLOUD_TOKEN="$HCLOUD_TOKEN" node "$HELPERS/hetzner.mjs" "$1"; }
+scaleway() { SCW_ACCESS_KEY="$SCW_ACCESS_KEY" SCW_SECRET_KEY="$SCW_SECRET_KEY" node "$HELPERS/scaleway.mjs" "$@"; }
+
+# new_ssh_key FILE: Ed25519, no comment, so no user or machine name leaves here.
+# No passphrase: the wizard uses these keys unattended; the folder is mode 0700.
+new_ssh_key() {
+  [[ -e "$1" ]] || ssh-keygen -q -t ed25519 -N '' -C '' -f "$1"
+}
+public_half() { cut -d' ' -f1,2 "$1.pub"; }
+
+# on_host USER COMMAND: only our key, only the pinned host key.
+on_host() {
+  ssh -i "$SSHDIR/operator_ed25519" -o IdentitiesOnly=yes -o IdentityAgent=none \
+    -o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 -o ControlPath=none -o StrictHostKeyChecking=yes \
+    -o HostKeyAlgorithms=ssh-ed25519 -o UpdateHostKeys=no \
+    -o UserKnownHostsFile="$SSHDIR/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+    "$1@$HOST_IP" "$2"
+}
+
+# bootstrap USER PHASE [NAME…]: runs one phase of bootstrap-host.sh. The named
+# variables travel on stdin with the script, so no secret is in an argument.
+bootstrap() {
+  local user="$1" phase="$2" name shell="bash"
+  shift 2
+  if [[ "$user" != root ]]; then shell="sudo -n bash"; fi
+  {
+    for name in "$@"; do printf '%s=%q\n' "$name" "${!name}"; done
+    cat "$BOOTSTRAP"
+  } | on_host "$user" "$shell -s -- $phase"
+}
+
+trust_host_keys() { # KEY…
+  local key
+  for key in "$@"; do printf '%s %s\n' "$HOST_IP" "$key"; done > "$SSHDIR/known_hosts"
+}
+
+# trust_announced_key: sets NEW_KEY to the key that prepare announced, and
+# trusts it beside the first one. The host then stays known at any interruption.
+trust_announced_key() {
+  NEW_KEY=$(field HOST_KEY < "$SSHDIR/prepare.log" 2>/dev/null || true)
+  [[ "$NEW_KEY" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+$ ]] || return 1
+  trust_host_keys "$NEW_KEY" "$(public_half "$SSHDIR/initial_host_ed25519")"
+}
+
+# check_dns: repeats until every record is right or the owner goes on.
+check_dns() {
+  until node "$HELPERS/dns.mjs" "$DOMAIN" "$HOST_IP" "$(_existing DKIM_NAME || true)"; do
+    warn "Something is missing or wrong. Compare the lines marked FAIL with Cloudflare."
+    note "A line about $DOMAIN itself failed? Then a new record has the name @. Its name must be mail."
+    confirm "Corrected? Check again?" || return 1
+  done
+}
+
+# operator_ip: this connection's public IPv4, confirmed by the owner.
+operator_ip() {
+  local found
+  if (( DRY_RUN )); then SSH_SOURCE_IP=192.0.2.10; return; fi
+  found=$(curl -4 -fsS --max-time 10 https://ipv4.icanhazip.com 2>/dev/null | tr -d '[:space:]' || true)
+  if [[ "$found" =~ ^[0-9.]+$ ]]; then SSH_SOURCE_IP="$found"; say "Your current internet address: $found"
+  else ask SSH_SOURCE_IP "Your public IPv4 address (search the web for 'my IPv4'):"; fi
+}
+
+# order_server: sets HOST_IP. Any failure returns 1, so the mail domain, which
+# can need 48 hours, does not wait for Hetzner.
+order_server() {
+  if (( DRY_RUN )); then
+    note "dry-run: would show the price, ask, then order the server"
+    HOST_IP=192.0.2.20; return
+  fi
+  local offer server type location price rc sold_out="" initial="$SSHDIR/initial_host_ed25519"
+  operator_ip || return 1
+  new_ssh_key "$initial" || return 1
+  note "An existing server named source-taster-preview is reused, not ordered twice."
+  while true; do
+    offer=$(SOLD_OUT="$sold_out" hetzner plan) || return 1
+    type=$(field TYPE <<<"$offer"); location=$(field LOCATION <<<"$offer"); price=$(field PRICE_GROSS <<<"$offer")
+    say "Available: $type in $location for EUR $price a month including VAT, as Hetzner reports it."
+    note "Hetzner can add a small monthly amount for the IPv4 address."
+    confirm "Order this server now, with costs?" || return 1
+    rc=0
+    server=$(SERVER_TYPE="$type" SERVER_LOCATION="$location" SSH_SOURCE_IP="$SSH_SOURCE_IP" \
+      OPERATOR_KEY_FILE="$SSHDIR/operator_ed25519.pub" HOST_KEY_FILE="$initial" hetzner create) || rc=$?
+    (( rc == 3 )) || break
+    warn "Hetzner has just run out of this one. Nothing was ordered."
+    sold_out="$sold_out $type@$location"
+  done
+  (( rc == 0 )) || return 1
+  HOST_IP=$(field HOST_IP <<<"$server")
+  [[ -n "$HOST_IP" ]] || return 1
+  if [[ $(field CREATED <<<"$server") == true || ! -e "$SSHDIR/known_hosts" ]]; then
+    trust_host_keys "$(public_half "$initial")" || return 1
+  fi
+}
+
+create_storage() {
+  local role prefix issued
+  # The account service exports to a bucket of its own.
+  BACKUP_BUCKET="$BACKUP_BUCKET" scaleway bucket || return 1
+  BACKUP_BUCKET="$BACKUP_BUCKET-service" scaleway bucket || return 1
+  write_env SERVICE_BACKUP_BUCKET "$BACKUP_BUCKET-service"
+  for role in writer restore smtp; do
+    case "$role" in writer) prefix=BACKUP ;; restore) prefix=RESTORE ;; *) prefix=SMTP ;; esac
+    if _existing "${prefix}_ACCESS_KEY" >/dev/null; then say "The $role key already exists."; continue; fi
+    issued=$(SCW_PROJECT_ID="$SCW_PROJECT_ID" scaleway key "$role") || return 1
+    # The access key marks the pair as complete, so it is written last.
+    write_env "${prefix}_SECRET_KEY" "$(field SECRET_KEY <<<"$issued")"
+    if [[ "$role" == smtp ]]; then
+      write_env SMTP_USER "$SCW_PROJECT_ID"; write_env SMTP_PASSWORD "$SMTP_SECRET_KEY"
+    fi
+    write_env "${prefix}_ACCESS_KEY" "$(field ACCESS_KEY <<<"$issued")"
+  done
+}
+
+check_storage() {
+  recall BACKUP_BUCKET SERVICE_BACKUP_BUCKET BACKUP_ACCESS_KEY BACKUP_SECRET_KEY || return 1
+  say "Checking both buckets with the restricted key, exactly as the backup job does."
+  local bucket
+  for bucket in "$BACKUP_BUCKET" "$SERVICE_BACKUP_BUCKET"; do
+    AWS_ACCESS_KEY_ID="$BACKUP_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$BACKUP_SECRET_KEY" \
+      BACKUP_BUCKET="$bucket" node "$HELPERS/scaleway.mjs" qualify || return 1
+  done
+}
+
+revoke_temporary_key() {
+  if scaleway revoke; then say "The temporary Scaleway key is deleted."
+  else
+    warn "Delete your temporary Scaleway API key by hand (IAM > API keys)."
+    SKIPPED+=("delete your temporary Scaleway API key in the console (IAM > API keys)")
+  fi
+}
+
+# Creates each missing key pair. A private key is never replaced or deleted here.
+# shellcheck disable=SC2016 # JavaScript template strings
+generate_offline_keys() {
+  KEYDIR="$KEYDIR" node --input-type=module -e '
+    import { createPublicKey, generateKeyPairSync } from "node:crypto";
+    import { existsSync, readFileSync, writeFileSync } from "node:fs";
+    const pem = (key, type) => key.export({ type, format: "pem" });
+    for (const [name, ...kind] of [
+      ["approval", "ed25519"],
+      ["backup", "rsa", { modulusLength: 3072 }],
+    ]) {
+      const file = (half) => `${process.env.KEYDIR}/${name}-${half}.pem`;
+      if (existsSync(file("public"))) continue;
+      if (!existsSync(file("private")))
+        writeFileSync(file("private"), pem(generateKeyPairSync(...kind).privateKey, "pkcs8"), { mode: 0o600, flag: "wx" });
+      writeFileSync(file("public"), pem(createPublicKey(readFileSync(file("private"))), "spki"), { mode: 0o600 });
+    }
+  '
+}
+
+device_of() { df -P "$1" | awk 'NR==2 {print $1}'; }
+
+# check_stick: both private keys can be read back from another disk.
+check_stick() {
+  local folder name
+  step "Eject the stick, then plug it in again. That proves the files are really on it."
+  while true; do
+    ask folder "Drag the stick's folder with the two files into this window, then Enter (empty = later):" || return 1
+    folder="${folder%"${folder##*[![:space:]]}"}"; folder="${folder//\\/}" # as the macOS Terminal pastes it
+    folder="${folder#\'}"; folder="${folder%\'}"
+    [[ -n "$folder" ]] || return 1
+    if [[ ! -d "$folder" ]]; then warn "This folder does not exist: $folder"; continue; fi
+    if [[ $(device_of "$folder") == "$(device_of "$KEYDIR")" ]]; then
+      warn "This folder is on this computer, not on the stick."; continue
+    fi
+    for name in approval backup; do
+      if ! cmp -s "$KEYDIR/$name-private.pem" "$folder/$name-private.pem"; then
+        warn "$name-private.pem is missing there or differs."; continue 2
+      fi
+    done
+    say "Both keys on the stick are correct."; return
+  done
+}
+
+# check_second_copy: the backup key can be read back from the password manager.
+# shellcheck disable=SC2016 # JavaScript template strings
+check_second_copy() {
+  local line="" pasted
+  while true; do
+    say "Copy the saved key out of the password manager and paste it here (hidden)."
+    printf '  Paste, then Enter (empty = later): '
+    # Echo stays off for the whole paste; read -s would switch it on between lines.
+    pasted=$(
+      trap 'stty echo' EXIT; trap 'exit 130' INT
+      stty -echo
+      while IFS= read -r line && [[ -n "$line" ]]; do
+        printf '%s\n' "$line"
+        [[ "$line" != *"-----END"* ]] || break
+      done
+    )
+    printf '\n'
+    [[ -n "$pasted" ]] || return 1
+    if printf '%s' "$pasted" | KEYDIR="$KEYDIR" node --input-type=module -e '
+      import { createPublicKey } from "node:crypto";
+      import { readFileSync } from "node:fs";
+      const saved = readFileSync(`${process.env.KEYDIR}/backup-public.pem`, "utf8");
+      const pem = createPublicKey(readFileSync(0)).export({ type: "spki", format: "pem" });
+      process.exit(pem === saved ? 0 : 1);
+    ' 2>/dev/null; then say "The saved backup key is correct."; return; fi
+    warn "This is not the complete backup key. Copy it from BEGIN to END, including both lines."
+  done
+}
+
+# store_offline_keys: the private keys leave this computer only after both
+# copies were read back.
+store_offline_keys() {
+  if [[ ! -e "$KEYDIR/approval-private.pem" && ! -e "$KEYDIR/backup-private.pem" ]]; then
+    say "The two private keys are already stored and no longer on this computer."; return
+  fi
+  if [[ ! -e "$KEYDIR/approval-private.pem" || ! -e "$KEYDIR/backup-private.pem" ]]; then
+    warn "Only one of the two private keys is still in $KEYDIR. Check that the other one is on the stick."
+    return 1
+  fi
+  say "Store the two private keys now. They are in $KEYDIR."
+  step "Copy approval-private.pem and backup-private.pem to an encrypted USB stick."
+  step "Open backup-private.pem in a text editor. Save the whole text as a secure note in your password manager."
+  warn "Without backup-private.pem no backup can ever be read. Nobody can replace it."
+  pause "Both done?"
+  check_stick && check_second_copy || return 1
+  confirm "Delete both private keys from this computer now?" || return 1
+  rm -f "$KEYDIR/approval-private.pem" "$KEYDIR/backup-private.pem"
+  say "Deleted. Keep the stick and the password manager in different places."
+}
+
+# ══ Single-host preview, part 1: accounts, server, storage, mail, DNS ══════
+single_host_part1() {
+
+# ── 1 Preflight ───────────────────────────────────────────────────────────
+stage "Preflight"
+say "This wizard sets up the free preview on one server. It orders one server and"
+say "two storage buckets in your accounts, after asking you. It does not publish"
+say "the website and never changes a DNS record."
+say "Private values go to $OUTDIR (mode 0700, outside the repository)."
+note "Part 1 (stages 1-9) fits one day, part 2 (stages 10-14) the next: --part2."
+local missing=() tool
+for tool in node curl ssh ssh-keygen; do command -v "$tool" >/dev/null 2>&1 || missing+=("$tool"); done
+if (( ${#missing[@]} )); then warn "missing tools: ${missing[*]}"; return 1; fi
+if (( DRY_RUN )); then
+  warn "DRY RUN: example values, no browser, no network, no keys, nothing ordered."
+elif command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+  say "GitHub CLI is signed in."
+else
+  warn "GitHub CLI is not signed in. Run 'gh auth login' before part 2."
 fi
-(umask 077 && mkdir -p "$OUTDIR")
-chmod 700 "$OUTDIR"
-ENV_FILE="$OUTDIR/owner-values.env"
-if [[ -L "$ENV_FILE" || ( -e "$ENV_FILE" && ! -f "$ENV_FILE" ) ]]; then
-  warn "Refusing a symbolic-link or non-regular values file: $ENV_FILE"; return 1
+pause "Continue?"
+
+# ── 2 Operator details ────────────────────────────────────────────────────
+stage "Operator details for the legal notice (stay on this computer)"
+say "The website must name the person responsible for it. Use your legal name and"
+say "an address where post reaches you."
+get DOMAIN "Domain (sourcetaster.com):" "sourcetaster.com" '^[a-z0-9-]+\.[a-z]+$'
+get SUPPORT_ADDRESS "Existing support mailbox (support@$DOMAIN):" "support@$DOMAIN" '^[^@ ]+@[^@ ]+$'
+get SELLER_NAME "Your full legal name:" "Example Person" '.'
+get SELLER_ADDRESS "Street and number, postcode, city:" "Example Street 1, 12345 Example" '.'
+get SELLER_COUNTRY "Country:" "Germany" '.'
+get SELLER_LEGAL "Register entry or VAT ID, or 'none':" "none" '.'
+note "These later fill apps/website/publication.json, after the legal review. That file is public; the wizard does not touch it."
+pause
+
+# ── 3 Offline keys ────────────────────────────────────────────────────────
+stage "Offline keys"
+say "Created on this computer:"
+say " - approval key (Ed25519): you sign each release with it."
+say " - backup key (RSA-3072): the only way to read a backup."
+say " - two SSH keys: one for you, one for automatic releases."
+if (( DRY_RUN )); then
+  note "dry-run: no keys. You would store them on a USB stick and in your password manager; the wizard checks both copies."
+else
+  (umask 077 && mkdir -p "$KEYDIR" "$SSHDIR")
+  generate_offline_keys
+  new_ssh_key "$SSHDIR/operator_ed25519"
+  new_ssh_key "$SSHDIR/deploy_ed25519"
 fi
-if [[ -f "$ENV_FILE" ]]; then chmod 600 "$ENV_FILE"; fi
+cat > "$OUTDIR/sign-approval.mjs" <<'SIGN'
+// Usage: node sign-approval.mjs approval-private.pem approval.json > approval.sig
+import { readFileSync } from "node:fs";
+import { sign } from "node:crypto";
+const [keyFile, packetFile] = process.argv.slice(2);
+process.stdout.write(sign(null, readFileSync(packetFile), readFileSync(keyFile)).toString("base64"));
+SIGN
+step "Save ssh/operator_ed25519 from $OUTDIR in your password manager: it is your way into the server."
+if (( ! DRY_RUN )); then
+  store_offline_keys || SKIPPED+=("store the two private keys: run scripts/owner-setup.sh again")
+fi
+pause
+
+# ── 4 Hetzner account ─────────────────────────────────────────────────────
+stage "Hetzner: account and access token"
+HOST_IP=$(_existing HOST_IP || true)
+local hetzner_ready=1
+if [[ -n "$HOST_IP" ]]; then
+  say "Your server is already ordered ($HOST_IP). Nothing to do here."
+else
+  say "Hetzner rents you the server. Sign-up can include an identity check."
+  open_url "https://console.hetzner.com/"
+  step "Create the account, add a payment method, turn on two-factor sign-in."
+  step "Create a project, for example source-taster."
+  if (( DRY_RUN )) || confirm "Is the account open? With 'n' you go on without the server and order it later."; then
+    step "In the project: Security > API tokens > create a token with read and write access. Labels may differ."
+    get HCLOUD_TOKEN "Paste the token (hidden):" "example-token" '^[A-Za-z0-9]{20,}$' secret
+    note "The token is only for this setup. Stage 14 reminds you to delete it."
+  else
+    hetzner_ready=0
+  fi
+fi
+
+# ── 5 Hetzner server ──────────────────────────────────────────────────────
+stage "Hetzner: order the server"
+if [[ -n "$HOST_IP" ]]; then
+  say "Already done: $HOST_IP."
+elif (( hetzner_ready )); then
+  say "One small server in Germany: x86-64, Ubuntu 24.04, no provider"
+  say "backups. Its firewall lets everyone reach the website ports, and only your"
+  say "own internet address reach the login port."
+  order_server || warn "The server is not ordered. You can still finish the other stages today."
+fi
+if [[ -n "$HOST_IP" ]]; then
+  write_env HOST_IP "$HOST_IP"
+  say "In the Hetzner console, open the server and look at Backups and Snapshots."
+  step "Both must be off. The project has its own encrypted backups."
+else
+  SKIPPED+=("order the server: run scripts/owner-setup.sh again; finished stages are kept")
+fi
+pause
+
+# ── 6 Scaleway account ────────────────────────────────────────────────────
+stage "Scaleway: account and temporary key"
+local storage_done=0
+if _existing SERVICE_BACKUP_BUCKET >/dev/null && _existing BACKUP_ACCESS_KEY >/dev/null && _existing RESTORE_ACCESS_KEY >/dev/null && _existing SMTP_ACCESS_KEY >/dev/null; then
+  storage_done=1
+  say "The buckets and their keys already exist. No new temporary key is needed."
+else
+  say "Scaleway (Paris) stores the encrypted backups and sends the sign-in e-mails."
+  open_url "https://console.scaleway.com/"
+  step "Create the account, add a payment method, turn on two-factor sign-in."
+  step "Create a project, for example source-taster. Copy its Project ID from the project settings."
+  get SCW_PROJECT_ID "Project ID:" "00000000-0000-4000-8000-000000000000" '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+  open_url "https://console.scaleway.com/iam/api-keys"
+  step "Create an API key for yourself (not for an application). Labels may differ."
+  step "Choose the shortest expiry. When asked about Object Storage, choose the project above."
+  if (( ! DRY_RUN )); then
+    while true; do
+      ask SCW_ACCESS_KEY "Access key (starts SCW):"
+      ask_secret SCW_SECRET_KEY "Secret key (hidden):"
+      if [[ -n "$SCW_ACCESS_KEY" && -n "$SCW_SECRET_KEY" ]]; then break; fi
+      warn "Both values are needed."
+    done
+    trap revoke_temporary_key EXIT # also after Ctrl-C or an error
+  fi
+  note "This key is not saved. The wizard deletes it after the next stage."
+fi
+
+# ── 7 Scaleway storage ────────────────────────────────────────────────────
+stage "Scaleway: backup buckets and restricted keys"
+if (( ! storage_done )); then
+  say "The wizard now creates two buckets, one for the web app and one for the account"
+  say "service. Both have Object Lock (nobody can delete a backup for 13 days, not even"
+  say "you) and a clean-up rule. It also creates three keys that can each do one job:"
+  say "write backups, read backups, send e-mail."
+  get BACKUP_BUCKET "New bucket name, unique worldwide (small letters, digits, hyphens):" "example-st-backup" '^[a-z0-9][a-z0-9-]{2,54}$'
+fi
+if (( DRY_RUN )); then
+  note "dry-run: would create both buckets, their rules and the three keys"
+  write_env SERVICE_BACKUP_BUCKET "$BACKUP_BUCKET-service"
+  write_env BACKUP_ACCESS_KEY example; write_env BACKUP_SECRET_KEY example
+  write_env SMTP_USER "$SCW_PROJECT_ID"; write_env SMTP_PASSWORD example
+else
+  if (( ! storage_done )); then
+    if confirm "Create the buckets and the keys?" && create_storage; then storage_done=1; fi
+    revoke_temporary_key
+    trap - EXIT
+  fi
+  if (( storage_done )) && check_storage; then
+    say "Both buckets meet the backup rules."
+  else
+    warn "The storage is not ready yet. You can still finish the other stages today."
+    SKIPPED+=("finish the backup storage: run scripts/owner-setup.sh again; finished stages are kept")
+  fi
+fi
+step "Save RESTORE_ACCESS_KEY and RESTORE_SECRET_KEY from the values file in your password manager."
+note "The second bucket has the same name with -service at the end."
+pause
+
+# ── 8 Mail ────────────────────────────────────────────────────────────────
+stage "Scaleway: sending domain for e-mail"
+say "Sign-in codes come from mail.$DOMAIN. Your existing mailbox on $DOMAIN stays"
+say "as it is, because the sender gets its own subdomain."
+open_url "https://console.scaleway.com/transactional-email/domains"
+step "Add the domain mail.$DOMAIN in the same project. Choose the Essential plan. Labels may differ."
+step "Choose manual DNS set-up, not automatic."
+step "Leave the page with the DNS records open. The next stage needs it."
+note "SMTP for the service: smtp.tem.scaleway.com, port 587 with STARTTLS. Hetzner blocks outgoing ports 25 and 465."
+pause
+
+# ── 9 DNS ─────────────────────────────────────────────────────────────────
+stage "Cloudflare: add new DNS records only"
+say "The domain stays at Cloudflare. Add these records. Switch the orange cloud"
+say "off for each of them, so it shows 'DNS only'."
+open_url "https://dash.cloudflare.com/"
+if [[ -n "$HOST_IP" ]]; then
+  step "A     app           $HOST_IP   (the web app)"
+  step "A     account       $HOST_IP   (sign-in and account)"
+else note "The app and account records need the server's address. Run the wizard again after the server is ordered."; fi
+step "TXT   mail          v=spf1 include:_spf.tem.scaleway.com -all   (compare with Scaleway)"
+step "TXT   the DKIM name and value that Scaleway shows"
+step "TXT   _dmarc.mail   v=DMARC1; p=none"
+step "MX    mail          blackhole.tem.scaleway.com, priority 10"
+warn "The name is exactly 'mail', never '@'. An MX record on '@' would swallow mail to $SUPPORT_ADDRESS for good."
+warn "Do NOT change or delete: api, www, docs, the MX records, apple-domain,"
+warn "google-site-verification, sig1._domainkey, the existing SPF record, or the"
+warn "website record $DOMAIN. The old product and your mailbox still use them."
+note "Never add a second SPF record to the same name. If a sender ever needs $DOMAIN itself, extend the existing record."
+note "The website record changes on launch day only."
+pause "All records added?"
+get DKIM_NAME "The DKIM name as Scaleway shows it (contains _domainkey; empty = later):" "example._domainkey.mail" '_domainkey|^$'
+if (( DRY_RUN )); then note "dry-run: would check the public DNS records"
+else check_dns || SKIPPED+=("DNS: a record is missing or wrong, see stage 9"); fi
+open_url "https://console.scaleway.com/transactional-email/domains"
+step "Open mail.$DOMAIN and start the verification of the DNS records. Labels may differ."
+step "If Scaleway shows an error for a record, compare that record with Cloudflare."
+(( DRY_RUN )) || confirm "Is the verification running or finished, without an error?" ||
+  SKIPPED+=("start the DNS verification of mail.$DOMAIN at Scaleway, or tell your agent which error it shows")
+say ""
+say "That was the last stage of part 1. Scaleway can need up to 48 hours to confirm the mail domain."
+}
+
+# ══ Single-host preview, part 2: host, monitoring, GitHub ══════════════════
+# shellcheck disable=SC2034 # bootstrap() reads its variables by name
+single_host_part2() {
+recall DOMAIN SUPPORT_ADDRESS HOST_IP HCLOUD_TOKEN BACKUP_BUCKET BACKUP_ACCESS_KEY BACKUP_SECRET_KEY
+
+# ── 10 Host ───────────────────────────────────────────────────────────────
+stage "Server: secure it and install the base software"
+say "Nothing to click. The wizard logs in, installs Docker, turns on updates and the"
+say "firewall, creates two users and then closes the root login. Leave the window open until it stops."
+operator_ip
+if (( DRY_RUN )); then
+  note "dry-run: would run bootstrap-host.sh prepare, rotate, lockdown, configure and check"
+  SINGLE_HOST_SSH_HOST_KEY="ssh-ed25519 example"
+else
+  # Keeps the Mac awake until the wizard ends.
+  if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -w $$ >/dev/null 2>&1 & fi
+  if [[ -z "$HCLOUD_TOKEN" ]]; then note "The Hetzner token is gone, so the firewall keeps the address it already allows."
+  elif ! SSH_SOURCE_IP="$SSH_SOURCE_IP" hetzner firewall; then
+    warn "The firewall was not updated. It keeps the address it already allows."
+  fi
+  local user=root tries=0 prepared=0 NEW_KEY="" OPERATOR_KEY DEPLOY_KEY SITE ACME_EMAIL BACKUP_PUBLIC_KEY
+  OPERATOR_KEY=$(public_half "$SSHDIR/operator_ed25519"); DEPLOY_KEY=$(public_half "$SSHDIR/deploy_ed25519")
+  trust_announced_key || true # an earlier run can have stopped after the key change
+  until on_host root true 2>/dev/null </dev/null || { on_host stadmin true 2>"$SSHDIR/login-error.log" </dev/null && user=stadmin; }; do
+    tries=$((tries + 1))
+    if (( tries > 20 )); then
+      warn "No login to $HOST_IP. Is the server running, and does its Hetzner firewall allow $SSH_SOURCE_IP on port 22?"
+      note "Last answer: $(tail -n1 "$SSHDIR/login-error.log")"
+      return 1
+    fi
+    sleep 5
+  done
+  bootstrap "$user" prepare OPERATOR_KEY DEPLOY_KEY | tee "$SSHDIR/prepare.log" || prepared=$?
+  if ! trust_announced_key || (( prepared )) || ! bootstrap "$user" rotate; then
+    warn "The set-up stopped. Your login still works; run --part2 again."; return 1
+  fi
+  trust_host_keys "$NEW_KEY"
+  SINGLE_HOST_SSH_HOST_KEY="$NEW_KEY"
+  on_host stadmin "sudo -n true" </dev/null || { warn "The new operator login failed, so root login stays open."; return 1; }
+  say "Your own login works. Closing the root login."
+  bootstrap stadmin lockdown || { warn "Closing the root login failed; run --part2 again."; return 1; }
+  if ! on_host stadmin true </dev/null || on_host root true 2>/dev/null </dev/null; then
+    warn "After the change, your login must work and root's must not. Stop here and tell your agent."; return 1
+  fi
+  SITE="app.$DOMAIN, $DOMAIN"; ACME_EMAIL="$SUPPORT_ADDRESS"
+  BACKUP_PUBLIC_KEY=$(cat "$KEYDIR/backup-public.pem")
+  bootstrap stadmin configure SITE ACME_EMAIL BACKUP_BUCKET BACKUP_PUBLIC_KEY BACKUP_ACCESS_KEY BACKUP_SECRET_KEY
+  bootstrap stadmin check || SKIPPED+=("a server check failed: see the list in stage 10")
+fi
+write_env SINGLE_HOST_SSH_HOST_KEY "$SINGLE_HOST_SSH_HOST_KEY"
+pause
+
+# ── 11 Google Books ───────────────────────────────────────────────────────
+stage "Google Books: a key only this server can use"
+open_url "https://console.cloud.google.com/apis/credentials"
+step "In the project of your existing Books key, create a second API key. Labels may differ."
+step "Application restriction: IP addresses, and add $HOST_IP."
+step "API restriction: Books API only."
+get SOURCE_TASTER_GOOGLEBOOKS_API_KEY "Paste the key (hidden):" "example-key-0123456789" '^[A-Za-z0-9_-]{20,}$' secret
+note "Kept in the values file for the release configuration. Your existing key stays local."
+
+# ── 12 Better Stack ───────────────────────────────────────────────────────
+stage "Better Stack: monitoring and status page (free plan)"
+say "It tells you when the site is down, and shows visitors a status page."
+open_url "https://betterstack.com/"
+step "Create the account on the free plan. Turn on two-factor sign-in."
+step "Create a heartbeat named 'Preview status', expected every 5 minutes. Copy its URL, then pause it."
+get HEARTBEAT_URL "Heartbeat URL:" "https://uptime.betterstack.com/api/v1/heartbeat/example" '^https://[a-z.]+/api/v1/heartbeat/[A-Za-z0-9_-]+$'
+note "Nothing reports to the heartbeat yet: the status process that does runs outside this server and is set up separately."
+step "Create a monitor for https://app.$DOMAIN/health/ready and pause it until launch day."
+step "Create a status page. The free address from Better Stack is enough. Add both to it."
+step "Paste this notice, in both languages, as the page announcement:"
+say "One Operator runs this free public preview. The eight-hour recovery target applies only while the Operator is reachable."
+say "Für diese kostenlose öffentliche Vorschau ist eine einzelne Person verantwortlich. Das Wiederherstellungsziel von acht Stunden gilt nur, solange sie erreichbar ist."
+get STATUS_PAGE_URL "Status page address:" "https://example.betteruptime.com" '^https://[^ ]+$'
+
+# ── 13 GitHub environment ─────────────────────────────────────────────────
+stage "GitHub: protected environment for releases"
+say "Releases run in the environment $GH_ENV and wait there for your approval."
+local settings="https://github.com/$REPO/settings/environments" uid
+if (( DRY_RUN )); then
+  note "dry-run: would create $GH_ENV: protected branches only, you as reviewer"
+else
+  uid=$(gh api user --jq .id 2>/dev/null || true)
+  if [[ "$uid" =~ ^[0-9]+$ ]] && printf '{"prevent_self_review":false,"reviewers":[{"type":"User","id":%s}],"deployment_branch_policy":{"protected_branches":true,"custom_branch_policies":false}}' "$uid" |
+    gh api -X PUT "repos/$REPO/environments/$GH_ENV" --input - >/dev/null 2>&1; then
+    say "The environment exists, with you as the required reviewer."
+  else
+    SKIPPED+=("create environment $GH_ENV (protected branches, you as reviewer): $settings")
+    warn "Could not create the environment. Sign in with 'gh auth login' and run --part2 again."
+  fi
+fi
+open_url "$settings"
+step "Open $GH_ENV and clear 'Allow administrators to bypass configured protection rules'. Save."
+pause "Done?"
+if (( ! DRY_RUN )) && [[ $(gh api "repos/$REPO/environments/$GH_ENV" --jq .can_admins_bypass 2>/dev/null || true) != false ]]; then
+  warn "GitHub does not confirm that the bypass is off."
+  SKIPPED+=("turn off the administrator bypass on $GH_ENV: $settings")
+fi
+if (( DRY_RUN )); then
+  put_env_secret SINGLE_HOST_SSH_PRIVATE_KEY example
+  put_env_var DEPLOY_APPROVAL_PUBLIC_KEY example
+else
+  put_env_secret SINGLE_HOST_SSH_PRIVATE_KEY "$(cat "$SSHDIR/deploy_ed25519")"$'\n'
+  put_env_var DEPLOY_APPROVAL_PUBLIC_KEY "$(cat "$KEYDIR/approval-public.pem")"
+fi
+put_env_secret SINGLE_HOST_SSH_HOST_KEY "$SINGLE_HOST_SSH_HOST_KEY"
+put_env_var SINGLE_HOST_SSH_HOST "$HOST_IP"
+put_env_var SINGLE_HOST_SSH_USER stdeploy
+say "The release also reads the private qualification repository. Your agent can tell"
+say "you its name and the commit to pin."
+get QUALIFICATION_REPOSITORY "Repository (owner/name):" "owner/name" '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'
+get QUALIFICATION_COMMIT "Commit (40 characters):" "0000000000000000000000000000000000000000" '^[a-f0-9]{40}$'
+put_env_var QUALIFICATION_REPOSITORY "$QUALIFICATION_REPOSITORY"
+put_env_var QUALIFICATION_COMMIT "$QUALIFICATION_COMMIT"
+open_url "https://github.com/settings/personal-access-tokens/new"
+step "Create a fine-grained token: only that repository, permission Contents: read-only, short expiry."
+get QUALIFICATION_READ_TOKEN "Paste the token (hidden):" "github_pat_example" '^(github_pat_|ghp_)[A-Za-z0-9_]+$' secret
+put_env_secret QUALIFICATION_READ_TOKEN "$QUALIFICATION_READ_TOKEN"
+note "Set for each release, not now: DEPLOY_CONFIGURATION_JSON, DEPLOY_APPROVAL_JSON, DEPLOY_APPROVAL_SIGNATURE, MEASURED_CONFIGURATIONS_JSON (secrets); LOAD_REPORT, QUALITY_EXTRACTION, QUALITY_ROOT, QUALITY_CONFIGURATION_FILE (variables)."
+pause
+
+# ── 14 Final checks ───────────────────────────────────────────────────────
+stage "Final checks and clean-up"
+if (( DRY_RUN )); then note "dry-run: would check the public DNS records"
+else check_dns || SKIPPED+=("DNS: a record is missing or wrong, see stage 9"); fi
+open_url "https://console.scaleway.com/transactional-email/domains"
+confirm "Does Scaleway show mail.$DOMAIN as verified?" || SKIPPED+=("wait for Scaleway to verify mail.$DOMAIN (up to 48 hours)")
+open_url "https://console.hetzner.com/"
+if confirm "Have you deleted the API token in the Hetzner project (Security > API tokens)?"; then
+  write_env HCLOUD_TOKEN ""
+else
+  SKIPPED+=("delete the Hetzner API token")
+fi
+note "If your home internet address changes later, enter the new one in the Hetzner console: Firewalls > port 22."
+if (( ! DRY_RUN )); then
+  store_offline_keys || SKIPPED+=("before launch: store the two private keys; run scripts/owner-setup.sh --part2 again")
+fi
+step "Save $OUTDIR/owner-values.env and ssh/deploy_ed25519 in your password manager."
+if (( DRY_RUN )); then note "dry-run output folder: $OUTDIR (temporary, safe to delete)"; fi
+say "Tell your agent that part 2 is finished. Launch day is a separate step."
+pause "Show the summary?"
+}
+
+# ══ Managed platform (ADR-0012), after the paid Plans Trigger ══════════════
+managed_wizard() {
 
 TOTAL_STAGES=13
 
@@ -303,7 +903,7 @@ note "Domain, support address and seller fields in apps/website/publication.json
 stage "Support mailbox"
 say "The legal notice needs a fast electronic contact. Create a real mailbox."
 step "Create the mailbox, for example support@$DOMAIN, at your mail host."
-step "Note the MX, SPF and verification records it shows. They go into the Scaleway DNS zone in stage 8, where you also test the mailbox."
+step "Note the MX, SPF and verification records it shows. They go into the Cloudflare DNS zone; stage 8 tests the mailbox."
 ask SUPPORT_ADDRESS "Support address:"
 write_env SUPPORT_ADDRESS "$SUPPORT_ADDRESS"
 
@@ -385,11 +985,10 @@ note "These go to the backup job's private configuration (OPS_CONFIG), never to 
 # ── 8 Scaleway mail ───────────────────────────────────────────────────────
 stage "Scaleway Transactional Email: sending domain"
 open_url "https://console.scaleway.com/"
-step "Add $DOMAIN as an external domain in Scaleway Domains and DNS (ADR-0020: DNS lives at Scaleway)."
-step "At your registrar, replace the nameservers with the ones Scaleway shows. Wait until Scaleway reports the zone as active."
+say "The DNS zone stays at Cloudflare (ADR-0020, note of 28 December 2026)."
 open_url "https://console.scaleway.com/transactional-email/domains"
 step "Add the domain $DOMAIN. Choose the Essential plan."
-step "In the Scaleway DNS zone, add the mailbox records from stage 3, then the records this console shows: SPF, DKIM, and a DMARC record. Merge both senders into one SPF record."
+step "In the Cloudflare DNS zone, add the mailbox records from stage 3, then the records this console shows: SPF, DKIM, and a DMARC record. Merge both senders into one SPF record."
 step "Wait until the console shows the domain as verified. Labels may differ."
 step "Send the support mailbox a test message and reply to it."
 step "Create SMTP credentials for the service. Copy them."
@@ -520,6 +1119,66 @@ say " - sign-approval.mjs"
 say "Still ahead of launch (human): lawyer review (#257), contracts and the DPA,"
 say "the withdrawal-function decision (change request C05), and the first release approval."
 
+finish
+}
+
+run_wizard() {
+
+local arg mode=all
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1 ;;
+    --part2) mode=part2 ;;
+    --managed) mode=managed; GH_ENV="scalingo-paris-verification" ;;
+    -h|--help)
+      printf 'Usage: scripts/owner-setup.sh [--part2 | --managed] [--dry-run]\n'
+      printf '  (default)  single-host preview from stage 1\n'
+      printf '  --part2    single-host preview from stage 10 (server, monitoring, GitHub)\n'
+      printf '  --managed  the managed platform instead, after the paid Plans Trigger\n'
+      printf '  --dry-run  open no pages, write nothing to GitHub, generate no real keys, use a temporary output folder\n'
+      printf '  REPO=owner/name overrides the GitHub repository (default %s)\n' "$REPO"
+      return 0 ;;
+    *) printf 'unknown option: %s\n' "$arg" >&2; return 2 ;;
+  esac
+done
+
+local OUTDIR="$OUTDIR_DEFAULT"
+if (( DRY_RUN )); then
+  OUTDIR=$(mktemp -d)
+  open_url() { note "dry-run: would open $1"; }
+fi
+if [[ -L "$OUTDIR" ]]; then
+  warn "Refusing a symbolic-link output directory: $OUTDIR"; return 1
+fi
+(umask 077 && mkdir -p "$OUTDIR")
+chmod 700 "$OUTDIR"
+ENV_FILE="$OUTDIR/owner-values.env"
+if [[ -L "$ENV_FILE" || ( -e "$ENV_FILE" && ! -f "$ENV_FILE" ) ]]; then
+  warn "Refusing a symbolic-link or non-regular values file: $ENV_FILE"; return 1
+fi
+if [[ -f "$ENV_FILE" ]]; then chmod 600 "$ENV_FILE"; fi
+
+if [[ "$mode" == managed ]]; then managed_wizard; return; fi
+
+local KEYDIR="$OUTDIR/offline-keys" SSHDIR="$OUTDIR/ssh"
+TOTAL_STAGES=14
+if [[ "$mode" == all ]]; then
+  banner "Source Taster: single-host preview"
+  single_host_part1
+  if [[ -z "$HOST_IP" ]] || ! _existing BACKUP_ACCESS_KEY >/dev/null; then
+    finish
+    say "Part 2 needs the server and the storage. Run scripts/owner-setup.sh again first."
+    return 0
+  fi
+  if ! confirm "Go on with part 2 now?"; then
+    finish
+    say "Continue later with: scripts/owner-setup.sh --part2"
+    return 0
+  fi
+else
+  _STAGE_INDEX=9
+fi
+single_host_part2
 finish
 }
 

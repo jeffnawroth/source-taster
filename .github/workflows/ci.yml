@@ -754,6 +754,18 @@ jobs:
           echo "SOURCE_TASTER_APP_IMAGE=$(cat .tmp/app-image-id)" >> "$GITHUB_ENV"
       - name: Stack digest
         run: node deploy/single-host/stack-digest.mjs
+      # The proxy publishes both ports. Twice in December 2026 something on the
+      # runner already held 443, and Docker does not say what.
+      - name: Wait until ports 80 and 443 are free, and name what holds them
+        run: |
+          for attempt in $(seq 30); do
+            held="$(sudo ss -Htlnp '( sport = :80 or sport = :443 )')"
+            if [ -z "$held" ]; then exit 0; fi
+            echo "$held"
+            sleep 2
+          done
+          echo "::error::Ports 80/443 are still held after a minute"
+          exit 1
       - name: Boot the stack; readiness, extraction, refusals, client addresses, synthetic Check and sign-in through the proxy
         env:
           SOURCE_TASTER_STACK_KEEP: "1"
@@ -761,6 +773,11 @@ jobs:
           # (checks.compose.yaml, #463/#473); they are never deployed.
           SOURCE_TASTER_STACK_BACKUP: "1"
         run: node --test apps/server/test/single-host/stack.test.mjs
+      - name: Holders of ports 80 and 443
+        if: failure()
+        run: |
+          sudo ss -tanp '( sport = :80 or sport = :443 )'
+          docker ps --all --format '{{.Names}}\t{{.Status}}\t{{.Ports}}'
       - name: Stack logs
         if: failure()
         run: docker compose --project-name source-taster logs --no-color --timestamps

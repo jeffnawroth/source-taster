@@ -118,7 +118,7 @@ The [free-preview decision](https://github.com/jeffnawroth/source-taster/issues/
 
 - **Runtime.** Secrets are Scalingo environment variables.
 - **Authoritative copy.** It lives in a password manager with emergency access for the deputy.
-- **Export key.** The server holds only the public key. The private key exists only in the password manager and on paper.
+- **Export key.** The server holds only the public key. The private key exists only in the password manager and on an encrypted USB stick kept elsewhere. The original is deleted only after both copies were read back.
 - **Compromised host.** It can neither read nor delete the exports.
 
 ## Staging

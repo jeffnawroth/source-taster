@@ -1,0 +1,15 @@
+{
+  "language": "de",
+  "id": "legal-notice",
+  "version": "draft-2026-12-29.1",
+  "status": "draft",
+  "approval": null,
+  "title": "Impressum",
+  "summary": "Angaben zum Anbieter von Source Taster nach § 5 des Digitale-Dienste-Gesetzes (DDG).",
+  "paragraphs": [
+    "Anbieter: [Vor- und Nachname], [Straße, Hausnummer, Postleitzahl, Ort, Land].",
+    "Kontakt: Sie erreichen uns per E-Mail unter support@sourcetaster.com.",
+    "Geltungsbereich: Dieses Impressum gilt für die Website sourcetaster.com und die Web-App app.sourcetaster.com.",
+    "Verbraucherstreitbeilegung: Wir sind weder bereit noch verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen."
+  ]
+}
