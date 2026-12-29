@@ -9,7 +9,7 @@
         "../../docs/adr/0020-website-documentation-help.md",
         "../../docs/adr/0030-public-preview-launch.md"
       ],
-      "state": "free hosted public preview via the web app; extension not offered at launch; calibrated rules and accuracy measured on the Reference test set (#114, #485); uncovered references end Not verifiable or Not checked; DOCX and pasted reference lists offered; no price or URL"
+      "state": "free hosted public preview via the web app; extension not offered at launch; calibrated rules and accuracy measured on the Reference test set (#114, #485); uncovered references end Not verifiable or Not checked; DOCX, BibTeX and RIS files and pasted reference lists offered; no price or URL"
     },
     "help": {
       "requirements": ["FA-UEB-02"],
@@ -56,7 +56,7 @@
         "../web/e2e/preferences.spec.ts",
         "../../docs/adr/0023-user-preferences.md"
       ],
-      "state": "Guest web Preferences integrated in #85; no site storage"
+      "state": "Guest and Account web Preferences; no site storage"
     },
     "errors": {
       "requirements": ["FA-UEB-02"],
