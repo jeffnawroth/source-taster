@@ -108,7 +108,10 @@ test("the hosted Guest intake names the terms and neither AI extraction nor a Pl
       assert.match(intake, /href="https:\/\/site\.example\/en\/privacy\/"/u);
       assert.doesNotMatch(intake, /paid plan/iu);
       assert.doesNotMatch(intake, /service\.example\/plan/u);
-      assert.match(intake, /Article searches may also use Crossref\./u);
+      assert.match(
+        intake,
+        /When no data source covers a reference, the result says so\./u,
+      );
       assert.doesNotMatch(intake, /OpenAlex/u);
     } finally {
       await rm(file, { force: true });
