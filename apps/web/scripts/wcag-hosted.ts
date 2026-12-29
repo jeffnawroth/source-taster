@@ -13,10 +13,12 @@
 //     [--url http://127.0.0.1:5493] [--mail http://127.0.0.1:5496/mail.json] [--idle 330]
 //     [--only account-dpa]   # a partial run; writes to .tmp/wcag-hosted/ instead
 //
-// Two pieces of the run are faked in the browser, because the composition has
-// no source for them: the maintenance notice (`/health/maintenance` answers
-// "announced" in every cell, so every cell also carries the banner) and the
-// invoice list (two archived invoices). Every address it signs in is new.
+// Three pieces of the run are faked in the browser, because the composition
+// has no source for them or not always one: the maintenance notice
+// (`/health/maintenance` answers "announced" in every cell, so every cell also
+// carries the banner), the invoice list (two archived invoices) and the
+// catalog, which sells one check pack because invoices appear only where
+// something is sold. Every address it signs in is new.
 //
 // Writes docs/evidence/256-wcag/web-hosted-browser-passes.json.
 import {
@@ -69,6 +71,23 @@ const notice = {
   startsAt: "2026-12-05T20:00:00Z",
   endsAt: "2026-12-05T22:00:00Z",
   timeZone: "Europe/Berlin",
+};
+const catalog = {
+  data: {
+    packs: [
+      {
+        version: "1",
+        quota: 100,
+        validityDays: 365,
+        grossCents: 990,
+        currency: "EUR",
+        vatBps: 1900,
+      },
+    ],
+    pro: [],
+    legal: { version: "1", terms: "", consent: "", withdrawal: "" },
+  },
+  quota: null,
 };
 const invoices = {
   data: [
@@ -263,6 +282,16 @@ export async function runHosted(argv: string[]) {
         headers: {
           "access-control-allow-origin": base,
           "access-control-allow-credentials": "true",
+          "cache-control": "no-store",
+        },
+      }),
+    );
+    // An anonymous read, so no credentials are allowed (plan-catalog.ts).
+    await context.route("**/commerce/catalog", (route) =>
+      route.fulfill({
+        json: catalog,
+        headers: {
+          "access-control-allow-origin": base,
           "cache-control": "no-store",
         },
       }),
