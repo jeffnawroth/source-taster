@@ -97,7 +97,7 @@ The agent confirms these. The first five concern `jeffnawroth/source-taster-serv
 1. A session ends after 7 days without use and after 30 days at the latest. A sign-in code works once and for five minutes.
 2. Security events there are deleted after 30 days and hold no full IP address.
 3. No log there contains sign-in codes, e-mail addresses or message bodies.
-4. The Operator can delete an Account on an e-mail request, and only the random Owner identifier, the deletion time and content-free entries remain. The web app does not offer self-service deletion in the launch configuration.
+4. People can delete their Account themselves on the Account page, which the web app links to, and the Operator can delete it on an e-mail request. Only the random Owner identifier, the deletion time and content-free entries remain.
 5. How long Quota records of Guests and deleted Accounts are kept. The text gives criteria only.
 6. The IPv4 prefix in `/etc/source-taster/abuse-origin.json` on the server is shorter than 32 bits, for example 24. The [abuse handoff](100-private-abuse-handoff.md) requires 1 to 31, but `apps/server/src/abuse/origin.ts` also accepts 32, and with 32 the privacy text is wrong. No launch value is in the repository.
 7. The server is in Germany. The setup branch and the example configuration name different German locations.
