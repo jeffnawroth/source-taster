@@ -52,8 +52,9 @@ beforeAll(async () => {
       },
     },
     worker: true,
-    apiPort: 48114,
-    servicePort: 48115,
+    // Below 32768, where Linux starts to hand out ports to outgoing connections.
+    apiPort: 28114,
+    servicePort: 28115,
     service: (request) => {
       if (request.url !== "/internal/configuration/active") return undefined;
       activeCalls++;

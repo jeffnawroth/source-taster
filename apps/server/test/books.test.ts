@@ -46,7 +46,7 @@ beforeAll(async () => {
     ),
   );
   service = await startTestService(
-    Number(process.env.SOURCE_TASTER_TEST_BOOK_PORT ?? 54879),
+    Number(process.env.SOURCE_TASTER_TEST_BOOK_PORT ?? 24879),
     0,
     {
       ...cr.env,

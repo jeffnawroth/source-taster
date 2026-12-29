@@ -16,7 +16,7 @@ const matching = (item: unknown): unknown =>
 beforeAll(async () => {
   fixtures = await startDoiFixtures();
   service = await startTestService(
-    Number(process.env.SOURCE_TASTER_TEST_COMPARISON_PORT ?? 54572),
+    Number(process.env.SOURCE_TASTER_TEST_COMPARISON_PORT ?? 24572),
     0,
     fixtures.env,
   );

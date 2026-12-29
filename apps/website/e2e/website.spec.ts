@@ -2,7 +2,7 @@
 import { test, expect } from "@playwright/test";
 import { openDocumentationSearch } from "./search.ts";
 import publication from "../publication.json" with { type: "json" };
-const websiteOrigin = `http://127.0.0.1:${process.env.SOURCE_TASTER_WEBSITE_E2E_PORT ?? "53115"}`;
+const websiteOrigin = `http://127.0.0.1:${process.env.SOURCE_TASTER_WEBSITE_E2E_PORT ?? "23115"}`;
 import { informationLinks } from "@source-taster/ui/information";
 
 test("reader opens a documentation deep link and switches to its counterpart", async ({

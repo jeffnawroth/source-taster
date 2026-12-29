@@ -22,7 +22,7 @@ beforeAll(async () => {
   bibliography = await startBibliographicFixtures();
   fixtures.respond("/works", 200, { message: { items: [] } });
   service = await startTestService(
-    Number(process.env.SOURCE_TASTER_TEST_CORRECTIONS_PORT ?? 54886),
+    Number(process.env.SOURCE_TASTER_TEST_CORRECTIONS_PORT ?? 24886),
     0,
     { ...fixtures.env, ...bibliography.env },
   );
