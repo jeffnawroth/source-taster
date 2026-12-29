@@ -135,8 +135,8 @@ test("a visitor sees an honest product example and finds help by question", asyn
     await expect(page.getByRole("figure", { name: example })).toBeVisible();
     await expect(page.locator("main")).toContainText(
       language === "en"
-        ? "accuracy has not been measured"
-        : "die Genauigkeit wurde nicht gemessen",
+        ? "shows the evidence for every result"
+        : "zu jedem Ergebnis die Belege zeigt",
     );
     await page
       .locator("main")

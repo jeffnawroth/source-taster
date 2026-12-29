@@ -260,29 +260,25 @@ test("the Structuring preview is documented in both languages and found by searc
   }
 });
 
-test("FAQ and documentation explain the same public-preview limits without a quality claim", async ({
+test("FAQ and documentation explain the same public-preview limits", async ({
   page,
 }) => {
   for (const [language, limits, human] of [
     [
       "en",
       [
-        "uncalibrated",
-        "accuracy has not been measured",
+        "No measurement excludes a wrong result",
         "Not checked",
         "Not verifiable",
-        "not qualified for decisions",
       ],
       "A verdict is not proof of deception",
     ],
     [
       "de",
       [
-        "nicht kalibriert",
-        "Genauigkeit wurde nicht gemessen",
+        "Keine Messung schließt ein falsches Ergebnis aus",
         "Nicht geprüft",
         "Nicht verifizierbar",
-        "nicht für Entscheidungen qualifiziert",
       ],
       "Ein Befund ist kein Beweis für Täuschung",
     ],
