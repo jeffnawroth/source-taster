@@ -10,10 +10,10 @@ import { promisify } from "node:util";
 import { rolldown } from "rolldown";
 
 // #428, ADR-0030: the hosted Guest intake sells no Plan before anything is
-// structured. Only the structuring result, with the server's upgrade signal
-// and a hosted upgrade link, may offer AI extraction through a Plan. The
-// preview notice names no deferred source route.
-test("the hosted Guest intake states AI unavailability without a Plan offer", async () => {
+// structured, and names no AI extraction, which an Account would not get
+// either. #257: the terms stand beside the Check button. The preview notice
+// names no deferred source route.
+test("the hosted Guest intake names the terms and neither AI extraction nor a Plan", async () => {
   const ui = new URL("../", import.meta.url);
   const i18n = new URL("../../i18n/", import.meta.url).pathname;
   const work = await mkdtemp(join(tmpdir(), "st-guest-intake-"));
@@ -45,6 +45,7 @@ test("the hosted Guest intake states AI unavailability without a Plan offer", as
          citationStyleReset: false,
        },
        preferenceStorage: { read: async () => undefined, write: async () => {} },
+       siteUrl: "https://site.example",
        transport: { baseUrl: "https://service.example", credentials: async () => ({}) },
        onSignIn: () => {},
        upgradeUrl: "https://service.example/plan",
@@ -98,7 +99,13 @@ test("the hosted Guest intake states AI unavailability without a Plan offer", as
         removeEventListener() {},
       });
       const intake = render();
-      assert.match(intake, /AI extraction is not available to guests\./u);
+      assert.doesNotMatch(intake, /AI extraction/u);
+      assert.match(
+        intake.replace(/<[^>]+>/gu, ""),
+        /Our terms apply when you start a check\. Our privacy policy explains how we process data\./u,
+      );
+      assert.match(intake, /href="https:\/\/site\.example\/en\/terms\/"/u);
+      assert.match(intake, /href="https:\/\/site\.example\/en\/privacy\/"/u);
       assert.doesNotMatch(intake, /paid plan/iu);
       assert.doesNotMatch(intake, /service\.example\/plan/u);
       assert.match(intake, /Article searches may also use Crossref\./u);

@@ -14,9 +14,17 @@
 #   docs/implementation/463-stack-operational-checks.md).
 # - `mail` captures that mail; its read API is published on loopback only.
 # - web and worker trust the stand-in's self-signed certificate through
-#   NODE_EXTRA_CA_CERTS. This is the one change to production services, and it
-#   only adds trust for a host name that does not exist outside this override.
+#   NODE_EXTRA_CA_CERTS. It only adds trust for a host name that does not exist
+#   outside this override.
+# - The proxy publishes 80 and 443 on 127.0.0.1 instead of every address. Some
+#   GitHub runners keep their own proxy on 127.0.0.2:443, and Linux then refuses
+#   0.0.0.0:443 (actions/runner-images#15496).
 services:
+  proxy:
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+
   service:
     image: ${SOURCE_TASTER_APP_IMAGE:?}
     pull_policy: never

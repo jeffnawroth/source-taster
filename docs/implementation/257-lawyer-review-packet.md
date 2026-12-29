@@ -14,7 +14,7 @@ Not changed: `reviews.*` (all `null`), `domain`, `supportAddress` and the seller
 
 ### Placeholders
 
-The same German placeholder stands in both languages. The guard does not reject brackets, so search the final files for `[` before the approval.
+The English legal notice and privacy policy carry the same placeholders in English words. The guard does not reject brackets, so search the final files for `[` before the approval.
 
 | Placeholder | Documents | Who supplies it |
 | --- | --- | --- |

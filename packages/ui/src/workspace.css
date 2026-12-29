@@ -456,6 +456,10 @@ body {
 .account-dialog .account-sign-in-form {
   margin-top: 16px;
 }
+.account-sign-in-terms {
+  font-size: var(--st-text-sm);
+  color: var(--st-text-secondary);
+}
 .account-dialog > section {
   padding-top: 16px;
   border-top: 1px solid var(--st-border);
