@@ -44,12 +44,12 @@ test("the checks override pins its mail capture by digest and builds nothing", (
   assert.equal(override.services.service.image, "${SOURCE_TASTER_APP_IMAGE:?}");
 });
 
-test("the checks override adds only trust in the stand-in to production services", () => {
+test("the checks override adds only trust in the stand-in to web and worker", () => {
   const added = Object.keys(override.services).filter(
     (name) => name in production.services,
   );
-  assert.deepEqual(added.sort(), ["web", "worker"]);
-  for (const name of added) {
+  assert.deepEqual(added.sort(), ["proxy", "web", "worker"]);
+  for (const name of ["web", "worker"]) {
     const service = override.services[name];
     assert.deepEqual(Object.keys(service).sort(), [
       "depends_on",
@@ -61,6 +61,14 @@ test("the checks override adds only trust in the stand-in to production services
     });
     assert.deepEqual(service.volumes, ["stand-in-ca:/run/stand-in:ro"]);
   }
+});
+
+test("the checks override only moves the proxy's production ports to loopback", () => {
+  assert.deepEqual(Object.keys(override.services.proxy), ["ports"]);
+  assert.deepEqual(
+    override.services.proxy.ports,
+    production.services.proxy.ports.map((port) => `127.0.0.1:${port}`),
+  );
 });
 
 test("the stand-in and the capture publish on loopback only", () => {
