@@ -42,7 +42,7 @@ One fact from the code that the draft does not need to hedge: the abuse limiter 
 
 ## Free public preview: basis of the texts
 
-Collected on 2026-12-29. The texts contain no links to these sources. These links were not opened and are known only from search results: § 18 MStV, § 305 BGB, Decision (EU) 2023/1795 and its court cases, Hetzner, Scaleway and OpenAlex. Article 13 GDPR was read at [gdpr-info.eu](https://gdpr-info.eu/art-13-gdpr/), a copy, not at EUR-Lex.
+Collected on 2026-12-29. The texts contain no links to these sources. Not opened: the two Scaleway pages (HTTP 403), the Hetzner account page (needs a login) and the court cases on Decision (EU) 2023/1795, which are known only from search results. Of that decision only recitals were read, not Article 1. § 18 MStV and Article 13 GDPR ([gdpr-info.eu](https://gdpr-info.eu/art-13-gdpr/)) were read in copies, not at the official source.
 
 ### Withdrawal decision
 
@@ -70,7 +70,7 @@ Collected on 2026-12-29. The texts contain no links to these sources. These link
 
 | Provider | Contract and transfer source | Open |
 | --- | --- | --- |
-| Hetzner | [Contract in the customer account](https://accounts.hetzner.com/account/dpa), [data protection help](https://docs.hetzner.com/de/general/company-and-policy/data-protection-at-hetzner/) | Owner concludes it. |
+| Hetzner | [Contract in the customer account](https://accounts.hetzner.com/account/dpa), [data protection help](https://docs.hetzner.com/de/general/company-and-policy/data-protection-at-hetzner/) | Owner concludes it. The form first asks for the types of data and the groups of persons; the checklist has the answers. |
 | Scaleway | [Contract download](https://www.scaleway.com/en/docs/account/how-to/download-scaleway-contracts/), [subprocessors](https://www.scaleway.com/en/subprocessorlist/) | Owner files it. |
 | Better Stack | [DPA](https://betterstack.com/dpa) | Whether it binds free accounts without a further step; data location; DPF listing. |
 | Cloudflare | [Customer DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) | DPF listing. |
@@ -81,10 +81,14 @@ Collected on 2026-12-29. The texts contain no links to these sources. These link
 
 ### How the facts are recorded
 
+- `domain` is the full HTTPS origin and `supportAddress` is `support@` plus its host name. Both are still `null` and belong to the facts.
 - `seller.name`, `seller.address` and `seller.country` repeat the legal notice. `seller.legalDetails` must not be empty. Without a VAT ID, business ID or register entry it says so, for example "Natural person, no register entry, no VAT ID". The value is not shown on the site, but it is public in the repository.
 - The setup assistant (#258) keeps the Owner's name and address on the Owner's computer. Putting them into the text files and `publication.json` publishes them in the git history for good. The Owner decides on the address before that.
 - The version id is shown on the page. Give the approved text a final id without `draft-`.
-- Order: facts, website copy, final id with `status: "approved"`, digest, approval, then the five reviews. The digest covers the status and the text. A later change to `src` or `content` invalidates the reviews.
+- Order: facts, website copy, final id with `status: "approved"`, digest, approval, then the five reviews. The legal digest covers the status and the text.
+- The review digest covers much more: `src`, `content`, `scripts`, `qualification` and `public` of the website, its `package.json`, `astro.config.mjs`, `hosting.ts`, `claims.json` and `publication.json` without the reviews, the website recipe, and shared design tokens, UI files, messages, brand files and release imagery (`reviewDigest` in `apps/website/scripts/publication.ts`). Any later change to these inputs closes the gate, also an unrelated merge. Freeze them from the reviews to the launch.
+- Evidence files must lie inside `apps/website`. Put them outside the five digested directories, for example in a new `apps/website/evidence/`, or create them before the digest is computed.
+- `reviews.legal` rests on the Operator approval. The agent prepares `claims`, `dependencies` and `accessibility` with evidence. A human does `translation`. `reviews.dependencies` was left open in [validation 115](../validation-115.md) because the dependency graph was not cleared.
 
 ### To confirm before the Operator approval
 
@@ -95,9 +99,9 @@ The agent confirms these. The first five concern `jeffnawroth/source-taster-serv
 3. No log there contains sign-in codes, e-mail addresses or message bodies.
 4. The Operator can delete an Account on an e-mail request, and only the random Owner identifier, the deletion time and content-free entries remain. The web app does not offer self-service deletion in the launch configuration.
 5. How long Quota records of Guests and deleted Accounts are kept. The text gives criteria only.
-6. The deployed IPv4 prefix for the abuse limiter is shorter than 32 bits, for example 24.
+6. The IPv4 prefix in `/etc/source-taster/abuse-origin.json` on the server is shorter than 32 bits, for example 24. The [abuse handoff](100-private-abuse-handoff.md) requires 1 to 31, but `apps/server/src/abuse/origin.ts` also accepts 32, and with 32 the privacy text is wrong. No launch value is in the repository.
 7. The server is in Germany. The setup branch and the example configuration name different German locations.
-8. DNS records of the website and the web app are "DNS only", also for the apex.
+8. All new DNS records are "DNS only": `app`, the private service host and the `mail` records, and the apex from launch day on. The name of the service host is not in this repository.
 9. No monitoring, log or telemetry service beyond the named providers receives data.
 
 ### Legal points that stay uncertain
