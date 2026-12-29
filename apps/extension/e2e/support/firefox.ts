@@ -93,11 +93,13 @@ export interface NativeFirefox {
   clickToolbarButton(): Promise<void>;
   sidebar(): Promise<{ open: boolean; url: string | null }>;
   tree(): Promise<Accessible[]>;
-  /** Scrolls the first matching accessible into view and returns its centre. */
+  /** Scrolls the first matching accessible into view and returns its centre.
+   * `dialog` limits the search to the dialog of that name. */
   find(
     role: string,
     name: string | RegExp,
     timeout?: number,
+    dialog?: string | RegExp,
   ): Promise<Accessible>;
   /** Text of all leaves below the first matching accessible. */
   text(role: string, name: string | RegExp): Promise<string>;
@@ -536,12 +538,19 @@ export async function launchFirefox(
             ?.getElementById("webext-panels-browser")?.currentURI?.spec ?? null,
         })`),
       tree,
-      async find(role, name, timeout = 15_000) {
+      async find(role, name, timeout = 15_000, dialog) {
         return until(
           () =>
             evaluate<Accessible | false>(`(async () => {
               ${accessibleTree}
-              const index = nodes.findIndex((n) => matches(n, ${JSON.stringify(role)}, ${matcher(name)}));
+              const inDialog = (object) => {
+                for (let node = object.parent; node; node = node.parent)
+                  if (matches({ role: service.getStringRole(node.role), name: node.name ?? "" }, "dialog", ${matcher(dialog ?? "")})) return true;
+                return false;
+              };
+              const index = nodes.findIndex((n, i) =>
+                matches(n, ${JSON.stringify(role)}, ${matcher(name)}) &&
+                (${dialog === undefined} || inDialog(objects[i])));
               if (index < 0) return "false";
               objects[index].scrollTo(Ci.nsIAccessibleScrollType.SCROLL_TYPE_ANYWHERE);
               await new Promise((r) => setTimeout(r, 300));
@@ -556,7 +565,7 @@ export async function launchFirefox(
               }
               return JSON.stringify({ ...nodes[index], x, y });
             })()`),
-          `No ${role} named ${String(name)} in the sidebar`,
+          `No ${role} named ${String(name)} in ${dialog === undefined ? "the sidebar" : `the dialog ${String(dialog)}`}`,
           timeout,
         );
       },
