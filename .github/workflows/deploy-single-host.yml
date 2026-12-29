@@ -61,6 +61,12 @@ jobs:
           node-version-file: .nvmrc
       - run: pnpm install --frozen-lockfile
       - name: Build server, web app and their packages
+        env:
+          # The web app takes its mode and the service address at build time.
+          # Without them it is the client for standalone developer use, which
+          # has no sign-in and no Guest access.
+          VITE_SOURCE_TASTER_MODE: hosted
+          VITE_SOURCE_TASTER_SERVICE_URL: https://account.sourcetaster.com
         run: |
           pnpm --filter @source-taster/server generate
           pnpm --filter "@source-taster/server..." --filter "@source-taster/web..." --filter "!@source-taster/website" build

@@ -44,6 +44,15 @@ test("only a manual exact-commit release can use the protected single-host envir
     step.run?.includes("app-image.ts --publication"),
   );
   assert.ok(publication >= 0 && image > publication);
+  // Vite fixes the client mode at build time; its default is standalone.
+  const webApp = preparation.findIndex((step) =>
+    step.run?.includes('"@source-taster/web..."'),
+  );
+  assert.ok(webApp >= 0 && image > webApp);
+  assert.deepEqual(preparation[webApp].env, {
+    VITE_SOURCE_TASTER_MODE: "hosted",
+    VITE_SOURCE_TASTER_SERVICE_URL: "https://account.sourcetaster.com",
+  });
   // Docker 29 gives a loaded image another ID, so the ID is never approved.
   const identities = preparation.flatMap(
     (step) => step.run?.match(/image-identity\.sh/g) ?? [],
