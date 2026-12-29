@@ -110,7 +110,7 @@ The agent confirms these. The first five concern `jeffnawroth/source-taster-serv
 - Art. 49 (1)(b) GDPR for Crossref, OpenAlex and Open Library. The EDPB reads the derogation narrowly, for occasional transfers. It also does not cleanly cover the data of authors, who are not a party to the contract.
 - Art. 6 (1)(b) GDPR for queries and Art. 14 information to named authors through the website only.
 - Content-free Check entries, deletion markers and Quota records have no fixed deletion period (Art. 5 (1)(e) GDPR).
-- Apple as mailbox provider without an Art. 28 GDPR contract.
+- Apple as mailbox provider without an Art. 28 GDPR contract. The Owner decided on 29 December 2026 to keep this mailbox for the launch.
 - E-mail as the only fast contact under § 5 DDG.
 - Inclusion of the terms ([§ 305 BGB](https://www.gesetze-im-internet.de/bgb/__305.html)): the web app links them but does not point to them at the start of a Check or at sign-in.
 - Business users: the terms offer no Art. 28 GDPR contract and ask users not to submit data that needs one.
