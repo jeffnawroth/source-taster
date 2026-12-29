@@ -2,7 +2,7 @@
   "status": "final",
   "releaseQualified": false,
   "fixtureSha256": "ef7ba8f99a16418cdd5051b456bb7687728dbb8ee3007e6a1d3ded3d7c3e0eb3",
-  "commit": "d172ad45",
+  "commit": "f547dc7c",
   "gate": {
     "ok": true,
     "reason": "0a1c6ac5cd13abb3f8c9fe818ea8fa708e17cf44 is an ancestor of HEAD"
@@ -10,7 +10,7 @@
   "captures": [
     {
       "file": "captures/en-workspace.png",
-      "sha256": "8f0576ff1e0f173c0f80a216932f6e8c24d9188b63069779953ac84d8828a4e3",
+      "sha256": "01a59c33b3e7559c155946836f0956b516a27ad4d6f0a729af55d6aa0e25e49c",
       "language": "en",
       "story": "workspace",
       "devPreviewNoticeInViewport": true,
@@ -18,7 +18,7 @@
     },
     {
       "file": "captures/en-overview.png",
-      "sha256": "0c3c2c1827af057a6de1b87ab188c3177706cebfe8d5bcff4b79f2a4cccd5a63",
+      "sha256": "45a11abb722f94daafe7c1092769d1083a4b9c0c212f647aefb74c3fdafba4d8",
       "language": "en",
       "story": "overview",
       "devPreviewNoticeInViewport": true,
@@ -30,7 +30,7 @@
     },
     {
       "file": "captures/en-evidence.png",
-      "sha256": "8caac6eec8d45fcc83972878bf4a5902f866e262e16aadb8d8c7eada028fb8fe",
+      "sha256": "4303dd660509e75d2d1f94b69bad41ad39c7f959ec96519a85bd32948da9d323",
       "language": "en",
       "story": "evidence",
       "devPreviewNoticeInViewport": true,
@@ -42,7 +42,7 @@
     },
     {
       "file": "captures/de-workspace.png",
-      "sha256": "d46223c7e0e13b0f7f21ce8b6bcb9ee8c461554d8a30ac9a278290402fe63ad6",
+      "sha256": "51a2578e701562ee6e204a9246d1ff88fe13ad8c5970e8aa7f2231b36f100fee",
       "language": "de",
       "story": "workspace",
       "devPreviewNoticeInViewport": true,
@@ -50,7 +50,7 @@
     },
     {
       "file": "captures/de-overview.png",
-      "sha256": "8e15330f7d026a2a1bb2e51f27117d2081be22aacad1f1f7ff374e4bdb492781",
+      "sha256": "7917226b12561ee2f4f97b0d023ceb61d4de647b684cbee5bb85dece94336e73",
       "language": "de",
       "story": "overview",
       "devPreviewNoticeInViewport": true,
@@ -62,7 +62,7 @@
     },
     {
       "file": "captures/de-evidence.png",
-      "sha256": "09d5f8f063717e54b6363fdfeb924a9994e0e003ff63340d75ac325a7c314683",
+      "sha256": "6acd28974b76b97a7d9f6e0c3f098c39462dbcc354d92311beaea540dd5036fc",
       "language": "de",
       "story": "evidence",
       "devPreviewNoticeInViewport": true,
@@ -80,7 +80,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "e0309a3cb0b7d4019d775165b74b9bd4b99daddb5cbf6d93ed01ad9842ccd379",
+      "sha256": "49df5a6ef23508aed424e9e878d8853962280621657da5e1bea69b4664244d2f",
       "claims": [
         "side-panel",
         "verdict-per-reference",
@@ -93,7 +93,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Public preview with uncalibrated comparison rules. Article searches may also use Crossref. Some source types cannot yet be fully checked. Accuracy has not been measured."
+        "text": "Free public preview. When no data source covers a reference, the result says so. Check the evidence before you decide."
       },
       "sources": {
         "captures": [
@@ -108,7 +108,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "32664d903c21a5bace5c7b24a6c92f6e044ef3c6b1f55878e3660bb51fbe707c",
+      "sha256": "caf9e24baf738f09cc4cffe3bd995d5b566030bd3f37962384a402f20f8819da",
       "claims": [
         "verdict-per-reference",
         "summary-counts",
@@ -121,7 +121,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Public preview with uncalibrated comparison rules. Article searches may also use Crossref. Some source types cannot yet be fully checked. Accuracy has not been measured."
+        "text": "Free public preview. When no data source covers a reference, the result says so. Check the evidence before you decide."
       },
       "sources": {
         "captures": [
@@ -136,7 +136,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "96cb22aa21cae553c500bade3d114fdef49f5784e0d3d4715ebde2db045c60d6",
+      "sha256": "c93da6980e2acc60321ac6bc64a7c4ed62962020f247fe1c821870a94d84101f",
       "claims": [
         "source-evidence-disclosure"
       ],
@@ -147,7 +147,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Public preview with uncalibrated comparison rules. Article searches may also use Crossref. Some source types cannot yet be fully checked. Accuracy has not been measured."
+        "text": "Free public preview. When no data source covers a reference, the result says so. Check the evidence before you decide."
       },
       "sources": {
         "captures": [
@@ -162,7 +162,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "ae3a74dba2fa3c007854c366d48bb5dc3a17db6c7e65357aaaa90a820cd9c745",
+      "sha256": "d4004c011b61a6fa72f0c2f9b5e227f8ca3af818752b68a140e4ffaec1d4156d",
       "claims": [
         "side-panel",
         "verdict-per-reference",
@@ -175,7 +175,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können zusätzlich Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
+        "text": "Kostenlose öffentliche Vorschau. Wenn keine Datenquelle eine Referenz abdeckt, steht das im Ergebnis. Prüfen Sie die Belege, bevor Sie entscheiden."
       },
       "sources": {
         "captures": [
@@ -190,7 +190,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "bc8849335b87025fdae27acd3ad71d60936453fb55d9535ca8bf105606703cff",
+      "sha256": "f3ffb357afa15956c2f4534dd0263907a0952c093c12a09de322c24862c2351a",
       "claims": [
         "verdict-per-reference",
         "summary-counts",
@@ -203,7 +203,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können zusätzlich Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
+        "text": "Kostenlose öffentliche Vorschau. Wenn keine Datenquelle eine Referenz abdeckt, steht das im Ergebnis. Prüfen Sie die Belege, bevor Sie entscheiden."
       },
       "sources": {
         "captures": [
@@ -218,7 +218,7 @@
       "width": 1280,
       "height": 800,
       "format": "png",
-      "sha256": "41b3a74cd01297cf471a7e0d7f31270b97931174486222eb41b94eb38dfc9644",
+      "sha256": "77ae9291867d3e6966a8032e8274893f8845b29b49d7896e4e5234d6d4c226c5",
       "claims": [
         "source-evidence-disclosure"
       ],
@@ -229,7 +229,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können zusätzlich Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
+        "text": "Kostenlose öffentliche Vorschau. Wenn keine Datenquelle eine Referenz abdeckt, steht das im Ergebnis. Prüfen Sie die Belege, bevor Sie entscheiden."
       },
       "sources": {
         "captures": [
@@ -244,7 +244,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "b3838359a95eefb1ded19ff321ed17f2905f6ca35f9e6a37ef0bd3cd92dfdb89",
+      "sha256": "b00e93e4b210b4d182c8fa836633490228f8c072b80105642462fc72f5b67cb3",
       "amoUpload": true,
       "claims": [
         "side-panel",
@@ -258,7 +258,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Public preview with uncalibrated comparison rules. Article searches may also use Crossref. Some source types cannot yet be fully checked. Accuracy has not been measured."
+        "text": "Free public preview. When no data source covers a reference, the result says so. Check the evidence before you decide."
       },
       "sources": {
         "captures": [
@@ -273,7 +273,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "07f71822b2718a0057d7ca01477791ed33223b734ff8e3fa78afe521b6bc8249",
+      "sha256": "0f6ba1414830c247661ff438cbc321bf76b2bacaa84a0e0d1b3153573ff43027",
       "amoUpload": true,
       "claims": [
         "verdict-per-reference",
@@ -287,7 +287,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Public preview with uncalibrated comparison rules. Article searches may also use Crossref. Some source types cannot yet be fully checked. Accuracy has not been measured."
+        "text": "Free public preview. When no data source covers a reference, the result says so. Check the evidence before you decide."
       },
       "sources": {
         "captures": [
@@ -302,7 +302,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "1fe031b4f77229dca7f11fba027458147c681a4f9e7cbef67c779db537602185",
+      "sha256": "a9ade4f1f59f42f81bb5d345880d4b2fe6ea6a7b2c703f152ab5a92b888fcb7f",
       "amoUpload": true,
       "claims": [
         "source-evidence-disclosure"
@@ -314,7 +314,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Public preview with uncalibrated comparison rules. Article searches may also use Crossref. Some source types cannot yet be fully checked. Accuracy has not been measured."
+        "text": "Free public preview. When no data source covers a reference, the result says so. Check the evidence before you decide."
       },
       "sources": {
         "captures": [
@@ -329,7 +329,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "7e2630cde95811e7e1fdb392b4ff6132eacd2904125555e37054540776ed7113",
+      "sha256": "89ecc3a2ce8cfad7d6eaa5368fba6a9a632bff2070b8a97f393cf64024b31c14",
       "amoUpload": false,
       "claims": [
         "side-panel",
@@ -343,7 +343,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können zusätzlich Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
+        "text": "Kostenlose öffentliche Vorschau. Wenn keine Datenquelle eine Referenz abdeckt, steht das im Ergebnis. Prüfen Sie die Belege, bevor Sie entscheiden."
       },
       "sources": {
         "captures": [
@@ -358,7 +358,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "08fd03c23861e4d4c3bddb528ea7899501ef82a21d5d7fba4058cbb6c627940e",
+      "sha256": "168d96a86ee8a3a486013fda8c564b797635a873f3ae54bfc3008bd3ad869e4f",
       "amoUpload": false,
       "claims": [
         "verdict-per-reference",
@@ -372,7 +372,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können zusätzlich Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
+        "text": "Kostenlose öffentliche Vorschau. Wenn keine Datenquelle eine Referenz abdeckt, steht das im Ergebnis. Prüfen Sie die Belege, bevor Sie entscheiden."
       },
       "sources": {
         "captures": [
@@ -387,7 +387,7 @@
       "width": 1280,
       "height": 960,
       "format": "png",
-      "sha256": "a85864b0bba0c5c799f6972efc0d9f61f8de5bad6b290098f7978399ec141355",
+      "sha256": "31510c49631731c79b3310ba5d247accaeb08ca8b2fafd6bf81acd9579c42c2a",
       "amoUpload": false,
       "claims": [
         "source-evidence-disclosure"
@@ -399,7 +399,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können zusätzlich Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
+        "text": "Kostenlose öffentliche Vorschau. Wenn keine Datenquelle eine Referenz abdeckt, steht das im Ergebnis. Prüfen Sie die Belege, bevor Sie entscheiden."
       },
       "sources": {
         "captures": [
@@ -456,7 +456,7 @@
       "width": 1200,
       "height": 630,
       "format": "png",
-      "sha256": "05f4cd75ee53f6e22dd45b8c97fa250c8558693301f9c3c6cb092942c87a43b2",
+      "sha256": "6a2f45fc433884c67e4343a4bcf9aa921fca7e9c795aef594562d3d081f22a05",
       "claims": [
         "verdict-per-reference",
         "detail-leads-with-verdict"
@@ -468,7 +468,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Public preview with uncalibrated comparison rules. Article searches may also use Crossref. Some source types cannot yet be fully checked. Accuracy has not been measured."
+        "text": "Free public preview. When no data source covers a reference, the result says so. Check the evidence before you decide."
       },
       "sources": {
         "captures": [],
@@ -481,7 +481,7 @@
       "width": 1200,
       "height": 630,
       "format": "png",
-      "sha256": "05f8e63253edd48061dd61451ee9ccf4a80ef7bac0ace71f8c37ba3af1d34e0b",
+      "sha256": "1fd3bd9fea40844c3edd19b3509f97581039d31dc7dbdeac7b5542296222a52d",
       "claims": [
         "verdict-per-reference",
         "detail-leads-with-verdict"
@@ -493,7 +493,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können zusätzlich Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
+        "text": "Kostenlose öffentliche Vorschau. Wenn keine Datenquelle eine Referenz abdeckt, steht das im Ergebnis. Prüfen Sie die Belege, bevor Sie entscheiden."
       },
       "sources": {
         "captures": [],
@@ -506,7 +506,7 @@
       "width": 1200,
       "height": 600,
       "format": "png",
-      "sha256": "7648b493062ab3ab31f1869bad65934340df581876efd3c7caa85cde87cd482e",
+      "sha256": "d2af9b21457f9716e0f2ebc20fbdb130ddf2847463324e58c1039d72c986d9cd",
       "claims": [
         "verdict-per-reference",
         "detail-leads-with-verdict"
@@ -518,7 +518,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "en",
-        "text": "Public preview with uncalibrated comparison rules. Article searches may also use Crossref. Some source types cannot yet be fully checked. Accuracy has not been measured."
+        "text": "Free public preview. When no data source covers a reference, the result says so. Check the evidence before you decide."
       },
       "sources": {
         "captures": [],
@@ -531,7 +531,7 @@
       "width": 1200,
       "height": 600,
       "format": "png",
-      "sha256": "b38dcedc520109c784689eb34c368be0c1cd11a6cccc1a43989625dd90bc3e23",
+      "sha256": "30c366a6ec05e2b8e3af1624f8ff30f17353d6e7b4d14b6ee6be145715933517",
       "claims": [
         "verdict-per-reference",
         "detail-leads-with-verdict"
@@ -543,7 +543,7 @@
       "devPreviewNotice": {
         "carried": true,
         "locale": "de",
-        "text": "Öffentliche Vorschau mit nicht kalibrierten Vergleichsregeln. Artikelsuchen können zusätzlich Crossref nutzen. Einige Quellentypen sind noch nicht vollständig prüfbar. Die Genauigkeit wurde nicht gemessen."
+        "text": "Kostenlose öffentliche Vorschau. Wenn keine Datenquelle eine Referenz abdeckt, steht das im Ergebnis. Prüfen Sie die Belege, bevor Sie entscheiden."
       },
       "sources": {
         "captures": [],
