@@ -18,7 +18,7 @@
         "../web/e2e/information.spec.ts",
         "../../packages/ui/src/information.tsx"
       ],
-      "state": "local website; web links via the shared UI seam; extension not built yet"
+      "state": "website; web links via the shared UI seam; extension not offered at launch"
     },
     "skeleton": {
       "requirements": [
@@ -82,7 +82,7 @@
     "support": {
       "requirements": ["FA-UEB-20", "FA-UEB-23"],
       "evidence": ["../../docs/adr/0020-website-documentation-help.md"],
-      "state": "not available; intended retention requires legal/provider qualification"
+      "state": "monitored support mailbox; the publication gate requires its address, the privacy policy states the retention"
     },
     "accessibility": {
       "requirements": ["FA-UEB-04"],

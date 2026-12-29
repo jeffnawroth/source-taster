@@ -698,7 +698,7 @@
   "source_offer_revision": "Dieser Build wurde aus diesem Commit erstellt:",
   "source_offer_source": "Quellcode dieses Builds",
   "source_offer_notices": "Drittlizenzen und Hinweise dieses Builds",
-  "source_offer_clients": "Die Web-App und die Browsererweiterung verlinken unter demselben Namen jeweils den Commit ihres eigenen Builds.",
+  "source_offer_clients": "Die Web-App verlinkt unter demselben Namen den Commit ihres eigenen Builds.",
   "source_offer_source_website": "Quellcode dieses Website-Builds",
   "source_offer_notices_website": "Oberflächenlizenzen und Hinweise dieser Website"
 }

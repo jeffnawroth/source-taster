@@ -108,8 +108,8 @@ test("readers can cite the exact legal draft and switch its immutable language c
     await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
     await expect(page.locator("main")).toContainText(
       language === "en"
-        ? "support address and mailbox provider are not set up yet"
-        : "Supportadresse und Postfachanbieter sind noch nicht eingerichtet",
+        ? "Write to support@sourcetaster.com."
+        : "Schreiben Sie an support@sourcetaster.com.",
     );
   }
 });

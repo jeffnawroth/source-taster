@@ -698,7 +698,7 @@
   "source_offer_revision": "This build was made from commit",
   "source_offer_source": "Source code of this build",
   "source_offer_notices": "Third-party licenses and notices of this build",
-  "source_offer_clients": "The web app and the browser extension each link the commit of their own build under the same name.",
+  "source_offer_clients": "The web app links the commit of its own build under the same name.",
   "source_offer_source_website": "Source code of this website build",
   "source_offer_notices_website": "Interface licenses and notices of this website"
 }
