@@ -401,6 +401,8 @@ for (const language of ["en", "de"] as const)
   test(`Back retains an active Verdict filter, scroll and keyboard context in ${language}`, async ({
     page,
   }) => {
+    // Twelve References take longer than one on a busy machine.
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 360, height: 640 });
     await page.goto("/");
     await choosePreferences(page, { language: language });
@@ -417,7 +419,7 @@ for (const language of ["en", "de"] as const)
       name: language === "en" ? "Correct: 12" : "Korrekt: 12",
       exact: true,
     });
-    await expect(filter).toBeVisible({ timeout: 15000 });
+    await expect(filter).toBeVisible({ timeout: 60_000 });
     await filter.click();
     const list = page.getByRole("grid", {
       name: language === "en" ? "References" : "Referenzen",

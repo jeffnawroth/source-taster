@@ -12,7 +12,7 @@ if (!preview)
     "Draft preview is local-only; production serving belongs to the existing verification web process",
   );
 const serveWebsite = await openWebsite("dist-preview", "preview");
-const port = Number(process.argv[process.argv.indexOf("--port") + 1] ?? 53115);
+const port = Number(process.argv[process.argv.indexOf("--port") + 1] ?? 23115);
 createServer((req, res) => {
   void (async () => {
     const response = await serveWebsite(
