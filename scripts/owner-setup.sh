@@ -387,7 +387,10 @@ order_server() {
 
 create_storage() {
   local role prefix issued
+  # The account service exports to a bucket of its own.
   BACKUP_BUCKET="$BACKUP_BUCKET" scaleway bucket || return 1
+  BACKUP_BUCKET="$BACKUP_BUCKET-service" scaleway bucket || return 1
+  write_env SERVICE_BACKUP_BUCKET "$BACKUP_BUCKET-service"
   for role in writer restore smtp; do
     case "$role" in writer) prefix=BACKUP ;; restore) prefix=RESTORE ;; *) prefix=SMTP ;; esac
     if _existing "${prefix}_ACCESS_KEY" >/dev/null; then say "The $role key already exists."; continue; fi
@@ -402,10 +405,13 @@ create_storage() {
 }
 
 check_storage() {
-  recall BACKUP_BUCKET BACKUP_ACCESS_KEY BACKUP_SECRET_KEY || return 1
-  say "Checking the bucket with the restricted key, exactly as the backup job does."
-  AWS_ACCESS_KEY_ID="$BACKUP_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$BACKUP_SECRET_KEY" \
-    BACKUP_BUCKET="$BACKUP_BUCKET" node "$HELPERS/scaleway.mjs" qualify
+  recall BACKUP_BUCKET SERVICE_BACKUP_BUCKET BACKUP_ACCESS_KEY BACKUP_SECRET_KEY || return 1
+  say "Checking both buckets with the restricted key, exactly as the backup job does."
+  local bucket
+  for bucket in "$BACKUP_BUCKET" "$SERVICE_BACKUP_BUCKET"; do
+    AWS_ACCESS_KEY_ID="$BACKUP_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$BACKUP_SECRET_KEY" \
+      BACKUP_BUCKET="$bucket" node "$HELPERS/scaleway.mjs" qualify || return 1
+  done
 }
 
 revoke_temporary_key() {
@@ -516,7 +522,7 @@ single_host_part1() {
 # ── 1 Preflight ───────────────────────────────────────────────────────────
 stage "Preflight"
 say "This wizard sets up the free preview on one server. It orders one server and"
-say "one storage bucket in your accounts, after asking you. It does not publish"
+say "two storage buckets in your accounts, after asking you. It does not publish"
 say "the website and never changes a DNS record."
 say "Private values go to $OUTDIR (mode 0700, outside the repository)."
 note "Part 1 (stages 1-9) fits one day, part 2 (stages 10-14) the next: --part2."
@@ -614,9 +620,9 @@ pause
 # ── 6 Scaleway account ────────────────────────────────────────────────────
 stage "Scaleway: account and temporary key"
 local storage_done=0
-if _existing BACKUP_ACCESS_KEY >/dev/null && _existing RESTORE_ACCESS_KEY >/dev/null && _existing SMTP_ACCESS_KEY >/dev/null; then
+if _existing SERVICE_BACKUP_BUCKET >/dev/null && _existing BACKUP_ACCESS_KEY >/dev/null && _existing RESTORE_ACCESS_KEY >/dev/null && _existing SMTP_ACCESS_KEY >/dev/null; then
   storage_done=1
-  say "The bucket and its keys already exist. No new temporary key is needed."
+  say "The buckets and their keys already exist. No new temporary key is needed."
 else
   say "Scaleway (Paris) stores the encrypted backups and sends the sign-in e-mails."
   open_url "https://console.scaleway.com/"
@@ -639,32 +645,34 @@ else
 fi
 
 # ── 7 Scaleway storage ────────────────────────────────────────────────────
-stage "Scaleway: backup bucket and restricted keys"
+stage "Scaleway: backup buckets and restricted keys"
 if (( ! storage_done )); then
-  say "The wizard now creates the bucket with Object Lock (nobody can delete a backup"
-  say "for 13 days, not even you), its clean-up rule, and three keys that can each do"
-  say "one job: write backups, read backups, send e-mail."
-  get BACKUP_BUCKET "New bucket name, unique worldwide (small letters, digits, hyphens):" "example-st-verification" '^[a-z0-9][a-z0-9-]{2,62}$'
+  say "The wizard now creates two buckets, one for the web app and one for the account"
+  say "service. Both have Object Lock (nobody can delete a backup for 13 days, not even"
+  say "you) and a clean-up rule. It also creates three keys that can each do one job:"
+  say "write backups, read backups, send e-mail."
+  get BACKUP_BUCKET "New bucket name, unique worldwide (small letters, digits, hyphens):" "example-st-backup" '^[a-z0-9][a-z0-9-]{2,54}$'
 fi
 if (( DRY_RUN )); then
-  note "dry-run: would create the bucket, the rule and the three keys"
+  note "dry-run: would create both buckets, their rules and the three keys"
+  write_env SERVICE_BACKUP_BUCKET "$BACKUP_BUCKET-service"
   write_env BACKUP_ACCESS_KEY example; write_env BACKUP_SECRET_KEY example
   write_env SMTP_USER "$SCW_PROJECT_ID"; write_env SMTP_PASSWORD example
 else
   if (( ! storage_done )); then
-    if confirm "Create the bucket and the keys?" && create_storage; then storage_done=1; fi
+    if confirm "Create the buckets and the keys?" && create_storage; then storage_done=1; fi
     revoke_temporary_key
     trap - EXIT
   fi
   if (( storage_done )) && check_storage; then
-    say "The bucket meets the backup rules."
+    say "Both buckets meet the backup rules."
   else
     warn "The storage is not ready yet. You can still finish the other stages today."
     SKIPPED+=("finish the backup storage: run scripts/owner-setup.sh again; finished stages are kept")
   fi
 fi
 step "Save RESTORE_ACCESS_KEY and RESTORE_SECRET_KEY from the values file in your password manager."
-note "This bucket belongs to the public preview. The private service gets its own bucket and keys later."
+note "The second bucket has the same name with -service at the end."
 pause
 
 # ── 8 Mail ────────────────────────────────────────────────────────────────
@@ -683,8 +691,10 @@ stage "Cloudflare: add new DNS records only"
 say "The domain stays at Cloudflare. Add these records. Switch the orange cloud"
 say "off for each of them, so it shows 'DNS only'."
 open_url "https://dash.cloudflare.com/"
-if [[ -n "$HOST_IP" ]]; then step "A     app           $HOST_IP"
-else note "The app record needs the server's address. Run the wizard again after the server is ordered."; fi
+if [[ -n "$HOST_IP" ]]; then
+  step "A     app           $HOST_IP   (the web app)"
+  step "A     account       $HOST_IP   (sign-in and account)"
+else note "The app and account records need the server's address. Run the wizard again after the server is ordered."; fi
 step "TXT   mail          v=spf1 include:_spf.tem.scaleway.com -all   (compare with Scaleway)"
 step "TXT   the DKIM name and value that Scaleway shows"
 step "TXT   _dmarc.mail   v=DMARC1; p=none"

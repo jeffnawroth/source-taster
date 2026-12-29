@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Owner wizard helper (#258): read-only check of the public DNS records.
 //   node dns.mjs <domain> <host IPv4 or ''> [DKIM name as Scaleway shows it]
-// Without an address, only the app record is left out.
+// Without an address, only the app and account records are left out.
 import { Resolver } from "node:dns/promises";
 import { pathToFileURL } from "node:url";
 
@@ -24,10 +24,10 @@ export function evaluate(domain, ip, found) {
   const mail = `mail.${domain}`;
   return [
     ...(ip
-      ? [
-          [`app.${domain} points only at ${ip}`, found.app.join() === ip],
-          [`app.${domain} has no AAAA record`, found.app6.length === 0],
-        ]
+      ? ["app", "account"].flatMap((name) => [
+          [`${name}.${domain} points only at ${ip}`, found[name].join() === ip],
+          [`${name}.${domain} has no AAAA record`, !found[`${name}6`].length],
+        ])
       : []),
     [
       `${mail} has one SPF record with Scaleway`,
@@ -93,6 +93,8 @@ async function main([domain, ip, dkim]) {
   const names = {
     app: [zone, `app.${domain}`, "A"],
     app6: [zone, `app.${domain}`, "AAAA"],
+    account: [zone, `account.${domain}`, "A"],
+    account6: [zone, `account.${domain}`, "AAAA"],
     mailSpf: [zone, `mail.${domain}`, "TXT"],
     mailMx: [zone, `mail.${domain}`, "MX"],
     mailDmarc: [zone, `_dmarc.mail.${domain}`, "TXT"],

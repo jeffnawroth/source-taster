@@ -29,7 +29,7 @@ Everything it captures goes to `$HOME/source-taster-owner-setup` (mode 0700, out
 | 4   | Hetzner account    | Account, payment, two-factor sign-in, project, API token.     | Saves the token until stage 14.                                                                                      |
 | 5   | Hetzner server     | Confirms the price it shows. Checks that backups are off.     | Orders CX23, or CX33 if CX23 is sold out, in `nbg1` or `fsn1`, IPv4 only, with a firewall. Each offer needs its own confirmation. |
 | 6   | Scaleway account   | Account, payment, two-factor sign-in, project, temporary key. | Keeps the temporary key in memory only.                                                                              |
-| 7   | Scaleway storage   | Chooses a bucket name. Stores the restore key in the vault.   | Creates the bucket, Object Lock, lifecycle and three keys, runs the backup job's own check, deletes the temporary key. |
+| 7   | Scaleway storage   | Chooses a bucket name. Stores the restore key in the vault.   | Creates two buckets (`<name>` and `<name>-service`) with Object Lock and lifecycle, and three keys. Runs the backup job's own check on both, deletes the temporary key. |
 | 8   | Sending domain     | Adds `mail.<domain>` in the console.                          | Nothing.                                                                                                             |
 | 9   | Cloudflare DNS     | Adds the new records, starts the verification at Scaleway.    | Checks them at the zone's own name servers, also without a server, and that the mailbox's root records are intact.   |
 | 10  | Host               | Waits.                                                        | Runs [`bootstrap-host.sh`](../../deploy/single-host/bootstrap-host.sh): `prepare`, `rotate`, `lockdown`, `configure`, `check`. |
@@ -86,7 +86,7 @@ The zone stays at Cloudflare for launch. Nothing in the code, the deployment fil
 - Add only new records, as "DNS only". Caddy on the host obtains the certificates.
 - Mail is sent from `mail.<domain>`, the dedicated subdomain that ADR-0019 asks for. It has its own SPF record. If a sender ever needs the root domain, extend the one existing SPF record; a second one breaks both.
 - The website record changes on launch day: an A record to the host, "DNS only", with the AAAA record removed. The first full activation needs this, because it checks valid certificates for both the app and the website name.
-- `deploy/single-host/stack.example.env` names no service host, so nothing collides with `api.sourcetaster.com`. The private service needs a new name.
+- The private service gets the new name `account.<domain>` on the same host. It does not touch `api.<domain>`, which the predecessor still uses.
 
 ## Keys
 
@@ -116,6 +116,10 @@ The wizard sends only the approval public key to GitHub. Neither private key is 
 | 11  | Stripe                   | Registers and verifies the account for the seller, copies the test key.                                          | `STRIPE_TEST_SECRET_KEY` (values file only).                             |
 | 12  | Better Stack             | Creates the heartbeat monitor and status page.                                                                   | `HEARTBEAT_URL` (values file only).                                      |
 | 13  | Browser developer stores | Registers the Chrome, Edge and Firefox developer accounts.                                                       | Nothing; unconfirmed ones are listed at the end.                         |
+
+## The account service
+
+The private service runs on the same host, so stages 7 and 9 also prepare its backup bucket (`SERVICE_BACKUP_BUCKET`) and its DNS record. The writer and restore keys cover both buckets: a Scaleway policy applies to a whole project, so separate keys in the same project would not separate anything. The service's own configuration files and signing keys are created with a script of the private repository.
 
 ## What was verified, and what was not
 
