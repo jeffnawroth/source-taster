@@ -67,6 +67,9 @@ jobs:
           # has no sign-in and no Guest access.
           VITE_SOURCE_TASTER_MODE: hosted
           VITE_SOURCE_TASTER_SERVICE_URL: https://account.sourcetaster.com
+          # Links the service's Account page, where a person changes the email
+          # address or deletes the Account (#102).
+          VITE_SOURCE_TASTER_SENSITIVE_ACCOUNT_ACTIONS: enabled
         run: |
           pnpm --filter @source-taster/server generate
           pnpm --filter "@source-taster/server..." --filter "@source-taster/web..." --filter "!@source-taster/website" build

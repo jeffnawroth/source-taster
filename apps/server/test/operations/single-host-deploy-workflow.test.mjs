@@ -52,6 +52,7 @@ test("only a manual exact-commit release can use the protected single-host envir
   assert.deepEqual(preparation[webApp].env, {
     VITE_SOURCE_TASTER_MODE: "hosted",
     VITE_SOURCE_TASTER_SERVICE_URL: "https://account.sourcetaster.com",
+    VITE_SOURCE_TASTER_SENSITIVE_ACCOUNT_ACTIONS: "enabled",
   });
   // Docker 29 gives a loaded image another ID, so the ID is never approved.
   const identities = preparation.flatMap(
