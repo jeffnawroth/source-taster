@@ -516,6 +516,7 @@ test("the host verifies its loaded image identities and stack bytes before start
       "  ps) echo container ;;",
       "  inspect) echo web running 0 2027-01-01T00:00:00Z ;;",
       '  compose) case " $* " in',
+      '    *" up --detach --wait "*" postgres ") echo database >> events ;;',
       '    *" up --detach --wait "*) echo up >> events ;;',
       '    *" exec -T postgres psql "*) cat > /dev/null ;;',
       "    *' config --format json '*) echo '" + rendered + "' ;;",
@@ -596,6 +597,7 @@ test("the host verifies its loaded image identities and stack bytes before start
   assert.deepEqual((await readFile(eventLog, "utf8")).trim().split("\n"), [
     "load",
     "load",
+    "database",
     "up",
     "https://app.preview.example.org/health/ready",
     "https://app.preview.example.org/",
