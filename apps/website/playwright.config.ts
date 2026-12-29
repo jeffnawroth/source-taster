@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { defineConfig } from "@playwright/test";
 import { withOrphanGuard } from "../server/test/support/orphan-guard.ts";
-const port = process.env.SOURCE_TASTER_WEBSITE_E2E_PORT ?? "53115";
+const port = process.env.SOURCE_TASTER_WEBSITE_E2E_PORT ?? "23115";
 const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: "./e2e",

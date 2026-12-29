@@ -56,7 +56,7 @@ beforeAll(async () => {
     startDoiFixtures(),
   ]);
   service = await startTestService(
-    Number(process.env.SOURCE_TASTER_TEST_ARTICLE_PORT ?? 54878),
+    Number(process.env.SOURCE_TASTER_TEST_ARTICLE_PORT ?? 24878),
     0,
     sourceEnv(),
   );

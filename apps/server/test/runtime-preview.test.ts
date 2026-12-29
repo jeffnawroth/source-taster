@@ -351,8 +351,9 @@ it("serves uncalibrated Check results through the hosted web and worker without 
     database,
     runtimePreview: true,
     worker: true,
-    apiPort: 48112,
-    servicePort: 48113,
+    // Below 32768, where Linux starts to hand out ports to outgoing connections.
+    apiPort: 28112,
+    servicePort: 28113,
   });
   try {
     // A provider edge reaches the container interface, not its loopback socket.
