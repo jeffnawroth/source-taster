@@ -14,7 +14,7 @@ let service: Awaited<ReturnType<typeof startTestService>>;
 beforeAll(async () => {
   fixtures = await startDoiFixtures();
   service = await startTestService(
-    Number(process.env.SOURCE_TASTER_TEST_DOI_PORT ?? 54174),
+    Number(process.env.SOURCE_TASTER_TEST_DOI_PORT ?? 24174),
     0,
     fixtures.env,
   );

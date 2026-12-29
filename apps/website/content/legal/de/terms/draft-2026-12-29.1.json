@@ -1,0 +1,29 @@
+{
+  "language": "de",
+  "id": "terms",
+  "version": "draft-2026-12-29.1",
+  "status": "draft",
+  "approval": null,
+  "title": "Allgemeine Geschäftsbedingungen",
+  "summary": "Bedingungen für die Nutzung der kostenlosen öffentlichen Vorschau von Source Taster.",
+  "paragraphs": [
+    "1. Anbieter und Geltungsbereich. Diese Bedingungen gelten für die Nutzung der Web-App app.sourcetaster.com als Gast oder mit einem Konto. Ihr Vertragspartner ist der im Impressum genannte Anbieter.",
+    "2. Kostenlose Vorschau. Source Taster ist eine öffentliche Vorschau und kostenlos. Während der Vorschau wird nichts verkauft. Es entstehen Ihnen keine Zahlungspflichten.",
+    "3. Vertragsschluss. Der Nutzungsvertrag kommt zustande, wenn Sie als Gast eine Prüfung starten oder sich zum ersten Mal mit einem Konto anmelden. Sie können diese Bedingungen auf Deutsch und auf Englisch lesen und jederzeit über die Website abrufen.",
+    "4. Was der Dienst leistet. Sie fügen eine Liste von Referenzen ein oder wählen eine Datei aus. Welche Dateiformate möglich sind, zeigt die Web-App. Source Taster vergleicht die Angaben mit öffentlichen Datenquellen und zeigt zu jeder vollständig geprüften Referenz einen Befund mit den gefundenen Belegen.",
+    "5. Was ein Befund bedeutet. Ein Befund ist eine automatische Einschätzung und kann falsch sein. Datenquellen können unvollständig, fehlerhaft oder vorübergehend nicht erreichbar sein. Wird zu einer Referenz nichts gefunden, beweist das nicht, dass die Quelle nicht existiert. Bitte prüfen Sie die Belege selbst, bevor Sie Folgerungen ziehen, vor allem wenn es um andere Personen geht.",
+    "6. Gast und Konto. Als Gast nutzen Sie den Dienst ohne Anmeldung. Für ein Konto brauchen Sie eine E-Mail-Adresse, auf die Sie Zugriff haben. Geben Sie Anmeldecodes nicht weiter. Sagen Sie uns bitte Bescheid, wenn Sie vermuten, dass jemand anderes Ihr Konto nutzt.",
+    "7. Kontingent. Wie viele Referenzen Sie prüfen können, ist begrenzt. Die Web-App zeigt Ihnen Ihr Kontingent und den verbrauchten Teil vor dem Start einer Prüfung. Wir können das Kontingent für künftige Zeiträume ändern.",
+    "8. Ihre Inhalte. Die Rechte an Ihren Texten und Dateien bleiben bei Ihnen. Wir nutzen sie nur, um den Dienst für Sie zu erbringen. Reichen Sie nur Inhalte ein, die Sie dafür verwenden dürfen, und möglichst nur die Referenzen, nicht das ganze Dokument.",
+    "9. Berufliche und geschäftliche Nutzung. Sie dürfen den Dienst auch beruflich nutzen. Einen Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO bieten wir derzeit nicht an. Reichen Sie deshalb keine personenbezogenen Daten ein, für deren Verarbeitung durch uns Sie einen solchen Vertrag brauchen. Bei Fragen dazu schreiben Sie an support@sourcetaster.com.",
+    "10. Zulässige Nutzung. Sie dürfen den Dienst nicht stören, seine Grenzen und Schutzmaßnahmen nicht umgehen und ihn nicht mit automatisierten Massenanfragen belasten. Eine öffentliche Programmierschnittstelle (API) bieten wir derzeit nicht an. Bei zu vielen Anfragen können wir den Zugang vorübergehend begrenzen.",
+    "11. Verfügbarkeit und Änderungen. Wir bemühen uns um einen störungsfreien Betrieb, sagen aber keine bestimmte Verfügbarkeit zu. Weil es eine Vorschau ist, können wir Funktionen ändern, ergänzen oder einstellen. Stellen wir den Dienst ganz ein, kündigen wir das mit angemessener Frist auf der Website an. Ihre gesetzlichen Rechte bleiben unberührt.",
+    "12. Ende der Nutzung. Sie können die Nutzung jederzeit beenden. Ihr Konto löschen wir, wenn Sie uns von der E-Mail-Adresse des Kontos an support@sourcetaster.com schreiben. Wir können den Vertrag mit einer Frist von 14 Tagen per E-Mail kündigen. Das Recht beider Seiten, aus wichtigem Grund fristlos zu kündigen, bleibt bestehen.",
+    "13. Haftung. Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit, bei der Verletzung von Leben, Körper oder Gesundheit, nach dem Produkthaftungsgesetz, bei arglistig verschwiegenen Mängeln und im Umfang einer übernommenen Garantie.",
+    "Bei einfacher Fahrlässigkeit haften wir nur, wenn wir eine wesentliche Vertragspflicht verletzen. Das ist eine Pflicht, deren Erfüllung die ordnungsgemäße Durchführung des Vertrags überhaupt erst ermöglicht und auf deren Einhaltung Sie regelmäßig vertrauen dürfen. In diesem Fall ist unsere Haftung auf den vorhersehbaren, für diese Art von Vertrag typischen Schaden begrenzt. Im Übrigen haften wir bei einfacher Fahrlässigkeit nicht. Das gilt auch für Personen, die für uns handeln.",
+    "14. Freie Software. Der Quellcode der Web-App und des Prüfprogramms steht unter der Lizenz AGPL-3.0-or-later. Diese Bedingungen regeln nur die Nutzung unseres Dienstes und schränken Ihre Rechte aus der Lizenz nicht ein.",
+    "15. Änderung dieser Bedingungen. Neue Bedingungen gelten für Verträge, die danach geschlossen werden. Für einen bestehenden Vertrag gelten sie nur, wenn Sie ihnen zustimmen. Ihr Schweigen werten wir nicht als Zustimmung.",
+    "16. Anwendbares Recht. Es gilt deutsches Recht. Wenn Sie als Verbraucherin oder Verbraucher in einem anderen Staat leben, behalten Sie den Schutz der dort zwingend geltenden Vorschriften.",
+    "17. Verbraucherstreitbeilegung. Wir sind weder bereit noch verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen."
+  ]
+}

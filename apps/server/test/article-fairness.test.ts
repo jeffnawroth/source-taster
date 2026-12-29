@@ -132,11 +132,13 @@ it("caps running References per Check at the configured setting", async () => {
     await expect
       .poll(() => state("owner-a", other.id), { timeout: 15000 })
       .toBe("ended");
-    expect(order().slice(0, 2)).toEqual([51, 61]);
+    // Both are claimed at once, so their requests may arrive in either order.
+    const started = () => order().sort((a, b) => a - b);
+    expect(started()).toEqual([51, 61]);
     // Without the cap a worker poll (0.5 s) claims 52 well inside this window,
     // which stays below the 3 s request timeout of the held Reference.
     await new Promise((resolve) => setTimeout(resolve, 1500));
-    expect(order()).toEqual([51, 61]);
+    expect(started()).toEqual([51, 61]);
   } finally {
     held.release();
   }

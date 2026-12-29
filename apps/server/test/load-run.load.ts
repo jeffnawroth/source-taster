@@ -102,7 +102,7 @@ it("refuses a release run without authorized recordings", async () => {
 it("refuses a release run with eased budgets or measurement", async () => {
   for (const eased of [
     ["--settings", '{"sources":{"openalex":{"intervalMs":0}}}'],
-    ["--duration-basis", "slot-eligible"],
+    ["--duration-basis", "check-start"],
   ]) {
     const { code, output } = await cli(["--release", ...eased]);
     expect(code, output).toBe(78);

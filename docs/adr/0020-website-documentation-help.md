@@ -113,3 +113,7 @@ Decision under the owner's delegation (2026-12-06): the domain is **`sourcetaste
 - Support address and Reply-To: `support@sourcetaster.com`.
 
 The registrar stays Namecheap (US). It holds only the owner's registrant data, and moving it would add a transfer without changing what any user sends. DNS moves to Scaleway Domains and DNS (Paris), which already runs storage and transactional e-mail, so the zone, the sender records and the status subdomain stay with one EU provider. The domain reaches no build or deployment by this amendment: origins stay deployment values (`DOMAIN` in the owner values file, #258), and the publication gate keeps the legal-notice fields closed until #257.
+
+## Note (28 December 2026, #258)
+
+For launch, the DNS zone stays at Cloudflare. The move to Scaleway Domains and DNS in the amendment above is postponed, because the predecessor product still runs on the domain and nothing in the repository needs Scaleway DNS. New records are "DNS only", so Cloudflare does not proxy this product's traffic. The [provider register](../implementation/253-provider-register.md) lists Cloudflare as the DNS provider.

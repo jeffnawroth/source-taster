@@ -1,0 +1,15 @@
+{
+  "language": "en",
+  "id": "legal-notice",
+  "version": "draft-2026-12-29.1",
+  "status": "draft",
+  "approval": null,
+  "title": "Legal notice",
+  "summary": "Details of the provider of Source Taster under section 5 of the German Digital Services Act (Digitale-Dienste-Gesetz, DDG).",
+  "paragraphs": [
+    "Provider: [Vor- und Nachname], [Straße, Hausnummer, Postleitzahl, Ort, Land].",
+    "Contact: you can reach us by e-mail at support@sourcetaster.com.",
+    "Scope: this legal notice applies to the website sourcetaster.com and the web app app.sourcetaster.com.",
+    "Consumer dispute resolution: we are neither willing nor obliged to take part in dispute resolution proceedings before a consumer arbitration board."
+  ]
+}
