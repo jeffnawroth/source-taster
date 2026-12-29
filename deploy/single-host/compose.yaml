@@ -2,8 +2,8 @@
 # Single-host stack for hosted releases (#462, spec #458). Start it with
 #   docker compose --env-file stack.env -f deploy/single-host/compose.yaml up -d --wait
 # See docs/implementation/462-single-host-stack.md. Every third-party image is
-# pinned by digest; the app and extractor images are local image IDs built from
-# the reviewed commit. Never add `build:` here: the stack digest
+# pinned by digest; the app and extractor images are built from the reviewed
+# commit and named by their image ID. Never add `build:` here: the stack digest
 # (deploy/single-host/stack-digest.mjs) covers what runs, not how it was built.
 name: source-taster
 

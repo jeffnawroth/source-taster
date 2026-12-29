@@ -74,14 +74,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          app=$(node apps/server/scripts/app-image.ts --publication)
-          extractor=$(node apps/server/scripts/extractor-image.ts)
+          app_image=$(node apps/server/scripts/app-image.ts --publication)
+          extractor_image=$(node apps/server/scripts/extractor-image.ts)
+          # The host may use another image store, where the same image has
+          # another ID. Approve the identity that both stores share.
+          app=$(bash deploy/single-host/image-identity.sh "$app_image")
+          extractor=$(bash deploy/single-host/image-identity.sh "$extractor_image")
           digest=$(node deploy/single-host/stack-digest.mjs --app "$app" --extractor "$extractor")
           mkdir "$RUNNER_TEMP/prepared"
           jq -n --arg app "$app" --arg extractor "$extractor" --arg stackDigest "$digest" \
             '{app: $app, extractor: $extractor, stackDigest: $stackDigest}' \
             | tee "$RUNNER_TEMP/prepared/stack.json"
-          docker save -o "$RUNNER_TEMP/prepared/images.tar" "$app" "$extractor"
+          docker save -o "$RUNNER_TEMP/prepared/images.tar" "$app_image" "$extractor_image"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: single-host-stack-${{ inputs.commit }}
@@ -181,4 +185,4 @@ jobs:
         shell: bash
         run: |
           rm -rf .qualification
-          rm -f "$RUNNER_TEMP/deploy.json" "$RUNNER_TEMP/approval.json" "$RUNNER_TEMP/approval.sig" "$RUNNER_TEMP/approval.pem" "$RUNNER_TEMP/registry.json"
+          rm -f "$RUNNER_TEMP/deploy.json" "$RUNNER_TEMP/approval.json" "$RUNNER_TEMP/approval.sig" "$RUNNER_TEMP/approval.pem" "$RUNNER_TEMP/registry.json" "$RUNNER_TEMP/qualification.json" "$RUNNER_TEMP/qualification.json.sha256"

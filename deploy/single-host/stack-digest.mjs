@@ -3,9 +3,11 @@
 // Prints the stack digest of the single-host stack (#462): the identity a
 // release packet pins (#461) and the host recomputes before start (#465).
 //
-//   node deploy/single-host/stack-digest.mjs [--dir <stack dir>] [--app <image ID>] [--extractor <image ID>]
+//   node deploy/single-host/stack-digest.mjs [--dir <stack dir>] [--app <identity>] [--extractor <identity>]
 //
-// Image IDs default to SOURCE_TASTER_APP_IMAGE and SOURCE_TASTER_DOCUMENT_IMAGE.
+// An image is named by its configuration digest, which image-identity.sh prints.
+// It equals the local image ID only in Docker's classic image store. The names
+// default to SOURCE_TASTER_APP_IMAGE and SOURCE_TASTER_DOCUMENT_IMAGE.
 // The digest is sha256 over this manifest, every line LF-terminated:
 //
 //   source-taster-stack/1
@@ -19,7 +21,7 @@
 // signed digest above plus an overlay of one service image and its two files.
 // The overlay's source stays outside this repository.
 //
-//   node deploy/single-host/stack-digest.mjs --stack <stack digest> --service <image ID> --service-dir <overlay dir>
+//   node deploy/single-host/stack-digest.mjs --stack <stack digest> --service <identity> --service-dir <overlay dir>
 //
 //   source-taster-service-stack/1
 //   stack sha256:<64 hex>
@@ -101,7 +103,7 @@ if (import.meta.main) {
       console.error(
         name === "stack"
           ? "stack-digest: --stack must be a stack digest (sha256:<64 hex>)"
-          : `stack-digest: the ${name} image must be a local image ID (sha256:<64 hex>)`,
+          : `stack-digest: the ${name} image must be an image identity (sha256:<64 hex>)`,
       );
       process.exit(64);
     }
