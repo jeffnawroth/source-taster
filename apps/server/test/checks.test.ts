@@ -80,7 +80,7 @@ it("rejects 1001 Check references with a limit Problem before enqueueing", async
 it("uses the Operator-configured Check intake limit", async () => {
   const { startTestService } = await import("./support/service.ts");
   const service = await startTestService(
-    Number(process.env.SOURCE_TASTER_TEST_LIMIT_PORT ?? 34176),
+    Number(process.env.SOURCE_TASTER_TEST_LIMIT_PORT ?? 24176),
     50,
     { SOURCE_TASTER_REFERENCE_LIMIT: "2" },
   );

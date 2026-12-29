@@ -23,7 +23,7 @@ beforeAll(async () => {
   openalex = await startDoiFixtures();
   crossref = await startDoiFixtures();
   service = await startTestService(
-    Number(process.env.SOURCE_TASTER_TEST_BIBLIOGRAPHIC_PORT ?? 54777),
+    Number(process.env.SOURCE_TASTER_TEST_BIBLIOGRAPHIC_PORT ?? 24777),
     0,
     {
       ...crossref.env,
