@@ -9,14 +9,29 @@
 //   node deploy/single-host/operational-probe.mjs <app origin> <service origin>
 //
 // Exit 1 names only the failed step and its HTTP status or Check state; the
-// token and the response bodies are never printed.
+// token and the response bodies are never printed. Exit 3: the app refuses the
+// Check because no current Measured configuration is available to it. That is
+// normal until the Operator activates the configuration of a new release.
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 
 const [app, service] = process.argv.slice(2);
 
 function fail(step, detail) {
   console.error(`operational-probe: ${step}: ${detail}`);
   process.exit(1);
+}
+
+// 24 attempts, 5 seconds apart: two minutes.
+const retryDelay = Number(process.env.OPERATIONAL_PROBE_RETRY_MS ?? 5000);
+let attempts = 24;
+
+function awaitsActivation(body) {
+  try {
+    return JSON.parse(body).code === "authority-unavailable";
+  } catch {
+    return false;
+  }
 }
 
 async function call(step, url, options = {}, timeout = 15_000) {
@@ -28,6 +43,16 @@ async function call(step, url, options = {}, timeout = 15_000) {
     });
     const body = await response.text();
     if (response.ok) return body;
+    // A new abuse authority admits nobody for its first 60 seconds.
+    if (step === "guest-token" && response.status === 503 && attempts > 0) {
+      attempts -= 1;
+      await delay(retryDelay);
+      return call(step, url, options, timeout);
+    }
+    if (step === "check" && response.status === 503 && awaitsActivation(body)) {
+      console.error("operational-probe: check: no active configuration");
+      process.exit(3);
+    }
     fail(step, `status ${response.status}`);
   } catch (error) {
     fail(step, error.cause?.code ?? error.name);

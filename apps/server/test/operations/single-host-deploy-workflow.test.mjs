@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
@@ -42,6 +43,11 @@ test("only a manual exact-commit release can use the protected single-host envir
     step.run?.includes("app-image.ts --publication"),
   );
   assert.ok(publication >= 0 && image > publication);
+  // Docker 29 gives a loaded image another ID, so the ID is never approved.
+  const identities = preparation.flatMap(
+    (step) => step.run?.match(/image-identity\.sh/g) ?? [],
+  );
+  assert.equal(identities.length, 2);
 
   for (const job of [workflow.jobs.prepare, workflow.jobs.deploy]) {
     const checkout = job.steps.find((step) =>
@@ -122,7 +128,7 @@ test("the SSH release checks the approved fingerprint before connecting", async 
   await mkdir(join(dir, "bin"));
   await writeFile(
     join(dir, "bin/ssh"),
-    '#!/bin/sh\nprintf "%s\\n" "$@" > "$RUNNER_TEMP/ssh-args"\nexit 255\n',
+    '#!/bin/sh\nprintf "%s\\n" "$@" > "$RUNNER_TEMP/ssh-args"\ntar -tf - > "$RUNNER_TEMP/ssh-files"\nexit 255\n',
     { mode: 0o700 },
   );
   const image = "sha256:" + "1".repeat(64);
@@ -176,7 +182,21 @@ test("the SSH release checks the approved fingerprint before connecting", async 
     JSON.stringify({ app: image, extractor: image, stackDigest }),
   );
   await writeFile(join(dir, "prepared/images.tar"), "fixture");
-  function release() {
+  // What the guard wrote for the configuration that is about to be released.
+  const record = '{"synthetic":"qualification record"}';
+  const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  async function release(receipt = {}) {
+    await writeFile(join(dir, "qualification.json"), record);
+    await writeFile(
+      join(dir, "deployment-receipt.json"),
+      JSON.stringify({
+        complete: true,
+        profile: "normal",
+        configSha256: sha256(await readFile(configFile)),
+        qualificationSha256: sha256(record),
+        ...receipt,
+      }),
+    );
     return spawnSync("bash", [sshRelease], {
       cwd: dir,
       env,
@@ -190,7 +210,7 @@ test("the SSH release checks the approved fingerprint before connecting", async 
       sshHostKeyFingerprint: "SHA256:" + "A".repeat(43),
     }),
   );
-  const refused = release();
+  const refused = await release();
   assert.equal(refused.status, 78, refused.stderr);
   assert.match(refused.stderr, /"reason":"host-key-fingerprint"/);
   await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
@@ -207,7 +227,7 @@ test("the SSH release checks the approved fingerprint before connecting", async 
       stackDigest,
     }),
   );
-  const wrongExtractor = release();
+  const wrongExtractor = await release();
   assert.equal(wrongExtractor.status, 78, wrongExtractor.stderr);
   assert.match(wrongExtractor.stderr, /"reason":"isolation"/);
   await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
@@ -232,7 +252,7 @@ test("the SSH release checks the approved fingerprint before connecting", async 
       },
     }),
   );
-  const draftWebsite = release();
+  const draftWebsite = await release();
   assert.equal(draftWebsite.status, 78, draftWebsite.stderr);
   assert.match(draftWebsite.stderr, /"reason":"website-publication"/);
   await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
@@ -244,7 +264,7 @@ test("the SSH release checks the approved fingerprint before connecting", async 
       paidPlansActive: !config.paidPlansActive,
     }),
   );
-  const mismatchedPlans = release();
+  const mismatchedPlans = await release();
   assert.equal(mismatchedPlans.status, 78, mismatchedPlans.stderr);
   assert.match(mismatchedPlans.stderr, /"reason":"website-publication"/);
   await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
@@ -252,15 +272,54 @@ test("the SSH release checks the approved fingerprint before connecting", async 
     configFile,
     JSON.stringify({ ...config, sshHostKeyFingerprint: fingerprint }),
   );
-  const disconnected = release();
+  for (const [receipt, reason] of [
+    [{ complete: false }, "receipt"],
+    [{ configSha256: "b".repeat(64) }, "receipt"],
+    [{ qualificationSha256: "b".repeat(64) }, "qualification-record"],
+    [{ qualificationSha256: undefined }, "qualification-record"],
+  ]) {
+    const refusedReceipt = await release(receipt);
+    assert.equal(refusedReceipt.status, 78, refusedReceipt.stderr);
+    assert.ok(refusedReceipt.stderr.includes(`"reason":"${reason}"`));
+  }
+  await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
+  const sent = [
+    "images.tar",
+    "Caddyfile",
+    "compose.yaml",
+    "extractor-seccomp.json",
+    "stack-digest.mjs",
+    "image-identity.sh",
+    "operational-probe.mjs",
+    "activate-release.sh",
+    "program.env",
+  ];
+  const sentFiles = async () =>
+    (await readFile(join(dir, "ssh-files"), "utf8")).trim().split("\n");
+  const preview = await release({
+    profile: "public-preview",
+    qualificationSha256: undefined,
+  });
+  assert.equal(preview.status, 255, preview.stderr);
+  assert.deepEqual(await sentFiles(), sent);
+  assert.match(await readFile(join(dir, "ssh-args"), "utf8"), / - *$/m);
+  const disconnected = await release();
   assert.equal(disconnected.status, 255, disconnected.stderr);
   const args = (await readFile(join(dir, "ssh-args"), "utf8")).split("\n");
+  assert.deepEqual(await sentFiles(), [...sent, "qualification.json"]);
+  assert.ok(
+    args
+      .at(-2)
+      .trimEnd()
+      .endsWith(` ${sha256(record)}`),
+    args.at(-2),
+  );
   assert.ok(args.includes("StrictHostKeyChecking=yes"));
   assert.ok(args.includes("GlobalKnownHostsFile=/dev/null"));
   assert.ok(args.includes("HostKeyAlgorithms=ssh-ed25519"));
 });
 
-test("the host verifies its loaded image IDs and stack bytes before starting Compose", async (t) => {
+test("the host verifies its loaded image identities and stack bytes before starting Compose", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "st-activate-release-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -279,6 +338,9 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
     "compose.yaml",
     "extractor-seccomp.json",
     "stack-digest.mjs",
+    "image-identity.sh",
+    "operational-probe.mjs",
+    "activate-release.sh",
   ];
   for (const file of files)
     await writeFile(
@@ -293,7 +355,8 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
     { cwd: release, encoding: "utf8" },
   ).stdout.trim();
   const eventLog = join(dir, "events");
-  await writeFile(join(bin, "flock"), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+  for (const name of ["flock", "sleep"])
+    await writeFile(join(bin, name), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
   const programEnvironment = {
     SOURCE_TASTER_LAUNCH_PROFILE: "public-preview",
     SOURCE_TASTER_WEBSITE_HOST: "preview.example.org",
@@ -316,10 +379,16 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
       "#!/bin/bash",
       'cd "$(dirname "$0")/.."',
       'case "$1" in',
-      "  load) echo load >> events ;;",
+      `  load) echo load >> events; printf 'Loaded image ID: %s\\n' ${app} ${extractor} ;;`,
       '  image) for arg in "$@"; do :; done; printf "%s\\n" "$arg" ;;',
+      // The classic image store: the image ID is the configuration digest.
+      `  save) saved=$(mktemp -d); echo '[{"Config":"blobs/sha256/'"\${2#sha256:}"'"}]' > "$saved/manifest.json"`,
+      '    tar -cf - -C "$saved" manifest.json; rm -r "$saved" ;;',
+      "  ps) echo container ;;",
+      "  inspect) echo web running 0 2027-01-01T00:00:00Z ;;",
       '  compose) case " $* " in',
       '    *" up --detach --wait "*) echo up >> events ;;',
+      '    *" exec -T postgres psql "*) cat > /dev/null ;;',
       "    *' config --format json '*) echo '" + rendered + "' ;;",
       "    *) exit 99 ;;",
       "  esac ;;",
@@ -362,6 +431,7 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
         "a".repeat(64),
         app,
         extractor,
+        "-",
       ],
       {
         env: { ...process.env, PATH: bin + ":" + process.env.PATH },

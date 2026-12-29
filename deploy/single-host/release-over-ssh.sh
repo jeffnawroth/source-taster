@@ -52,12 +52,11 @@ JS
   mkdir "$work/service"
   cp "$SERVICE_STACK_DIR/Caddyfile" "$SERVICE_STACK_DIR/compose.yaml" "$work/service/"
   archive=(-C "$RUNNER_TEMP/prepared" images.tar
-    -C "$work" service/Caddyfile service/compose.yaml
-    -C "$scripts" operational-probe.mjs)
+    -C "$work" service/Caddyfile service/compose.yaml)
 else
   release=$(node --input-type=module - "$work" <<'JS'
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 
 function refuse(reason) {
   console.error(JSON.stringify({code: "deployment-refused", reason}));
@@ -66,6 +65,7 @@ function refuse(reason) {
 
 const configBytes = readFileSync(process.env.OPS_DEPLOY_CONFIG);
 const config = JSON.parse(configBytes);
+const configSha256 = createHash("sha256").update(configBytes).digest("hex");
 const images = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/prepared/stack.json"));
 const imageId = /^sha256:[a-f0-9]{64}$/;
 if (!imageId.test(images.extractor) || images.extractor !== config.extraction.image) refuse("isolation");
@@ -95,7 +95,21 @@ for (const key of keys) {
   programEnv += `${key}='${value}'\n`;
 }
 writeFileSync(process.argv[2] + "/program.env", programEnv);
-console.log(config.stackDigest, createHash("sha256").update(configBytes).digest("hex"), images.app, images.extractor);
+
+// The guard recomputed the qualification record from the signed configuration.
+// Its receipt, not the file next to it, says which bytes the host must hold.
+const receipt = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/deployment-receipt.json"));
+if (receipt.complete !== true || receipt.configSha256 !== configSha256) refuse("receipt");
+let qualification = "-";
+if (receipt.profile !== "public-preview") {
+  qualification = receipt.qualificationSha256;
+  const record = process.env.RUNNER_TEMP + "/qualification.json";
+  if (!/^[a-f0-9]{64}$/.test(qualification) ||
+      createHash("sha256").update(readFileSync(record)).digest("hex") !== qualification)
+    refuse("qualification-record");
+  copyFileSync(record, process.argv[2] + "/qualification.json");
+}
+console.log(config.stackDigest, configSha256, images.app, images.extractor, qualification);
 JS
 )
   read -r -a arguments <<< "$release"
@@ -103,7 +117,9 @@ JS
   [[ "$actual" == "${arguments[0]}" ]] || refuse stack-digest
   archive=(-C "$RUNNER_TEMP/prepared" images.tar
     -C "$scripts" Caddyfile compose.yaml extractor-seccomp.json stack-digest.mjs
+    image-identity.sh operational-probe.mjs activate-release.sh
     -C "$work" program.env)
+  if [[ "${arguments[4]}" != - ]]; then archive+=(qualification.json); fi
 fi
 
 remote_script=$(cat "$scripts/activate-release.sh")
