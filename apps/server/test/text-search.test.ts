@@ -12,7 +12,13 @@ import {
   commerceCatalogPath,
   emptyCommerceCatalog,
 } from "../scripts/empty-commerce-catalog.ts";
+// @ts-expect-error -- plain JavaScript for the stack test, without types.
+import { syntheticReference as stackReference } from "./single-host/operational-checks.mjs";
 
+const syntheticReference = stackReference as {
+  originalText: string;
+  fields: Record<string, unknown>;
+};
 type Fixture = Awaited<ReturnType<typeof startDoiFixtures>>;
 let crossref: Fixture,
   openalex: Fixture,
@@ -74,11 +80,13 @@ beforeEach(() => {
   googlebooks.respond("/books/v1/volumes", 200, { totalItems: 0 });
 });
 
-async function check(text: string) {
+async function check(input: string | typeof syntheticReference) {
   const response = await fetch(`${service.apiUrl}/v1/checks`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(
+      typeof input === "string" ? { text: input } : { references: [input] },
+    ),
   });
   expect(response.status, await response.clone().text()).toBe(201);
   const { id } = CheckResponse.parse(await response.json()).data;
@@ -160,6 +168,15 @@ it("never gives Not found for a book without a match", async () => {
   expect(result.verdict).toBe("not-verifiable");
   expect(result.reasons).toEqual(["outside-coverage"]);
   expect(result.failedSources).toEqual([]);
+});
+
+// The single-host stack test runs without fixtures and relies on this.
+it("asks no Data source for the synthetic court decision of the stack test", async () => {
+  const result = await check(syntheticReference);
+  expect(result.verdict).toBe("not-verifiable");
+  expect(result.reasons).toEqual(["outside-coverage"]);
+  expect(result.evidence).toEqual([]);
+  for (const f of all()) expect(f.requests).toHaveLength(0);
 });
 
 it.each([

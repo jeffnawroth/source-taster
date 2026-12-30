@@ -132,13 +132,18 @@ export async function guestToken(service) {
     .accessToken;
 }
 
-/** The fixed synthetic Reference: a webpage without DOI. */
+/**
+ * The fixed synthetic Reference: an invented court decision, dated in the
+ * future. No Data source holds court decisions, so none is asked. Every other
+ * kind of Reference, a webpage included, is searched by its text.
+ */
 export const syntheticReference = {
-  originalText: "Source Taster synthetic Check. https://example.com/synthetic",
+  originalText:
+    "BGH, Urteil vom 1. Januar 2099 - X ZR 0/99 (Source Taster synthetic Check)",
   fields: {
-    type: "webpage",
+    type: "legal_case",
     title: "Source Taster synthetic Check",
-    URL: "https://example.com/synthetic",
+    issued: { literal: "1. Januar 2099" },
   },
 };
 
@@ -275,18 +280,12 @@ export function registerOperationalChecks({ compose, must, dir, ca, site }) {
       );
       assert.equal(stored.kind, "verdict", JSON.stringify(stored));
       assert.deepEqual(stored, streamed);
-      // Without a DOI and with URL checks disabled, the Verdict needs no
-      // Source call: the check stays deterministic in CI.
-      assert.equal(stored.verdict, "not-verifiable");
-      assert.ok(
-        stored.evidence.some(
-          (item) =>
-            item.source === "url" &&
-            item.outcome === "disabled" &&
-            item.reason === "operator-disabled",
-        ),
-        JSON.stringify(stored.evidence),
-      );
+      // A court decision is outside every Data source's coverage. The evidence
+      // names each Source that was asked or switched off, so an empty list
+      // means that no request left the stack.
+      assert.equal(stored.verdict, "not-verifiable", JSON.stringify(stored));
+      assert.deepEqual(stored.reasons, ["outside-coverage"]);
+      assert.deepEqual(stored.evidence, []);
     },
   );
 
