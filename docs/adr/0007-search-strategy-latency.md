@@ -163,3 +163,14 @@ A Check runs three References at a time ([ADR-0029](0029-own-check-permit-conten
 - The report states the mean from Check start next to it, so the difference stays visible.
 
 This is easier to meet than the earlier reading. The limits of 3 s and 15 s do not change.
+
+## 2026-12-30 amendment on searching with the whole Reference
+
+The measurement of 29 December 2026 failed mainly because searches were built from parsed fields: a wrong title boundary hid the right work ([#535](https://github.com/jeffnawroth/source-taster/issues/535)). The search now sends the printed Reference itself. This replaces the source order, the three query kinds and the searches required for Not found above, for the routes that are on at launch.
+
+- **Query text.** The original text without its list number, URLs, DOIs and e-mail addresses. For a Reference that a person edited or a library import supplied, the text is composed from the current fields. Crossref receives up to 1,000 characters (`query.bibliographic`, ten records), Google Books up to 300. Open Library and OpenAlex receive the words of the text joined by OR (ten records).
+- **Order.** doi.org and the identifier lookups stay first. A search follows only when they identify nothing: Crossref, Open Library, Google Books, OpenAlex. Each is asked at most once. The search ends when a record agrees in every printed detail, and before OpenAlex, whose daily allowance is the scarcest, when any record is identified.
+- **Book catalogues.** Open Library and Google Books are not asked for a Reference printed clearly as a journal article.
+- **One conditional second search.** Crossref is asked once more with parsed fields when one record agrees in authors and numbers but contradicts the title, or carries the title with other authors. This finds the second work of a Mixed citation. A Reference therefore needs at most two Crossref searches instead of three.
+- **Not found** needs a completed search at every responsible Data source: Crossref and OpenAlex, and both book catalogues as well unless the Reference is clearly a journal article. A Data source that is down, over its budget or switched off never leads to Not found.
+- **Duration.** One Crossref search with the whole text took a median of 6.3 s in the samples of #535. A list of 100 References without DOIs then takes about 315 s. The decision of 24 December on a disturbed Data source covers this only while Crossref answers slowly.

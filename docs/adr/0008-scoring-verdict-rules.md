@@ -118,6 +118,24 @@ Not found still requires completed negative coverage and no other unresolved ide
 
 The second-record rule above now also covers cited fields that compare as `not-determinable`, such as a page range that cannot be compared with the identifying record's page value. The Scoring rules version moves to `article-verdict-484-2` and the Search strategy versions move to `article-search-394-4`, `book-search-79-8` and `web-doi-search-80-4`. They supersede the versions named in the earlier amendments and are the current ones.
 
+## Amendment (30 December 2026, #535)
+
+Identity was derived from Field scores of parsed fields, so a wrongly parsed Reference lost its own work. A Candidate is now compared with the whole printed Reference. The [Owner decision](https://github.com/jeffnawroth/source-taster/issues/535#issuecomment-8212278487) also limits Not found. Where the sections above differ, this amendment wins; the web route, which is off at launch, keeps its rules.
+
+- **Identity by text.** For every record received, the rules look for its title, authors, year, volume, first page and journal in the printed text. It is the cited work when the title is printed together with the first author or two further details, or when first author, year, volume and first page all agree, or when most of a longer title and three details agree. A title alone still never establishes identity. A whole book is not taken for an article that names its title.
+- **Deviations stay visible.** Fields are compared as before ([ADR-0025](0025-comparison-profile.md#amendment-30-december-2026-535)). A detail that the text prints differently from the identified record gives Exists, with deviations, also when the parser did not find that field.
+- **URL.** A printed URL that differs from the record's no longer makes an identified work Not verifiable. The web route's rules for web sources do not change.
+- **DOI conflict and Mixed citation** keep their meaning and precedence. A DOI is foreign when its own record is neither the printed work nor similar to it, and another record with the printed title and first author carries a different DOI. Mixed citation needs one record with the printed title and none of its authors in the text, and a different work whose authors and numbers agree.
+- **Not found only for contributions.** All of these must hold:
+  1. The text is built like a journal article, a chapter or a conference paper. Books, web pages, reports, theses and patents are not, and neither are forms the rules do not know, such as mostly non-Latin text.
+  2. The searches named in the [ADR-0007 amendment](0007-search-strategy-latency.md#2026-12-30-amendment-on-searching-with-the-whole-reference) completed.
+  3. No record is the cited work.
+  4. No similar record leaves the question open. A similar record counts when at least two of first author, year, volume and first page also agree.
+- **Otherwise Not verifiable**, with the reason: a similar record (`ambiguous-identity`), a type that is never Not found (`outside-coverage`) or an incomplete search (`insufficient-search`, `sources-unavailable`).
+- **Versions.** Scoring rules `text-verdict-535-1` with `text-match-535-1`, Search strategy `text-search-535-1`.
+
+The numbers in point 4 and in the identity rule were chosen on the Development set and on natural samples of #535. A fresh sample confirms them before any measurement ([analysis](../implementation/535-rebuild-analysis.md)).
+
 ## Rejected shortcuts
 
 - **Score or shared-field count as identity:** a title-only 100% Score has no independent identity proof.

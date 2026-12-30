@@ -57,6 +57,17 @@ A measurement was bound to one commit, so a corrected translation invalidated it
 - **(d) Still bound to the exact commit.** The load replay, the source and provider receipts, the Measured configuration ID and the deployment guard do not change. Calibration records log the verdict digest next to the commit; a record from before this amendment stays usable.
 - **(e) A changed digest before launch.** If the verdict digest changes before launch, the Quality gate runs again on the new digest. Nothing is tuned between the two measurements: the result on the Reference test set must not inform any change to Scoring rules, comparison parameters or the Search strategy.
 
+## Amendment (30 December 2026, Not verifiable for invented works outside Not found)
+
+The [Owner decided on 30 December 2026](https://github.com/jeffnawroth/source-taster/issues/535#issuecomment-8212278487) that the product gives Not found only for journal articles and similarly built contributions ([ADR-0008 amendment](0008-scoring-verdict-rules.md#amendment-30-december-2026-535)). Books, web pages, reports, theses and patents without a match are Not verifiable. Where the sections below differ from this amendment, the amendment wins.
+
+**This changes the definition after a seen miss.** The parser-only configuration of [#535](https://github.com/jeffnawroth/source-taster/issues/535) was measured on 29 December 2026 and missed: 32 of 449 False alarms (at most 13 allowed), 138 of 150 invented works (143 needed) and 300 of 304 detected. The change below was decided the day after and makes the target for invented works easier to reach. It is a decision about what the product claims, not a finding that the earlier measurement was wrong: that miss stands, and its configuration cannot be released.
+
+- **(a) New expected outcome.** For a record of class *entirely invented* with the type label book, report, webpage, thesis or patent, Not verifiable is a right outcome next to a red Verdict, and counts as a hit for *Detection of entirely invented works*. Correct and Exists, with deviations stay misses.
+- **(b) The label of the set decides.** The type is the label recorded in the test set before this change. What the product makes of the text never decides, so a wrong classification by the product cannot excuse itself. Invented articles, chapters and conference papers still need a red Verdict.
+- **(c) Nothing else moves.** The targets (95 % invented, 98 % Detection), the 3 % False-alarm limit and the 77 % Correctness target stay. No record leaves the set and no denominator changes. A real book, report or web page that ends Not verifiable still counts against Correctness. A run in which Data sources failed is still invalid; an outage is never a hit.
+- **(d) Openness.** The pre-registration and the report name this change, the miss before it and the number of affected records. The measurement log also gives the result by source type, so the result under the old definition can be read next to the new one.
+
 ## Storage and rights
 
 - **Private dataset repository.** The Reference test set, the Development set, the replay fixtures, the other fixture suites and the measurement logs live in their own private, versioned repository, outside the open-core repository (ADR-0001). This keeps the targets from being tuned against public answers and prevents third parties from optimizing against them.
@@ -75,7 +86,7 @@ Every record has exactly one class:
 | real, correctly cited | Correct | Correctness (APA only), False alarms (all styles) |
 | real, with deviations | Exists, with deviations, with the deviating fields | no section 14.4 target; regression check |
 | falsified (with mutation type, such as swapped title, wrong DOI, invented author, wrong year) | one fixed Verdict per record | Detection |
-| entirely invented | a red Verdict | Detection and Detection of entirely invented works |
+| entirely invented | a red Verdict; for books, reports, web pages, theses and patents also Not verifiable ([amendment of 30 December 2026](#amendment-30-december-2026-not-verifiable-for-invented-works-outside-not-found)) | Detection and Detection of entirely invented works |
 | outside coverage (such as a law or an archival record) | Not verifiable | regression check |
 
 - **Record content.**
