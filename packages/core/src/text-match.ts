@@ -480,8 +480,10 @@ function printsJournal(
       agreed = 0,
       letters = 0;
     for (const word of title) {
+      const from = at;
       while (
         at < tokens.length &&
+        at < from + 3 &&
         !covered.has(at) &&
         functionWord.test(tokens[at]!.word) &&
         !(
@@ -702,7 +704,7 @@ function endsElsewhere(text: string, first?: string, last?: string): boolean {
 const shortenedAuthors =
   /\bet\.? (?:al(?:ii|iae|ia)?|coll)\b|\bu\. ?a\.|(?:\band|&) (?:others|colleagues)\b|…|(?:\.\s?){3}/iu;
 const notAName =
-  /^(?:and|und|et|al|alii|others|eds?|hrsg|hg|jr|sr|ii|iii|in|van|von|der|den|de|del|della|di|da|dos|du|la|le|ter|ten|zu|zur|el|dr|prof)$/u;
+  /^(?:and|und|et|al|alii|coll|colleagues|others|eds?|hrsg|hg|jr|sr|ii|iii|in|van|von|der|den|de|del|della|di|da|dos|du|la|le|ter|ten|zu|zur|el|dr|prof)$/u;
 /**
  * The text prints every author of the record in the record's order with fitting
  * initials, and the parsed author list names nobody else.
