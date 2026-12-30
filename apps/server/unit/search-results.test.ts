@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import type {
   Evidence,
   RetrievedCandidate,
-} from "@source-taster/core/verification";
+} from "@source-taster/core";
 import { queryTerms, searchResult } from "../src/sources/shared.ts";
 
 const evidence: Evidence = {
