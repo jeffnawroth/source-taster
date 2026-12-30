@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { decodeHTML } from "entities";
-export function clean(raw: string, journal = false) {
+/** A provider's text without markup, broken characters and typographic marks. */
+export function repaired(raw: string, journal = false): string {
   let value = decodeHTML(raw.replace(/<[^>]*>/gu, ""));
   // Inspect the case-preserved token after provider cleanup, before folding.
   if (journal)
@@ -37,7 +38,7 @@ export function clean(raw: string, journal = false) {
       Ÿ: 159,
     };
     const chars = [...value];
-    let repaired = "";
+    let mended = "";
     for (let i = 0; i < chars.length; i++) {
       const first = chars[i]!;
       const byte = first.codePointAt(0)!;
@@ -55,7 +56,7 @@ export function clean(raw: string, journal = false) {
           .map((c) => windows[c] ?? c.codePointAt(0)!);
         if (bytes.every((byte) => byte <= 255)) {
           try {
-            repaired += decodeURIComponent(
+            mended += decodeURIComponent(
               bytes
                 .map((byte) => "%" + byte.toString(16).padStart(2, "0"))
                 .join(""),
@@ -67,16 +68,18 @@ export function clean(raw: string, journal = false) {
           }
         }
       }
-      repaired += first;
+      mended += first;
     }
-    value = repaired;
+    value = mended;
   }
-  value = value
+  return value
     .normalize("NFKC")
     .replace(/[‐‑‒–—−]/gu, "-")
     .replace(/[‘’‚‛]/gu, "'")
     .replace(/[“”„‟]/gu, '"');
-  return [...value]
+}
+export function clean(raw: string, journal = false) {
+  return [...repaired(raw, journal)]
     .map((c) => (c === "ı" ? c : c.toUpperCase().toLowerCase()))
     .join("")
     .replaceAll("ß", "ss")

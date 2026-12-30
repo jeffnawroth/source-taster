@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Identity by text (#535, ADR-0008): a Candidate is compared with the whole
 // printed Reference instead of its parsed fields. Pure rules, no I/O.
-import { clean } from "./comparison-normalization.ts";
+import { clean, repaired } from "./comparison-normalization.ts";
 import {
   createParser,
   type Csl,
@@ -112,7 +112,9 @@ const readable = (text: string) =>
     .replace(/¨\s?([aouAOU])/gu, "$1\u0308")
     .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/gu, "")
     .normalize("NFKC")
-    .replace(/(\p{Ll})[-‐]\s*\n\s*(?=\p{Ll})/gu, "$1");
+    .replace(/(\p{Ll})[-‐]\s*\n\s*(?=\p{Ll})/gu, "$1")
+    // "andR. Roe"
+    .replace(/(?<=[\s,])(and|und)(?=\p{Lu}\.)/gu, "$1 ");
 /** Text as it may leave the server: no address in it (privacy text, #535). */
 export const withoutAddresses = (text: string) =>
   addresses
@@ -156,7 +158,7 @@ export function wordingOf(reference: StructuredReference): ReferenceWording {
   const late = at > longOpening;
   // Numbers in a title such as "Lanterns 1914-1918" are no volume or page.
   // The parser may have taken "In …" for a part of the title.
-  const [ownTitle = ""] = title.split(/(?<=[.?!]\s+)(?=In:?\s)/u);
+  const [ownTitle = ""] = title.split(containing);
   const shape = undated(at < 0 ? text : text.replace(ownTitle, " "));
   return {
     text,
@@ -178,12 +180,16 @@ export function wordingOf(reference: StructuredReference): ReferenceWording {
       !standard.test(text),
   };
 }
+/** Between a title and the "In …" that names the containing work. */
+const containing = /(?<=[.?!]\s+)(?=In:?\s)/u;
 /** Google Books reads 300 characters of the text, OpenAlex 30 words. */
 const searchedText = 300;
 const longOpening = 150;
 
 const outOfScopeCue =
-  /https?:|www\.|\bthes[ie]s\b|dissertation|habilitation|\b(?:diss|habil)\b\.?|\bph\.?\s?d\b|(?:bachelor|master|diplom|magister|haus|seminar|doktor|examens|studien)arbeit\b|\bSSRN\b|\bNBER\b|\b(?:DP|WP)\s*(?:no|nr|#)?\.?\s*\d|preprint|\[(?:video|film|podcast|audio|song|album|tv|blog|post|tweet|photograph|software|computer|mobile|data ?set)[^\]]*\]|\breport\b|working paper|white ?paper|technical note|discussion paper|policy brief|\bpatent\b|retrieved|accessed|available (?:at|from|online)|\w+arbeit\b(?=[^\p{L}]*(?:,|\)|\]|\.|$))|\w*bericht\b(?=[^\p{L}]*(?:,|\)|\]|\.|$))|abgerufen|zugriff am|\b(?:urteil|beschluss)\b/iu;
+  /https?:|www\.|\bthes[ie]s\b|dissertation|habilitation|\b(?:diss|habil)\b\.?|\bph\.?\s?d\b|(?:bachelor|master|diplom|magister|haus|seminar|doktor|examens|studien)arbeit\b|\bSSRN\b|\bNBER\b|\b(?:DP|WP)\s*(?:no|nr|#)?\.?\s*\d|\[(?:video|film|podcast|audio|song|album|tv|blog|post|tweet|photograph|software|computer|mobile|data ?set)[^\]]*\]|\breport\b|working paper|white ?paper|technical note|discussion paper|policy brief|\bpatent\b|retrieved|accessed|available (?:at|from|online)|\w+arbeit\b(?=[^\p{L}]*(?:,|\)|\]|\.|$))|\w*bericht\b(?=[^\p{L}]*(?:,|\)|\]|\.|$))|abgerufen|zugriff am|\b(?:urteil|beschluss)\b/iu;
+/** "arXiv preprint, vol. 7, no. 5" claims the numbers of a journal. */
+const preprint = /preprint/iu;
 const courts =
   "BGH|BVerfG|BVerwG|BAG|BFH|BSG|BPatG|BayObLG|EuGH|EuG|EGMR|OLG|LG|AG|KG|OVG|VGH|VG|LAG|ArbG|LSG|SG|FG";
 /** "BGH, Urteil vom …" and "… v. …, 410 U.S. 113". */
@@ -284,6 +290,8 @@ function hasContributionShape(full: string, text: string): boolean {
   if (articleNumbers.test(text)) return true;
   if ([outOfScopeCue, legalReporter, standard].some((c) => c.test(full)))
     return false;
+  const numbered = volumeWord.test(text) && issueWord.test(text);
+  if (preprint.test(full) && !numbered) return false;
   const container = inContainer.test(text);
   const conference = proceedings.test(text);
   if (
@@ -297,7 +305,7 @@ function hasContributionShape(full: string, text: string): boolean {
     return false;
   return (
     volumeAndPage.test(text) ||
-    (volumeWord.test(text) && issueWord.test(text)) ||
+    numbered ||
     volumeAndIssue.test(text) ||
     (container && pageRange.test(text)) ||
     printedPages.test(text) ||
@@ -379,7 +387,7 @@ interface Token {
 }
 /** "Lamps & Lanterns" is "Lamps and Lanterns". */
 const spelledOut = (text: string | undefined) =>
-  clean(text ?? "").replace(/&/gu, " and ");
+  repaired(text ?? "").replace(/&/gu, " and ");
 function tokensOf(text: string): Token[] {
   const line = spelledOut(text).normalize("NFKD").replace(/\p{M}/gu, "");
   const tokens: Token[] = [];
@@ -401,7 +409,7 @@ const placesOf = (words: readonly string[], tokens: readonly Token[]) =>
     : [];
 const separates = /[,;:()[\]"“”„«»‹›!?–—|/]|\s-+\s/u;
 /** Words that lead to a journal's name or follow it. */
-const leadIn = /^(?:in|im|the|see)$/u;
+const leadIn = /^(?:in|im|the|see|proc|proceedings|annual)$/u;
 const followUp =
   /^(?:vol(?:ume)?|bd|band|jg|jahrgang|no|nr|issue|iss|heft|h|pp?|s|seiten?|pages?|art(?:icle)?|suppl(?:ement)?|advance|epub|online|published|publication|ahead|early|in|forthcoming|print)$/u;
 /**
@@ -421,8 +429,13 @@ function printsJournal(
   );
   if (!title.length) return false;
   const opens = (start: number): boolean => {
-    const token = tokens[start]!,
-      previous = tokens[start - 1];
+    const token = tokens[start]!;
+    let before = start - 1;
+    // "Proceedings of the 2019 …"
+    while (/^(?:of|the)$/u.test(tokens[before]?.word ?? "")) before--;
+    const previous = /^proc(?:eedings)?$/u.test(tokens[before]?.word ?? "")
+      ? tokens[before]
+      : tokens[start - 1];
     return (
       !previous ||
       covered.has(start - 1) ||
@@ -623,6 +636,10 @@ const familyNames = (family: string | undefined) => [
     }),
   ),
 ];
+const meeting = /\b(?:conference|symposium|workshop|congress|meeting)\b/iu;
+/** "Proceedings of the 12th …" and "2019 …" before the name of a meeting. */
+const meetingNumber =
+  /^(?:(?:proceedings|of|the|annual|(?:19|20)\d{2}|\d+(?:st|nd|rd|th))\s+)+/iu;
 /**
  * What the record prints. Print and online years and every journal title are
  * read from the received response, because CSL holds only one of each.
@@ -655,6 +672,9 @@ function recordOf(candidate: RetrievedCandidate): PrintedRecord {
       .filter((j): j is string => !!plain(j))
       // "Journal of Physics D: Applied Physics", "Nature (London)"
       .flatMap((j) => [j, j.split(/\s*(?::|\(|\s[-–—]\s)/u)[0]!])
+      .flatMap((j) =>
+        meeting.test(j) ? [j, j.replace(meetingNumber, "")] : [j],
+      )
       .filter((j) => !!plain(j)),
     subtitled: list(raw["subtitle"]).some((v) => typeof v === "string" && !!v),
     book:
@@ -706,12 +726,24 @@ export function authorsPrinted(
         .join(""),
     ),
   );
+  const recorded = new Set(
+    authors.flatMap((a) => familyNames(a.family ?? a.literal)),
+  );
   const nobodyElse = parsed.every((a) =>
-    [a.family, a.given, a.literal]
+    [recorded.has(plain(a.family)) ? "" : a.family, a.given, a.literal]
       .flatMap((part) => (part ?? "").split(/[\s.\-‐–]+/u))
       // Initials are checked beside their family name.
-      .filter((word) => word.length > 1 && word !== word.toUpperCase())
-      .concat(a.family && a.family.length > 1 ? [a.family] : [])
+      .filter(
+        (word) =>
+          word.length > 1 &&
+          word !== word.toUpperCase() &&
+          !notAName.test(plain(word)),
+      )
+      .concat(
+        a.family && a.family.length > 1 && !recorded.has(plain(a.family))
+          ? [a.family]
+          : [],
+      )
       .every((word) =>
         spellings(word).some((spelling) =>
           spelling
@@ -771,9 +803,15 @@ export function authorsPrinted(
   );
   const nobodyBefore =
     parsed.length > 0 ||
-    reference.tokens.slice(0, title ?? 0).every(
-      ({ word }) =>
+    title === undefined ||
+    reference.tokens.slice(0, title).every(
+      ({ word }, at, before) =>
         word.length < 2 ||
+        // "Lampson Dimitri" for a record that gives "Lampson, D."
+        (initials.has(word[0]!) &&
+          [before[at - 1], before[at + 1]].some(
+            (beside) => !!beside && familyWords.has(beside.word),
+          )) ||
         /\d/u.test(word) ||
         notAName.test(word) ||
         known.some((k) => k === word || k.startsWith(word)) ||
@@ -838,7 +876,10 @@ export function titleExplained(
     texts.flatMap((t) => spellings(t).flatMap((s) => s.split(" "))),
   );
   const together = [...known].join(" ");
-  return plain(title.replace(/\bno\.?\s*(?=\d)/giu, " "))
+  // The parser may have taken "In A. Roe (Ed.), Lamps" for a part of the
+  // title. The containing work is a detail of its own.
+  const [own = ""] = title.split(containing);
+  return plain(own.replace(/\bno\.?\s*(?=\d)/giu, " "))
     .split(" ")
     .every(
       (word) =>
@@ -854,7 +895,7 @@ export function titleExplained(
 }
 /** Words around a title that say nothing about the work. */
 const residue =
-  /^(?:\p{L}|\d+(?:[a-z]|pp|st|nd|rd|th)?|proc|proceedings|pp|vol|al|others|preprint|eds?|edition|aufl|auflage|trans)$/u;
+  /^(?:\p{L}|\d+(?:[a-z]|pp|st|nd|rd|th)?|proc|proceedings|pp|vol|al|others|preprint|advance|online|publication|epub|ahead|print|eds?|edition|aufl|auflage|trans)$/u;
 const misprint = (word: string, words: Iterable<string>) =>
   word.length > 5 &&
   [...words].some(
@@ -1048,6 +1089,7 @@ export function matchText(
           ? record.subtitled
           : /[^\p{L}\p{N}\s&'’-]/u.test(next.before) ||
             followUp.test(next.word) ||
+            /^(?:ph|phd|doctoral|dissertation|diss|thesis)$/u.test(next.word) ||
             record.journals.some((j) =>
               abbreviates(next.word, plain(j).split(" ")[0]!),
             ));
