@@ -9,7 +9,8 @@
     "overall": 89285715,
     "fieldDisplay": "85.71 %",
     "scoreDisplay": "89.29 %",
-    "text": "Müller, A. B. (2021). Jouranl. Journal of Testing, 12, 123–128. https://doi.org/10.5555/profile-1"
+    "fullScoreDisplay": "95.71 %",
+    "text": "Alphason, A. B. (2021). Jouranl. Journal of Testing, 12, 123–128. https://doi.org/10.5555/profile-1"
   },
   {
     "id": 2,
@@ -21,7 +22,8 @@
     "overall": 75000000,
     "fieldDisplay": "66.67 %",
     "scoreDisplay": "75.00 %",
-    "text": "Müller, A. B. (2021). ABC. Journal of Testing, 12, 123–128. https://doi.org/10.5555/profile-2"
+    "fullScoreDisplay": "90.00 %",
+    "text": "Alphason, A. B. (2021). ABC. Journal of Testing, 12, 123–128. https://doi.org/10.5555/profile-2"
   },
   {
     "id": 3,
@@ -33,7 +35,8 @@
     "overall": 100000000,
     "fieldDisplay": "100.00 %",
     "scoreDisplay": "100.00 %",
-    "text": "Müller, A. B. (2021). Müller. Journal of Testing, 12, 123–128. https://doi.org/10.5555/profile-3"
+    "fullScoreDisplay": "100.00 %",
+    "text": "Alphason, A. B. (2021). Müller. Journal of Testing, 12, 123–128. https://doi.org/10.5555/profile-3"
   },
   {
     "id": 4,
@@ -45,7 +48,8 @@
     "overall": 89285715,
     "fieldDisplay": "85.71 %",
     "scoreDisplay": "89.29 %",
-    "text": "Müller, A. B. (2021). Mueller. Journal of Testing, 12, 123–128. https://doi.org/10.5555/profile-4"
+    "fullScoreDisplay": "95.71 %",
+    "text": "Alphason, A. B. (2021). Mueller. Journal of Testing, 12, 123–128. https://doi.org/10.5555/profile-4"
   },
   {
     "id": 5,
@@ -57,7 +61,8 @@
     "overall": 100000000,
     "fieldDisplay": "100.00 %",
     "scoreDisplay": "100.00 %",
-    "text": "Müller, A. B. (2021). MÃ¼ller. Journal of Testing, 12, 123–128. https://doi.org/10.5555/profile-5"
+    "fullScoreDisplay": "100.00 %",
+    "text": "Alphason, A. B. (2021). MÃ¼ller. Journal of Testing, 12, 123–128. https://doi.org/10.5555/profile-5"
   },
   {
     "id": 6,
@@ -69,7 +74,8 @@
     "overall": 100000000,
     "fieldDisplay": "100.00 %",
     "scoreDisplay": "100.00 %",
-    "text": "Müller, A. B. (2021). Comparison example. Journal of Testing, 12, 125–126. https://doi.org/10.5555/profile-6"
+    "fullScoreDisplay": "100.00 %",
+    "text": "Alphason, A. B. (2021). Comparison example. Journal of Testing, 12, 125–126. https://doi.org/10.5555/profile-6"
   },
   {
     "id": 7,
@@ -81,7 +87,8 @@
     "overall": 91666667,
     "fieldDisplay": "50.00 %",
     "scoreDisplay": "91.67 %",
-    "text": "Müller, A. B. (2021). Comparison example. Journal of Testing, 12, 127–130. https://doi.org/10.5555/profile-7"
+    "fullScoreDisplay": "99.00 %",
+    "text": "Alphason, A. B. (2021). Comparison example. Journal of Testing, 12, 127–130. https://doi.org/10.5555/profile-7"
   },
   {
     "id": 8,
@@ -93,7 +100,8 @@
     "overall": 100000000,
     "fieldDisplay": "100.00 %",
     "scoreDisplay": "100.00 %",
-    "text": "Müller, A. B. (2021). Comparison example. Journal of Testing, 12, 123–8. https://doi.org/10.5555/profile-8"
+    "fullScoreDisplay": "100.00 %",
+    "text": "Alphason, A. B. (2021). Comparison example. Journal of Testing, 12, 123–8. https://doi.org/10.5555/profile-8"
   },
   {
     "id": 9,
@@ -105,7 +113,8 @@
     "overall": 99999999,
     "fieldDisplay": "99.99 %",
     "scoreDisplay": "99.99 %",
-    "text": "Müller, A. B. (2021). Comparison example. Journal of Testing, 12, 1–200000000. https://doi.org/10.5555/profile-9"
+    "fullScoreDisplay": "99.99 %",
+    "text": "Alphason, A. B. (2021). Comparison example. Journal of Testing, 12, 1–200000000. https://doi.org/10.5555/profile-9"
   },
   {
     "id": 10,
@@ -117,6 +126,7 @@
     "overall": 100000000,
     "fieldDisplay": "100.00 %",
     "scoreDisplay": "100.00 %",
-    "text": "Müller, A. B. (2021). Comparison example. Journal of Testing (JOT), 12, 123–128. https://doi.org/10.5555/profile-10"
+    "fullScoreDisplay": "100.00 %",
+    "text": "Alphason, A. B. (2021). Comparison example. Journal of Testing (JOT), 12, 123–128. https://doi.org/10.5555/profile-10"
   }
 ]

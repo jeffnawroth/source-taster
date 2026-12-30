@@ -23,6 +23,22 @@ export async function registerPreviewFixtures(
 ) {
   if (options.bibliographic)
     fixtures.respond("/works", 200, { message: { items: [] } });
+  // The text search identifies a work by its printed details, so its records
+  // carry them all, as real Crossref records do. The DOI tracer compares only
+  // the field under test.
+  const byText = !!options.bibliographic || options.web;
+  const printedDetails = (title: string) =>
+    byText
+      ? {
+          type: "journal-article",
+          title: [title],
+          author: [{ family: "Alphason", given: "A. B." }],
+          published: { "date-parts": [[2021]] },
+          "container-title": ["Journal of Testing"],
+          volume: "12",
+          page: "123-128",
+        }
+      : {};
   // Exact development comparison witnesses, served only by the owned HTTP edge.
   const comparisonCases = JSON.parse(
     await readFile(
@@ -37,6 +53,7 @@ export async function registerPreviewFixtures(
     });
     fixtures.respond(`/works/${c.doi}`, 200, {
       message: {
+        ...printedDetails("Comparison example"),
         DOI: c.doi,
         [c.field]: ["title", "container-title"].includes(c.field)
           ? [c.metadata]
@@ -50,6 +67,7 @@ export async function registerPreviewFixtures(
   });
   fixtures.respond("/works/10.5555/browser-authors", 200, {
     message: {
+      ...printedDetails("Assignment example"),
       DOI: "10.5555/browser-authors",
       author: [
         { family: "Beta", given: "Ben" },
