@@ -4,6 +4,7 @@
 // the browser suites serve has no origin (see e2e/page-chrome.spec.ts), so this
 // renders the real Page.astro through Astro's in-process dev server instead: no
 // second website build, no Pagefind, and the preview build stays unchanged.
+// #110: it also shows that the Verdict glyphs fit the hosting policy.
 // #223: the same server renders the page head in publication mode, which the
 // browser suites cannot reach, to check the Open Graph and X image tags.
 import assert from "node:assert/strict";
@@ -94,6 +95,22 @@ for (const language of ["en", "de"] as const) {
     });
   }
 }
+
+// The hosting policy (hosting.ts, "style-src 'self'") refuses style attributes:
+// a Verdict glyph that needs one is a black disc on the released site.
+for (const language of ["en", "de"] as const)
+  void test(`the Verdict glyphs need no style attribute (/${language}/)`, async () => {
+    const html = await render(`/${language}/`, {});
+    assert.doesNotMatch(html, /<[^>]*\sstyle=/u);
+    const glyphs = [
+      ...html.matchAll(/<svg\b[^>]*data-verdict="[^"]+"[^>]*>[^]*?<\/svg>/gu),
+    ].map(([glyph]) => glyph);
+    assert.equal(glyphs.length, 4);
+    for (const glyph of glyphs) {
+      assert.match(glyph, /\sfill="/u);
+      assert.match(glyph, /\sstroke-width="/u);
+    }
+  });
 
 const metaTags = (html: string) =>
   [
