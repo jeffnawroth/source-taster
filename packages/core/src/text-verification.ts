@@ -55,8 +55,8 @@ import {
   type VerdictResult,
 } from "./verification.ts";
 
-export const textVerdictRules = "text-verdict-535-2";
-export const textSearchStrategy = "text-search-535-2";
+export const textVerdictRules = "text-verdict-535-3";
+export const textSearchStrategy = "text-search-535-3";
 const catalogues: readonly CandidateDataSource[] = [
   "openlibrary",
   "googlebooks",
@@ -163,7 +163,7 @@ export function createTextVerification(ports: {
       contribution,
       journalArticle,
     } = wordingOf(reference);
-    const print = printed(text);
+    const print = printed(text, reference.csl);
     const responsible = textSearchOrder.filter(
       (name) => !catalogues.includes(name) || !journalArticle,
     );
@@ -326,7 +326,12 @@ export function createTextVerification(ports: {
       for (const name of textSearchOrder) {
         const found = best();
         // A catalogue may still hold the subtitle that a record leaves out.
-        if (found && (found.settles || name === "openalex")) break;
+        // A record without the printed first author may be another work.
+        if (
+          found &&
+          (found.settles || (name === "openalex" && found.match.firstAuthor))
+        )
+          break;
         // A DOI that does not exist decides the Verdict; one search still
         // shows the work that was probably meant.
         if (nonexistent && name !== "crossref") break;
@@ -346,7 +351,10 @@ export function createTextVerification(ports: {
           j.match.titleWords >= 3 &&
           wholeTitle(j) &&
           j.match.named &&
-          !j.match.anyAuthor,
+          !j.match.anyAuthor &&
+          // The same year, volume and page: the cited work, whose record
+          // names its authors differently.
+          j.match.agreeing < 3,
       );
       const others = judged.filter(
         (j) =>
@@ -616,8 +624,11 @@ export function createTextVerification(ports: {
         if (
           f.field === "author" &&
           !authorsPrinted(print, candidate.csl, reference.csl.author)
-        )
+        ) {
+          // Nobody was parsed, so the text alone contradicts the record.
+          if (!f.score && f.reference === null) f.agreement = false;
           continue;
+        }
         if (typeof f.candidate === "string") {
           const printedValue = ` ${plain(f.candidate)} `;
           if (` ${print.plain} `.includes(printedValue))

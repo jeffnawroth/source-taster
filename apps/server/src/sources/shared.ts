@@ -99,19 +99,20 @@ export const noRecord = (evidence: Evidence) => ({
   evidence: completed(evidence, "no-record"),
 });
 /**
- * A search page: every listed record must project, and an empty page is a
- * completed empty result.
+ * A search page. A row that names no readable work, such as one without a
+ * title, is left out; a page without any readable row is no answer. An empty
+ * page is a completed empty result.
  */
 export function searchResult(
   evidence: Evidence,
   records: unknown[] | undefined,
   project: (record: unknown) => RetrievedCandidate | null | undefined,
 ): { candidates: RetrievedCandidate[]; evidence: Evidence } {
-  const candidates = records?.map(project) ?? [];
-  if (!answered(evidence) || !records || candidates.some((c) => !c))
+  const candidates = (records ?? []).map(project).filter((c) => !!c);
+  if (!answered(evidence) || !records || (records.length && !candidates.length))
     return { candidates: [], evidence: unreadable(evidence) };
   return {
-    candidates: candidates as RetrievedCandidate[],
+    candidates,
     evidence: completed(
       evidence,
       candidates.length ? "candidate" : "no-record",
@@ -132,6 +133,7 @@ export function lookupResult(
 /** Query text without any provider's query operators, quotes or filters. */
 export const queryTerms = (text: string) =>
   text
+    .normalize("NFC")
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/gu, " ")
     .trim();

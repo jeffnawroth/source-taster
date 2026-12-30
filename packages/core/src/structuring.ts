@@ -798,6 +798,33 @@ function normalizedIsbn(raw: string): string | undefined {
   return undefined;
 }
 
+/**
+ * A DOI without what the sentence or a web address puts behind it. A closing
+ * bracket stays when it was opened in the DOI, as in "(SICI)…<1::AID>3.0.CO;2-#".
+ */
+function withoutDoiTail(text: string): string {
+  let doi = text
+    .replace(/\[(?:cross|pub|google|web|medline|links?\b).*$/isu, "")
+    .replace(/\?[\w.-]+=.*$/su, "")
+    .replace(/#[a-z]\w+$/iu, "")
+    .replace(/[\u200B-\u200D\u2060\uFEFF]+$/u, "");
+  for (let before = ""; before !== doi;) {
+    before = doi;
+    doi = doi.replace(/[.,;:!'"’‘”“»«]+$/u, "");
+    for (const [open, close] of ["()", "[]", "{}", "<>"].map((b) => [...b]))
+      if (
+        doi.endsWith(close!) &&
+        doi.split(close!).length > doi.split(open!).length
+      )
+        doi = doi.slice(0, -1);
+    doi = doi.replace(
+      /(?:\/(?:e?pdf|full|fulltext|abstract|html)|\.pdf|\/fulltext\.html)$/iu,
+      "",
+    );
+  }
+  return /^10\.\d{4,9}\/./u.test(doi) ? doi : "";
+}
+
 function parse(text: string, span: Span): StructuredReference | null {
   const originalInput = text.slice(span.start, span.end);
   const contentOffset = entryMarker.exec(originalInput)?.[0].length ?? 0;
@@ -835,17 +862,22 @@ function parse(text: string, span: Span): StructuredReference | null {
       fieldSources.type = { ...source, normalized: type };
     }
   }
+  // A line break after a hyphen cuts a DOI in two.
+  // One behind a point does so when the rest ends the Reference.
   const doi =
-    /(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?(10\.\d{4,9}\/[^\s]+?)(?=[.,;]?\s*$|\s)/iu.exec(
+    /10\.\d{4,9}\/(?:\S*[-‐]\s+(?=[\p{Ll}\d])|\S*\.\s+(?=(?!\d{4}\.?\s*$)[\p{Ll}\d]\S*\d\S*\s*$))?\S+/u.exec(
       originalText,
     );
-  if (doi?.[1])
-    field(
+  const doiText = doi && withoutDoiTail(doi[0]);
+  if (doiText) {
+    csl.DOI = doiText.replace(/\s+/gu, "");
+    evidence(
       "DOI",
-      doi[1],
-      doi.index + doi[0].indexOf(doi[1]),
-      doi[1].toLowerCase(),
+      doiText,
+      doi.index + doi[0].indexOf(doiText),
+      csl.DOI.toLowerCase(),
     );
+  }
   const url = /https?:\/\/[^\s]+/du.exec(originalText);
   if (url && !/^https?:\/\/(?:dx\.)?doi\.org\//iu.test(url[0])) {
     const value = url[0].replace(/[.,;]$/u, "");

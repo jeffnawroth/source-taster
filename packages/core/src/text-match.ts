@@ -11,7 +11,7 @@ import {
 import type { RetrievedCandidate } from "./verification.ts";
 
 /** Every outcome-changing edit of this module needs a new value. */
-export const textMatchRules = "text-match-535-2";
+export const textMatchRules = "text-match-535-3";
 /**
  * Which similar but unidentified records keep a Reference from being Not
  * found: every one, or only those that agree in this many of first author,
@@ -78,11 +78,15 @@ const at = String.raw`(?:@|[([{]\s*(?:at|ät)\s*[)\]}])`;
 const dot = String.raw`(?:\.|\s*[([{]\s*(?:dot|punkt)\s*[)\]}]\s*)`;
 const domain =
   "com|org|net|edu|gov|mil|int|info|io|eu|de|at|ch|uk|fr|nl|it|es|us";
+const anyCase = domain.replace(/[a-z]/gu, (c) => `[${c}${c.toUpperCase()}]`);
 /** Web addresses, DOIs and e-mail addresses, also incomplete or wrapped ones. */
 const addresses = [
-  // The rest of an address that a line break cut follows as its own word.
-  /(?:\b[a-z][a-z\d+.-]*:\s*\/\s?\/\s*|\bwww\.)\S*(?:(?<=[/\-_=?&%#~+])\s+\S+|\s+(?=\S*[?=&%#_])\S+)*/giu,
-  /\bdoi:?\s*10\.\d{4,}\/\s?\S+|\b10\.\d{4,}\/\s?\S+/giu,
+  // The rest of an address that a line break cut follows as its own word. A
+  // capital or a quotation mark behind a complete "…org/" starts other text.
+  /(?:\b[A-Za-z][A-Za-z\d+.-]*:\s*\/\s?\/\s*|\b[Ww]{3}\.)\S*(?:(?<=[-_=?&%#~+])\s+\S+|(?<=\/)(?:[^\S\n]*\n\s*|\s+(?![\p{Lu}([{"'“„‘‚«»]))\S+|\s+(?=\S*[?=&%#_])\S+)*/gu,
+  /\b(?:doi:?\s*)?10\.\d{4,}\/\s?\S+(?:(?<=[-_/])\s+\S+)?/giu,
+  /\b(?:hdl:\s?\d|urn:[a-z]|ark:\s?\/?\d)\S*/giu,
+  /(?<![\p{L}\d.])(?:localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?\/\S*/giu,
   new RegExp(
     String.raw`[^\s@<>()]+\s*${at}\s*(?:[\p{L}\d-]+${dot})+\p{L}{2,}`,
     "giu",
@@ -90,7 +94,7 @@ const addresses = [
   /[^\s@<>()]+@[^\s@<>()]+/gu,
   // Without a scheme: a host with a path, or a plain host name.
   new RegExp(
-    String.raw`(?<![\p{L}\d.-])(?:[\p{L}\d-]+\.)+(?:[a-z]{2,24}|(?:${domain.toUpperCase()}))(?::\d+)?[/?#]\S*(?:\s+(?=\S*[?=&%#_])\S+)*`,
+    String.raw`(?<![\p{L}\d.-])(?:[\p{L}\d-]+\.)+(?:[a-z]{2,24}|(?:${anyCase}))(?::\d+)?[/?#]\S*(?:\s+(?=\S*[?=&%#_])\S+)*`,
     "gu",
   ),
   new RegExp(
@@ -98,6 +102,17 @@ const addresses = [
     "gu",
   ),
 ];
+/**
+ * Text as a person reads it. A PDF copy holds ligatures, soft hyphens, umlauts
+ * as two characters and words that a line break cut.
+ */
+const readable = (text: string) =>
+  text
+    .replace(/([aouAOU])\s?¨/gu, "$1\u0308")
+    .replace(/¨\s?([aouAOU])/gu, "$1\u0308")
+    .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/gu, "")
+    .normalize("NFKC")
+    .replace(/(\p{Ll})[-‐]\s*\n\s*(?=\p{Ll})/gu, "$1");
 /** Text as it may leave the server: no address in it (privacy text, #535). */
 export const withoutAddresses = (text: string) =>
   addresses
@@ -123,7 +138,10 @@ export interface ReferenceWording {
 }
 export function wordingOf(reference: StructuredReference): ReferenceWording {
   const printed = unedited(reference);
-  const whole = printed ? reference.originalText : printedFields(reference.csl);
+  const received = printed
+    ? reference.originalText
+    : printedFields(reference.csl);
+  const whole = readable(received);
   // Cut first, at a word: the rules below read the text more than once.
   const full =
     whole.length > maximumText
@@ -133,7 +151,7 @@ export function wordingOf(reference: StructuredReference): ReferenceWording {
     // The number of the entry in its list is no detail of the work.
     .replace(/^(?:\[\d{1,4}\]|\(?\d{1,3}[.)])\s*(?=\D)/u, "");
   const { type, title: parsedTitle } = reference.csl;
-  const title = parsedTitle ? withoutAddresses(parsedTitle) : "";
+  const title = parsedTitle ? withoutAddresses(readable(parsedTitle)) : "";
   const at = title ? text.indexOf(title) : -1;
   const late = at > longOpening;
   // Numbers in a title such as "Lanterns 1914-1918" are no volume or page.
@@ -144,13 +162,20 @@ export function wordingOf(reference: StructuredReference): ReferenceWording {
     text,
     query: late ? `${title} ${text.replace(title, " ")}` : text,
     titleSearched: at >= 0 || text.length <= searchedText,
-    courtDecision: courtDecision.test(text),
+    courtDecision:
+      !reference.csl.DOI &&
+      courtDecision.test(text) &&
+      !opensWithAuthor.test(text),
     contribution:
+      !foreignStyle.test(received) &&
       hasContributionShape(full, shape) &&
       (printed || !type || enteredContributions.has(type)),
     journalArticle:
-      (volumeAndPage.test(shape) || volumeAndIssue.test(shape)) &&
-      !inVolume(shape),
+      (articleNumbers.test(shape) ||
+        ((volumeAndPage.test(shape) || volumeAndIssue.test(shape)) &&
+          !publisher.test(shape))) &&
+      !inVolume(shape) &&
+      !standard.test(text),
   };
 }
 /** Google Books reads 300 characters of the text, OpenAlex 30 words. */
@@ -158,10 +183,27 @@ const searchedText = 300;
 const longOpening = 150;
 
 const outOfScopeCue =
-  /https?:|www\.|\bthes[ie]s\b|dissertation|habilitation|\breport\b|working paper|white ?paper|technical note|discussion paper|policy brief|\bpatent\b|retrieved|accessed|available (?:at|from|online)|\w+arbeit\b(?=[^\p{L}]*(?:,|\)|\]|\.|$))|\w*bericht\b(?=[^\p{L}]*(?:,|\)|\]|\.|$))|abgerufen|zugriff am|\b(?:urteil|beschluss)\b/iu;
+  /https?:|www\.|\bthes[ie]s\b|dissertation|habilitation|\b(?:diss|habil)\b\.?|\bph\.?\s?d\b|(?:bachelor|master|diplom|magister|haus|seminar|doktor|examens|studien)arbeit\b|\bSSRN\b|\bNBER\b|\b(?:DP|WP)\s*(?:no|nr|#)?\.?\s*\d|preprint|\[(?:video|film|podcast|audio|song|album|tv|blog|post|tweet|photograph|software|computer|mobile|data ?set)[^\]]*\]|\breport\b|working paper|white ?paper|technical note|discussion paper|policy brief|\bpatent\b|retrieved|accessed|available (?:at|from|online)|\w+arbeit\b(?=[^\p{L}]*(?:,|\)|\]|\.|$))|\w*bericht\b(?=[^\p{L}]*(?:,|\)|\]|\.|$))|abgerufen|zugriff am|\b(?:urteil|beschluss)\b/iu;
+const courts =
+  "BGH|BVerfG|BVerwG|BAG|BFH|BSG|BPatG|BayObLG|EuGH|EuG|EGMR|OLG|LG|AG|KG|OVG|VGH|VG|LAG|ArbG|LSG|SG|FG";
 /** "BGH, Urteil vom …" and "… v. …, 410 U.S. 113". */
-const courtDecision =
-  /^(?:BGH|BVerfG|BVerwG|BAG|BFH|BSG|BPatG|BayObLG|EuGH|EuG|EGMR|OLG|LG|AG|KG|OVG|VGH|VG|LAG|ArbG|LSG|SG|FG)\b[^.]{0,60}?(?:Urteil|Urt\.|Beschluss|Beschl\.|Az\.)|\b(?:Urteil|Urt\.|Beschluss|Beschl\.)\s+v(?:om|\.)\s+\d{1,2}\.|\sv\.?\s+\p{Lu}.*\b\d+\s+(?:U\.\s?S\.|S\.\s?Ct\.|F\.\s?(?:2d|3d|4th|Supp))/u;
+const courtDecision = new RegExp(
+  String.raw`^(?:${courts})\b[^.]{0,60}?(?:Urteil|Urt\.|Beschluss|Beschl\.|Az\.)|\b(?:Urteil|Urt\.|Beschluss|Beschl\.)\s+v(?:om|\.)\s+\d{1,2}\.|\sv\.?\s+\p{Lu}.*\b\d+\s+(?:U\.\s?S\.|S\.\s?Ct\.|F\.\s?(?:2d|3d|4th|Supp))`,
+  "u",
+);
+/** "Roe, M." or "Roe, Mary (": a work about a decision, not the decision. */
+const opensWithAuthor = new RegExp(
+  String.raw`^(?!(?:${courts})\b)\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)?,\s+(?!Urt|Beschl|Az\b)(?:\p{Lu}\.|\p{Lu}[\p{Ll}-]+(?:\s\p{Lu}\.)?(?:[,.]|\s[(:"“„]))`,
+  "u",
+);
+/** Collections of decisions and laws, whose volume and page look alike. */
+const legalReporter =
+  /\[(?:1[89]|20)\d{2}\]\s+(?:\d+\s+)?(?:AC|QB|KB|Ch|WLR|All ER|EWCA|EWHC|UKHL|UKSC|SCR)\b|\b[PFA]\.\s?[23]d\b|\bCal\.\s?(?:App|Rptr)|\bF\.\s?Supp|\d\s+U\.\s?S\.(?:\s?C\.)?\s+\d|\d\s+S\.\s?Ct\.|\b(?:BVerfGE|BGHZ|BGHSt|BVerwGE|BAGE|BFHE|BSGE)\s+\d|\b(?:R?GBl|BGBl|ABl)\.|§/u;
+const standard =
+  /\b(?:DIN|ISO|IEC|VDI|VDE|ÖNORM|ASTM|ANSI|NIST|IEEE Std)\b[\p{L}\s/.-]{0,16}\d|\bRFC\s?\d/u;
+/** "Berlin: Springer, 2019" and well-known publishers. */
+const publisher =
+  /\b(?:Verlag|Press|Publish(?:er|ers|ing)|Wiley|Springer|Elsevier|Routledge|Pearson|McGraw|Penguin|O['’]Reilly|Addison|Hanser|Vieweg|Gruyter|Siebeck|Suhrkamp|Books)\b|\p{Lu}[\p{L}.-]+:\s+\p{Lu}[\p{L}&-]*(?:\s[\p{L}&-]+){0,3},?\s+(?:1[5-9]|20)\d{2}(?!\d|\s*[;,(]\s*\d)/u;
 const month =
   "(?:jan|feb|mar|mär|apr|may|mai|jun|jul|aug|sep|oct|okt|nov|dec|dez)\\p{L}*\\.?";
 const datesAndIdentifiers = [
@@ -173,6 +215,15 @@ const datesAndIdentifiers = [
   /\b(?:ISBN|ISSN)(?:-1[03])?:?\s*[\d\s-]+X?/giu,
   /\barXiv:?\s*\S+/giu,
 ];
+/** A newspaper or magazine is cited by its day or as "12/2019". */
+const appearedOn = new RegExp(
+  String.raw`\b${month}\s+\d{1,2}(?!\d)|\b\d{1,2}(?:\.|st|nd|rd|th)?\s+${month}|\b\d{1,2}\.\s?\d{1,2}\.\s?(?:19|20)\d{2}\b|(?<![\d/])\d{1,2}\/(?:19|20)\d{2}\b`,
+  "iu",
+);
+const magazine = new RegExp(
+  String.raw`\((?:19|20)\d{2},\s*${month}\s+\d{1,2}(?!\d)`,
+  "iu",
+);
 /** Dates, times and identifiers hold numbers that look like volume and page. */
 const undated = (text: string) =>
   datesAndIdentifiers.reduce((value, part) => value.replace(part, " "), text);
@@ -218,23 +269,39 @@ const articleNumbers = new RegExp(
 );
 /** "(3rd ed., Vol. 2, pp. 1-450)" of a work that appeared in no other one. */
 const edition = /\b\d+(?:st|nd|rd|th)\s+ed\b|\b(?:Aufl|Auflage|edition)\b/iu;
+/** "2019 Mar 12;45:101" of the medical styles, which print the day. */
+const medicalNumbers =
+  /;\s*\d{1,4}\s*(?:\([^)]{1,12}\))?\s*:\s*[A-Za-z]{0,3}\d/u;
+/** Fewer letters than an author, a title and a journal need. */
+const fewestLetters = 25;
 /** A journal article, chapter or conference paper by the shape of its text. */
 function hasContributionShape(full: string, text: string): boolean {
-  const letters = text.match(/\p{L}/gu)?.length ?? 0;
-  const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
-  if (latin <= 0.8 * letters || foreignStyle.test(full)) return false;
+  const letters = full.match(/\p{L}/gu)?.length ?? 0;
+  const latin = full.match(/\p{Script=Latin}/gu)?.length ?? 0;
+  if (letters < fewestLetters || latin <= 0.8 * letters) return false;
+  if (magazine.test(full)) return false;
   // "A case report" in an article's title says nothing about its kind.
   if (articleNumbers.test(text)) return true;
-  if (outOfScopeCue.test(full)) return false;
+  if ([outOfScopeCue, legalReporter, standard].some((c) => c.test(full)))
+    return false;
   const container = inContainer.test(text);
-  if (edition.test(text) && !container) return false;
+  const conference = proceedings.test(text);
+  if (
+    !conference &&
+    appearedOn.test(full) &&
+    !medicalNumbers.test(text) &&
+    !volumeWord.test(text)
+  )
+    return false;
+  if ((edition.test(text) || publisher.test(text)) && !container && !conference)
+    return false;
   return (
     volumeAndPage.test(text) ||
     (volumeWord.test(text) && issueWord.test(text)) ||
     volumeAndIssue.test(text) ||
     (container && pageRange.test(text)) ||
     printedPages.test(text) ||
-    (proceedings.test(text) && (container || pageRange.test(text)))
+    (conference && (container || pageRange.test(text)))
   );
 }
 
@@ -304,22 +371,124 @@ const abbreviates = (short: string, word: string) => {
   }
   return true;
 };
-/** The words of a journal title appear in order, possibly abbreviated. */
-function abbreviatedIn(journal: string, words: readonly string[]): boolean {
-  const title = journal.split(" ").filter((w) => w && !functionWord.test(w));
+/** One word of the printed text and what stands before it. */
+interface Token {
+  word: string;
+  raw: string;
+  before: string;
+}
+/** "Lamps & Lanterns" is "Lamps and Lanterns". */
+const spelledOut = (text: string | undefined) =>
+  clean(text ?? "").replace(/&/gu, " and ");
+function tokensOf(text: string): Token[] {
+  const line = spelledOut(text).normalize("NFKD").replace(/\p{M}/gu, "");
+  const tokens: Token[] = [];
+  let at = 0;
+  for (const found of line.matchAll(/[\p{L}\p{N}]+/gu)) {
+    const [raw] = found;
+    const word = raw.toLowerCase().replace(/[ßøłıæœđ]/gu, (c) => folded[c]!);
+    tokens.push({ word, raw, before: line.slice(at, found.index) });
+    at = found.index + raw.length;
+  }
+  return tokens;
+}
+/** Every place where these words follow each other. */
+const placesOf = (words: readonly string[], tokens: readonly Token[]) =>
+  words.length
+    ? tokens.flatMap((_, at) =>
+        words.every((w, i) => tokens[at + i]?.word === w) ? [at] : [],
+      )
+    : [];
+const separates = /[,;:()[\]"“”„«»‹›!?–—|/]|\s-+\s/u;
+/** Words that lead to a journal's name or follow it. */
+const leadIn = /^(?:in|im|the|see)$/u;
+const followUp =
+  /^(?:vol(?:ume)?|bd|band|jg|jahrgang|no|nr|issue|iss|heft|h|pp?|s|seiten?|pages?|art(?:icle)?|suppl(?:ement)?|advance|epub|online|published|publication|ahead|early|in|forthcoming|print)$/u;
+/**
+ * The name of a journal is printed, possibly abbreviated, and nothing around
+ * it makes it another one: "Science Advances" does not print "Science".
+ */
+function printsJournal(
+  name: string,
+  tokens: readonly Token[],
+  covered: ReadonlySet<number> = new Set(),
+  dotSeparates = false,
+): boolean {
+  const all = plain(name).split(" ").filter(Boolean);
+  const title = all.filter(
+    (w, i) =>
+      !functionWord.test(w) || (w === "a" && i > 0 && i === all.length - 1),
+  );
   if (!title.length) return false;
-  return words.some((_, start) => {
+  const opens = (start: number): boolean => {
+    const token = tokens[start]!,
+      previous = tokens[start - 1];
+    return (
+      !previous ||
+      covered.has(start - 1) ||
+      separates.test(token.before) ||
+      (dotSeparates && token.before.includes(".")) ||
+      /\d/u.test(previous.word) ||
+      leadIn.test(previous.word)
+    );
+  };
+  const closes = (last: number): boolean => {
+    const next = tokens[last + 1];
+    if (!next) return true;
+    return (
+      covered.has(last + 1) ||
+      separates.test(next.before) ||
+      (dotSeparates && next.before.includes(".")) ||
+      /\d/u.test(next.word) ||
+      followUp.test(next.word)
+    );
+  };
+
+  const initials = title.map((w) => w[0]).join(""),
+    compact = all.join("");
+  return tokens.some((token, start) => {
+    if (covered.has(start) || !opens(start)) return false;
+    // PNAS, JAMA
+    if (
+      /^\p{Lu}{3,}$/u.test(token.raw) &&
+      title.length >= 3 &&
+      initials.startsWith(token.word) &&
+      closes(start)
+    )
+      return true;
+    // "Bio-Lamps" and "BioLamps"
+    let joined = "";
+    for (let i = start; i < tokens.length && joined.length < compact.length;) {
+      joined += tokens[i++]!.word;
+      if (joined === compact && joined.length >= 4 && closes(i - 1))
+        return true;
+    }
     let at = start,
-      agreed = 0;
+      agreed = 0,
+      letters = 0;
     for (const word of title) {
-      if (at < words.length && functionWord.test(words[at]!)) at++;
-      if (at >= words.length || !abbreviates(words[at]!, word)) break;
+      while (
+        at < tokens.length &&
+        !covered.has(at) &&
+        functionWord.test(tokens[at]!.word) &&
+        !(
+          tokens[at]!.word[0] === word[0] && abbreviates(tokens[at]!.word, word)
+        )
+      )
+        at++;
+      const printed = tokens[at];
+      if (!printed || covered.has(at) || !abbreviates(printed.word, word))
+        break;
       agreed++;
+      letters += printed.word.length;
       at++;
     }
     return (
-      agreed === title.length ||
-      (title.length >= 4 && agreed >= title.length - 1)
+      letters >= 4 &&
+      closes(at - 1) &&
+      // "Proceedings of the National Academy of Sciences" names the journal
+      // without "of the United States of America".
+      (agreed === title.length || agreed >= 4)
     );
   });
 }
@@ -336,7 +505,8 @@ const volumePositions = [
   ),
 ];
 const issuePositions = [
-  /\d\s*\(\s*(\d{1,3})(?:[-–/]\d{1,3})?\s*\)/gu,
+  /\d\s*\(\s*(?:[A-Za-z]{1,10}\.?\s*)?(\d{1,3})(?:[-–/]\d{1,3})?\s*\)/gu,
+  /\bsuppl(?:ement)?\b\.?\s*(\d+)/giu,
   /\d\s*\/\s*(\d{1,3})\b/gu,
   /\b(?:no|nr|issue|iss|h|heft)\b\.?\s*(\d+)/giu,
 ];
@@ -358,6 +528,9 @@ export interface PrintedReference {
   spelled: readonly string[];
   compact: string;
   words: readonly string[];
+  tokens: readonly Token[];
+  /** What the parser read, where it read anything. */
+  fields: Csl;
   vocabulary: ReadonlySet<string>;
   numbers: ReadonlySet<string>;
   numberList: readonly string[];
@@ -370,8 +543,8 @@ export interface PrintedReference {
   /** The text says that the work appeared in another one. */
   container: boolean;
 }
-export function printed(text: string): PrintedReference {
-  const value = plain(text);
+export function printed(text: string, fields: Csl = {}): PrintedReference {
+  const value = plain(spelledOut(text));
   const words = value.split(" ").filter(Boolean);
   return {
     text,
@@ -379,6 +552,8 @@ export function printed(text: string): PrintedReference {
     spelled: spellings(text).map((t) => ` ${t} `),
     compact: value.replace(/ /gu, ""),
     words,
+    tokens: tokensOf(text),
+    fields,
     vocabulary: new Set(words),
     numbers: new Set(text.match(/\d+/gu) ?? []),
     numberList: text.match(/\d+/gu) ?? [],
@@ -397,11 +572,14 @@ interface PrintedRecord {
   title: string;
   /** Each author's family name in every spelling that names them. */
   authors: string[][];
+  /** Given names, for records that swap them with the family names. */
+  given: string[];
   years: string[];
   volume?: string;
   pages: string[];
   lastPage?: string;
   journals: string[];
+  subtitled: boolean;
   book: boolean;
 }
 const object = (value: unknown): Record<string, unknown> =>
@@ -433,7 +611,16 @@ export function recordYears({
 /** "van der Berghuis" is also cited as "Berghuis, E. van der". */
 const familyNames = (family: string | undefined) => [
   ...new Set(
-    spellings(family).flatMap((name) => [name, name.replace(particles, "")]),
+    spellings(family).flatMap((spelled) => {
+      const name = spelled.replace(/ (?:jr|sr|ii|iii)$/u, "");
+      return [
+        name,
+        name.replace(particles, ""),
+        // "McLampson" and "O'Brien" are also written in one word or two.
+        name.replace(/^(mc|mac|o|d) (?=\p{L}{3})/u, "$1"),
+        name.replace(/^(mc)(?=\p{L}{3})/u, "$1 "),
+      ];
+    }),
   ),
 ];
 /**
@@ -448,11 +635,11 @@ function recordOf(candidate: RetrievedCandidate): PrintedRecord {
     ? [...list(raw["container-title"]), ...list(raw["short-container-title"])]
     : [];
   const type = crossref ? raw["type"] : csl.type;
+  const people = csl.author?.length ? csl.author : (csl.editor ?? []);
   return {
-    title: plain(csl.title).slice(0, maximumTitle),
-    authors: (csl.author?.length ? csl.author : (csl.editor ?? [])).map((a) =>
-      familyNames(a.family ?? a.literal),
-    ),
+    title: plain(spelledOut(csl.title)).slice(0, maximumTitle),
+    authors: people.map((a) => familyNames(a.family ?? a.literal)),
+    given: people.map((a) => plain(a.given)),
     years: recordYears(candidate),
     volume: digits(csl.volume),
     pages: [csl.page?.split(/[-–]/u)[0], csl["article-number"]]
@@ -465,8 +652,11 @@ function recordOf(candidate: RetrievedCandidate): PrintedRecord {
         ...journals.filter((j): j is string => typeof j === "string"),
       ]),
     ]
-      .map(plain)
-      .filter(Boolean),
+      .filter((j): j is string => !!plain(j))
+      // "Journal of Physics D: Applied Physics", "Nature (London)"
+      .flatMap((j) => [j, j.split(/\s*(?::|\(|\s[-–—]\s)/u)[0]!])
+      .filter((j) => !!plain(j)),
+    subtitled: list(raw["subtitle"]).some((v) => typeof v === "string" && !!v),
     book:
       typeof type === "string" &&
       /book|monograph/u.test(type) &&
@@ -489,7 +679,10 @@ function endsElsewhere(text: string, first?: string, last?: string): boolean {
       : last;
   return ends.length > 0 && !ends.includes(full);
 }
-const shortenedAuthors = /\bet\.? al\b|\bu\. ?a\.|\band others\b|…|\.{3}/iu;
+const shortenedAuthors =
+  /\bet\.? (?:al(?:ii|iae|ia)?|coll)\b|\bu\. ?a\.|(?:\band|&) (?:others|colleagues)\b|…|(?:\.\s?){3}/iu;
+const notAName =
+  /^(?:and|und|et|al|alii|others|eds?|hrsg|hg|jr|sr|ii|iii|in|van|von|der|den|de|del|della|di|da|dos|du|la|le|ter|ten|zu|zur|el|dr|prof)$/u;
 /**
  * The text prints every author of the record in the record's order with fitting
  * initials, and the parsed author list names nobody else.
@@ -505,12 +698,20 @@ export function authorsPrinted(
       (name) => name.split(" "),
     ),
   );
+  const initials = new Set(
+    authors.map((a) =>
+      plain(a.given)
+        .split(" ")
+        .map((w) => w[0])
+        .join(""),
+    ),
+  );
   const nobodyElse = parsed.every((a) =>
     [a.family, a.given, a.literal]
       .flatMap((part) => (part ?? "").split(/[\s.\-‐–]+/u))
       // Initials are checked beside their family name.
-      .filter((word) => word.length > 2 && word !== word.toUpperCase())
-      .concat(a.family && a.family.length > 2 ? [a.family] : [])
+      .filter((word) => word.length > 1 && word !== word.toUpperCase())
+      .concat(a.family && a.family.length > 1 ? [a.family] : [])
       .every((word) =>
         spellings(word).some((spelling) =>
           spelling
@@ -522,27 +723,63 @@ export function authorsPrinted(
       ),
   );
   const texts = reference.spelled.map((t) => t.trim().split(" "));
+  const families = authors.map(({ family, literal }) =>
+    familyNames(family ?? literal).map((name) => name.split(" ")),
+  );
+  const familyWords = new Set(families.flat(2));
+  const initialLike = (word: string | undefined) =>
+    !!word && /^\p{L}{1,3}$/u.test(word) && !familyWords.has(word);
+  /** The words that can hold the given name of the name printed at `at`. */
+  const givenAt = (words: readonly string[], at: number, length: number) => {
+    const first = words.findIndex((w) => familyWords.has(w));
+    const givenFirst = first > 0 && initialLike(words[first - 1]);
+    const before: string[] = [];
+    for (let i = at - 1; i >= 0 && i >= at - 3; i--) {
+      if (familyWords.has(words[i]!)) {
+        // "Roe A, Doe B": the "A" belongs to Roe.
+        if (!givenFirst)
+          while (initialLike(before[0]) && before[0]!.length < 3)
+            before.shift();
+        break;
+      }
+      before.unshift(words[i]!);
+    }
+    const next = words[at + length];
+    return givenFirst && before.length ? before : [...before, next];
+  };
   /** Where the text first prints this author; -1 if it does not. */
-  const position = ({ family, given, literal }: Name): number => {
+  const position = ({ given }: Name, index: number): number => {
     const initial = plain(given)[0];
-    const found = familyNames(family ?? literal)
-      .map((name) => name.split(" "))
-      .flatMap((name) =>
-        texts.map((words) =>
-          words.findIndex(
-            (_, at) =>
-              name.every((word, i) => words[at + i] === word) &&
-              (!initial ||
-                [
-                  ...words.slice(Math.max(0, at - 3), at),
-                  words[at + name.length],
-                ].some((word) => word?.[0] === initial)),
-          ),
+    const found = families[index]!.flatMap((name) =>
+      texts.map((words) =>
+        words.findIndex(
+          (_, at) =>
+            name.every((word, i) => words[at + i] === word) &&
+            (!initial ||
+              givenAt(words, at, name.length).some(
+                (word) => word?.[0] === initial,
+              )),
         ),
-      )
-      .filter((at) => at >= 0);
+      ),
+    ).filter((at) => at >= 0);
     return found.length ? Math.min(...found) : -1;
   };
+  /** Without parsed names, the words before the title must be the record's. */
+  const [title] = placesOf(
+    plain(spelledOut(record.title)).split(" ").filter(Boolean),
+    reference.tokens,
+  );
+  const nobodyBefore =
+    parsed.length > 0 ||
+    reference.tokens.slice(0, title ?? 0).every(
+      ({ word }) =>
+        word.length < 2 ||
+        /\d/u.test(word) ||
+        notAName.test(word) ||
+        known.some((k) => k === word || k.startsWith(word)) ||
+        // Initials without points: "Roe MA".
+        (word.length < 4 && familyWords.size > 0 && initials.has(word)),
+    );
   const places = authors.map(position);
   // "et al." stands for everyone after the last printed name.
   const omitted = shortenedAuthors.test(reference.text)
@@ -552,6 +789,7 @@ export function authorsPrinted(
   return (
     authors.length > 0 &&
     nobodyElse &&
+    nobodyBefore &&
     omitted !== 0 &&
     cited.every((at, i) => at >= 0 && at >= (cited[i - 1] ?? 0))
   );
@@ -643,7 +881,7 @@ export interface TextMatch {
   /** Share of the record's title found in the text, 0 to 1. */
   title: number;
   titleWords: number;
-  /** The record names an author or editor. */
+  /** The record names an author or editor in a script the text can show. */
   named: boolean;
   firstAuthor: boolean;
   anyAuthor: boolean;
@@ -704,21 +942,71 @@ export function matchText(
   const [first] = record.authors;
   // A whole book must not be taken for an article that merely names its title.
   const bookForArticle = record.book && reference.article;
+  // "Zhang, W." for a record that takes "Zhang" for the given name.
+  const swapped = (index: number) => {
+    const given = record.given[index]?.split(" ") ?? [];
+    return (
+      (given[0]?.length ?? 0) >= 3 &&
+      placesOf(given, reference.tokens).some((at) =>
+        record.authors[index]!.some(
+          (name) =>
+            words[at + given.length]?.[0] === name[0] ||
+            (at > 0 && words[at - 1]?.[0] === name[0]),
+        ),
+      )
+    );
+  };
   const firstAuthor =
     !!first &&
-    found(first) &&
+    (found(first) || swapped(0)) &&
     (!bookForArticle || first.some((name) => words.slice(0, 5).includes(name)));
-  const anyAuthor = record.authors.some(found);
+  const anyAuthor = record.authors.some((a, i) => found(a) || swapped(i));
   const everyAuthor = record.authors.length > 0 && record.authors.every(found);
   const nearYear = record.years.some((y) =>
     [-1, 0, 1].some((step) => numbers.has(String(Number(y) + step))),
   );
   const volume = !!record.volume && numbers.has(record.volume);
   const page = record.pages.some((p) => numbers.has(p));
+  const { tokens } = reference;
+  const titleAt = placesOf(titleWords, tokens);
+  const covered = new Set(
+    titleAt.flatMap((at) => titleWords.map((_, i) => at + i)),
+  );
+  // The initials of "C. Roe" are no journal "C".
+  record.authors.flat().forEach((name) => {
+    const parts = name.split(" ").filter(Boolean);
+    for (const at of placesOf(parts, tokens)) {
+      const beside = (step: 1 | -1, from: number) => {
+        let i = from;
+        while (tokens[i] && /^\p{Lu}{1,2}$/u.test(tokens[i]!.raw)) i += step;
+        return i;
+      };
+      const end = beside(1, at + parts.length),
+        start = beside(-1, at - 1);
+      if (end > at + parts.length || start < at - 1)
+        for (let i = start + 1; i < end; i++) covered.add(i);
+    }
+  });
+  const container =
+    reference.fields["container-title"] ??
+    reference.fields["container-title-short"];
+  const containerTokens = container ? tokensOf(container) : undefined;
   const journal = record.journals.some(
-    (j) => reference.plain.includes(j) || abbreviatedIn(j, words),
+    (j) =>
+      printsJournal(j, reference.tokens, covered, !titleAt.length) ||
+      (!!containerTokens && printsJournal(j, containerTokens)),
   );
   const agreeing = [firstAuthor, nearYear, volume, page].filter(Boolean).length;
+  // Without the first author a number counts only where the text prints a
+  // volume or a page, and the title must be printed whole.
+  const placed = (printedAt: ReadonlySet<string>, values: string[]) =>
+    values.some((v) => (printedAt.size ? printedAt : numbers).has(v));
+  const placedVolume = placed(
+    reference.volumes,
+    record.volume ? [record.volume] : [],
+  );
+  const placedPage = placed(reference.pages, record.pages);
+  const located = [nearYear, placedVolume, placedPage].filter(Boolean).length;
   const admissible = !bookForArticle || firstAuthor;
   // "Machine learning" is not the work "Machine learning for lanterns".
   const partOfTitle =
@@ -727,14 +1015,44 @@ export function matchText(
     admissible &&
     ((titleWords.length >= 3 &&
       title >= 0.9 &&
-      (firstAuthor || agreeing >= 2)) ||
+      (firstAuthor ||
+        (strictTitle &&
+          located >= (titleWords.length >= 5 && !partOfTitle ? 2 : 3)))) ||
       (titleWords.length >= 1 &&
         strictTitle &&
         !partOfTitle &&
         firstAuthor &&
         nearYear) ||
-      agreeing === 4 ||
-      (titleWords.length >= 4 && title >= 0.75 && agreeing >= 3));
+      (firstAuthor && located === 3) ||
+      (titleWords.length >= 4 &&
+        title >= 0.75 &&
+        located + Number(firstAuthor) >= 3));
+  // Where the parser read no title, "No …" before the title or a subtitle
+  // behind it that the record lacks makes it another title.
+  const wholeTitle =
+    !!reference.fields.title ||
+    !titleAt.length ||
+    titleAt.some((at) => {
+      const next = tokens[at + titleWords.length],
+        before = tokens[at]!.before;
+      const opens =
+        at === 0 ||
+        covered.has(at - 1) ||
+        /[^\p{L}\p{N}\s&'’-]/u.test(before) ||
+        /\d/u.test(tokens[at - 1]!.word) ||
+        notAName.test(tokens[at - 1]!.word);
+      const closes =
+        !next ||
+        /\d/u.test(next.word) ||
+        (/^\s*[:–—]|\s-+\s/u.test(next.before)
+          ? record.subtitled
+          : /[^\p{L}\p{N}\s&'’-]/u.test(next.before) ||
+            followUp.test(next.word) ||
+            record.journals.some((j) =>
+              abbreviates(next.word, plain(j).split(" ")[0]!),
+            ));
+      return opens && closes;
+    });
   const state = (stated: boolean, agrees: boolean): DetailAgreement =>
     !stated ? "open" : agrees ? "agrees" : "differs";
   // A number counts only where it can mean the detail: "13(12)" does not
@@ -744,8 +1062,12 @@ export function matchText(
   const issue = digits(candidate.csl.issue);
   const details = {
     title: together
-      ? ("agrees" as const)
-      : !titleWords.length || (strictTitle && exactTitle)
+      ? wholeTitle
+        ? ("agrees" as const)
+        : ("differs" as const)
+      : !titleWords.length ||
+          // All words are there, but others may stand between them.
+          (strictTitle && exactTitle && !!reference.fields.title)
         ? ("open" as const)
         : ("differs" as const),
     author: state(
@@ -781,7 +1103,9 @@ export function matchText(
   return {
     title,
     titleWords: titleWords.length,
-    named: record.authors.length > 0,
+    named:
+      anyAuthor ||
+      record.authors.some((a) => a.some((n) => /\p{Script=Latin}/u.test(n))),
     firstAuthor,
     anyAuthor,
     everyAuthor,
