@@ -2,10 +2,7 @@
 // Synthetic answers: what one unreadable row does to a search page (#535).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type {
-  Evidence,
-  RetrievedCandidate,
-} from "@source-taster/core";
+import type { Evidence, RetrievedCandidate } from "@source-taster/core";
 import { queryTerms, searchResult } from "../src/sources/shared.ts";
 
 const evidence: Evidence = {
