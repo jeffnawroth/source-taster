@@ -1,18 +1,19 @@
 # Rebuild analysis: search and identify by the original text (#535)
 
-Status: analysis of 30 December 2026, code read at `ba131212`. No product code changed. The Owner gave the go for the rebuild and set the launch scope the same day ([decision on #535](https://github.com/jeffnawroth/source-taster/issues/535#issuecomment-8212278487)); section 5 follows it.
+Status: analysis of 30 December 2026, code read at `ba131212`. The rebuild itself is in #536; where it was built differently from the first plan, this document now describes what was built. The Owner gave the go for the rebuild and set the launch scope the same day ([decision on #535](https://github.com/jeffnawroth/source-taster/issues/535#issuecomment-8212278487)); section 5 follows it.
 
 How to read the evidence marks:
 
 - **[code]** read in this repository at the given line.
 - **[in-sample]** counted on the cached samples of #535. These samples shaped the rule, so the numbers cannot confirm it.
+- **[product]** counted with the code of #536 on the same cached samples. Also in-sample.
 - **[assumed]** reasoned, not tested.
 
 Percentages without a mark are targets or quoted from the named issue or document.
 
 ## 1. Result in short
 
-1. The new search enters the product at one place, the search loop of `packages/core/src/bibliographic.ts`. The parser, the Score, the Verdict names, the contract, the database and the clients can stay.
+1. The new search and its rules are a module of their own, `packages/core/src/text-verification.ts`, next to the old `bibliographic.ts`. The parser, the Score, the Verdict names, the contract, the database and the clients can stay.
 2. Not found is given only to articles and similarly built contributions (chapters, conference papers). Everything else without a match ends as Not verifiable (section 5, accepted).
 3. Under this scope a rule exists that looks good enough **on the samples that shaped it**: 0 of 96 real References red and 81 of 83 invented ones right in the Development set. In the natural sample it is 13 of 261 (5.0 %) real red and 95 of 100 invented red (section 6.1). Whether it holds on unseen References is the main risk.
 4. Saturday 2 January, midday, is possible with no slack (section 8).
@@ -58,13 +59,11 @@ Its type recognition is weak and must not carry Verdicts alone. Of 261 natural r
 
 | Part | Action | Reason |
 | --- | --- | --- |
-| `core/bibliographic.ts` port `search` | change | Pass the query text as well as the parsed fields. |
-| `core/bibliographic.ts` search loop | change | One full-text query (`combined`) per Data source, plus one conditional title query (section 4.4). |
-| `core/bibliographic.ts` `completedAbsenceSearch`, `received.size !== 3` | change | Absence follows from completed full-text searches, not from three query kinds and three parsed fields. |
-| `core/bibliographic.ts` `identified()` URL rule | change | For an identified in-scope work, a different printed URL must not turn the Verdict grey. ADR-0008 needs the amendment. |
-| `core/bibliographic.ts` version strings (`articleSearchConfiguration`, `articleVerdictRules`, `bookVerdictRules`, `searchStrategyVersion`) | change | Every outcome-changing edit needs a new value. |
-| New `core/text-match.ts` | add | Pure functions: normalise, "is this title, author, year, volume, page or journal printed in the text", contribution shape and out-of-scope cues, query text. |
-| `core/comparison.ts` | change (small) | Exact year; the profile accepts a second year from the Data source. |
+| New `core/text-verification.ts` | add | Search order, identity, Verdict and reasons for the text search. `bibliographic.ts` stays as it was for the tests of the Data source edge and is not reachable in production. |
+| New `core/text-match.ts` | add | Pure functions: what is searched (`wordingOf`), what the text prints (`printed`), whether a record is the cited work (`matchText`), what blocks Not found (`blocksNotFound`). |
+| `core/bibliographic.ts` | change (small) | The port gets `searchText`; shared types are exported. |
+| `core/comparison.ts` | change (small) | A Reference year that equals the print **or** the online year of the record agrees exactly. Any other year is a deviation, also one year off. |
+| `checks/verification-runtime.ts`, `config.ts` | change | Choose the text search. `SOURCE_TASTER_TEST_FIELD_SEARCH` selects the old search in tests and is refused in production. |
 | `sources/crossref.ts` L57–85 | change | `query.bibliographic` with the query text, 10 rows instead of 5. |
 | `sources/googlebooks.ts` L189 | change | `q` with the query text instead of `intitle`/`inauthor`. |
 | `sources/openalex.ts` L169, `sources/openlibrary.ts` L96 | change | Word list joined by OR, instead of the parsed title. |
@@ -82,7 +81,7 @@ Checked with `git grep` over `apps`, `packages`, `scripts` and `.github`, withou
 | --- | --- | --- |
 | `createDoiVerification` (`verification.ts` L212–378) | only `verification-runtime.ts`, when the bibliographic preview is off | After launch, with the preview switch in `config.ts` (15 places) and its two tests |
 | `findIntended` (`sources/doi.ts` L631) | only `createDoiVerification` | Together with it |
-| Query kind `authors-year` in core and adapters | core, seven server source files, four server test files, one core test, `diagnostics.ts`, result view, contract | Launch slice stops sending it. Adapter branches go after launch. The **contract value and UI label must stay**, because stored results contain it. |
+| Query kind `authors-year` in core and adapters | core, seven server source files, four server test files, one core test, `diagnostics.ts`, result view, contract | The launch slice sends it only to Crossref, as the conditional second query of section 4.4. The branches of the other adapters go after launch. The **contract value and UI label must stay**, because stored results contain it. |
 | `absentDespiteChapterLookalikes`, `contradictedChapterLookalike`, `contradictedContainerLookalike` | only `bibliographic.ts` | After launch, if the new Not found rule covers their cases (#484) in a measurement |
 | Europe PMC and Semantic Scholar `search` | disabled at launch by ADR-0030; adapters, config, tests, load scripts, UI | Not part of #535. Keep: identifier lookups and return Triggers depend on them. |
 | Europe PMC, Semantic Scholar, arXiv adapters as a whole | as above | Keep |
@@ -92,9 +91,9 @@ Not deletable, although it looks replaced: `strong()`, `hasCounterevidence()` an
 ### 3.4 Data, contract, UI
 
 - **Database:** no migration. Results are stored as sealed JSON. There is no table of cached Data source responses. **[code]**
-- **Stored Checks:** a Check binds its configuration when it is created, so older Checks keep the old rules, also on a Re-check. The service is not public yet, so only non-public Checks exist **[assumed]**.
+- **Stored Checks:** stored results keep the version strings they were made with. A Re-check of an older Check runs with the rules of the running release, so one Check can hold results of two rule versions. The service is not public yet, so this cannot happen to users before the next change of rules; the follow-up is #537.
 - **Contract and extension:** no change if the slice reuses `combined`, the existing reason codes, identity kinds and at most five Candidates per Data source. Any new value breaks clients that are already installed, because the enums are closed (`packages/contract-verification/src/index.ts` L68–79 and the Verdict reasons).
-- **Result view, PDF report, exports:** no structural change. The Best match is still the highest Score, but the Score is now calculated on anchored fields (section 4.3).
+- **Result view, PDF report, exports:** no structural change. The Best match is still the highest Score, but a value printed in the text counts as the Reference's value (section 4.3).
 
 ### 3.5 Tests that pin today's behaviour
 
@@ -113,9 +112,9 @@ Not deletable, although it looks replaced: `strong()`, `hasCounterevidence()` an
 | Order | Data source | Query | Asked for |
 | --- | --- | --- | --- |
 | 0 | doi.org, then DOI, ISBN lookups | unchanged | References with an identifier |
-| 1 | Crossref | `query.bibliographic` = query text, 10 rows | all in-scope References |
-| 2 | Open Library | `title:(words OR …) AND author_name:(words OR …)` | book- and chapter-shaped |
-| 3 | Google Books | `q` = query text | book- and chapter-shaped |
+| 1 | Crossref | `query.bibliographic` = query text, 10 rows | every Reference that is searched |
+| 2 | Open Library | `title:(words OR …) AND author_name:(words OR …)` | all but clear journal articles |
+| 3 | Google Books | `q` = query text | all but clear journal articles |
 | 4 | OpenAlex | `title.search:` words joined by OR | only when nothing was identified |
 
 OpenAlex goes last because its budget is the scarcest and it is needed mainly to avoid false Not found results: without it the strict rule marked 17 instead of 8 real References red (#535). Today it is asked first.
@@ -124,13 +123,13 @@ The words for OpenAlex and Open Library come from the whole Reference text, not 
 
 ### 4.3 Identity by text
 
-For each Candidate, before `compare()`: if the Candidate's own value is printed in the original text, use it as the Reference's value for that field ("anchoring"). Applies to title, author families, print or online year, volume, first page and journal. Fields edited by the user always win. Everything after that stays as it is: Field scores, Score, Best match, identity groups, Mixed citation, deviations.
+A Candidate is judged against the printed text, not against the parsed fields. `matchText` asks which parts of the record the text prints: title, authors, year (±1), volume, first page. From that it decides **identified**, **near** or neither. The parsed fields take no part in this decision.
 
-Why this form: it changes one place and keeps all existing rules and displays. The prototype used its own scoring instead, so **the equivalence is assumed**. The first work step must show that the product code reproduces the prototype's counts on the cached responses. That needs no Data source call.
+`compare()` runs after it and only fills the Field scores and the deviations shown to the user. A parsed field that contradicts the record is no deviation when the record's own value is printed in the text; the parser then drew the boundary in the wrong place. Fields the user edited are the text that is searched and judged.
 
 Known traps, each needs a test:
 
-- An added or missing co-author must stay visible as a deviation. Anchoring must not hide text in the author block that no Candidate author explains.
+- An added or missing co-author must stay visible as a deviation. The text rule must not hide text in the author block that no Candidate author explains.
 - A longer printed title that contains the Candidate's shorter one.
 - Numbers that match by chance, such as a page number equal to a volume.
 - An original work and its later edition or preprint with the same title.
@@ -139,7 +138,7 @@ Known traps, each needs a test:
 
 FA-ABG-13 asks for 18 of 20 Mixed citations. Today the separate title and authors-year queries supply the two contradicting Candidates. With one query they may be missing.
 
-Recommendation: keep the `title` query as a second step, sent only when a Candidate agrees in authors and numbers but contradicts the title. All 13 Development records with a swapped title show the need: the prototype rule gave 8 deviations, 3 near matches, 1 nothing and 1 false confirmation, and has no Mixed citation at all **[in-sample]**.
+Built: Crossref keeps the `title` query as a second step, sent only when a Candidate agrees in authors and numbers but contradicts the title. The other way round, when a record has the printed title but none of the printed authors, the `authors-year` query is sent instead. All 13 Development records with a swapped title show the need: the prototype rule gave 8 deviations, 3 near matches, 1 nothing and 1 false confirmation, and has no Mixed citation at all **[in-sample]**.
 
 ### 4.5 Verdict rules
 
@@ -191,7 +190,7 @@ DOI conflict and Mixed citation stay for every type that reaches them today. The
 
 ### 6.1 When is nothing found Not found?
 
-Counts from the cached responses, rescored offline for this analysis. **[in-sample]**, chosen after seeing both samples.
+Counts from the cached responses. **[in-sample]**, chosen after seeing both samples.
 
 **Contribution shape:** mostly Latin script, no out-of-scope cue (URL, thesis, dissertation, report, working paper, patent, "retrieved", "accessed", "available at" and similar), and at least one of: volume and page, volume and issue, "In …" with a page range, a page range with "pp.", or a word for proceedings, conference, symposium or workshop.
 
@@ -208,13 +207,27 @@ The prototype's narrower shape missed most chapters and conference papers. The w
 
 "Invented right" counts Not verifiable as right for the 24 invented books, reports and web pages. Of the 59 in-scope ones, 57 turn red under the marked rule.
 
+This table comes from the prototype. The product code on the same responses **[product]**, where a missing cached answer counts as an outage and therefore never gives red:
+
+| Group | Records | Right | Rest |
+| --- | --- | --- | --- |
+| Development, real | 96 | 0 red; 83 of 84 articles, books and chapters Correct | 12 web pages grey |
+| Development, falsified detail | 34 | 34 Exists, with deviations | – |
+| Development, swapped title | 13 | 9 Mixed citation | 2 deviations, 1 Not found, 1 grey |
+| Development, invented contributions | 59 | 41 Not found | 17 grey for a missing answer, 1 outside coverage |
+| Development, other invented | 24 | 22 grey | 2 invented reports Not found, also right |
+| Natural, real | 261 | 170 Correct or with deviations | 13 red (5.0 %), 76 grey, 2 not recognised as a Reference |
+| Natural, invented | 100 | 94 Not found | 4 grey, 2 deviations |
+
+The 17 grey ones are the reason why only a live pass can show the detection rate for chapters and conference papers.
+
 Reading it:
 
-- The marked rule is the first candidate. The strictest one ("always") is the fallback if the fresh sample shows too many False alarms.
+- The marked rule is built in (`nearMatchAgreement = 2`). The strictest one ("always") is the only alternative. Section 9 says how the choice is made. A near year counts as agreeing within ±1, and one near Candidate is enough to block.
 - The natural sample holds References as printed, including works no Data source has and citations with errors. Not each red one there is a False alarm in the sense of the gate, but users will see them.
 - The Development set failed to predict the last miss: 0 of 96 False alarms there, 32 of 449 in the test set. Only the fresh sample can tell.
 
-**All four conditions for Not found:** contribution shape; every responsible Data source answered; no matching work; no near match by the marked rule. Responsible are Crossref and OpenAlex. Open Library and Google Books only help to find books, which can never be red.
+**All four conditions for Not found:** contribution shape; every responsible Data source answered; no matching work; no near match by the marked rule. Responsible are Crossref and OpenAlex, and also Open Library and Google Books unless the text is clearly a journal article. A chapter can be listed only under its book, so an outage of either catalogue keeps a chapter or conference paper grey.
 
 ### 6.2 Web pages
 
@@ -232,7 +245,7 @@ Recommendation: leave it off for launch.
 | OpenAlex | about 1,000 searches per day, product cap 900, new day at 00:00 UTC (`sources/budget.ts`) | At most one search per unresolved Reference, plus rare title queries. Today about 1.6 per Reference. |
 | Google Books | about 1,000 requests per day, new day at 09:00 CET. **No daily cap in our code [code].** | At most one search per book- or chapter-shaped Reference that Crossref and Open Library did not resolve |
 
-Rule: an exhausted or unavailable **required** Data source gives Not verifiable, never Not found. `blocksAbsence` already does this **[code]**. Since books are never red, Google Books is no longer a required Data source for absence. Once it is used up, some real books turn grey instead of Correct that day.
+Rule: an exhausted or unavailable **required** Data source gives Not verifiable, never Not found. `blocksAbsence` already does this **[code]**. Google Books stays required for chapters and conference papers. Once it is used up, invented ones turn grey instead of Not found that day, and some real books turn grey instead of Correct. For journal articles nothing changes.
 
 ### 6.4 Duration
 
@@ -263,13 +276,13 @@ Assumptions: Crossref median 6.3 s (#535), two searches at a time (ADR-0029), no
 | ADR-0007 | Query forms, order of Data sources, searches required for absence |
 | ADR-0008 | Identity by text, URL rule, Not found without parsed title, author and year |
 | ADR-0024 | The 1 + 2 + 2 allocation becomes one query plus a conditional one |
-| ADR-0025 | Exact year and anchored fields; new Scoring rules version |
+| ADR-0025 | Exact year and fields read from the printed text; new Scoring rules version |
 | ADR-0029 | Crossref searches per Reference and the deadline calculation |
 | ADR-0011, ADR-0018 | Keep. Journal abbreviations are also used to recognise a printed journal. |
 | ADR-0005 | Checked, no change |
 | ADR-0006, ADR-0030 | Changed gate definition (section 5.3) |
-| Requirements | FA-SUC-01, 02, 03; FA-ABG-02, 04; sections 8.3, 8.4 and 14.4; possibly FA-UEB-40 |
-| Privacy text | `apps/website/content/legal/{en,de}/privacy/draft-2026-12-29.1.json` says only details such as title, authors and DOI are sent. That becomes false. A **new version** is needed, since published versions are immutable, and the **Owner's approval**. All four search services receive words of the pasted text, Crossref and Google Books nearly all of it. |
+| Requirements (amended in #536 with the ADRs above) | FA-SUC-01, 02, 03; FA-ABG-02, 04; sections 8.3, 8.4 and 14.4; possibly FA-UEB-40 |
+| Privacy text | `apps/website/content/legal/{en,de}/privacy/draft-2026-12-29.1.json` says only details such as title, authors and DOI are sent. That becomes false. A **new version** is needed, since published versions are immutable, and the **Owner's approval**. The new version is `draft-2026-12-30.1`; it was sent to the Owner on 30 December. All four search services receive words of the pasted text, Crossref and Google Books nearly all of it. |
 | Other statements | Store listing (`259-store-submission.md`), provider register (`253-provider-register.md`), lawyer packet and Owner approval (`257-*`), `README.md` |
 | Website | "How it works" and the launch scope. No text promises a search by field **[assumed from a text search]**. |
 | Extension | No contract change. Its store listing contains the data statement above. |
@@ -279,7 +292,7 @@ Assumptions: Crossref median 6.3 s (#535), two searches at a time (ADR-0029), no
 ### 8.1 Smallest slice
 
 1. Query text and the four query forms, new order, OpenAlex last.
-2. Anchoring, print and online year, exact comparison.
+2. Identity by the printed text, print and online year, exact comparison.
 3. New Not found rule with contribution shape, conditional title query, gate definition in `targets.ts`.
 4. URL rule for identified works.
 5. New version strings, tests, replay classification, new fixtures.
@@ -291,7 +304,7 @@ Assumptions: Crossref median 6.3 s (#535), two searches at a time (ADR-0029), no
 | --- | --- | --- |
 | Wed 30 Dec | Owner's go and scope: done. Start the slice. Start the fresh sample **separately**, so that whoever writes the rule does not see it. | – |
 | Wed to Thu | Reproduce the prototype counts offline, then finish the slice. Review and CI. | cached responses |
-| Thu 31 Dec | Freeze the code. From 01:00 OpenAlex and from 09:00 Google Books: record the Development set and the fresh sample. Calibrate. Apply the stop rule. | slice merged |
+| Thu 31 Dec | From 01:00 record the Development set (267) and the fresh sample; both must fit into the 900 OpenAlex searches of the day, so the sample has at most about 600 records. From 09:00 one exact pass with Google Books, which is asked live. Then choose, confirm, apply the stop rule, freeze, merge, calibrate. Recording needs only the query forms to be final; the rules run on the recorded answers. | sample committed by 00:30 |
 | Thu night | Pre-registration on `main`: names the miss of 29 December, the gate change, all hashes | calibration |
 | Fri 1 Jan | From 01:00 record the test set without looking at Verdicts. After 09:00 one exact pass, then the three runs if the Google Books budget allows it. | fresh budgets |
 | Sat 2 Jan, 09:00 | Last possible start of the measurement. No repeat fits before midday. | fresh Google Books day |
@@ -301,8 +314,8 @@ After a pass still open: the load run with one 100-Reference Check, release evid
 
 ### 8.3 What cannot be shortened
 
-- **OpenAlex:** the test set has 779 records, so one collecting pass can need up to 779 of the 900 searches, fewer if many are identified earlier. A second full pass on the same day does not fit.
-- **Google Books:** the last measurement used 570 requests for three runs, 190 per run. One exact pass plus three runs is then about 760 of 1,000. A second exact pass would make about 950. The current pre-registration rule keeps a measurement day free of any other use, so the new one must allow this explicitly.
+- **OpenAlex:** on Thursday 267 Development records plus the fresh sample. On Friday the test set has 779 records, so one collecting pass can need up to 779 of the 900 searches, fewer if many are identified earlier. A second full pass on the same day does not fit.
+- **Google Books:** the last measurement used 570 requests for three runs, 190 per run. One exact pass plus three runs is then about 760 of 1,000. A second exact pass would make about 950. More chapters reach Google Books with the text search, so the real number is known only after Thursday's exact pass; if one run then needs more than 240 requests, the exact pass and the three runs do not fit into one day and the third run moves to Saturday 09:00. The current pre-registration rule keeps a measurement day free of any other use, so the new one must allow this explicitly.
 - **Crossref:** 779 searches × 6.3 s / 2 ≈ 41 minutes per pass. The delays are replayed, so three runs take at least about 2 hours. With DOI lookups it is less, with slow answers more.
 - **One-shot measurement:** a valid miss is final for that configuration. Only an invalid run may be repeated.
 - **Pre-registration before recording**, and the two-pass review of new ground truth (ADR-0028).
@@ -326,12 +339,13 @@ Checked by file list on 30 December: #532 and #534 change no path covered by the
 
 ## 9. Proof
 
-1. **Offline reproduction.** The product code gives the prototype's counts on the cached responses. No budget used.
-2. **Fresh sample.** Drawn independently, after the rule is written and by someone who did not write it. Built like the test set: correctly cited real References, contributions as well as books, web pages and reports, at least 11 styles including enough APA, invented works by type, falsified details, 20 Mixed citations. Ground truth by ADR-0028.
-3. **Size.** For real References, the one-sided 95 % upper bound stays below 3 % with at most 0 red in 100, 1 in 200, 2 in 250, 3 in 300, 6 in 400 or 8 in 500. At least 300 real and 100 invented are recommended.
-4. **Split.** One half to choose between the near-match variants, the other half to confirm. Afterwards it joins the Development set as a new version.
-5. **Stop rule, fixed before looking.** On the confirming half: point estimates of at most 2 % real red and at least 97 % of invented records right, no Correct for more than 2 % of invented or falsified records, Correctness at least 80 %. Otherwise no measurement. With 150 real References in that half, even 0 red only shows an upper bound of 2 %, and 1 red one of 3.1 %.
-6. **Pre-registration and one measurement** as in `485-launch-preregistration.md`, with the new configuration and the miss of 29 December named.
+1. **Offline reproduction.** Done: section 6.1. The cached sample covers 226 of the 267 Development records; the other 41 are first seen in the recording of 31 December.
+2. **Fresh sample.** Drawn independently, by someone who does not know the rule. Built like the test set: correctly cited real References, contributions as well as books, web pages and reports, at least 11 styles including enough APA, invented works by type, falsified details, Mixed citations. Ground truth by ADR-0028. **Not checked:** whether a work in it is also in the Reference test set, because nobody may read that set during development. The pre-registration says so.
+3. **Size.** For real References, the one-sided 95 % upper bound stays below 3 % with at most 0 red in 100, 1 in 200, 2 in 250, 3 in 300, 6 in 400 or 8 in 500. At least 300 real and 100 invented are recommended; the order was for at least 200 real, 100 invented, 60 falsified and 12 Mixed citations.
+4. **Split, fixed before any result was seen (30 December, 18:00).** Half A chooses between the two near-match rules: the built-in one stays unless it marks more than 2 % of the real References of half A red **and** "always" still gets at least 97 % of the invented ones right. Nothing else is tuned on half A except plain programming errors. Half B confirms the chosen rule once. Afterwards both halves join the Development set as a new version.
+5. **Stop rule, fixed at the same time.** On half B: at most 1 real Reference red with up to 150 real ones in it, at most 2 with more; over both halves at most 2 %. At least 97 % of invented records right, no Correct for more than 2 % of invented or falsified records, Correctness at least 80 %. Otherwise no measurement: the Owner sees the numbers and decides. Even 0 red of 150 only shows an upper bound of 2 %.
+6. **Tools before the freeze.** The private recording and measuring tools must know the new request forms and must have run once on the Development set before the pre-registration names their hashes.
+7. **Pre-registration and one measurement** as in `485-launch-preregistration.md`, with the new configuration and the miss of 29 December named.
 
 ## 10. Work plan
 
@@ -341,8 +355,8 @@ Checked by file list on 30 December: #532 and #534 change no path covered by the
 | --- | --- | --- |
 | 1. `text-match.ts` with tests, not yet used | nothing calls it | low |
 | 2. Print and online year, exact comparison | old search stays | more deviations |
-| 3. Query forms, order, anchoring, Not found rule, switched **in one merge** | all parts belong to one configuration | highest: Mixed citation, False alarms |
-| 4. Replay and load tooling, new fixtures | tools only | wrong request classification makes runs invalid |
+| 3. Query forms, order, identity by text, Not found rule, switched **in one merge** | all parts belong to one configuration | highest: Mixed citation, False alarms |
+| 4. Replay and load tooling, new fixtures. The load replay answers its made-up findable References from the first Crossref text query, with delays the run chooses | tools only | wrong request classification makes runs invalid |
 | 5. Privacy and scope texts | published together with activation | needs the Owner |
 | 6. Fresh sample, calibration, pre-registration, measurement | old configuration stays inactive | one shot |
 
@@ -351,6 +365,7 @@ Every merge before activation is safe for users, because no configuration is act
 ### After launch
 
 - Delete the DOI tracer path, `findIntended` and the preview switch.
+- Delete the field search (`bibliographic.ts`, the `search` of every adapter except Crossref, `SOURCE_TASTER_TEST_FIELD_SEARCH`) and move the tests that still use it: #538.
 - Delete the unused adapter branches for `authors-year` and, if proven, the look-alike rules.
 - Web route (#140), reports, theses and patents as judged types.
 - Google Books daily cap in `sources/budget.ts`.
@@ -369,9 +384,9 @@ The first two change covered code. Do them in one release with one new measureme
 
 Answered on 30 December: go for the implementation, launch scope, reading of the gate (open to objection).
 
-**Already decided here within the delegation, open to objection:** order of Data sources, reuse of `combined`, anchoring before `compare()`, conditional title query, contribution shape and near-match rule, web route off, exact comparison, stop rule.
+**Already decided here within the delegation, open to objection:** order of Data sources, reuse of `combined`, identity by the printed text, conditional title query, contribution shape and near-match rule, web route off, exact comparison, stop rule.
 
-**Only a new test can answer:** speed of a shorter Crossref query, equivalence of anchoring and prototype, detection of Mixed citations, false red rate on correctly cited References, Correctness with exact comparison.
+**Only a new test can answer:** speed of a shorter Crossref query, detection of Mixed citations, false red rate on correctly cited References, Correctness with exact comparison.
 
 ## 12. How the numbers in 6.1 were made
 
