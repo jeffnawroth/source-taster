@@ -61,7 +61,7 @@ await test("the usual styles of one work are Correct", async () => {
     assert.equal(await judged(text), correct, text);
 });
 
-await test("every year that Crossref gives for the work agrees", async () => {
+await test("every year that Crossref gives for the work agrees", () => {
   const dated = (year: number) => ({ "date-parts": [[year]] });
   const record: Found = {
     ...articleRecord,
