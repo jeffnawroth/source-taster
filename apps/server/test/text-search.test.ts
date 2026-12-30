@@ -189,6 +189,28 @@ it.each([
   expect(result.failedSources).toHaveLength(1);
 });
 
+it("reads an OpenAlex work whose record leaves out a name or its volume", async () => {
+  openalex.respond("/works", 200, {
+    results: [
+      {
+        id: "https://openalex.org/W78000009",
+        doi: "https://doi.org/10.5555/synthetic.lattice",
+        title: "Synthetic lattice growth under slow cooling",
+        publication_year: 2019,
+        type: "article",
+        authorships: [
+          { author: { display_name: "Bea Alphason" } },
+          { author: { display_name: null } },
+        ],
+        biblio: null,
+      },
+    ],
+  });
+  const result = await check(article);
+  expect(result.verdict).toBe("exists-with-deviations");
+  expect(result.failedSources).toEqual([]);
+});
+
 it("judges a found work by its printed details", async () => {
   crossref.respond("/works", 200, { message: { items: [record] } });
   expect((await check(article)).verdict).toBe("correct");

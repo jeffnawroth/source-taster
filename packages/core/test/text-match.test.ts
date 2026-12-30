@@ -87,11 +87,12 @@ await test("a journal agrees under each of its recorded names", async () => {
   const record: Found = {
     ...articleRecord,
     raw: {
-      "container-title": ["Journal of Invented Materials"],
+      "container-title": ["Journal of Invented Materials", "Laternenblatt"],
       "short-container-title": ["Lampenrundschau"],
     },
   };
-  assert.equal(await judged(inJournal("Lampenrundschau"), record), correct);
+  for (const name of ["Lampenrundschau", "Laternenblatt"])
+    assert.equal(await judged(inJournal(name), record), correct);
   assert.equal(
     await judged(inJournal("Lampenrundschau")),
     deviates("container-title"),
@@ -118,6 +119,94 @@ await test("a journal's name is no part of another journal's name", async () => 
         deviates("container-title"),
         `${text} | ${recorded}`,
       );
+});
+
+await test("a longer short name is another journal", async () => {
+  const record: Found = {
+    ...articleRecord,
+    raw: {
+      "container-title": ["Journal of Invented Materials"],
+      "short-container-title": ["J. Inv. Mater."],
+    },
+  };
+  assert.equal(await judged(nature, record), correct);
+  for (const name of ["J. Inv. Mater. Lett.", "Eur. J. Inv. Mater."])
+    assert.equal(
+      await judged(nature.replace("J. Inv. Mater.", name), record),
+      deviates("container-title"),
+      name,
+    );
+  // The letter of a section names its own journal.
+  const section = (letter: string): Found => ({
+    ...articleRecord,
+    "container-title": `Transactions of the Lantern Society ${letter}`,
+  });
+  const cited = nature.replace("J. Inv. Mater.", "Trans. Lantern Soc. A");
+  assert.equal(await judged(cited, section("A")), correct);
+  assert.equal(await judged(cited, section("B")), deviates("container-title"));
+  assert.equal(
+    await judged(cited.replace("Soc. A", "Soc. D"), section("C")),
+    deviates("container-title"),
+  );
+  assert.equal(
+    await judged(
+      "6) B. Alphason and C. Betamann : Nucl. Lamp. and Meth. B, 14 (2019) 201.",
+      {
+        ...articleRecord,
+        "container-title":
+          "Nuclear Lamps and Methods in Lantern Research Section B: Lamps",
+      },
+    ),
+    correct,
+  );
+});
+
+await test("a wrong journal is seen although the parser reads none", async () => {
+  // Volume and issue in the words of the Chicago style.
+  const chicago =
+    "Alphason, Berta, and Carl Betamann. “Synthetic lattice growth under slow cooling.” Journal of Invented Materials 14, no. 3 (2019): 201–219.";
+  assert.equal(await judged(chicago), correct);
+  assert.equal(match(chicago).details.volume, "agrees");
+  assert.equal(
+    match(
+      "Alphason B, Betamann C. Synthetic lattice growth under slow cooling. Lampenrundschau 14, no. 3 (2019)",
+    ).details["container-title"],
+    "differs",
+  );
+  for (const text of [chicago, din, nature])
+    assert.equal(
+      await judged(
+        text
+          .replace("Journal of Invented Materials", "Lampenrundschau")
+          .replace("J. Inv. Mater.", "Lampenrundschau"),
+      ),
+      deviates("container-title"),
+      text,
+    );
+  assert.equal(
+    await judged(chicago.replace("14, no. 3", "17, no. 3")),
+    deviates("volume"),
+  );
+  assert.equal(
+    await judged(chicago.replace("no. 3", "no. 5")),
+    deviates("issue"),
+  );
+});
+
+await test("an issue's number is no page, an article's number is one", () => {
+  const cited =
+    "Alphason, B., Betamann, C.: Synthetic lattice growth under slow cooling. Journal of Invented Materials 14, no. 2 (2019)";
+  assert.equal(
+    match(cited, { ...articleRecord, page: "2" }).details.page,
+    "open",
+  );
+  assert.equal(
+    match(cited.replace("no. 2", "no. 10452"), {
+      ...articleRecord,
+      page: "10452",
+    }).details.page,
+    "agrees",
+  );
 });
 
 await test("a journal agrees in its shortened forms", async () => {
@@ -287,6 +376,43 @@ await test("authors agree in their usual shortened and spelled forms", async () 
     }),
     false,
   );
+  // A style that spells out the names of a record with initials.
+  for (const text of [
+    din,
+    article.replace(
+      "Alphason, B., & Betamann, C.",
+      "Alphason, Berta, & Betamann, Carl",
+    ),
+    article.replace(
+      "Alphason, B., & Betamann, C.",
+      "Alphason, Berta, and Carl Betamann",
+    ),
+  ])
+    assert.equal(
+      await judged(text, {
+        ...articleRecord,
+        author: [
+          { family: "Alphason", given: "B." },
+          { family: "Betamann", given: "C." },
+        ],
+      }),
+      correct,
+      text,
+    );
+  // "and" before a name is no given name "A…".
+  assert.equal(
+    await judged(
+      "B. Alphason, and X. Betamann, “Synthetic lattice growth under slow cooling,” J. Inv. Mater., vol. 14, no. 3, pp. 201–219, 2019.",
+      {
+        ...articleRecord,
+        author: [
+          articleRecord.author![0]!,
+          { family: "Betamann", given: "Anna" },
+        ],
+      },
+    ),
+    deviates("author"),
+  );
   assert.match(
     wordingOf(parse(article.replace("& Betamann, C.", "andC. Betamann"))).text,
     /and C\. Betamann/u,
@@ -301,6 +427,7 @@ await test("words added to, left out of or changed in a title deviate", async ()
     "Synthetic lattice growth under very slow cooling",
     "Synthetic growth under slow cooling",
     "Synthetic lattice growth under slow cooling: Evidence from mice",
+    "Synthetic lattice growth under slow cooling in rural mice",
   ])
     for (const text of [article, din, nature])
       assert.match(
@@ -388,6 +515,16 @@ await test("the shape of the text decides whether it can be Not found", () => {
       "Deltaberg, E. (2018, March 12). Lanterns light the harbour. The Invented Times, 14(3), 4–5.",
       false,
     ],
+    // A meeting or a magazine, cited by its month.
+    [
+      "Deltaberg, E. (2018, March). Lanterns light the harbour. Invented Lamps, 14(3), 4–5.",
+      false,
+    ],
+    // "Marketing 47" is no day of March.
+    [
+      "Deltaberg, E. (2018). Lanterns light the harbour. Lantern Marketing 47(3), 201–219.",
+      true,
+    ],
     // Medical styles print the day of an article as well.
     [
       "Deltaberg E. Lanterns light the harbour. J Inv Mater. 2018 Mar 12;45:101-9.",
@@ -438,6 +575,23 @@ await test("a work about a decision is no decision", async () => {
     const { asked } = await verify(parse(text));
     assert.ok(asked.length > 0, text);
   }
+});
+
+await test("a chapter agrees whose book title ends at a point", async () => {
+  assert.equal(
+    await judged(
+      "Epsilonsen F. Invented glass blowing. In: Zetaholm G, editor. Handbook of synthetic crafts. Berlin: Imaginary Press; 2012. p. 33-58.",
+      {
+        type: "chapter",
+        title: "Invented glass blowing",
+        author: [{ family: "Epsilonsen", given: "Frida" }],
+        "container-title": "The handbook of synthetic crafts",
+        issued: { literal: "2012" },
+        page: "33-58",
+      },
+    ),
+    correct,
+  );
 });
 
 await test("the containing work is no part of the title", async () => {

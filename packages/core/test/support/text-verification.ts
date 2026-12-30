@@ -48,7 +48,8 @@ export async function verify(
   reference: StructuredReference,
   answers: Partial<Record<CandidateDataSource, Answer>> = {},
   options: {
-    doi?: Evidence["outcome"];
+    /** The resolver's answer, for every DOI or by DOI. */
+    doi?: Evidence["outcome"] | ((doi: string) => Evidence["outcome"]);
     lookups?: Partial<Record<CandidateDataSource, Found>>;
     /** Answers of the follow-up title or author search. */
     followUp?: Found[];
@@ -146,8 +147,16 @@ export async function verify(
   const result = await createTextVerification({
     sources,
     resolver: {
-      resolve: () =>
-        Promise.resolve(evidence("doi.org", "doi", options.doi ?? "exists")),
+      resolve: (doi) => {
+        const { doi: answer = "exists" } = options;
+        return Promise.resolve(
+          evidence(
+            "doi.org",
+            "doi",
+            typeof answer === "function" ? answer(doi) : answer,
+          ),
+        );
+      },
     },
     now: () => 0,
     rules: {

@@ -32,7 +32,9 @@ const record = z.object({
     })
     .optional(),
   authorships: z
-    .array(z.object({ author: z.object({ display_name: z.string() }) }))
+    .array(
+      z.object({ author: z.object({ display_name: z.string().nullable() }) }),
+    )
     .optional(),
   primary_location: z
     .object({
@@ -50,6 +52,7 @@ const record = z.object({
       first_page: z.string().nullable().optional(),
       last_page: z.string().nullable().optional(),
     })
+    .nullable()
     .optional(),
 });
 function project(
@@ -97,8 +100,8 @@ function project(
       ...(m.ids?.pmcid ? { PMCID: normalizePmcid(m.ids.pmcid) } : {}),
       ...(m.authorships
         ? {
-            author: m.authorships.map((a) =>
-              displayName(a.author.display_name),
+            author: m.authorships.flatMap(({ author }) =>
+              author.display_name ? [displayName(author.display_name)] : [],
             ),
           }
         : {}),

@@ -11,7 +11,7 @@ import {
 import type { RetrievedCandidate } from "./verification.ts";
 
 /** Every outcome-changing edit of this module needs a new value. */
-export const textMatchRules = "text-match-535-3";
+export const textMatchRules = "text-match-535-4";
 /**
  * Which similar but unidentified records keep a Reference from being Not
  * found: every one, or only those that agree in this many of first author,
@@ -83,8 +83,10 @@ const anyCase = domain.replace(/[a-z]/gu, (c) => `[${c}${c.toUpperCase()}]`);
 const addresses = [
   // The rest of an address that a line break cut follows as its own word. A
   // capital or a quotation mark behind a complete "…org/" starts other text.
-  /(?:\b[A-Za-z][A-Za-z\d+.-]*:\s*\/\s?\/\s*|\b[Ww]{3}\.)\S*(?:(?<=[-_=?&%#~+])\s+\S+|(?<=\/)(?:[^\S\n]*\n\s*|\s+(?![\p{Lu}([{"'“„‘‚«»]))\S+|\s+(?=\S*[?=&%#_])\S+)*/gu,
+  /(?:\b[A-Za-z][A-Za-z\d+.-]*:\s*\/\s?\/\s*|\b[Ww]{3}\.)\S*(?:(?<=[-_=?&%#~+])\s+\S+|\s*\n\s*[^\s/]*\/\S*|\s+\/\s?\S+|(?<=\/)(?:[^\S\n]*\n\s*|\s+(?![\p{Lu}([{"'“„‘‚«»]))\S+|\s+(?=\S*[?=&%#_])\S+)*/gu,
   /\b(?:doi:?\s*)?10\.\d{4,}\/\s?\S+(?:(?<=[-_/])\s+\S+)?/giu,
+  // Paths of a computer.
+  /(?<![\p{L}\p{N}])(?:[A-Za-z]:\\|file:)\S*|\\\\\S+|(?<!\S)[~.]{0,2}\/[\p{L}\p{N}._~-]+(?:\/\S*)?/gu,
   /\b(?:hdl:\s?\d|urn:[a-z]|ark:\s?\/?\d)\S*/giu,
   /(?<![\p{L}\d.])(?:localhost|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?\/\S*/giu,
   new RegExp(
@@ -92,6 +94,13 @@ const addresses = [
     "giu",
   ),
   /[^\s@<>()]+@[^\s@<>()]+/gu,
+  // "jane.roe at example.org"
+  new RegExp(
+    String.raw`[^\s@<>()]+\s+at\s+(?:[\p{L}\d-]+\.)+(?:${domain})(?![\p{L}\d-])`,
+    "giu",
+  ),
+  /(?<!\p{L})(?:tel|telefon|phone|fax|mobil|mobile)\b[.:]?\s*\+?[\d(][\d\s()/-]{5,}\d|(?<![\p{L}\d])\+\d{1,3}[\s(/-][\d\s()/-]{5,}\d/giu,
+  /\bORCID\b:?(?:\s*iD)?:?\s*(?:\d{4}-){3}\d{3}[\dX]/giu,
   // Without a scheme: a host with a path, or a plain host name.
   new RegExp(
     String.raw`(?<![\p{L}\d.-])(?:[\p{L}\d-]+\.)+(?:[a-z]{2,24}|(?:${anyCase}))(?::\d+)?[/?#]\S*(?:\s+(?=\S*[?=&%#_])\S+)*`,
@@ -110,6 +119,7 @@ const readable = (text: string) =>
   text
     .replace(/([aouAOU])\s?¨/gu, "$1\u0308")
     .replace(/¨\s?([aouAOU])/gu, "$1\u0308")
+    .replace(/(?<=\p{L}) (?=\p{M})/gu, "")
     .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/gu, "")
     .normalize("NFKC")
     .replace(/(\p{Ll})[-‐]\s*\n\s*(?=\p{Ll})/gu, "$1")
@@ -211,7 +221,7 @@ const standard =
 const publisher =
   /\b(?:Verlag|Press|Publish(?:er|ers|ing)|Wiley|Springer|Elsevier|Routledge|Pearson|McGraw|Penguin|O['’]Reilly|Addison|Hanser|Vieweg|Gruyter|Siebeck|Suhrkamp|Books)\b|\p{Lu}[\p{L}.-]+:\s+\p{Lu}[\p{L}&-]*(?:\s[\p{L}&-]+){0,3},?\s+(?:1[5-9]|20)\d{2}(?!\d|\s*[;,(]\s*\d)/u;
 const month =
-  "(?:jan|feb|mar|mär|apr|may|mai|jun|jul|aug|sep|oct|okt|nov|dec|dez)\\p{L}*\\.?";
+  "(?:jan(?:uary?|uar)?|jän(?:ner)?|feb(?:ruary?|ruar)?|mar(?:ch|s)?|märz?|mrz|apr(?:il)?|may|mai|june?|juni?|july?|juli|aug(?:ust)?|sept?(?:ember)?|o[ck]t(?:ober)?|nov(?:ember)?|de[cz](?:ember)?)(?!\\p{L})\\.?";
 const datesAndIdentifiers = [
   new RegExp(
     String.raw`\b${month}\s+\d{1,2}(?:st|nd|rd|th)?(?!\d)(?:,?\s+\d{4})?|\b\d{1,2}(?:\.|st|nd|rd|th)?\s+${month}(?:,?\s+\d{4})?`,
@@ -230,6 +240,8 @@ const magazine = new RegExp(
   String.raw`\((?:19|20)\d{2},\s*${month}\s+\d{1,2}(?!\d)`,
   "iu",
 );
+/** "(2019, March)" is a meeting or a magazine, never a journal. */
+const monthly = new RegExp(String.raw`\((?:19|20)\d{2},\s*${month}\s*\)`, "iu");
 /** Dates, times and identifiers hold numbers that look like volume and page. */
 const undated = (text: string) =>
   datesAndIdentifiers.reduce((value, part) => value.replace(part, " "), text);
@@ -285,7 +297,11 @@ function hasContributionShape(full: string, text: string): boolean {
   const letters = full.match(/\p{L}/gu)?.length ?? 0;
   const latin = full.match(/\p{Script=Latin}/gu)?.length ?? 0;
   if (letters < fewestLetters || latin <= 0.8 * letters) return false;
-  if (magazine.test(full)) return false;
+  if (
+    magazine.test(full) ||
+    (monthly.test(full) && !proceedings.test(text) && !inContainer.test(text))
+  )
+    return false;
   // "A case report" in an article's title says nothing about its kind.
   if (articleNumbers.test(text)) return true;
   if ([outOfScopeCue, legalReporter, standard].some((c) => c.test(full)))
@@ -370,7 +386,8 @@ function editsWithin(part: string, text: string): number {
 }
 const similarity = (part: string, text: string) =>
   part ? 1 - editsWithin(part, text) / part.length : 0;
-const functionWord = /^(?:of|the|and|in|for|on|de|der|la|et|und|a|an)$/u;
+const functionWord =
+  /^(?:of|the|and|in|for|on|de|der|la|et|und|a|an|fur|fuer|des|du|les|zur)$/u;
 const abbreviates = (short: string, word: string) => {
   if (short[0] !== word[0]) return false;
   if (word.startsWith(short)) return true;
@@ -392,7 +409,11 @@ interface Token {
 const spelledOut = (text: string | undefined) =>
   repaired(text ?? "").replace(/&/gu, " and ");
 function tokensOf(text: string): Token[] {
-  const line = spelledOut(text).normalize("NFKD").replace(/\p{M}/gu, "");
+  const line = spelledOut(text)
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    // "Fuel86(2007) 2159"
+    .replace(/(\p{L}{3})(?=\d{1,4}\s*\((?:19|20)\d{2})/gu, "$1 ");
   const tokens: Token[] = [];
   let at = 0;
   for (const found of line.matchAll(/[\p{L}\p{N}]+/gu)) {
@@ -415,22 +436,14 @@ const separates = /[,;:()[\]"“”„«»‹›!?–—|/]|\s-+\s/u;
 const leadIn = /^(?:in|im|the|see|proc|proceedings|annual)$/u;
 const followUp =
   /^(?:vol(?:ume)?|bd|band|jg|jahrgang|no|nr|issue|iss|heft|h|pp?|s|seiten?|pages?|art(?:icle)?|suppl(?:ement)?|advance|epub|online|published|publication|ahead|early|in|forthcoming|print)$/u;
-/**
- * The name of a journal is printed, possibly abbreviated, and nothing around
- * it makes it another one: "Science Advances" does not print "Science".
- */
-function printsJournal(
-  name: string,
+const leadsToName = /^(?:the|of|proc|proceedings|annual|\d+\p{L}*)$/u;
+const editorWord = /^(?:eds?|editors?|hrsg|hg|herausgeber)$/u;
+/** Whether a name that starts or ends at a word is printed as its own part. */
+function edges(
   tokens: readonly Token[],
-  covered: ReadonlySet<number> = new Set(),
-  dotSeparates = false,
-): boolean {
-  const all = plain(name).split(" ").filter(Boolean);
-  const title = all.filter(
-    (w, i) =>
-      !functionWord.test(w) || (w === "a" && i > 0 && i === all.length - 1),
-  );
-  if (!title.length) return false;
+  covered: ReadonlySet<number>,
+  dotSeparates: boolean,
+) {
   const opens = (start: number): boolean => {
     const token = tokens[start]!;
     let before = start - 1;
@@ -443,27 +456,68 @@ function printsJournal(
       !previous ||
       covered.has(start - 1) ||
       separates.test(token.before) ||
-      (dotSeparates && token.before.includes(".")) ||
+      // "In: Roe M, editor. Handbook of Lanterns"
+      ((dotSeparates || editorWord.test(previous.word)) &&
+        token.before.includes(".")) ||
       /\d/u.test(previous.word) ||
       leadIn.test(previous.word)
     );
   };
-  const closes = (last: number): boolean => {
+  /** `whole`: the full name is printed, so a point behind it ends it. */
+  const closes = (last: number, whole = false): boolean => {
     const next = tokens[last + 1];
     if (!next) return true;
     return (
       covered.has(last + 1) ||
       separates.test(next.before) ||
-      (dotSeparates && next.before.includes(".")) ||
+      ((dotSeparates || whole) && next.before.includes(".")) ||
       /\d/u.test(next.word) ||
-      followUp.test(next.word)
+      followUp.test(next.word) ||
+      // PNAS
+      /^(?:usa|of the united states)/u.test(
+        tokens
+          .slice(last + 1, last + 5)
+          .map((t) => t.word)
+          .join(" "),
+      )
     );
   };
-
+  return { opens, closes };
+}
+interface JournalName {
+  name: string;
+  /** The record gives it as the short form of the journal's name. */
+  short: boolean;
+}
+/**
+ * The name of a journal is printed, possibly abbreviated, and nothing around
+ * it makes it another one: "Science Advances" does not print "Science".
+ */
+function printsJournal(
+  { name, short }: JournalName,
+  tokens: readonly Token[],
+  {
+    covered = new Set(),
+    dotSeparates = false,
+    first = tokens.length,
+  }: {
+    covered?: ReadonlySet<number>;
+    dotSeparates?: boolean;
+    /** The last word at which the name may start. */
+    first?: number;
+  } = {},
+): boolean {
+  const { opens, closes } = edges(tokens, covered, dotSeparates);
+  const all = plain(name).split(" ").filter(Boolean);
+  const title = all.filter(
+    (w, i) =>
+      !functionWord.test(w) || (w === "a" && i > 0 && i === all.length - 1),
+  );
+  if (!title.length) return false;
   const initials = title.map((w) => w[0]).join(""),
     compact = all.join("");
   return tokens.some((token, start) => {
-    if (covered.has(start) || !opens(start)) return false;
+    if (start > first || covered.has(start) || !opens(start)) return false;
     // PNAS, JAMA
     if (
       /^\p{Lu}{3,}$/u.test(token.raw) &&
@@ -476,7 +530,12 @@ function printsJournal(
     let joined = "";
     for (let i = start; i < tokens.length && joined.length < compact.length;) {
       joined += tokens[i++]!.word;
-      if (joined === compact && joined.length >= 4 && closes(i - 1))
+      if (
+        joined === compact &&
+        joined.length >= 4 &&
+        // "J. Inv. Mater. Lett." goes on behind the point.
+        closes(i - 1, !short && title.length > 1)
+      )
         return true;
     }
     let at = start,
@@ -497,8 +556,24 @@ function printsJournal(
       )
         at++;
       const printed = tokens[at];
-      if (!printed || covered.has(at) || !abbreviates(printed.word, word))
+      if (!printed || covered.has(at) || !abbreviates(printed.word, word)) {
+        // "Nucl. Instr. and Meth. B" leaves out what stands before the "B".
+        if (
+          printed &&
+          agreed > 1 &&
+          !covered.has(at) &&
+          printed.word.length === 1 &&
+          printed.word === title.at(-1)
+        ) {
+          agreed = title.length;
+          whole = false;
+          at++;
+          break;
+        }
+        // "Trans. R. Soc. A" is not "Transactions of the Royal Society B".
+        at = from;
         break;
+      }
       agreed++;
       whole &&= printed.word === word;
       letters += printed.word.length;
@@ -506,22 +581,34 @@ function printsJournal(
     }
     return (
       (letters >= 4 || (whole && agreed === title.length)) &&
-      closes(at - 1) &&
+      closes(
+        at - 1,
+        !short && whole && agreed === title.length && agreed > 1,
+      ) &&
       // "Proceedings of the National Academy of Sciences" names the journal
       // without "of the United States of America".
       (agreed === title.length || agreed >= 4)
     );
   });
 }
+const notIssue = String.raw`(?<!\b(?:no|nr|issue|iss|h|heft|suppl|pp?|s)\b\.?\s*)`;
 const volumePositions = [
-  /\b(\d{1,4})\s*\(\s*(?:\d|[A-Za-z])/gu,
+  // "12(3)", but not "12, no. 2 (2019)", which prints 12 before the issue.
+  new RegExp(
+    String.raw`${notIssue}(?<!\d)(\d{1,4})\s*\(\s*(?:\d|[A-Za-z])`,
+    "giu",
+  ),
+  new RegExp(
+    String.raw`${notIssue}(?<![\d.])(?!${year})(\d{1,4})(?=\s*,?\s*(?:no|nr|issue|iss|heft|suppl(?:ement)?)\b\.?\s*\d)`,
+    "giu",
+  ),
   /\b(\d{1,4})\s*\/\s*\d/gu,
   /\b(?:vol(?:ume)?|bd|band|jg|jahrgang)\b\.?\s*(\d+)/giu,
   /\b(\d{1,4})\.\s*(?:jg|jahrgang|bd|band)\b/giu,
   // Looks ahead: "2021, 29: 31" prints volume 29 as well.
   // "no. 3, 2019" prints an issue and a year.
   new RegExp(
-    String.raw`(?<!\b(?:no|nr|issue|iss|h|heft|pp?|s)\b\.?\s*)(?<!\d)(\d{1,4})(?=\s*[:,]\s*(?:pp?\.?\s*)?[A-Za-z]{0,5}(?!${year}(?!\s*[-–—]))\d)`,
+    String.raw`${notIssue}(?<!\d)(\d{1,4})(?=\s*[:,]\s*(?:pp?\.?\s*)?[A-Za-z]{0,5}(?!${year}(?!\s*[-–—]))\d)`,
     "giu",
   ),
 ];
@@ -532,7 +619,9 @@ const issuePositions = [
   /\b(?:no|nr|issue|iss|h|heft)\b\.?\s*(\d+)/giu,
 ];
 const pagePositions = [
-  /\b(?:pp?|s|seiten?|pages?|art(?:icle)?|no)\b\.?\s*[A-Za-z]{0,5}(\d+)/giu,
+  /\b(?:pp?|s|seiten?|pages?|art(?:icle)?(?:\b\.?\s*no)?)\b\.?\s*[A-Za-z]{0,5}(\d+)/giu,
+  // "no. 2" is an issue, "no. 10452" an article.
+  /\bno\b\.?\s*[A-Za-z]{0,5}(\d{4,})/giu,
   /(?<=\d\s*(?:\([^)]{1,12}\))?\s*[:,]\s*(?:pp?\.?\s*)?[A-Za-z]{0,5})(?<!\d)(\d+)/gu,
   /(\d+)\s*[-–—]+\s*[A-Za-z]{0,3}\d+/gu,
 ];
@@ -567,6 +656,7 @@ export interface PrintedReference {
 export function printed(text: string, fields: Csl = {}): PrintedReference {
   const value = plain(spelledOut(text));
   const words = value.split(" ").filter(Boolean);
+  const volumes = positions(text, volumePositions);
   return {
     text,
     plain: value,
@@ -578,11 +668,13 @@ export function printed(text: string, fields: Csl = {}): PrintedReference {
     vocabulary: new Set(words),
     numbers: new Set(text.match(/\d+/gu) ?? []),
     numberList: text.match(/\d+/gu) ?? [],
-    volumes: positions(text, volumePositions),
+    volumes,
     issues: positions(text, issuePositions),
     pages: positions(text, pagePositions),
     article: volumeAndPage.test(undated(text)) && !outOfScopeCue.test(text),
     container:
+      volumes.size > 0 ||
+      printedPages.test(text) ||
       volumeAndPage.test(undated(text)) ||
       volumeAndIssue.test(text) ||
       inVolume(text),
@@ -599,7 +691,7 @@ interface PrintedRecord {
   volume?: string;
   pages: string[];
   lastPage?: string;
-  journals: string[];
+  journals: JournalName[];
   subtitled: boolean;
   book: boolean;
 }
@@ -656,8 +748,16 @@ function recordOf(candidate: RetrievedCandidate): PrintedRecord {
   const { csl } = candidate,
     raw = object(candidate.raw);
   const crossref = candidate.source === "crossref";
-  const journals = crossref
-    ? [...list(raw["container-title"]), ...list(raw["short-container-title"])]
+  const texts = (value: unknown) =>
+    list(value).filter((j): j is string => typeof j === "string" && !!plain(j));
+  const journals = [
+    ...new Set([
+      ...texts([csl["container-title"]]),
+      ...(crossref ? texts(raw["container-title"]) : []),
+    ]),
+  ];
+  const shortened = crossref
+    ? texts(raw["short-container-title"]).filter((j) => !journals.includes(j))
     : [];
   const type = crossref ? raw["type"] : csl.type;
   const people = csl.author?.length ? csl.author : (csl.editor ?? []);
@@ -672,18 +772,20 @@ function recordOf(candidate: RetrievedCandidate): PrintedRecord {
       .filter((p): p is string => !!p),
     lastPage: digits(csl.page?.split(/[-–]+/u)[1]),
     journals: [
-      ...new Set([
-        csl["container-title"],
-        ...journals.filter((j): j is string => typeof j === "string"),
-      ]),
+      ...journals.map((name) => ({ name, short: false })),
+      ...shortened.map((name) => ({ name, short: true })),
     ]
-      .filter((j): j is string => !!plain(j))
       // "Journal of Physics D: Applied Physics", "Nature (London)"
-      .flatMap((j) => [j, j.split(/\s*(?::|\(|\s[-–—]\s)/u)[0]!])
+      .flatMap((j) => [
+        j,
+        { ...j, name: j.name.split(/\s*(?::|\(|\s[-–—]\s)/u)[0]! },
+      ])
       .flatMap((j) =>
-        meeting.test(j) ? [j, j.replace(meetingNumber, "")] : [j],
+        meeting.test(j.name)
+          ? [j, { ...j, name: j.name.replace(meetingNumber, "") }]
+          : [j],
       )
-      .filter((j) => !!plain(j)),
+      .filter((j) => !!plain(j.name)),
     subtitled: list(raw["subtitle"]).some((v) => typeof v === "string" && !!v),
     book:
       typeof type === "string" &&
@@ -726,6 +828,9 @@ export function authorsPrinted(
       (name) => name.split(" "),
     ),
   );
+  /** "Mary" for a record that gives "M."; the surname stands beside it. */
+  const expands = (word: string) =>
+    known.some((k) => k.length === 1 && word.startsWith(k));
   const initials = new Set(
     authors.map((a) =>
       plain(a.given)
@@ -737,31 +842,39 @@ export function authorsPrinted(
   const recorded = new Set(
     authors.flatMap((a) => familyNames(a.family ?? a.literal)),
   );
-  const nobodyElse = parsed.every((a) =>
-    [recorded.has(plain(a.family)) ? "" : a.family, a.given, a.literal]
-      .flatMap((part) => (part ?? "").split(/[\s.\-‐–]+/u))
-      // Initials are checked beside their family name.
+  const explains = (word: string, given: boolean) =>
+    spellings(word).some((spelling) =>
+      spelling
+        .split(" ")
+        .every(
+          (part) =>
+            known.some((k) => k === part || k.startsWith(part)) ||
+            (given && expands(part)),
+        ),
+    );
+  // Initials are checked beside their family name.
+  const nameParts = (part: string | undefined) =>
+    (part ?? "")
+      .split(/[\s.\-‐–]+/u)
       .filter(
         (word) =>
           word.length > 1 &&
           word !== word.toUpperCase() &&
           !notAName.test(plain(word)),
-      )
-      .concat(
-        a.family && a.family.length > 1 && !recorded.has(plain(a.family))
-          ? [a.family]
-          : [],
-      )
-      .every((word) =>
-        spellings(word).some((spelling) =>
-          spelling
-            .split(" ")
-            .every((part) =>
-              known.some((k) => k === part || k.startsWith(part)),
-            ),
-        ),
-      ),
-  );
+      );
+  const nobodyElse = parsed.every(({ family, given, literal }) => {
+    const others = recorded.has(plain(family)) ? [] : nameParts(family);
+    if (family && family.length > 1 && !recorded.has(plain(family)))
+      others.push(family);
+    // "Mary Roe" read in one piece ends with the family name.
+    const whole = nameParts(literal),
+      last = recorded.has(plain(whole.at(-1)));
+    return (
+      others.every((word) => explains(word, false)) &&
+      nameParts(given).every((word) => explains(word, true)) &&
+      whole.every((word) => explains(word, last))
+    );
+  });
   const texts = reference.spelled.map((t) => t.trim().split(" "));
   const families = authors.map(({ family, literal }) =>
     familyNames(family ?? literal).map((name) => name.split(" ")),
@@ -797,7 +910,9 @@ export function authorsPrinted(
             name.every((word, i) => words[at + i] === word) &&
             (!initial ||
               givenAt(words, at, name.length).some(
-                (word) => word?.[0] === initial,
+                // "J. Roe and X. Doe": the "and" is no name with an "A".
+                (word) =>
+                  word?.[0] === initial && !/^(?:and|und|et)$/u.test(word),
               )),
         ),
       ),
@@ -839,17 +954,35 @@ export function authorsPrinted(
     cited.every((at, i) => at >= 0 && at >= (cited[i - 1] ?? 0))
   );
 }
-/** The text has room for a title besides the names and the numbers. */
-export const printsTitle = (reference: PrintedReference, record: Csl) => {
+/**
+ * The text prints a title: words that are no name, no journal and nothing that
+ * leads to a number. "Fuel 86 (2007) 2159" prints none.
+ */
+export const printsTitle = (
+  reference: PrintedReference,
+  candidate: RetrievedCandidate,
+) => {
+  const { csl } = candidate;
+  const { journals, title } = recordOf(candidate);
   const known = new Set(
-    names(record.author ?? record.editor)
+    names(csl.author ?? csl.editor)
       .split(/[\s,;]+/u)
       .map(plain),
   );
-  return (
-    reference.words.filter((w) => /^\p{L}{4,}$/u.test(w) && !known.has(w))
-      .length > 3
+  const journalWords = journals.flatMap((j) => plain(j.name).split(" "));
+  const inTitle = new Set(title.split(" "));
+  const rest = reference.words.filter(
+    (word) =>
+      /^\p{L}{4,}$/u.test(word) &&
+      !known.has(word) &&
+      !followUp.test(word) &&
+      !residue.test(word) &&
+      !journalWords.some((j) => abbreviates(word, j)),
   );
+  const journal = journals.some((j) =>
+    printsJournal(j, reference.tokens, { dotSeparates: true }),
+  );
+  return rest.some((w) => inTitle.has(w)) || rest.length > (journal ? 1 : 3);
 };
 /**
  * The parsed title has no word that the record cannot explain. Parts of other
@@ -1038,8 +1171,12 @@ export function matchText(
             i += step;
           return i;
         };
-        const end = beside(1, at + parts.length),
-          start = beside(-1, at - 1);
+        // "C. Betamann, J. Lamp Res.": her initial stands before the name.
+        const start = /[,;]/u.test(tokens[at]!.before)
+          ? at - 1
+          : beside(-1, at - 1);
+        const end =
+          start < at - 1 ? at + parts.length : beside(1, at + parts.length);
         if (end > at + parts.length || start < at - 1)
           for (let i = start + 1; i < end; i++) covered.add(i);
       }
@@ -1051,7 +1188,7 @@ export function matchText(
   const containerTokens = container ? tokensOf(container) : undefined;
   const journal = record.journals.some(
     (j) =>
-      printsJournal(j, reference.tokens, covered, !titleAt.length) ||
+      printsJournal(j, tokens, { covered, dotSeparates: !titleAt.length }) ||
       (!!containerTokens && printsJournal(j, containerTokens)),
   );
   const agreeing = [firstAuthor, nearYear, volume, page].filter(Boolean).length;
@@ -1091,7 +1228,8 @@ export function matchText(
     !!reference.fields.title ||
     !titleAt.length ||
     titleAt.some((at) => {
-      const next = tokens[at + titleWords.length],
+      const behind = tokens.slice(at + titleWords.length),
+        [next] = behind,
         before = tokens[at]!.before;
       const opens =
         at === 0 ||
@@ -1105,10 +1243,19 @@ export function matchText(
         (/^\s*[:–—]|\s-+\s/u.test(next.before)
           ? record.subtitled
           : /[^\p{L}\p{N}\s&'’-]/u.test(next.before) ||
-            followUp.test(next.word) ||
+            (next.word === "in"
+              ? // "in rural mice" belongs to the title, "in Bone" does not.
+                record.journals.some((j) =>
+                  printsJournal(j, behind, {
+                    first: behind.findIndex(
+                      ({ word }, i) => i > 0 && !leadsToName.test(word),
+                    ),
+                  }),
+                )
+              : followUp.test(next.word)) ||
             /^(?:ph|phd|doctoral|dissertation|diss|thesis)$/u.test(next.word) ||
             record.journals.some((j) =>
-              abbreviates(next.word, plain(j).split(" ")[0]!),
+              abbreviates(next.word, plain(j.name).split(" ")[0]!),
             ));
       return opens && closes;
     });

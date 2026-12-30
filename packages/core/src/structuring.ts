@@ -805,12 +805,17 @@ function normalizedIsbn(raw: string): string | undefined {
 function withoutDoiTail(text: string): string {
   let doi = text
     .replace(/\[(?:cross|pub|google|web|medline|links?\b).*$/isu, "")
-    .replace(/\?[\w.-]+=.*$/su, "")
+    // The next identifier, address or note, printed without a space.
+    .replace(
+      /(?<=.{9})(?:https?:|www\.|doi:|pmc?id:|arxiv:|[[(.,;]\s*(?:accessed|retrieved|abgerufen)(?!\p{L})).*$/isu,
+      "",
+    )
+    .replace(/[?&][\w.-]+=.*$/su, "")
     .replace(/#[a-z]\w+$/iu, "")
     .replace(/[\u200B-\u200D\u2060\uFEFF]+$/u, "");
   for (let before = ""; before !== doi;) {
     before = doi;
-    doi = doi.replace(/[.,;:!'"’‘”“»«]+$/u, "");
+    doi = doi.replace(/[.,;:!?*|&…'"’‘”“»«/_\s\u00AD\u2010-\u2015-]+$/u, "");
     for (const [open, close] of ["()", "[]", "{}", "<>"].map((b) => [...b]))
       if (
         doi.endsWith(close!) &&
@@ -818,12 +823,74 @@ function withoutDoiTail(text: string): string {
       )
         doi = doi.slice(0, -1);
     doi = doi.replace(
-      /(?:\/(?:e?pdf|full|fulltext|abstract|html)|\.pdf|\/fulltext\.html)$/iu,
+      /(?:\/(?:e?pdf|full|fulltext|abstract|html)|\.pdf|\.full(?:-text)?|\/fulltext\.html)$/iu,
       "",
     );
   }
-  return /^10\.\d{4,9}\/./u.test(doi) ? doi : "";
+  // bioRxiv puts the version of the text behind the DOI of the work.
+  doi = doi.replace(/^(10\.1101\/.*\d)v\d{1,2}$/iu, "$1");
+  return /^10\.\d{4,9}(?:\/|%2F)./iu.test(doi) ? doi : "";
 }
+/** The printed characters as the DOI itself has them. */
+const doiValue = (raw: string) =>
+  raw
+    .replace(/[\s\u00AD\u200B-\u200D\u2060\uFEFF]+/gu, "")
+    .replace(/[\u2010-\u2015\u2212]/gu, "-")
+    .replace(/&lt;/giu, "<")
+    .replace(/&gt;/giu, ">")
+    .replace(/%(?:2F|3[ABCE]|2[389]|5[BD])/giu, decodeURIComponent);
+/** Words that follow a DOI and are no part of it. */
+const behindDoi =
+  /^(?:accessed|retrieved|available|abgerufen|zugriff|https?:|www\.|doi\b|pmc?id\b|pmc\d|arxiv\b|epub|and|und|in|at|on|pp?\b|vol\b|no\b)/iu;
+/**
+ * The printed DOI. A line break may cut it, so the words behind it may belong
+ * to it. `readings` holds every form the text allows, the longest first.
+ */
+function printedDoi(text: string) {
+  const index = /10\.\d{4,9}(?:\/|%2F)/iu.exec(text)?.index;
+  if (index === undefined) return undefined;
+  const pieces = [...text.slice(index).matchAll(/(\s*)(\S+)/gu)].slice(0, 5);
+  let end = 0,
+    raw = "",
+    joins = true;
+  const readings: string[] = [];
+  for (const [i, [whole, space, piece]] of pieces.slice(0, 4).entries()) {
+    if (i) {
+      const before = text.slice(index, index + end);
+      const open = /[-‐-―/_]$/u.test(before);
+      const wrapped = space!.includes("\n");
+      if (
+        behindDoi.test(piece!) ||
+        !(open || wrapped || before.endsWith(".")) ||
+        !(/^[\p{Ll}\d(<]/u.test(piece!) || (open && /\d/u.test(piece!)))
+      )
+        break;
+      const last = !pieces[i + 1];
+      joins &&=
+        !/^(?:1[5-9]|20)\d{2}\P{N}*$/u.test(piece!) &&
+        (open ||
+          (last && (wrapped || /\d/u.test(piece!))) ||
+          (wrapped && /^\d+(?:[-./]\w|\d{4})/u.test(piece!)));
+    }
+    end += whole.length;
+    const reading = withoutDoiTail(text.slice(index, index + end));
+    if (!reading) continue;
+    if (joins || !raw) raw = reading;
+    if (!readings.includes(doiValue(reading)))
+      readings.unshift(doiValue(reading));
+  }
+  // "10.1016/S0140-6736(19)30212-": its last line was taken for a page number.
+  const rest = text.slice(index, index + end);
+  if (raw && end === text.length - index && /[-_]\s*$/u.test(rest))
+    readings.unshift(doiValue(rest));
+  return raw ? { index, raw, value: doiValue(raw), readings } : undefined;
+}
+/**
+ * Every DOI that the printed text may mean, the longest first. More than one
+ * says that nobody can tell where the DOI ends.
+ */
+export const doiReadings = (text: string): readonly string[] =>
+  printedDoi(text)?.readings ?? [];
 
 function parse(text: string, span: Span): StructuredReference | null {
   const originalInput = text.slice(span.start, span.end);
@@ -862,21 +929,10 @@ function parse(text: string, span: Span): StructuredReference | null {
       fieldSources.type = { ...source, normalized: type };
     }
   }
-  // A line break after a hyphen cuts a DOI in two.
-  // One behind a point does so when the rest ends the Reference.
-  const doi =
-    /10\.\d{4,9}\/(?:\S*[-‐]\s+(?=[\p{Ll}\d])|\S*\.\s+(?=(?!\d{4}\.?\s*$)[\p{Ll}\d]\S*\d\S*\s*$))?\S+/u.exec(
-      originalText,
-    );
-  const doiText = doi && withoutDoiTail(doi[0]);
-  if (doiText) {
-    csl.DOI = doiText.replace(/\s+/gu, "");
-    evidence(
-      "DOI",
-      doiText,
-      doi.index + doi[0].indexOf(doiText),
-      csl.DOI.toLowerCase(),
-    );
+  const doi = printedDoi(originalText);
+  if (doi) {
+    csl.DOI = doi.value;
+    evidence("DOI", doi.raw, doi.index, doi.value.toLowerCase());
   }
   const url = /https?:\/\/[^\s]+/du.exec(originalText);
   if (url && !/^https?:\/\/(?:dx\.)?doi\.org\//iu.test(url[0])) {
@@ -1356,7 +1412,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl,
     fieldSources,
     ...(authorsTruncated ? { authorsTruncated } : {}),
-    structuring: { path: "parser", version: "citation-styles/9" },
+    structuring: { path: "parser", version: "citation-styles/10" },
   };
 }
 

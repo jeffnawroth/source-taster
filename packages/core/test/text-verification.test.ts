@@ -191,6 +191,58 @@ await test("a DOI that does not exist is a DOI conflict and shows the meant work
   assert.deepEqual(asked, ["crossref:text"]);
 });
 
+await test("a DOI that a line break cut never proves a false DOI", async () => {
+  // The forms the text allows, and the one that the resolver knows.
+  for (const [cited, real] of [
+    ["10.5555/lattice-\n2019.1", "10.5555/lattice-2019.1"],
+    ["10.5555/lattice.\n2019.1", "10.5555/lattice.2019.1"],
+    ["10.5555/lattice.1https://lanterns.example/a", "10.5555/lattice.1"],
+    ["10.5555/lattice.1 Accessed 3 May 2020", "10.5555/lattice.1"],
+    ["10.5555%2Flattice.1", "10.5555/lattice.1"],
+  ] as const) {
+    const record = { ...articleRecord, DOI: real };
+    const { result, deviating } = await verify(
+      parse(`${article} https://doi.org/${cited}`),
+      { crossref: [record] },
+      { doi: (doi) => (doi === real ? "exists" : "nonexistent") },
+    );
+    assert.equal(result.verdict, "correct", cited);
+    assert.deepEqual(deviating, [], cited);
+  }
+  // The end of the DOI is lost, so no form of it exists.
+  const cut = parse(`${article} https://doi.org/10.5555/lattice-\nab.`);
+  // Its lone last line is taken for the number of a page.
+  const lone = parse(`${article} https://doi.org/10.5555/lattice-\n8`);
+  for (const reference of [cut, lone]) {
+    const lost = await verify(
+      reference,
+      { crossref: [articleRecord] },
+      { doi: "nonexistent" },
+    );
+    assert.equal(lost.result.verdict, "correct", reference.originalText);
+  }
+  // One form names another work, but the record confirms the other form.
+  const { result: both } = await verify(
+    parse(`${article} https://doi.org/10.5555/lattice-\n2019.1`),
+    { crossref: [{ ...articleRecord, DOI: "10.5555/lattice" }] },
+    {
+      lookups: {
+        crossref: {
+          type: "article-journal",
+          title: "Unrelated thermal probes of soft gels",
+          author: [{ family: "Thetafors", given: "Ingrid" }],
+          issued: { literal: "2001" },
+          DOI: "10.5555/lattice-2019.1",
+        },
+      },
+    },
+  );
+  assert.equal(both.verdict, "correct");
+  // Without a match the work stays as open as without a DOI.
+  const unknown = await verify(cut, {}, { doi: "nonexistent" });
+  assert.equal(unknown.result.verdict, "not-found");
+});
+
 await test("a DOI of another work is a DOI conflict", async () => {
   const { result } = await verify(
     parse(`${article} https://doi.org/10.5555/gels.2`),
@@ -332,6 +384,14 @@ await test("no web or e-mail address reaches a Data source", async () => {
     "SECRET123@ example.org",
     "SECRET123 [at] example [dot] org",
     "mailto:SECRET123@example.org",
+    "SECRET123 at example.org",
+    "https://example.org/files/\nSECRET123/lamps.pdf",
+    "https://example.org /SECRET123",
+    "/Users/SECRET123/lamps.pdf",
+    "~/SECRET123/lamps.pdf",
+    "C:\\Users\\SECRET123\\lamps.pdf",
+    "\\\\server\\SECRET123",
+    "file:///SECRET123/lamps.pdf",
   ]) {
     const { calls } = await verify(parse(`${article} ${address}`));
     assert.ok(calls.length > 0);
@@ -339,7 +399,17 @@ await test("no web or e-mail address reaches a Data source", async () => {
       assert.doesNotMatch(call, /SECRET123|example/u, address);
     assert.match(calls[0]!, /Synthetic lattice growth/u);
   }
-  for (const title of ["Amazon.com and the lantern trade", "Phys.Rev.Lett"])
+  for (const number of [
+    "Tel. 030 1234567",
+    "+49 30 1234567",
+    "ORCID: 0000-0002-1825-0097",
+  ])
+    assert.equal(withoutAddresses(`Lamps ${number}`).trim(), "Lamps", number);
+  for (const title of [
+    "Amazon.com and the lantern trade",
+    "Phys.Rev.Lett",
+    "Lamps and/or lanterns at sea",
+  ])
     assert.equal(withoutAddresses(title), title);
 });
 
@@ -544,6 +614,18 @@ await test("the search goes on while a record explains only a part", async () =>
   });
   assert.equal(other.result.verdict, "correct");
   assert.deepEqual(other.asked, ["crossref:text", "openalex:text"]);
+  // The same title by somebody else of this surname: OpenAlex is asked.
+  const namesake: Csl = {
+    ...record,
+    author: [{ family: "Deltaberg", given: "Xaver" }],
+    issued: { literal: "1950" },
+  };
+  const later = await verify(parse(text.replace(": Light and craft", "")), {
+    crossref: [namesake],
+    openalex: [record],
+  });
+  assert.equal(later.result.verdict, "correct");
+  assert.ok(later.asked.includes("openalex:text"));
 });
 
 await test("one work under two descriptions is no Mixed citation", async () => {

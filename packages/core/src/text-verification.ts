@@ -26,7 +26,7 @@ import {
   flattenSearchSettings,
   type SearchSettings,
 } from "./search-settings.ts";
-import type { StructuredReference } from "./structuring.ts";
+import { doiReadings, type StructuredReference } from "./structuring.ts";
 import {
   authorsPrinted,
   blocksNotFound,
@@ -56,8 +56,8 @@ import {
   type VerdictResult,
 } from "./verification.ts";
 
-export const textVerdictRules = "text-verdict-535-3";
-export const textSearchStrategy = "text-search-535-3";
+export const textVerdictRules = "text-verdict-535-4";
+export const textSearchStrategy = "text-search-535-4";
 const catalogues: readonly CandidateDataSource[] = [
   "openlibrary",
   "googlebooks",
@@ -256,13 +256,24 @@ export function createTextVerification(ports: {
         judged.map((j) => j.candidate),
       ).members.has(b.candidate);
 
-    const doi = reference.csl.DOI ? normalizeDoi(reference.csl.DOI) : undefined;
+    // A line break may cut a printed DOI. Where the text allows several forms,
+    // the one that exists counts, and none of them proves a false DOI.
+    let doi = reference.csl.DOI ? normalizeDoi(reference.csl.DOI) : undefined;
+    const readings = doi
+      ? doiReadings(reference.originalText).map(normalizeDoi)
+      : [];
+    const dois = doi && !readings.includes(doi) ? [doi] : readings;
     let resolution: Evidence | undefined;
-    if (doi) {
-      resolution = await ports.resolver.resolve(doi, deadline);
-      result.evidence.push(resolution);
+    for (const reading of dois) {
+      const answer = await ports.resolver.resolve(reading, deadline);
+      result.evidence.push(answer);
+      if (answer.outcome === "exists") doi = reading;
+      if (answer.outcome !== "nonexistent" || !resolution) resolution = answer;
+      if (answer.outcome === "exists") break;
     }
-    const nonexistent = resolution?.outcome === "nonexistent";
+    const nonexistent =
+      resolution?.outcome === "nonexistent" && dois.length === 1;
+    if (resolution?.outcome === "nonexistent" && !nonexistent) doi = undefined;
     // No Data source of this search looks these identifiers up, so the work
     // they name stays open.
     let unsupportedIdentifier =
@@ -330,7 +341,11 @@ export function createTextVerification(ports: {
         // A record without the printed first author may be another work.
         if (
           found &&
-          (found.settles || (name === "openalex" && found.match.firstAuthor))
+          (found.settles ||
+            // The surname alone may be another author's.
+            (name === "openalex" &&
+              found.match.firstAuthor &&
+              found.match.agreeing > 1))
         )
           break;
         // A DOI that does not exist decides the Verdict; one search still
@@ -441,7 +456,7 @@ export function createTextVerification(ports: {
       chosen.match.title >= 0.9 &&
       chosen.match.firstAuthor &&
       chosen.candidate.csl.DOI &&
-      normalizeDoi(chosen.candidate.csl.DOI) !== doi
+      !dois.includes(normalizeDoi(chosen.candidate.csl.DOI))
     ) {
       result.verdict = "doi-conflict";
       result.reasons = ["foreign-doi"];
@@ -591,10 +606,21 @@ export function createTextVerification(ports: {
         ...new Set(result.evidence.filter(failed).map((e) => e.source)),
       ];
     }
+    /** The Reference with the form of its DOI that the record confirms. */
+    function citedAs({ csl }: RetrievedCandidate): StructuredReference {
+      if (dois.length < 2) return reference;
+      const { DOI: _, ...rest } = reference.csl;
+      const recorded = csl.DOI && normalizeDoi(csl.DOI);
+      const cited = recorded && dois.includes(recorded) ? recorded : doi;
+      return {
+        ...reference,
+        csl: { ...rest, ...(cited ? { DOI: cited } : {}) },
+      };
+    }
     /** The compared fields, corrected by what the whole text prints. */
     function fieldsOf({ candidate, match }: Judged): FieldComparison[] {
       const { fields } = compare(
-        reference,
+        citedAs(candidate),
         candidate.csl,
         ports.parameters,
         candidate,
@@ -607,7 +633,7 @@ export function createTextVerification(ports: {
           const omitted =
             f.field === "title" &&
             f.reference === null &&
-            !printsTitle(print, candidate.csl);
+            !printsTitle(print, candidate);
           if (!f.score && f.candidate !== null && !omitted) f.agreement = false;
           continue;
         }
