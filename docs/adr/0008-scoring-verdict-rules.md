@@ -33,11 +33,11 @@ Process and store Field scores and Scores to **six decimal places in percentage 
 
 A Score measures agreement; it is not a probability or identity proof. Highest Score defines Best match, while accepted identity evidence depends on Source type:
 
-| Evidence route | Minimum identity evidence |
-| --- | --- |
-| Supplied identifier | A verified DOI, ISBN, PMID or arXiv ID leads to that Candidate without strong identity counterevidence. Candidate metadata alone is not proof that the Reference supplied the identifier. |
-| Article/book without identifier proof | Strong title **and** author agreement, with a sufficient lead over different Sources. Title alone without authors is insufficient. |
-| Web | Same or verified canonical target URL plus matching title; HTTP 200 alone is insufficient. A matching archive must establish the cited original URL and title. |
+| Evidence route                        | Minimum identity evidence                                                                                                                                                                 |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Supplied identifier                   | A verified DOI, ISBN, PMID or arXiv ID leads to that Candidate without strong identity counterevidence. Candidate metadata alone is not proof that the Reference supplied the identifier. |
+| Article/book without identifier proof | Strong title **and** author agreement, with a sufficient lead over different Sources. Title alone without authors is insufficient.                                                        |
+| Web                                   | Same or verified canonical target URL plus matching title; HTTP 200 alone is insufficient. A matching archive must establish the cited original URL and title.                            |
 
 Identity/counterevidence and margin thresholds require calibration. Normalize supported identifiers without inferring undocumented provider capabilities. Use known identifiers to distinguish Sources; do not merge different editions merely because titles/authors resemble one another. A confirmed wrong ISBN with independently established intended identity yields Exists, with deviations. Unresolved identifier/edition identity yields Not verifiable; confirmed foreign/non-existent DOI keeps its dedicated Verdict.
 
@@ -59,14 +59,14 @@ Use the exact six product Verdicts. Explanations name compared/missing fields wi
 
 ### Web and archive outcomes
 
-| Observation | Outcome |
-| --- | --- |
-| Same/canonical live URL and matching title | Identity may be established; compare other fields normally. |
-| HTTP 200 alone | Insufficient identity evidence; Not verifiable. |
-| 403, 429, timeout or unclear/soft-404 response | Not verifiable; do not infer non-existence. |
+| Observation                                                            | Outcome                                                                                             |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Same/canonical live URL and matching title                             | Identity may be established; compare other fields normally.                                         |
+| HTTP 200 alone                                                         | Insufficient identity evidence; Not verifiable.                                                     |
+| 403, 429, timeout or unclear/soft-404 response                         | Not verifiable; do not infer non-existence.                                                         |
 | Definitive 404/410 plus completed archive lookup with no matching page | Not found, provided mandatory DOI verification is complete and no higher-priority evidence applies. |
-| 404/410 with unavailable/incomplete archive verification | Not verifiable. |
-| Archive proves original URL and matching title, original URL gone | Exists, with deviations; name the dead original URL and retain archive provenance. |
+| 404/410 with unavailable/incomplete archive verification               | Not verifiable.                                                                                     |
+| Archive proves original URL and matching title, original URL gone      | Exists, with deviations; name the dead original URL and retain archive provenance.                  |
 
 These rules use the existing URL → Internet Archive route. They do not add providers or permit extra retrieval after Early termination. Use retraction evidence already obtained/permitted in cache only. Retrieval, redirects and SSRF protections remain ADR-0007 responsibilities; a status string alone is not proof that an archive contains the cited page.
 
@@ -97,6 +97,7 @@ Two general identity rules widen the margin before the one-time Reference test s
   - the Reference carries no URL. The bibliographic route never checks a cited URL, so a URL always keeps absence open.
 
   A missing or undeterminable container is not a contradiction, and a container that agrees keeps the Candidate blocking. The plain rule still applies when a Candidate competes with an identified Best match, so this amendment cannot create a Correct or Exists, with deviations.
+
 - **Second record before Correct.** Before a Correct is final, compare each cited field that the identifying record lacks or that compares as `not-determinable` against a second record of the same DOI.
   - The compared fields are the weighted fields plus issue, PMID and PMCID. URLs keep their own rule.
   - An already retrieved Candidate of another Data source on the DOI route with the same DOI is used first. Otherwise one DOI lookup goes to the next Data source of the DOI route that has not answered a DOI lookup for this Reference, holds fewer Candidates than the recorded `candidateBudget` (five), has not spent its rate budget and has not failed. It is never a search.
@@ -104,7 +105,7 @@ Two general identity rules widen the margin before the one-time Reference test s
   - Agreement or contradiction from the identifying record is final for that field.
   - The Verdict stays Correct when the second record confirms the checked fields or offers no usable comparison. This also applies when no second record is available because of an outage, a spent budget or a disabled Data source. A failed lookup is still named as a failed Data source.
 
-  This bounded lookup is an exception to *No speculative later source is queried … after termination*: it can only lower a Correct, never extend the search or add retraction evidence.
+  This bounded lookup is an exception to _No speculative later source is queried … after termination_: it can only lower a Correct, never extend the search or add retraction evidence.
 
 The Scoring rules version moves to `article-verdict-484-1`, and the article, book and web-DOI Search strategy versions advance by one.
 
@@ -132,7 +133,7 @@ Identity was derived from Field scores of parsed fields, so a wrongly parsed Ref
   3. No record is the cited work.
   4. No similar record leaves the question open. A similar record counts when at least two of first author, year, volume and first page also agree.
 - **Otherwise Not verifiable**, with the reason: a similar record (`ambiguous-identity`), a type that is never Not found (`outside-coverage`) or an incomplete search (`insufficient-search`, `sources-unavailable`).
-- **Versions.** Scoring rules `text-verdict-535-1` with `text-match-535-1`, Search strategy `text-search-535-1`.
+- **Versions.** Scoring rules `text-verdict-535-2` with `text-match-535-2`, Search strategy `text-search-535-2`.
 
 The numbers in point 4 and in the identity rule were chosen on the Development set and on natural samples of #535. A fresh sample confirms them before any measurement ([analysis](../implementation/535-rebuild-analysis.md)).
 

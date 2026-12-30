@@ -278,6 +278,26 @@ export function strata(
   );
 }
 
+/**
+ * Entirely invented works per labelled source type: red Verdicts alone are the
+ * hits of the definition before 30 December 2026 (ADR-0006, #535). Never gates.
+ */
+export function inventedByType(
+  records: GateRecord[],
+  outcomes: ReadonlyMap<string, RecordOutcome>,
+) {
+  const types: Record<string, { n: number; red: number; grey: number }> = {};
+  for (const r of records) {
+    if (r.class !== "invented") continue;
+    const verdict = verdictOf(outcomes.get(r.id));
+    const type = (types[r.sourceType] ??= { n: 0, red: 0, grey: 0 });
+    type.n++;
+    if (verdict && red.has(verdict)) type.red++;
+    if (verdict === "not-verifiable") type.grey++;
+  }
+  return types;
+}
+
 /** ADR-0006 regression check: logged, never part of a section 14.4 target. */
 export function regressionChecks(
   records: GateRecord[],

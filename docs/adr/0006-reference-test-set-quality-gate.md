@@ -19,10 +19,10 @@ The Owner decided on 13 December 2026 that only Data sources with CC0 metadata a
 
 - **Recorded Data sources.** doi.org, Crossref, OpenAlex and arXiv return CC0 metadata. Their responses are recorded privately and replayed in the Quality gate, as below.
 - **Live-only Data sources.** Google Books, Open Library, Europe PMC, the Internet Archive and original web pages are queried live at measurement time.
-  - None of their responses is stored. This replaces the private storage of Open Library and Google Books responses under *Storage and rights*.
+  - None of their responses is stored. This replaces the private storage of Open Library and Google Books responses under _Storage and rights_.
   - The measurement log keeps only per-source request and status-code counts for them, next to our own results (Verdicts and aggregates).
   - They therefore need no recording permission. The rights register records them as live-only, and the release and deployment guards ask for recording permission only for recorded routes.
-- **Variance.** A live-only Data source can change between runs. This narrows the rejected option *Gating against live Data sources* for these sources only:
+- **Variance.** A live-only Data source can change between runs. This narrows the rejected option _Gating against live Data sources_ for these sources only:
   - the gate result names its measurement date;
   - the three runs per gate already absorb run-to-run variance (for the parser path, see the amendment of 19 December 2026);
   - a change of the configuration requires a new measurement before launch anyway.
@@ -33,9 +33,9 @@ The Owner decided on 13 December 2026 that only Data sources with CC0 metadata a
 
 The Owner decided that launch is parser-only: AI extraction stays off at runtime ([#485](https://github.com/jeffnawroth/source-taster/issues/485)). Where the sections below differ from this amendment, the amendment wins.
 
-- **(a) Parser-only launch.** The launch Measured configuration is measured on the parser path alone. *Both paths in every run* applies only when AI extraction is part of the Measured configuration. Enabling AI extraction later is a new Measured configuration that needs its own passed measurement.
-- **(b) Three parser runs with a live-only Data source.** When the Measured configuration enables at least one live-only Data source, the parser path runs three times, like the AI path under *Pass rule*. Every run must be valid and meet every target. Without a live-only Data source, the parser path runs once.
-- **(c) Attempts.** Each attempt of a configuration has its own write-once measurement log. A new attempt is allowed only when every earlier attempt is invalid only: at least one run is invalid (see *Validity*, including replay misses) and no valid run missed a target. There are at most three attempts.
+- **(a) Parser-only launch.** The launch Measured configuration is measured on the parser path alone. _Both paths in every run_ applies only when AI extraction is part of the Measured configuration. Enabling AI extraction later is a new Measured configuration that needs its own passed measurement.
+- **(b) Three parser runs with a live-only Data source.** When the Measured configuration enables at least one live-only Data source, the parser path runs three times, like the AI path under _Pass rule_. Every run must be valid and meet every target. Without a live-only Data source, the parser path runs once.
+- **(c) Attempts.** Each attempt of a configuration has its own write-once measurement log. A new attempt is allowed only when every earlier attempt is invalid only: at least one run is invalid (see _Validity_, including replay misses) and no valid run missed a target. There are at most three attempts.
   - An attempt is never repeated because of a target miss. Once any attempt has a valid run that missed a target, the configuration cannot be released, whatever a later attempt shows.
   - The harness refuses a disallowed attempt before any work.
 - **(d) Calibration.** Calibration on the Development set queries live-only Data sources live, as the measurement does, and logs only their per-source request and status-code counts.
@@ -63,10 +63,10 @@ The [Owner decided on 30 December 2026](https://github.com/jeffnawroth/source-ta
 
 **This changes the definition after a seen miss.** The parser-only configuration of [#535](https://github.com/jeffnawroth/source-taster/issues/535) was measured on 29 December 2026 and missed: 32 of 449 False alarms (at most 13 allowed), 138 of 150 invented works (143 needed) and 300 of 304 detected. The change below was decided the day after and makes the target for invented works easier to reach. It is a decision about what the product claims, not a finding that the earlier measurement was wrong: that miss stands, and its configuration cannot be released.
 
-- **(a) New expected outcome.** For a record of class *entirely invented* with the type label book, report, webpage, thesis or patent, Not verifiable is a right outcome next to a red Verdict, and counts as a hit for *Detection of entirely invented works*. Correct and Exists, with deviations stay misses.
+- **(a) New expected outcome.** For a record of class _entirely invented_ with the type label book, report, webpage, thesis or patent, Not verifiable is a right outcome next to a red Verdict, and counts as a hit for _Detection of entirely invented works_. Correct and Exists, with deviations stay misses.
 - **(b) The label of the set decides.** The type is the label recorded in the test set before this change. What the product makes of the text never decides, so a wrong classification by the product cannot excuse itself. Invented articles, chapters and conference papers still need a red Verdict.
-- **(c) Nothing else moves.** The targets (95 % invented, 98 % Detection), the 3 % False-alarm limit and the 77 % Correctness target stay. No record leaves the set and no denominator changes. A real book, report or web page that ends Not verifiable still counts against Correctness. A run in which Data sources failed is still invalid; an outage is never a hit.
-- **(d) Openness.** The pre-registration and the report name this change, the miss before it and the number of affected records. The measurement log also gives the result by source type, so the result under the old definition can be read next to the new one.
+- **(c) Nothing else moves.** The targets (95 % invented, 98 % Detection), the 3 % False-alarm limit and the 77 % Correctness target stay. No record leaves the set and no denominator changes. A real book, report or web page that ends Not verifiable still counts against Correctness. A run in which Data sources failed is still invalid; an outage is never a hit. A Data source that answered with something the product cannot read (`invalid-metadata`) is a fault of the product, not an outage: the run stays valid, the record ends Not verifiable, and for the types in (a) that counts as a hit. The report gives the number of such records.
+- **(d) Openness.** The pre-registration and the report name this change, the miss before it and the number of affected records. The measurement log also gives the red and grey invented works of every source type (`inventedByType`), so the result under the old definition can be read next to the new one.
 
 ## Storage and rights
 
@@ -81,13 +81,13 @@ The [Owner decided on 30 December 2026](https://github.com/jeffnawroth/source-ta
 
 Every record has exactly one class:
 
-| Class | Expected outcome | Counts toward |
-|---|---|---|
-| real, correctly cited | Correct | Correctness (APA only), False alarms (all styles) |
-| real, with deviations | Exists, with deviations, with the deviating fields | no section 14.4 target; regression check |
-| falsified (with mutation type, such as swapped title, wrong DOI, invented author, wrong year) | one fixed Verdict per record | Detection |
-| entirely invented | a red Verdict; for books, reports, web pages, theses and patents also Not verifiable ([amendment of 30 December 2026](#amendment-30-december-2026-not-verifiable-for-invented-works-outside-not-found)) | Detection and Detection of entirely invented works |
-| outside coverage (such as a law or an archival record) | Not verifiable | regression check |
+| Class                                                                                         | Expected outcome                                                                                                                                                                                        | Counts toward                                      |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| real, correctly cited                                                                         | Correct                                                                                                                                                                                                 | Correctness (APA only), False alarms (all styles)  |
+| real, with deviations                                                                         | Exists, with deviations, with the deviating fields                                                                                                                                                      | no section 14.4 target; regression check           |
+| falsified (with mutation type, such as swapped title, wrong DOI, invented author, wrong year) | one fixed Verdict per record                                                                                                                                                                            | Detection                                          |
+| entirely invented                                                                             | a red Verdict; for books, reports, web pages, theses and patents also Not verifiable ([amendment of 30 December 2026](#amendment-30-december-2026-not-verifiable-for-invented-works-outside-not-found)) | Detection and Detection of entirely invented works |
+| outside coverage (such as a law or an archival record)                                        | Not verifiable                                                                                                                                                                                          | regression check                                   |
 
 - **Record content.**
   - The raw input string, citation style, language and source type.
@@ -143,7 +143,7 @@ On top of the section 14.4 launch minimums, the launch version of the Reference 
   - Such records are rerun.
   - If the problem persists, the run does not count and nothing is released.
   - No record is ever excluded from the rates.
-  - Not verifiable as the *expected* Verdict of an outside-coverage record is normal.
+  - Not verifiable as the _expected_ Verdict of an outside-coverage record is normal.
 
 The expanded Not verifiable reasons in [ADR-0008](0008-scoring-verdict-rules.md) do not change expected record classes or denominators. Ambiguity and insufficient identity evidence are measured against the record's expected outcome; unavailable mandatory evidence caused by source failure retains the invalid-run/retry rule above. No grey result is dropped from the rates. The corresponding specification v3.2 was approved by the client on 24 October 2026.
 

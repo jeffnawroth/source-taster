@@ -25,9 +25,13 @@ import {
   type ExtractionPort,
 } from "../scripts/quality/runner.ts";
 import { verdictDigest } from "../src/quality/verdict-digest.ts";
+import { searchWords } from "../src/sources/shared.ts";
 import { withOrphanGuard } from "./support/orphan-guard.ts";
 import { startDoiFixtures } from "./support/doi-fixtures.ts";
 
+/** The fields the Crossref text search asks for: part of every recorded path. */
+const crossrefFields =
+  "DOI,URL,ISBN,type,title,subtitle,author,editor,container-title,short-container-title,issued,published,published-print,published-online,volume,issue,page,article-number,publisher,updated-by";
 const port = Number(
   process.env.SOURCE_TASTER_TEST_SERVICE_PORT ??
     process.env.SOURCE_TASTER_TEST_QUALITY_PORT ??
@@ -184,6 +188,7 @@ interface LogFile {
     invalidRecords: string[];
     targets: { target: string; hits: number; n: number }[];
     strata: unknown[];
+    inventedByType: unknown;
     regressions: unknown[];
     structuredFields: Record<string, unknown[]>;
     structuring: {
@@ -461,6 +466,11 @@ it("measures the parser path once and AI extraction three times, logs the config
       status: "too-small",
     }),
   );
+  // The invented works by labelled type, so that the definition before
+  // 30 December 2026 can be read next to the one in force (ADR-0006).
+  expect(log.runs[0]!.inventedByType).toEqual({
+    article: { n: 1, red: 1, grey: 0 },
+  });
   expect(log.runs[0]!.regressions).toEqual([]);
   expect(log.runs[1]!.structuredFields[correct.id]).toEqual([correct.fields]);
   expect(log.runs[1]!.structuring).toContainEqual({
@@ -845,13 +855,10 @@ it("reports missing metadata, a recorded outage and an exhausted search cap as d
       "Alpha, A. (2021). Synthetic witness without creator. Journal of Synthetic Tests, 7, 11–12.",
     class: "invented",
   };
-  const crossrefSearch = (
-    params: Record<string, string>,
-    items: object[] = [],
-    status = 200,
-  ) => ({
+  // The parser-only launch path searches with the whole printed Reference.
+  const crossrefSearch = (input: string, items: object[], status = 200) => ({
     source: "crossref",
-    path: `/works?${new URLSearchParams({ ...params, rows: "5" })}`,
+    path: `/works?${new URLSearchParams({ "query.bibliographic": input, rows: "10", select: crossrefFields })}`,
     status,
     body: json({ message: { items } }),
     license: "synthetic",
@@ -859,34 +866,15 @@ it("reports missing metadata, a recorded outage and an exhausted search cap as d
   await writeReferenceTestSet(
     [missingYear, missingCreator],
     [
-      crossrefSearch({
-        "query.bibliographic": "Synthetic witness without year A. Alpha n.d.",
-      }),
-      crossrefSearch(
-        { "query.title": "Synthetic witness without year" },
-        [],
-        503,
-      ),
-      crossrefSearch({ "query.author": "A. Alpha" }),
-      crossrefSearch(
+      crossrefSearch(missingYear.input, [], 503),
+      crossrefSearch(missingCreator.input, [
         {
-          "query.bibliographic":
-            "Synthetic witness without creator A. Alpha 2021",
+          DOI: "10.5555/st484-no-creator",
+          type: "journal-article",
+          title: ["Synthetic witness without creator"],
+          published: { "date-parts": [[2021]] },
         },
-        [
-          {
-            DOI: "10.5555/st484-no-creator",
-            type: "journal-article",
-            title: ["Synthetic witness without creator"],
-            published: { "date-parts": [[2021]] },
-          },
-        ],
-      ),
-      crossrefSearch({ "query.title": "Synthetic witness without creator" }),
-      crossrefSearch({
-        "query.author": "A. Alpha",
-        filter: "from-pub-date:2021-01-01,until-pub-date:2021-12-31",
-      }),
+      ]),
     ],
     "development-set",
   );
@@ -920,13 +908,6 @@ it("reports missing metadata, a recorded outage and an exhausted search cap as d
   });
   expect(summary.bySourceAndPattern).toEqual(
     expect.arrayContaining([
-      {
-        class: "invented",
-        verdict: "not-verifiable",
-        source: null,
-        pattern: "missing-year-for-negative-coverage",
-        count: 1,
-      },
       {
         class: "invented",
         verdict: "not-verifiable",
@@ -965,38 +946,30 @@ it("never lets the OpenAlex daily search cap bind on replayed OpenAlex, so a who
   const empty = (
     source: "crossref" | "openalex",
     params: Record<string, string>,
-  ) =>
-    source === "crossref"
-      ? {
-          source,
-          path: `/works?${new URLSearchParams({ ...params, rows: "5" })}`,
-          status: 200,
-          body: json({ message: { items: [] } }),
-          license: "synthetic",
-        }
-      : {
-          source,
-          path: `/works?${new URLSearchParams({ ...params, per_page: "5" })}`,
-          status: 200,
-          body: json({ results: [] }),
-          license: "synthetic",
-        };
+  ) => ({
+    source,
+    path: `/works?${new URLSearchParams(params)}`,
+    status: 200,
+    body: json(
+      source === "crossref" ? { message: { items: [] } } : { results: [] },
+    ),
+    license: "synthetic",
+  });
   // Every search either Source sends for both records, each answered empty.
-  const fixtures = Object.values(titles).flatMap((title) => [
-    empty("crossref", { "query.bibliographic": `${title} G. Gamma 2019` }),
-    empty("crossref", { "query.title": title }),
-    empty("crossref", {
-      "query.author": "G. Gamma",
-      filter: "from-pub-date:2019-01-01,until-pub-date:2019-12-31",
-    }),
-    empty("openalex", {
-      filter: `title.search:${title},raw_author_name.search:G Gamma,publication_year:2019`,
-    }),
-    empty("openalex", { filter: `title.search:${title}` }),
-    empty("openalex", {
-      filter: "raw_author_name.search:G Gamma,publication_year:2019",
-    }),
-  ]);
+  const fixtures = Object.entries(titles).flatMap(([id, title]) => {
+    const { input } = witness(id, title);
+    return [
+      empty("crossref", {
+        "query.bibliographic": input,
+        rows: "10",
+        select: crossrefFields,
+      }),
+      empty("openalex", {
+        filter: `title.search:${searchWords(input).join("|")}`,
+        per_page: "10",
+      }),
+    ];
+  });
   await writeReferenceTestSet(
     Object.entries(titles).map(([id, title]) => witness(id, title)),
     fixtures,
@@ -1012,7 +985,7 @@ it("never lets the OpenAlex daily search cap bind on replayed OpenAlex, so a who
     ),
   );
   const configuration = join(root, "configuration.json");
-  // Six OpenAlex searches in one Check against a cap of one.
+  // Two OpenAlex searches in one Check against a cap of one.
   await writeFile(
     configuration,
     json({
