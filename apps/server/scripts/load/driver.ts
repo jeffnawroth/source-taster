@@ -30,7 +30,9 @@ type WatchedReference = Extract<
   { type: "reference.updated" }
 >["reference"];
 
-function outcomeOf(outcome: WatchedReference["outcome"]): ReferenceOutcome {
+export function outcomeOf(
+  outcome: WatchedReference["outcome"],
+): ReferenceOutcome {
   if (outcome.kind === "status")
     return { kind: "status", status: outcome.status, unavailable: [] };
   return {
@@ -40,6 +42,16 @@ function outcomeOf(outcome: WatchedReference["outcome"]): ReferenceOutcome {
       .filter((e) => e.outcome === "unavailable")
       // The daily OpenAlex cap (#390) is a rate-budget with its own detail.
       .map((e) => e.reasonDetail ?? e.reason ?? "unknown"),
+    reasons: outcome.reasons,
+    // Core names a responsible Data source that was not asked as `disabled` or
+    // `skipped`, and a search it could not form as `no-search-words`.
+    searchCompleted:
+      outcome.evidence.length > 0 &&
+      outcome.evidence.every(
+        (e) =>
+          ["candidate", "no-record"].includes(e.outcome) &&
+          e.reason !== "no-search-words",
+      ),
   };
 }
 
