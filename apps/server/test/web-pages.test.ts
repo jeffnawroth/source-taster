@@ -42,6 +42,7 @@ beforeAll(async () => {
     {
       ...edge.env,
       SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+      SOURCE_TASTER_TEST_FIELD_SEARCH: "true",
       SOURCE_TASTER_URL_ENABLED: "true",
       SOURCE_TASTER_INTERNETARCHIVE_ENABLED: "true",
       SOURCE_TASTER_WEB_FIXTURE_BASE_URL:

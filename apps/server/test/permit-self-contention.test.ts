@@ -28,6 +28,7 @@ const config = loadConfig({
   DATABASE_URL: "postgres://unused@127.0.0.1:9/unused",
   SOURCE_TASTER_DOI_PREVIEW: "uncalibrated",
   SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+  SOURCE_TASTER_TEST_FIELD_SEARCH: "true",
   SOURCE_TASTER_DOI_RESOLVER_BASE_URL: base,
   SOURCE_TASTER_CROSSREF_BASE_URL: base,
   SOURCE_TASTER_OPENALEX_ENABLED: "true",
