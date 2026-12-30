@@ -105,6 +105,18 @@ export const qualityTargets: Record<
 };
 
 const red = new Set<Verdict>(["mixed-citation", "doi-conflict", "not-found"]);
+/**
+ * Owner decision of 30 December 2026 (#535, ADR-0006): works of these types are
+ * never Not found, so Not verifiable is the right result for an invented one.
+ * The type is the label of the set, never what the product makes of the text.
+ */
+const greyWhenInvented: ReadonlySet<string> = new Set([
+  "book",
+  "report",
+  "webpage",
+  "thesis",
+  "patent",
+]);
 const verdictOf = (outcome: RecordOutcome | undefined) =>
   outcome?.kind === "verdict" ? outcome.verdict : undefined;
 
@@ -168,7 +180,9 @@ const definitions: Record<
   },
   "invented-detection": {
     counts: (r) => r.class === "invented",
-    hit: (_, o) => red.has(verdictOf(o)!),
+    hit: (r, o) =>
+      red.has(verdictOf(o)!) ||
+      (greyWhenInvented.has(r.sourceType) && verdictOf(o) === "not-verifiable"),
   },
 };
 
