@@ -74,6 +74,10 @@ jobs:
           pnpm --filter @source-taster/server generate
           pnpm --filter "@source-taster/server..." --filter "@source-taster/web..." --filter "!@source-taster/website" build
       - name: Build the reviewed public website
+        env:
+          # Every page links the statutory cancellation page of the service;
+          # a publication build refuses to run without this address (#108).
+          SOURCE_TASTER_CANCELLATION_SERVICE_ORIGIN: https://account.sourcetaster.com
         run: |
           pnpm --filter @source-taster/website publication:check
           pnpm pagefind:fetch

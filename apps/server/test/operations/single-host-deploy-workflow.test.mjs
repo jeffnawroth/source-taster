@@ -54,6 +54,15 @@ test("only a manual exact-commit release can use the protected single-host envir
     VITE_SOURCE_TASTER_SERVICE_URL: "https://account.sourcetaster.com",
     VITE_SOURCE_TASTER_SENSITIVE_ACCOUNT_ACTIONS: "enabled",
   });
+  // The publication build refuses pages without the cancellation address.
+  const website = preparation.findIndex((step) =>
+    step.run?.includes("build:publication"),
+  );
+  assert.ok(website > webApp && image > website);
+  assert.deepEqual(preparation[website].env, {
+    SOURCE_TASTER_CANCELLATION_SERVICE_ORIGIN:
+      preparation[webApp].env.VITE_SOURCE_TASTER_SERVICE_URL,
+  });
   // Docker 29 gives a loaded image another ID, so the ID is never approved.
   const identities = preparation.flatMap(
     (step) => step.run?.match(/image-identity\.sh/g) ?? [],
