@@ -149,7 +149,7 @@ Recommendation: keep the `title` query as a second step, sent only when a Candid
 | Mixed citation | Unchanged, with the conditional title query |
 | Correct | Identified, and every printed field agrees exactly, including year, volume and first page |
 | Exists, with deviations | Identified, at least one printed field differs |
-| Not found | Section 5.1 |
+| Not found | Section 6.1 |
 | Not verifiable | Everything else, always when a required Data source did not answer |
 
 ## 5. Launch scope by Reference type (accepted 30 December 2026)
