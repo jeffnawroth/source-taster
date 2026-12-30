@@ -10,8 +10,10 @@ import {
   displayName,
   lookupResult,
   noRecord,
+  nothingToSearch,
   queryTerms,
   searchResult,
+  searchWords,
   type SourceRequest,
 } from "./shared.ts";
 export const openalexOrigin = "https://api.openalex.org";
@@ -186,6 +188,25 @@ export function openalexAdapter(
         .safeParse(body);
       return searchResult(evidence, parsed.data?.results, (m) =>
         project(m, kind, evidence.observedAt, bookMetadata),
+      );
+    },
+    async searchText(text, deadline) {
+      const words = searchWords(text);
+      if (!words.length) return nothingToSearch("openalex");
+      const url = endpoint("/works");
+      url.searchParams.set("filter", `title.search:${words.join("|")}`);
+      url.searchParams.set("per_page", "10");
+      const { body, evidence } = await request(
+        "openalex",
+        url,
+        deadline,
+        "combined",
+      );
+      const parsed = z
+        .object({ results: z.array(z.unknown()) })
+        .safeParse(body);
+      return searchResult(evidence, parsed.data?.results, (m) =>
+        project(m, "combined", evidence.observedAt, bookMetadata),
       );
     },
   };

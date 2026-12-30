@@ -518,6 +518,33 @@ function optimalAssignment(weights: bigint[][], step: () => void): number[] {
 function rawString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
+const weights: Record<string, number> = {
+  title: 30,
+  author: 25,
+  issued: 15,
+  "container-title": 15,
+  DOI: 10,
+  volume: 3,
+  page: 2,
+};
+/** The weighted Score over every compared field. */
+export function overallScore(fields: readonly FieldComparison[]): Score | null {
+  const compared = fields.filter((f) => f.score);
+  const denominator = compared.reduce(
+    (sum, f) => sum + BigInt(weights[f.field]!),
+    0n,
+  );
+  return denominator
+    ? score(
+        compared.reduce(
+          (sum, f) => sum + BigInt(weights[f.field]!) * BigInt(f.score!.value),
+          0n,
+        ),
+        denominator * unit,
+        compared.every((f) => f.score!.fullAgreement),
+      )
+    : null;
+}
 export function compare(
   reference: StructuredReference,
   candidate: Csl,
@@ -525,15 +552,6 @@ export function compare(
   receivedJournal?: ReceivedJournal,
 ): { fields: FieldComparison[]; score: Score | null } {
   const fields: FieldComparison[] = [];
-  const weights: Record<string, number> = {
-    title: 30,
-    author: 25,
-    issued: 15,
-    "container-title": 15,
-    DOI: 10,
-    volume: 3,
-    page: 2,
-  };
   const a = reference.csl,
     b = candidate;
   for (const field of Object.keys(weights)) {
@@ -678,22 +696,7 @@ export function compare(
         score: null,
         reason: "unweighted",
       });
-  const compared = fields.filter((f) => f.score);
-  const denominator = compared.reduce(
-    (sum, f) => sum + BigInt(weights[f.field]!),
-    0n,
-  );
-  const overall = denominator
-    ? score(
-        compared.reduce(
-          (sum, f) => sum + BigInt(weights[f.field]!) * BigInt(f.score!.value),
-          0n,
-        ),
-        denominator * unit,
-        compared.every((f) => f.score!.fullAgreement),
-      )
-    : null;
-  return { fields, score: overall };
+  return { fields, score: overallScore(fields) };
 }
 function max(a: bigint, b: bigint) {
   return a > b ? a : b;

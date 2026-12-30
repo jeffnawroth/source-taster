@@ -135,6 +135,36 @@ export const queryTerms = (text: string) =>
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/gu, " ")
     .trim();
+const commonWords = new Set(
+  "the and for from with that this into their between using und der die das des von les dans para vol volume press university journal proceedings conference international edited editors edition retrieved available accessed http https www".split(
+    " ",
+  ),
+);
+/** The distinctive words of a printed Reference, for word-list searches. */
+export const searchWords = (text: string) =>
+  [
+    ...new Set(
+      queryTerms(text)
+        .toLowerCase()
+        .split(" ")
+        .filter(
+          (w) => w.length > 3 && !/\p{N}/u.test(w) && !commonWords.has(w),
+        ),
+    ),
+  ].slice(0, 30);
+/** No request was needed: the text has no word this source could search. */
+export const nothingToSearch = (source: Evidence["source"]) => ({
+  candidates: [],
+  evidence: {
+    source,
+    operation: "combined" as const,
+    outcome: "no-record" as const,
+    reason: "no-search-words",
+    attempts: 0,
+    durationMs: 0,
+    observedAt: new Date().toISOString(),
+  },
+});
 /**
  * A display name split at its last token into family and given names
  * (OpenAlex, Semantic Scholar and arXiv supply no structured names).

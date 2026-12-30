@@ -35,6 +35,11 @@ const bookTypes = new Set([
   "pamphlet",
 ]);
 export const isBookReference = (type?: string) => bookTypes.has(type ?? "");
+/** One answered or failed search of a Data source. */
+export type SourcePage = Promise<{
+  candidates: RetrievedCandidate[];
+  evidence: Evidence;
+}>;
 export type QueryKind = "combined" | "title" | "authors-year";
 export type IdentifierKind = "doi" | "pmid" | "pmcid" | "arxiv" | "isbn";
 export interface BibliographicSource {
@@ -49,6 +54,11 @@ export interface BibliographicSource {
   search?(
     reference: Csl,
     kind: QueryKind,
+    deadline: number,
+  ): Promise<{ candidates: RetrievedCandidate[]; evidence: Evidence }>;
+  /** One search with the whole printed Reference (#535). */
+  searchText?(
+    text: string,
     deadline: number,
   ): Promise<{ candidates: RetrievedCandidate[]; evidence: Evidence }>;
 }
@@ -121,7 +131,7 @@ const candidateBudget = doiTracerLimits.candidateBudget;
 // most once per call, and later operations of that source still run. Only a
 // timeout or an exhausted rate budget makes a Data source unavailable for the
 // rest of the Reference, so one slow source cannot spend the whole deadline.
-const sourceExhausted = new Set(["timeout", "rate-budget"]);
+export const sourceExhausted = new Set(["timeout", "rate-budget"]);
 // Only transport failures make a Data source failed. A data finding such as
 // identifier-mismatch or invalid-metadata still blocks Not found, but the
 // source answered and is never named as failed (ADR-0007).
@@ -135,7 +145,7 @@ export const transportFailures: ReadonlySet<string> = new Set<TransportFailure>(
     "after-source-failure",
   ],
 );
-const failed = (e: Evidence) =>
+export const failed = (e: Evidence) =>
   e.outcome === "unavailable" && transportFailures.has(e.reason ?? "");
 export const bookSearchConfiguration = Object.freeze({
   route: "book",
@@ -182,14 +192,14 @@ export const normalizeArxiv = (value: string) =>
     )
     .replace(/\.pdf$/iu, "")
     .replace(/v\d+$/u, "");
-const identifierKeys = {
+export const identifierKeys = {
   doi: "DOI",
   pmid: "PMID",
   pmcid: "PMCID",
   arxiv: "arXiv",
   isbn: "ISBN",
 } as const;
-const normalizers = {
+export const normalizers = {
   DOI: normalizeDoi,
   PMID: normalizePmid,
   PMCID: normalizePmcid,
@@ -216,7 +226,7 @@ function sourceRelation(a: RetrievedCandidate, b: RetrievedCandidate) {
   }
   return { shared, conflicting };
 }
-function identityGroup<T extends RetrievedCandidate>(
+export function identityGroup<T extends RetrievedCandidate>(
   candidate: T,
   records: readonly T[],
 ) {

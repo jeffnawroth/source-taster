@@ -4,7 +4,9 @@ import {
   normalizeIsbn,
   type BibliographicSource,
   type Csl,
+  type QueryKind,
   type RetrievedCandidate,
+  type SourcePage,
 } from "@source-taster/core";
 import { z } from "zod";
 import {
@@ -12,6 +14,8 @@ import {
   displayName,
   mismatch,
   noRecord,
+  nothingToSearch,
+  searchWords,
   unreadable,
   type SourceRequest,
 } from "./shared.ts";
@@ -39,6 +43,51 @@ export function openlibraryAdapter(
   request: SourceRequest,
   base: string,
 ): BibliographicSource {
+  async function page(
+    url: URL,
+    kind: QueryKind,
+    deadline: number,
+    limit: number,
+    ambiguousEdition = false,
+  ): SourcePage {
+    const { body, evidence } = await request(
+      "openlibrary",
+      url,
+      deadline,
+      kind,
+    );
+    const parsed = z.object({ docs: z.array(work) }).safeParse(body);
+    if (!answered(evidence) || !parsed.success)
+      return { candidates: [], evidence: unreadable(evidence) };
+    const candidates: RetrievedCandidate[] = parsed.data.docs
+      .slice(0, limit)
+      .map((m) => ({
+        id: `openlibrary:${m.key}`,
+        source: "openlibrary",
+        origin: kind,
+        retrievedAt: evidence.observedAt,
+        raw: m,
+        ...((m.publish_year?.length ?? 0) > 1 || ambiguousEdition
+          ? { identityAmbiguous: true }
+          : {}),
+        csl: {
+          type: "book",
+          title: m.title,
+          ...(m.author_name ? { author: m.author_name.map(displayName) } : {}),
+          ...(m.publish_year?.length === 1
+            ? { issued: { literal: String(m.publish_year[0]) } }
+            : {}),
+        },
+      }));
+    return {
+      candidates,
+      evidence: {
+        ...evidence,
+        outcome: candidates.length ? "candidate" : "no-record",
+        reason: undefined,
+      },
+    };
+  }
   return {
     name: "openlibrary",
     identifiers: ["isbn"],
@@ -110,45 +159,16 @@ export function openlibraryAdapter(
       if (kind !== "title" && year) url.searchParams.set("publish_year", year);
       url.searchParams.set("limit", "5");
       url.searchParams.set("fields", "key,title,author_name,publish_year");
-      const { body, evidence } = await request(
-        "openlibrary",
-        url,
-        deadline,
-        kind,
-      );
-      const parsed = z.object({ docs: z.array(work) }).safeParse(body);
-      if (!answered(evidence) || !parsed.success)
-        return { candidates: [], evidence: unreadable(evidence) };
-      const candidates: RetrievedCandidate[] = parsed.data.docs
-        .slice(0, 5)
-        .map((m) => ({
-          id: `openlibrary:${m.key}`,
-          source: "openlibrary",
-          origin: kind,
-          retrievedAt: evidence.observedAt,
-          raw: m,
-          ...((m.publish_year?.length ?? 0) > 1 || reference.edition
-            ? { identityAmbiguous: true }
-            : {}),
-          csl: {
-            type: "book",
-            title: m.title,
-            ...(m.author_name
-              ? { author: m.author_name.map(displayName) }
-              : {}),
-            ...(m.publish_year?.length === 1
-              ? { issued: { literal: String(m.publish_year[0]) } }
-              : {}),
-          },
-        }));
-      return {
-        candidates,
-        evidence: {
-          ...evidence,
-          outcome: candidates.length ? "candidate" : "no-record",
-          reason: undefined,
-        },
-      };
+      return page(url, kind, deadline, 5, !!reference.edition);
+    },
+    async searchText(text, deadline) {
+      const words = searchWords(text).join(" OR ");
+      if (!words) return nothingToSearch("openlibrary");
+      const url = new URL("/search.json", base);
+      url.searchParams.set("q", `title:(${words}) AND author_name:(${words})`);
+      url.searchParams.set("limit", "10");
+      url.searchParams.set("fields", "key,title,author_name,publish_year");
+      return page(url, "combined", deadline, 10);
     },
   };
 }

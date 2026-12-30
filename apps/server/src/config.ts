@@ -65,6 +65,8 @@ export interface Config {
   sseHeartbeatMs: number;
   doiPreview: boolean;
   bibliographicPreview?: boolean;
+  /** Tests of the Data source edge only: search by parsed fields. */
+  fieldSearch?: boolean;
   urlEnabled?: boolean;
   internetarchiveEnabled?: boolean;
   webFixtureBase?: string;
@@ -229,6 +231,11 @@ export function loadConfig(
   )
     throw new ConfigError(
       "Bibliographic search requires the uncalibrated development profile.",
+    );
+  const fieldSearch = env.SOURCE_TASTER_TEST_FIELD_SEARCH === "true";
+  if (fieldSearch && (!bibliographicPreview || env.NODE_ENV === "production"))
+    throw new ConfigError(
+      "The field search exists only for tests of the Data source edge.",
     );
   for (const [name, label] of [
     ["URL", "URL reachability"],
@@ -440,6 +447,7 @@ export function loadConfig(
     webFixtureBase,
     doiPreview,
     bibliographicPreview,
+    fieldSearch,
     openalexEnabled:
       bibliographicPreview && env.SOURCE_TASTER_OPENALEX_ENABLED === "true",
     openalexBase: endpoint("SOURCE_TASTER_OPENALEX_BASE_URL", openalexOrigin),
