@@ -146,7 +146,7 @@ it("rejects unknown styles and slots without changing the Check", async () => {
 });
 it.each([
   [
-    "Beta, B. (2009). Measured measurement. Nature Physics, 5, 11–12.",
+    "Beta, B. (2021). Synthetic mixed citation article. Synthetic Journal, 1, 1–2.",
     "mixed-citation",
   ],
   [
@@ -173,7 +173,15 @@ it("offers a DOI-conflict suggestion only for an independently established Sourc
     responseCode: 1,
     handle: doi,
   });
-  fixtures.respond(`/works/${doi}`, 404, {});
+  fixtures.respond(`/works/${doi}`, 200, {
+    message: {
+      DOI: doi,
+      type: "journal-article",
+      title: ["Entirely different witness"],
+      author: [{ family: "Omega", given: "O." }],
+      published: { "date-parts": [[1999]] },
+    },
+  });
   const check = await checked(
     physicsReference.replace("10.1038/nphys1170", doi),
   );

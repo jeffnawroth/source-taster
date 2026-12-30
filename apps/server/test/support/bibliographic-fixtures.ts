@@ -16,17 +16,9 @@ export async function startBibliographicFixtures() {
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://fixture");
     res.setHeader("content-type", "application/json");
-    // Europe PMC answers an empty page, except for the synthetic failure witness.
+    // Europe PMC is asked only for a PMID; no witness has a record there.
     if (url.pathname === "/europepmc/webservices/rest/search") {
-      const failed = (url.searchParams.get("query") ?? "").includes(
-        "Synthetic unavailable article",
-      );
-      res.writeHead(failed ? 503 : 200);
-      res.end(
-        failed
-          ? "{}"
-          : JSON.stringify({ hitCount: 0, resultList: { result: [] } }),
-      );
+      res.end(JSON.stringify({ hitCount: 0, resultList: { result: [] } }));
       return;
     }
     if (url.pathname !== "/works") {
@@ -34,105 +26,90 @@ export async function startBibliographicFixtures() {
       res.end("{}");
       return;
     }
-    const filters = url.searchParams.get("filter") ?? "";
+    // The text search sends the words of the Reference joined by "|" (#535).
+    const words = new Set(
+      (url.searchParams.get("filter") ?? "")
+        .replace(/^title\.search:/u, "")
+        .split("|"),
+    );
+    const asks = (title: string) =>
+      title
+        .toLowerCase()
+        .split(" ")
+        .every((word) => words.has(word));
+    const work = (
+      id: number,
+      title: string,
+      author?: string,
+      rest: Record<string, unknown> = {},
+    ) => ({
+      id: `https://openalex.org/W${id}`,
+      title,
+      publication_year: 2021,
+      ...(author
+        ? { authorships: [{ author: { display_name: author } }] }
+        : {}),
+      ...rest,
+    });
+    const inJournal = {
+      primary_location: { source: { display_name: "Synthetic Journal" } },
+      biblio: { volume: "1" },
+    };
     // OpenAlex, a source required for absence (ADR-0007 #394 amendment),
     // fails for the synthetic required-outage witness.
-    if (filters.includes("Synthetic required outage article")) {
+    if (asks("Synthetic required outage article")) {
       res.writeHead(503);
       res.end("{}");
       return;
     }
-    const authorOnly = !filters.includes("title.search:");
     let results: unknown[] = [];
-    if (
-      filters.includes("Measured measurement") ||
-      filters.includes("Aspelmeyer")
-    )
-      results = [recorded];
-    if (authorOnly && filters.includes("Beta"))
+    if (asks("Measured measurement")) results = [recorded];
+    // One work has the title, another the authors and numbers.
+    if (asks("Synthetic mixed citation article"))
       results = [
-        {
-          id: "https://openalex.org/W77001",
-          title: "ZZZZZZZZZZZZZZZZZ",
-          publication_year: 2009,
-          authorships: [{ author: { display_name: "B Beta" } }],
-        },
+        work(77001, "ZZZZZZZZZZZZZZZZZ", "B Beta", {
+          ...inJournal,
+          biblio: { volume: "1", first_page: "1", last_page: "2" },
+        }),
+        work(77004, "Synthetic mixed citation article", "G Gamma", {
+          publication_year: 2015,
+        }),
       ];
-    if (filters.includes("ambiguous"))
+    // Two works of the printed author in the printed volume, neither of them
+    // under the printed title.
+    if (asks("Synthetic ambiguous article"))
       results = [
-        filters.includes("raw_author_name")
-          ? {
-              id: "https://openalex.org/W77002",
-              title: "Synthetic ambiguous article",
-              doi: "10.5555/ambiguous-one",
-            }
-          : {
-              id: "https://openalex.org/W77003",
-              title: "Synthetic ambiguous article",
-              doi: "10.5555/ambiguous-two",
-              publication_year: 2021,
-              authorships: [{ author: { display_name: "A Alpha" } }],
-            },
+        work(77002, "Unclear first witness", "A Alpha", {
+          ...inJournal,
+          doi: "10.5555/ambiguous-one",
+        }),
+        work(77003, "Unclear second witness", "A Alpha", {
+          ...inJournal,
+          doi: "10.5555/ambiguous-two",
+        }),
       ];
-    if (filters.includes("Synthetic retracted article"))
+    if (asks("Synthetic retracted article"))
       results = [
-        {
-          id: "https://openalex.org/W77901",
-          title: "Synthetic retracted article",
-          publication_year: 2021,
-          authorships: [{ author: { display_name: "A Alpha" } }],
+        work(77901, "Synthetic retracted article", "A Alpha", {
           is_retracted: true,
-        },
+        }),
       ];
-    if (filters.includes("Source link witness"))
+    if (asks("Source link witness"))
+      results = [work(77902, "Source link witness", "A Alpha")];
+    if (asks("Workspace tied article"))
       results = [
-        {
-          id: "https://openalex.org/W77902",
-          title: "Source link witness",
-          publication_year: 2021,
-          authorships: [{ author: { display_name: "A Alpha" } }],
-        },
-      ];
-    if (
-      filters.includes("Workspace tied article") ||
-      (authorOnly && filters.includes("WorkspaceTie"))
-    )
-      results = [
-        {
-          id: authorOnly
-            ? "https://openalex.org/W82002"
-            : "https://openalex.org/W82001",
-          title: "Workspace tied article",
-          publication_year: 2021,
+        work(82001, "Workspace tied article", undefined, {
           doi: "10.5555/workspace-tied",
-          ...(authorOnly
-            ? { authorships: [{ author: { display_name: "A WorkspaceTie" } }] }
-            : {}),
-        },
+        }),
+        work(82002, "Workspace tied article", "A WorkspaceTie", {
+          doi: "10.5555/workspace-tied",
+        }),
       ];
-    if (
-      filters.includes("Workspace ranked article") ||
-      (authorOnly && filters.includes("WorkspaceRanked"))
-    )
+    if (asks("Workspace ranked article"))
       results = [
-        {
-          id: "https://openalex.org/W82011",
-          title: "ZZZZZZZZZZZZZZZZZZZZZZZZ",
-          publication_year: 2021,
-          authorships: [{ author: { display_name: "Z Zed" } }],
-        },
-        {
-          id: "https://openalex.org/W82012",
-          title: "Workspace ranked article",
-          publication_year: 2021,
-          authorships: [{ author: { display_name: "Z Zed" } }],
-        },
-        {
-          id: "https://openalex.org/W82013",
-          title: "Workspace ranked article",
-          publication_year: 2021,
-          authorships: [{ author: { display_name: "R WorkspaceRanked" } }],
-        },
+        work(82011, "ZZZZZZZZZZZZZZZZZZZZZZZZ", "Z Zed"),
+        work(82012, "Workspace ranked article", "Z Zed"),
+        work(82013, "Workspace ranked article", "R WorkspaceRanked"),
       ];
     res.end(JSON.stringify({ results }));
   });
