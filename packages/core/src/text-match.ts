@@ -330,6 +330,9 @@ export const plain = (value: string | undefined) =>
     .replace(/[ßøłıæœđ]/gu, (c) => folded[c]!)
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+/** Letters and digits only, for words that the text or a record cuts. */
+export const joined = (value: string | undefined) =>
+  plain(value).replace(/ /gu, "");
 const expanded: Record<string, string> = {
   ä: "ae",
   ö: "oe",
@@ -478,7 +481,9 @@ function printsJournal(
     }
     let at = start,
       agreed = 0,
-      letters = 0;
+      letters = 0,
+      // "Gut", "BMJ"
+      whole = true;
     for (const word of title) {
       const from = at;
       while (
@@ -495,11 +500,12 @@ function printsJournal(
       if (!printed || covered.has(at) || !abbreviates(printed.word, word))
         break;
       agreed++;
+      whole &&= printed.word === word;
       letters += printed.word.length;
       at++;
     }
     return (
-      letters >= 4 &&
+      (letters >= 4 || (whole && agreed === title.length)) &&
       closes(at - 1) &&
       // "Proceedings of the National Academy of Sciences" names the journal
       // without "of the United States of America".
@@ -830,7 +836,6 @@ export function authorsPrinted(
     authors.length > 0 &&
     nobodyElse &&
     nobodyBefore &&
-    omitted !== 0 &&
     cited.every((at, i) => at >= 0 && at >= (cited[i - 1] ?? 0))
   );
 }
@@ -881,6 +886,8 @@ export function titleExplained(
   // The parser may have taken "In A. Roe (Ed.), Lamps" for a part of the
   // title. The containing work is a detail of its own.
   const [own = ""] = title.split(containing);
+  // "un- der": a line break cut the word.
+  if (joined(csl.title).includes(joined(own))) return true;
   return plain(own.replace(/\bno\.?\s*(?=\d)/giu, " "))
     .split(" ")
     .every(
@@ -890,8 +897,7 @@ export function titleExplained(
         known.has(word) ||
         functionWord.test(word) ||
         // A word that the record writes in two, or the text hyphenates.
-        (word.length > 5 &&
-          plain(csl.title).replace(/ /gu, "").includes(word)) ||
+        (word.length > 5 && joined(csl.title).includes(word)) ||
         (word.length > 5 && misprint(word, together.split(" "))),
     );
 }
@@ -1016,18 +1022,27 @@ export function matchText(
     titleAt.flatMap((at) => titleWords.map((_, i) => at + i)),
   );
   // The initials of "C. Roe" are no journal "C".
-  record.authors.flat().forEach((name) => {
-    const parts = name.split(" ").filter(Boolean);
-    for (const at of placesOf(parts, tokens)) {
-      const beside = (step: 1 | -1, from: number) => {
-        let i = from;
-        while (tokens[i] && /^\p{Lu}{1,2}$/u.test(tokens[i]!.raw)) i += step;
-        return i;
-      };
-      const end = beside(1, at + parts.length),
-        start = beside(-1, at - 1);
-      if (end > at + parts.length || start < at - 1)
-        for (let i = start + 1; i < end; i++) covered.add(i);
+  record.authors.forEach((spelled, index) => {
+    // "Betamann, C. J. Lamp Res.": the "J." opens the journal.
+    const most = record.given[index]?.split(" ").length || 1;
+    for (const name of spelled) {
+      const parts = name.split(" ").filter(Boolean);
+      for (const at of placesOf(parts, tokens)) {
+        const beside = (step: 1 | -1, from: number) => {
+          let i = from;
+          while (
+            Math.abs(i - from) < most &&
+            tokens[i] &&
+            /^\p{Lu}{1,2}$/u.test(tokens[i]!.raw)
+          )
+            i += step;
+          return i;
+        };
+        const end = beside(1, at + parts.length),
+          start = beside(-1, at - 1);
+        if (end > at + parts.length || start < at - 1)
+          for (let i = start + 1; i < end; i++) covered.add(i);
+      }
     }
   });
   const container =

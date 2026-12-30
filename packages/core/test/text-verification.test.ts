@@ -3,175 +3,20 @@
 // #535: search and comparison use the whole printed Reference.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { BibliographicSource } from "../src/bibliographic.ts";
-import { developmentProfile } from "../src/comparison.ts";
-import { defaultSearchSettings } from "../src/search-settings.ts";
-import {
-  createParser,
-  type Csl,
-  type StructuredReference,
-} from "../src/structuring.ts";
+import type { Csl } from "../src/structuring.ts";
 import {
   matchText,
   printed,
   withoutAddresses,
   wordingOf,
 } from "../src/text-match.ts";
-import { createTextVerification } from "../src/text-verification.ts";
-import type {
-  CandidateDataSource,
-  Evidence,
-  RetrievedCandidate,
-} from "../src/verification.ts";
-
-const parser = createParser();
-function parse(text: string): StructuredReference {
-  const { references } = parser.structure(text);
-  assert.equal(references.length, 1, text);
-  return references[0]!;
-}
-
-const article =
-  "Alphason, B., & Betamann, C. (2019). Synthetic lattice growth under slow cooling. Journal of Invented Materials, 14(3), 201–219.";
-const articleRecord: Csl = {
-  type: "article-journal",
-  title: "Synthetic lattice growth under slow cooling",
-  author: [
-    { family: "Alphason", given: "Berta" },
-    { family: "Betamann", given: "Carl" },
-  ],
-  issued: { literal: "2019" },
-  "container-title": "Journal of Invented Materials",
-  volume: "14",
-  issue: "3",
-  page: "201-219",
-  DOI: "10.5555/lattice.1",
-};
-type Outage = "http-error" | "rate-budget" | "timeout" | "no-words";
-type Answer = Csl[] | Outage;
-
-async function verify(
-  reference: StructuredReference,
-  answers: Partial<Record<CandidateDataSource, Answer>> = {},
-  options: {
-    doi?: Evidence["outcome"];
-    lookups?: Partial<Record<CandidateDataSource, Csl>>;
-    /** Answers of the follow-up title or author search. */
-    followUp?: Csl[];
-  } = {},
-) {
-  const calls: string[] = [];
-  const evidence = (
-    source: Evidence["source"],
-    operation: Evidence["operation"],
-    outcome: Evidence["outcome"],
-    reason?: string,
-  ): Evidence => ({
-    source,
-    operation,
-    outcome,
-    ...(reason ? { reason } : {}),
-    attempts: 1,
-    durationMs: 0,
-    observedAt: new Date(0).toISOString(),
-  });
-  const record = (
-    source: CandidateDataSource,
-    csl: Csl,
-    origin: RetrievedCandidate["origin"],
-  ): RetrievedCandidate => ({
-    id: `${source}:${csl.DOI ?? csl.title}`,
-    source,
-    origin,
-    retrievedAt: new Date(0).toISOString(),
-    raw: {},
-    csl,
-  });
-  const names = ["crossref", "openlibrary", "googlebooks", "openalex"] as const;
-  const sources: BibliographicSource[] = names.map((name) => ({
-    name,
-    identifiers: name === "openlibrary" ? ["isbn"] : ["doi"],
-    lookup: (kind) => {
-      calls.push(`${name}:${kind}`);
-      const csl = options.lookups?.[name];
-      return Promise.resolve({
-        ...(csl ? { candidate: record(name, csl, "doi") } : {}),
-        evidence: evidence(name, kind, csl ? "candidate" : "no-record"),
-      });
-    },
-    search: (_reference, kind) => {
-      calls.push(`${name}:${kind}`);
-      const found = options.followUp ?? [];
-      return Promise.resolve({
-        candidates: found.map((csl) => record(name, csl, kind)),
-        evidence: evidence(
-          name,
-          kind,
-          found.length ? "candidate" : "no-record",
-        ),
-      });
-    },
-    searchText: (text) => {
-      calls.push(`${name}:text:${text}`);
-      const answer = answers[name] ?? [];
-      return Promise.resolve(
-        answer === "no-words"
-          ? {
-              candidates: [],
-              evidence: evidence(
-                name,
-                "combined",
-                "no-record",
-                "no-search-words",
-              ),
-            }
-          : typeof answer === "string"
-            ? {
-                candidates: [],
-                evidence: evidence(name, "combined", "unavailable", answer),
-              }
-            : {
-                candidates: answer.map((csl) => record(name, csl, "combined")),
-                evidence: evidence(
-                  name,
-                  "combined",
-                  answer.length ? "candidate" : "no-record",
-                ),
-              },
-      );
-    },
-  }));
-  const result = await createTextVerification({
-    sources,
-    resolver: {
-      resolve: () =>
-        Promise.resolve(evidence("doi.org", "doi", options.doi ?? "exists")),
-    },
-    now: () => 0,
-    rules: {
-      version: "synthetic",
-      calibration: "uncalibrated",
-      unicode: "synthetic",
-      icu: "synthetic",
-      profile: { ...developmentProfile },
-    },
-    parameters: developmentProfile,
-    settings: defaultSearchSettings,
-    settingsVersion: "synthetic",
-  })(reference);
-  const best = result.candidates.find((c) => c.id === result.bestMatchId);
-  return {
-    result,
-    asked: calls.map((c) => c.split(":", 2).join(":")),
-    calls,
-    deviating: (best?.fields ?? [])
-      .filter(
-        (f) =>
-          f.agreement === false || (f.score && !f.score.fullAgreement) || false,
-      )
-      .map((f) => f.field),
-  };
-}
+import {
+  article,
+  articleRecord,
+  parse,
+  parser,
+  verify,
+} from "./support/text-verification.ts";
 
 await test("the whole Reference text is searched, without links and list number", async () => {
   const { calls, result } = await verify(
@@ -255,6 +100,8 @@ await test("a similar record keeps an article from being Not found", async () =>
   assert.deepEqual(result.reasons, ["ambiguous-identity"]);
 });
 
+const chapter =
+  "Epsilonsen, F. (2012). Invented glass blowing. In G. Zetaholm (Ed.), Handbook of synthetic crafts (pp. 33–58). Imaginary Press.";
 const book =
   "Deltaberg, E. (2015). The invented history of paper lanterns. Imaginary Press.";
 await test("an unknown work outside journals and proceedings is never Not found", async () => {
@@ -594,15 +441,30 @@ await test("a short title inside a longer one names another work", async () => {
 });
 
 await test("a missing search or lookup never gives Not found", async () => {
-  const noWords = await verify(
-    parse("Wu, X. (2019). On RNA. Gut, 3(1), 5–9."),
-    { openalex: "no-words" },
-  );
+  const noWords = await verify(parse(article), { openalex: "no-words" });
   assert.equal(noWords.result.verdict, "not-verifiable");
+  assert.deepEqual(noWords.result.reasons, ["insufficient-search"]);
+  const disabled = await verify(parse(article), {}, { disabled: ["openalex"] });
+  assert.equal(disabled.result.verdict, "not-verifiable");
+  assert.deepEqual(disabled.result.reasons, ["insufficient-search"]);
+  // Open Library is responsible for a chapter, but not for an article.
+  for (const [text, verdict] of [
+    [chapter, "not-verifiable"],
+    [article, "not-found"],
+  ] as const)
+    assert.equal(
+      (await verify(parse(text), {}, { disabled: ["openlibrary"] })).result
+        .verdict,
+      verdict,
+    );
   for (const id of ["PMCID: PMC1234567", "arXiv:2101.01234"]) {
     const { result } = await verify(parse(`${article} ${id}`));
     assert.equal(result.verdict, "not-verifiable", id);
   }
+  const isbn = parse(`${chapter} ISBN 978-3-16-148410-0.`);
+  assert.equal((await verify(isbn)).result.verdict, "not-found");
+  const unreadable = await verify(isbn, {}, { unreadableLookup: true });
+  assert.deepEqual(unreadable.result.reasons, ["insufficient-search"]);
   const outage = await verify(parse(book), { crossref: "http-error" });
   assert.deepEqual(outage.result.reasons, ["insufficient-search"]);
 });
@@ -631,4 +493,136 @@ await test("another spelling of the author or a translated title keeps the work 
     assert.notEqual(result.verdict, "not-found", text);
     assert.notEqual(result.verdict, "correct", text);
   }
+});
+
+await test("a title that no search could hold is not Not found", async () => {
+  const authors = Array.from(
+    { length: 40 },
+    (_, i) => `Name${"abcdefghij"[i % 10]!.repeat(3)}, A. B.`,
+  ).join(", ");
+  const reference = parse(
+    article.replace("Alphason, B., & Betamann, C.", authors),
+  );
+  assert.equal((await verify(reference)).result.verdict, "not-found");
+  const { title: _, ...untitled } = reference.csl;
+  const { result } = await verify({ ...reference, csl: untitled });
+  assert.equal(result.verdict, "not-verifiable");
+  assert.deepEqual(result.reasons, ["insufficient-search"]);
+});
+
+await test("the search goes on while a record explains only a part", async () => {
+  const text =
+    "Deltaberg, E. (2015). The invented history of paper lanterns: Light and craft. Imaginary Press.";
+  const record: Csl = {
+    type: "book",
+    title: "The invented history of paper lanterns",
+    author: [{ family: "Deltaberg", given: "Emil" }],
+    issued: { literal: "2015" },
+    publisher: "Imaginary Press",
+  };
+  const partly = await verify(parse(text), { crossref: [record] });
+  // OpenAlex allows the fewest searches a day, so it is spared here.
+  assert.deepEqual(partly.asked, [
+    "crossref:text",
+    "openlibrary:text",
+    "googlebooks:text",
+  ]);
+  const whole = {
+    ...record,
+    title: "The invented history of paper lanterns: Light and craft",
+  };
+  const { result, asked } = await verify(parse(text), {
+    crossref: [record],
+    openlibrary: [whole],
+  });
+  assert.equal(result.verdict, "correct");
+  assert.deepEqual(asked, ["crossref:text", "openlibrary:text"]);
+  // Somebody else's record of this title may hide the cited work.
+  const other = await verify(parse(article), {
+    crossref: [{ ...articleRecord, author: [{ family: "Zetaholm" }] }],
+    openalex: [articleRecord],
+  });
+  assert.equal(other.result.verdict, "correct");
+  assert.deepEqual(other.asked, ["crossref:text", "openalex:text"]);
+});
+
+await test("one work under two descriptions is no Mixed citation", async () => {
+  const titled: Csl = {
+    type: "article-journal",
+    title: "Invented tidal rhythms in shallow basins",
+    author: [{ family: "Etawald", given: "Hanna" }],
+    issued: { literal: "2008" },
+    "container-title": "Synthetic Oceanography",
+    volume: "3",
+    page: "1-9",
+    DOI: "10.5555/tides.3",
+  };
+  const sibling: Csl = {
+    ...articleRecord,
+    title: "Unrelated thermal probes of soft gels",
+    DOI: "10.5555/gels.2",
+  };
+  const text = article.replace(articleRecord.title!, titled.title!);
+  const verdict = async (title: Csl, other: Csl, cited = text) =>
+    (await verify(parse(cited), { crossref: [other, title] })).result.verdict;
+  assert.equal(await verdict(titled, sibling), "mixed-citation");
+  // Both records carry the same DOI.
+  for (const [DOI, mixed] of [
+    ["10.5555/gels.2", true],
+    [titled.DOI!, false],
+  ] as const) {
+    const { result } = await verify(parse(text), {
+      crossref: [titled],
+      openalex: [{ ...sibling, DOI }],
+    });
+    assert.equal(result.verdict === "mixed-citation", mixed, DOI);
+  }
+  // The title is only the beginning of the printed one.
+  assert.notEqual(
+    await verdict({ ...titled, title: "Invented tidal rhythms" }, sibling),
+    "mixed-citation",
+  );
+  // Year, volume and page belong to the title: only the names differ.
+  assert.notEqual(
+    await verdict(
+      { ...titled, issued: { literal: "2019" }, volume: "14", page: "201-219" },
+      sibling,
+    ),
+    "mixed-citation",
+  );
+});
+
+await test("a DOI is foreign only beside the printed work itself", async () => {
+  const reference = parse(`${article} https://doi.org/10.5555/gels.2`);
+  const foreign: Csl = {
+    type: "article-journal",
+    title: "Unrelated thermal probes of soft gels",
+    author: [{ family: "Thetafors", given: "Ingrid" }],
+    issued: { literal: "2001" },
+    DOI: "10.5555/gels.2",
+  };
+  const { result } = await verify(
+    reference,
+    { crossref: [{ ...articleRecord, author: [{ family: "Zetaholm" }] }] },
+    { lookups: { crossref: foreign } },
+  );
+  assert.notEqual(result.verdict, "doi-conflict");
+});
+
+await test("the follow-up search carries no address either", async () => {
+  const reference = parse(article);
+  const { calls } = await verify(
+    {
+      ...reference,
+      csl: {
+        ...reference.csl,
+        title: "Another lantern title https://lanterns.example/SECRET123",
+      },
+    },
+    {
+      crossref: [{ ...articleRecord, title: "Unrelated thermal probes" }],
+    },
+  );
+  const followUp = calls.filter((c) => c.startsWith("crossref:title:"));
+  assert.deepEqual(followUp, ["crossref:title:Another lantern title"]);
 });

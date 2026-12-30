@@ -30,6 +30,7 @@ import type { StructuredReference } from "./structuring.ts";
 import {
   authorsPrinted,
   blocksNotFound,
+  joined,
   matchText,
   plain,
   nearMatchAgreement,
@@ -99,7 +100,7 @@ const sameTitle = (
   { reference, candidate, score }: FieldComparison,
   record: RetrievedCandidate,
 ) => {
-  const [a, b] = [reference, candidate].map((t) => plain(String(t)));
+  const [a, b] = [reference, candidate].map((t) => joined(String(t)));
   return (
     b!.includes(a!) ||
     ((a!.includes(b!) || (score?.value ?? 0) >= 50000000) &&

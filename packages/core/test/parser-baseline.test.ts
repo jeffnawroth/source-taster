@@ -25,6 +25,9 @@ const improved: Record<string, Partial<Csl>> = {
       title: "Reading 42 U.S.C. § 1983 after a decade",
       "container-title": "Civil Rights Review",
     },
+  // Class 2: a date of access behind the DOI is no part of it (#535).
+  "Flow over a shallow bed. https://doi.org/10.1234/river. Accessed May 12, 2024.":
+    { DOI: "10.1234/river" },
 };
 
 test("every existing parser fixture keeps each field it had", () => {
