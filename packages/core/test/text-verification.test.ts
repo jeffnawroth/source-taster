@@ -11,7 +11,12 @@ import {
   type Csl,
   type StructuredReference,
 } from "../src/structuring.ts";
-import { matchText, printed, wordingOf } from "../src/text-match.ts";
+import {
+  matchText,
+  printed,
+  withoutAddresses,
+  wordingOf,
+} from "../src/text-match.ts";
 import { createTextVerification } from "../src/text-verification.ts";
 import type {
   CandidateDataSource,
@@ -42,7 +47,7 @@ const articleRecord: Csl = {
   page: "201-219",
   DOI: "10.5555/lattice.1",
 };
-type Outage = "http-error" | "rate-budget" | "timeout";
+type Outage = "http-error" | "rate-budget" | "timeout" | "no-words";
 type Answer = Csl[] | Outage;
 
 async function verify(
@@ -110,19 +115,29 @@ async function verify(
       calls.push(`${name}:text:${text}`);
       const answer = answers[name] ?? [];
       return Promise.resolve(
-        typeof answer === "string"
+        answer === "no-words"
           ? {
               candidates: [],
-              evidence: evidence(name, "combined", "unavailable", answer),
-            }
-          : {
-              candidates: answer.map((csl) => record(name, csl, "combined")),
               evidence: evidence(
                 name,
                 "combined",
-                answer.length ? "candidate" : "no-record",
+                "no-record",
+                "no-search-words",
               ),
-            },
+            }
+          : typeof answer === "string"
+            ? {
+                candidates: [],
+                evidence: evidence(name, "combined", "unavailable", answer),
+              }
+            : {
+                candidates: answer.map((csl) => record(name, csl, "combined")),
+                evidence: evidence(
+                  name,
+                  "combined",
+                  answer.length ? "candidate" : "no-record",
+                ),
+              },
       );
     },
   }));
@@ -406,4 +421,214 @@ await test("text rules name what the printed Reference says about a record", () 
   });
   assert.equal(foreign.identified, false);
   assert.equal(foreign.near, false);
+});
+
+const outOfScope = [
+  "Deltaberg, Emil. The invented history of paper lanterns. Berlin: Imaginary Press, 2015, 320 pp.",
+  "Deltaberg, E.: Die erfundene Geschichte der Papierlaterne. Musterverlag, Berlin 2015, 320 S.",
+  "Deltaberg, E.: Papierlaternen in kleinen Städten. Masterarbeit, Universität Nirgendwo, 2012, 120 S.",
+  "Institute of Synthetic Studies. Annual lantern numbers. Nowhere: Institute of Synthetic Studies, March 12, 2018.",
+  "Deltaberg, E. How paper lanterns are made. Lantern Blog, May 4, 2021.",
+  "Deltaberg, E. Wie Papierlaternen entstehen. Laternenblog. Abgerufen am 12. März 2019, 14:30 Uhr.",
+  "Deltaberg, E. (1995). The Harbourtown Conference and its aftermath. Imaginary Press.",
+  "Deltaberg, E. (2001). In Lantern Fields: Paper crafts 1914–1918. Imaginary Press.",
+  "Deltaberg, E. The invented history of paper lanterns, vol. 2, 2015. Imaginary Press.",
+  "Deltaberg, E. (2015). The invented history of paper lanterns (3rd ed., Vol. 2, pp. 1-450). Imaginary Press.",
+  "Deltaberg, E. (2015). 10,000 years of paper lanterns. Imaginary Press.",
+  "Deltaberg, E. (2015). The invented history of paper lanterns. Imaginary Press. ISBN 978-3-16-148410-0.",
+];
+await test("numbers of books, theses, reports and web pages are no volume and page", () => {
+  for (const text of outOfScope) {
+    const wording = wordingOf(parse(text));
+    assert.equal(wording.contribution, false, text);
+    assert.equal(wording.journalArticle, false, text);
+  }
+  const preprint = wordingOf(
+    parse("Alphason, B. Invented lattices. arXiv:2101.01234, 2021."),
+  );
+  assert.equal(preprint.contribution, false);
+  for (const text of [
+    article,
+    "Alphason, B. Synthetic lattice growth. J. Inv. Mater. 2019, 14, 201–219.",
+    "Alphason B, Betamann C. Synthetic lattice growth. J Inv Mater. 2019;14(3):201-19.",
+    "Alphason, B. “Synthetic Lattice Growth.” Journal of Invented Materials, vol. 14, no. 3, 2019, pp. 201–19.",
+    "Epsilonsen, F. (2012). Invented glass blowing. In G. Zetaholm (Ed.), Handbook of synthetic crafts (3rd ed., Vol. 2, pp. 33–58). Imaginary Press.",
+    "Epsilonsen, F. Invented glass blowing. In Proceedings of the Second Lantern Conference, 2012.",
+  ])
+    assert.equal(wordingOf(parse(text)).contribution, true, text);
+});
+
+await test("a court decision asks no Data source", async () => {
+  for (const text of [
+    "BGH, Urteil vom 12. März 2018 – III ZR 12/17, NJW 2018, 1234.",
+    "OLG Nirgendwo, Beschluss vom 3. Mai 2019, 4 U 12/18, NJW 2019, 55.",
+    "Lanternson v. Papermaker, 410 U.S. 113 (1973).",
+  ]) {
+    const { result, asked } = await verify(parse(text));
+    assert.deepEqual(result.reasons, ["outside-coverage"], text);
+    assert.deepEqual(asked, [], text);
+  }
+});
+
+await test("no web or e-mail address reaches a Data source", async () => {
+  for (const address of [
+    "https://lanterns.example.org/how?session=SECRET123",
+    "lanterns.example.org/how?session=SECRET123",
+    "www.example.org/SECRET123",
+    "ftp://example.org/SECRET123",
+    "https: //example.org/SECRET123",
+    "https://lanterns.example.org/how?\nsession=SECRET123",
+    "https://lanterns.example.org/how\n?session=SECRET123",
+    "https://lanterns.example.org/a-\nSECRET123",
+    "SECRET123@example.org",
+    "SECRET123 (at) example.org",
+    "SECRET123@ example.org",
+    "SECRET123 [at] example [dot] org",
+    "mailto:SECRET123@example.org",
+  ]) {
+    const { calls } = await verify(parse(`${article} ${address}`));
+    assert.ok(calls.length > 0);
+    for (const call of calls)
+      assert.doesNotMatch(call, /SECRET123|example/u, address);
+    assert.match(calls[0]!, /Synthetic lattice growth/u);
+  }
+  for (const title of ["Amazon.com and the lantern trade", "Phys.Rev.Lett"])
+    assert.equal(withoutAddresses(title), title);
+});
+
+await test("a title behind a long author list is searched first", async () => {
+  const authors = Array.from(
+    { length: 40 },
+    (_, i) => `Name${"abcdefghij"[i % 10]!.repeat(3)}, A. B.`,
+  ).join(", ");
+  const { calls } = await verify(
+    parse(article.replace("Alphason, B., & Betamann, C.", `${authors}`)),
+  );
+  assert.match(calls[0]!, /^crossref:text:Synthetic lattice growth/u);
+});
+
+await test("a long author list is read in linear time", () => {
+  const names = Array.from(
+    { length: 60 },
+    (_, i) => `Name${"abcdefghij"[i % 10]!}`,
+  );
+  const rest =
+    "(2019). Synthetic lattice growth. Journal of Invented Materials, 14(3), 201–219.";
+  const start = performance.now();
+  for (const text of [
+    `${names.map((n) => `${n}, A. B.`).join(", ")}, & Last, C. ${rest}`,
+    `${names.map((n) => `${n}, A. B.`).join(", ")}, … Last, C. ${rest}`,
+    `${names.map((n) => `${n}, A.B.`).join(", ")} and Last, C. ${rest}`,
+    `${names.map((n) => `${n}, A. B.`).join("; ")}; Last ${rest}`,
+    `${names.map((n) => `A. B. ${n}`).join(", ")} & C. Last ${rest}`,
+    `${names.map((n) => `${n} AB`).join(", ")}, Last ${rest}`,
+  ])
+    parser.structure(text);
+  assert.ok(performance.now() - start < 2000);
+});
+
+await test("a changed detail is a deviation although the text prints the record's", async () => {
+  const cases: [string, string[]][] = [
+    ["Betamann, C., & Alphason, B. (2019). Synthetic", ["author"]],
+    ["Alphason, B., & Betamann, C. (2019). No synthetic", ["title"]],
+  ];
+  for (const [opening, fields] of cases) {
+    const { result, deviating } = await verify(
+      parse(
+        article
+          .replace("Alphason, B., & Betamann, C. (2019). Synthetic", opening)
+          .replace("No Synthetic", "No synthetic"),
+      ),
+      { crossref: [articleRecord] },
+    );
+    assert.equal(result.verdict, "exists-with-deviations", opening);
+    assert.deepEqual(deviating, fields, opening);
+  }
+  for (const text of [
+    article.replace("cooling.", "cooling: no effect in living mice."),
+    article.replace("2019", "2012") + " Retrieved March 3, 2019.",
+  ]) {
+    const { result } = await verify(parse(text), { crossref: [articleRecord] });
+    assert.equal(result.verdict, "exists-with-deviations", text);
+  }
+  const volume = await verify(
+    parse(
+      "Alphason, Berta, and Carl Betamann. “Synthetic Lattice Growth under Slow Cooling.” Journal of Invented Materials, vol. 17, no. 3, 2019, pp. 201–19.",
+    ),
+    { crossref: [{ ...articleRecord, volume: "3" }] },
+  );
+  assert.equal(volume.result.verdict, "exists-with-deviations");
+});
+
+await test("a record without authors does not confirm the named ones", async () => {
+  const { author, ...unnamed } = articleRecord;
+  assert.ok(author);
+  const alone = await verify(parse(article), { crossref: [unnamed] });
+  assert.equal(alone.result.verdict, "exists-with-deviations");
+  assert.deepEqual(alone.deviating, ["author"]);
+  const confirmed = await verify(
+    parse(article),
+    { crossref: [unnamed] },
+    { lookups: { openalex: articleRecord } },
+  );
+  assert.equal(confirmed.result.verdict, "correct");
+});
+
+await test("a short title inside a longer one names another work", async () => {
+  const { result } = await verify(
+    parse(
+      "Deltaberg, E. (2015). Machine learning for the detection of invented lantern defects. Imaginary Press.",
+    ),
+    {
+      openlibrary: [
+        {
+          type: "book",
+          title: "Machine learning",
+          author: [{ family: "Deltaberg", given: "Emil" }],
+          issued: { literal: "2015" },
+        },
+      ],
+    },
+  );
+  assert.equal(result.verdict, "not-verifiable");
+});
+
+await test("a missing search or lookup never gives Not found", async () => {
+  const noWords = await verify(
+    parse("Wu, X. (2019). On RNA. Gut, 3(1), 5–9."),
+    { openalex: "no-words" },
+  );
+  assert.equal(noWords.result.verdict, "not-verifiable");
+  for (const id of ["PMCID: PMC1234567", "arXiv:2101.01234"]) {
+    const { result } = await verify(parse(`${article} ${id}`));
+    assert.equal(result.verdict, "not-verifiable", id);
+  }
+  const outage = await verify(parse(book), { crossref: "http-error" });
+  assert.deepEqual(outage.result.reasons, ["insufficient-search"]);
+});
+
+await test("another spelling of the author or a translated title keeps the work open", async () => {
+  const cases: [string, Csl][] = [
+    [
+      "Müllerson, B. (2019). Laternen im Winter. Journal of Invented Materials, 14(3), 201–219.",
+      {
+        ...articleRecord,
+        title: "Lanterns in winter",
+        author: [{ family: "Muellerson", given: "Berta" }],
+      },
+    ],
+    [
+      "Berghuis, E. van der (2019). Laternen im Winter. Journal of Invented Materials, 14(3), 201–219.",
+      {
+        ...articleRecord,
+        title: "Lanterns in winter",
+        author: [{ family: "van der Berghuis", given: "Emil" }],
+      },
+    ],
+  ];
+  for (const [text, csl] of cases) {
+    const { result } = await verify(parse(text), { crossref: [csl] });
+    assert.notEqual(result.verdict, "not-found", text);
+    assert.notEqual(result.verdict, "correct", text);
+  }
 });

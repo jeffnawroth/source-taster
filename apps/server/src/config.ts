@@ -233,7 +233,12 @@ export function loadConfig(
       "Bibliographic search requires the uncalibrated development profile.",
     );
   const fieldSearch = env.SOURCE_TASTER_TEST_FIELD_SEARCH === "true";
-  if (fieldSearch && (!bibliographicPreview || env.NODE_ENV === "production"))
+  if (
+    fieldSearch &&
+    (!bibliographicPreview ||
+      mode === "hosted" ||
+      env.NODE_ENV === "production")
+  )
     throw new ConfigError(
       "The field search exists only for tests of the Data source edge.",
     );

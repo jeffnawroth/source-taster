@@ -16,6 +16,7 @@ const projectedFields = [
   "ISBN",
   "type",
   "title",
+  "subtitle",
   "author",
   "editor",
   "container-title",

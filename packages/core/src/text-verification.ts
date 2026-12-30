@@ -35,9 +35,13 @@ import {
   nearMatchAgreement,
   printed,
   printsTitle,
+  recordYears,
   textMatchRules,
+  titleExplained,
+  withoutAddresses,
   wordingOf,
   type Detail,
+  type PrintedReference,
   type TextMatch,
 } from "./text-match.ts";
 import {
@@ -51,8 +55,8 @@ import {
   type VerdictResult,
 } from "./verification.ts";
 
-export const textVerdictRules = "text-verdict-535-1";
-export const textSearchStrategy = "text-search-535-1";
+export const textVerdictRules = "text-verdict-535-2";
+export const textSearchStrategy = "text-search-535-2";
 const catalogues: readonly CandidateDataSource[] = [
   "openlibrary",
   "googlebooks",
@@ -81,16 +85,43 @@ interface Judged {
   candidate: RetrievedCandidate;
   match: TextMatch;
   identifiers: string[];
+  /** Exact, and the record explains every word of the parsed title. */
+  settles: boolean;
 }
 const rank = (j: Judged) =>
+  (j.settles ? 16 : 0) +
   (j.match.exact ? 8 : 0) +
   (j.match.identified ? 4 : 0) +
   (j.match.near ? 2 : 0) +
   (j.match.title + j.match.agreeing / 4) / 2;
 /** The parsed title and the record's title are parts of one printed title. */
-const sameTitle = ({ reference, candidate, score }: FieldComparison) => {
+const sameTitle = (
+  { reference, candidate, score }: FieldComparison,
+  record: RetrievedCandidate,
+) => {
   const [a, b] = [reference, candidate].map((t) => plain(String(t)));
-  return a!.includes(b!) || b!.includes(a!) || (score?.value ?? 0) >= 50000000;
+  return (
+    b!.includes(a!) ||
+    ((a!.includes(b!) || (score?.value ?? 0) >= 50000000) &&
+      titleExplained(String(reference), record))
+  );
+};
+/**
+ * The year read as the publication year is one the record gives. A page
+ * number or a year of the title that the parser took for it does not count.
+ */
+const yearAgrees = (
+  { csl }: StructuredReference,
+  print: PrintedReference,
+  record: RetrievedCandidate,
+) => {
+  const year = /(?<!\d)[12]\d{3}(?!\d)/u.exec(csl.issued?.literal ?? "")?.[0];
+  return (
+    !year ||
+    recordYears(record).includes(year) ||
+    print.pages.has(year) ||
+    !!record.csl.title?.includes(year)
+  );
 };
 const differs = (f: FieldComparison) =>
   f.agreement === false ||
@@ -124,7 +155,14 @@ export function createTextVerification(ports: {
     const deadline =
       (execution?.startedAt ?? ports.now()) +
       doiTracerLimits.referenceDeadlineMs;
-    const { text, contribution, journalArticle } = wordingOf(reference);
+    const {
+      text,
+      query,
+      titleSearched,
+      courtDecision,
+      contribution,
+      journalArticle,
+    } = wordingOf(reference);
     const print = printed(text);
     const responsible = textSearchOrder.filter(
       (name) => !catalogues.includes(name) || !journalArticle,
@@ -156,7 +194,7 @@ export function createTextVerification(ports: {
       failedSources: [],
       retraction: "unknown",
     };
-    if (outside.has(reference.csl.type ?? "")) {
+    if (courtDecision || outside.has(reference.csl.type ?? "")) {
       result.reasons = ["outside-coverage"];
       return result;
     }
@@ -196,9 +234,12 @@ export function createTextVerification(ports: {
         if (identifier) known.identifiers.push(identifier);
         return known;
       }
+      const match = matchText(print, candidate);
+      const { title } = reference.csl;
       const entry = {
         candidate,
-        match: matchText(print, candidate),
+        match,
+        settles: match.exact && (!title || titleExplained(title, candidate)),
         identifiers: identifier ? [identifier] : [],
       };
       judged.push(entry);
@@ -221,7 +262,11 @@ export function createTextVerification(ports: {
       result.evidence.push(resolution);
     }
     const nonexistent = resolution?.outcome === "nonexistent";
-    let unsupportedIdentifier = false;
+    // No Data source of this search looks these identifiers up, so the work
+    // they name stays open.
+    let unsupportedIdentifier =
+      !!(reference.csl.PMCID || reference.csl.arXiv) ||
+      /\bPMC\d{4,}|\barXiv:?\s*(?:\d{4}\.\d{4,5}|[a-z-]+\/\d{7})/iu.test(text);
     async function lookup(kind: IdentifierKind, raw: string | undefined) {
       if (!raw) return;
       const value =
@@ -243,8 +288,7 @@ export function createTextVerification(ports: {
         const response = await source.lookup(kind, value, deadline);
         attempted(response.evidence);
         if (!response.candidate) continue;
-        const { match } = add(response.candidate, `${kind}:${value}`);
-        if (match.exact) return;
+        if (add(response.candidate, `${kind}:${value}`).settles) return;
       }
       if (!routed) unsupportedIdentifier = true;
     }
@@ -268,16 +312,21 @@ export function createTextVerification(ports: {
         );
         return;
       }
-      const response = await source.searchText(text, deadline);
+      const response = await source.searchText(query, deadline);
       attempted(response.evidence);
       for (const candidate of response.candidates) add(candidate);
-      if (["candidate", "no-record"].includes(response.evidence.outcome))
+      // A search without words to search for never ran.
+      if (
+        ["candidate", "no-record"].includes(response.evidence.outcome) &&
+        response.evidence.reason !== "no-search-words"
+      )
         searched.add(name);
     }
     if (!best() && text)
       for (const name of textSearchOrder) {
         const found = best();
-        if (found && (found.match.exact || name === "openalex")) break;
+        // A catalogue may still hold the subtitle that a record leaves out.
+        if (found && (found.settles || name === "openalex")) break;
         // A DOI that does not exist decides the Verdict; one search still
         // shows the work that was probably meant.
         if (nonexistent && name !== "crossref") break;
@@ -338,7 +387,29 @@ export function createTextVerification(ports: {
             : undefined;
     const crossref = sources.get("crossref");
     if (missing && crossref?.search && !exhausted.has("crossref")) {
-      const response = await crossref.search(reference.csl, missing, deadline);
+      const { title, author, ...rest } = reference.csl;
+      const response = await crossref.search(
+        {
+          ...rest,
+          ...(title ? { title: withoutAddresses(title) } : {}),
+          ...(author
+            ? {
+                author: author.map((name) =>
+                  Object.fromEntries(
+                    Object.entries(name).map(
+                      ([key, value]: [string, string]) => [
+                        key,
+                        withoutAddresses(value),
+                      ],
+                    ),
+                  ),
+                ),
+              }
+            : {}),
+        },
+        missing,
+        deadline,
+      );
       attempted(response.evidence);
       for (const candidate of response.candidates) add(candidate);
     }
@@ -381,8 +452,10 @@ export function createTextVerification(ports: {
       result.reasons = ["sources-unavailable"];
     else if (doi) result.reasons = ["identity-unresolved"];
     else if (openMatch) result.reasons = ["ambiguous-identity"];
+    else if (result.evidence.some(failed) || findingOpen)
+      result.reasons = ["insufficient-search"];
     else if (!contribution) result.reasons = ["outside-coverage"];
-    else if (required && !findingOpen && !unsupportedIdentifier) {
+    else if (required && titleSearched && !unsupportedIdentifier) {
       result.verdict = "not-found";
       result.reasons = ["search-completed"];
     }
@@ -397,7 +470,14 @@ export function createTextVerification(ports: {
     async function confirm(entry: Judged, fields: FieldComparison[]) {
       const key =
         entry.candidate.csl.DOI && normalizeDoi(entry.candidate.csl.DOI);
-      if (!key || fields.some(differs)) return;
+      const author = fields.find((f) => f.field === "author");
+      // A named author needs a record that names one (#535).
+      const unnamed =
+        !entry.match.named && author && author.reference !== null
+          ? author
+          : undefined;
+      if (unnamed) unnamed.agreement = false;
+      if (!key || fields.some((f) => f !== unnamed && differs(f))) return;
       const unchecked = fields.filter(
         (f) =>
           ["issued", "container-title", "volume", "issue", "page"].includes(
@@ -407,7 +487,7 @@ export function createTextVerification(ports: {
           !f.score &&
           f.agreement === undefined,
       );
-      if (!unchecked.length) return;
+      if (!unchecked.length && !unnamed) return;
       const sameDoi = (c: RetrievedCandidate) =>
         c.source !== entry.candidate.source &&
         identifierRoutes.doi.includes(c.source) &&
@@ -439,6 +519,10 @@ export function createTextVerification(ports: {
       for (const f of unchecked)
         if (others.some((o) => o.field === f.field && differs(o)))
           f.agreement = false;
+      if (unnamed && second.match.named) {
+        const named = others.find((o) => o.field === "author");
+        if (named && !differs(named)) delete unnamed.agreement;
+      }
     }
     /** Keep the strongest records per source and show their fields. */
     function present() {
@@ -520,7 +604,14 @@ export function createTextVerification(ports: {
         }
         // The record is the containing work: its title is printed, but as the
         // container of another title.
-        if (f.field === "title" && f.reference !== null && !sameTitle(f))
+        if (
+          f.field === "title" &&
+          f.reference !== null &&
+          !sameTitle(f, candidate)
+        )
+          continue;
+        // "(2012) … Retrieved March 3, 2019": the other year is no agreement.
+        if (f.field === "issued" && !yearAgrees(reference, print, candidate))
           continue;
         if (
           f.field === "author" &&

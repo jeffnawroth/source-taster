@@ -36,6 +36,7 @@ const edition = z.object({
 const work = z.object({
   key: z.string().regex(/^\/works\/OL\d+W$/u),
   title: z.string(),
+  subtitle: z.string().optional(),
   author_name: z.array(z.string()).optional(),
   publish_year: z.array(z.number().int()).optional(),
 });
@@ -167,7 +168,10 @@ export function openlibraryAdapter(
       const url = new URL("/search.json", base);
       url.searchParams.set("q", `title:(${words}) AND author_name:(${words})`);
       url.searchParams.set("limit", "10");
-      url.searchParams.set("fields", "key,title,author_name,publish_year");
+      url.searchParams.set(
+        "fields",
+        "key,title,subtitle,author_name,publish_year",
+      );
       return page(url, "combined", deadline, 10);
     },
   };
