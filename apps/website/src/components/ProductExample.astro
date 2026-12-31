@@ -17,7 +17,13 @@ const previous = getLocale();
 let counts: { verdict: 'correct' | 'exists-with-deviations' | 'not-verifiable'; glyph: string; label: string }[];
 try {
   setLocale(language, { reload: false });
-  const glyph = (verdict: 'correct' | 'exists-with-deviations' | 'not-verifiable') => renderToStaticMarkup(createElement(VerdictGlyph, { verdict }));
+  // The hosting policy refuses style attributes, so the glyph's declarations
+  // become the SVG presentation attributes of the same names.
+  const glyph = (verdict: 'correct' | 'exists-with-deviations' | 'not-verifiable') => renderToStaticMarkup(createElement(VerdictGlyph, { verdict }))
+    .replace(/ style="([^"]*)"/gu, (_, declarations: string) => declarations.split(';').map((declaration) => {
+      const [name, ...value] = declaration.split(':');
+      return ` ${name}="${value.join(':')}"`;
+    }).join(''));
   counts = [
     { verdict: 'correct', glyph: glyph('correct'), label: m.verdict_correct() },
     { verdict: 'exists-with-deviations', glyph: glyph('exists-with-deviations'), label: m.verdict_exists() },

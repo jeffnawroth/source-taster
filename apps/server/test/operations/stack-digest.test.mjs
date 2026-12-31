@@ -125,3 +125,76 @@ test("refuses a stack that builds on the host or runs an unpinned image", async 
       assert.equal(result.stdout, "");
     });
 });
+
+const service = `sha256:${"d".repeat(64)}`;
+async function withOverlay(run) {
+  const dir = await mkdtemp(join(tmpdir(), "st-overlay-"));
+  try {
+    await writeFile(join(dir, "Caddyfile"), "service.example.org {\n}\n");
+    await writeFile(
+      join(dir, "compose.yaml"),
+      "services:\n  service-web:\n    image: ${SOURCE_TASTER_SERVICE_IMAGE:?}\n",
+    );
+    return await run(dir, (stack = app, image = service) =>
+      digest(["--stack", stack, "--service", image, "--service-dir", dir]),
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+test("the combined digest covers the signed stack, both overlay files and the service image", async () => {
+  await withOverlay(async (dir, combined) => {
+    const base = combined();
+    assert.equal(base.status, 0, base.stderr);
+    const recipe = spawnSync(
+      "sh",
+      [
+        "-c",
+        `cd "$1" && {
+          echo source-taster-service-stack/1
+          echo "stack $2"
+          for f in Caddyfile compose.yaml; do
+            echo "file $f $(shasum -a 256 "$f" | cut -d' ' -f1)"
+          done
+          echo "image service $3"
+        } | shasum -a 256 | sed 's/^\\([0-9a-f]*\\).*/sha256:\\1/'`,
+        "recipe",
+        dir,
+        app,
+        service,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(base.stdout, recipe.stdout);
+    assert.notEqual(combined(extractor).stdout, base.stdout);
+    assert.notEqual(combined(app, extractor).stdout, base.stdout);
+    for (const file of ["Caddyfile", "compose.yaml"]) {
+      const original = await readFile(join(dir, file), "utf8");
+      await writeFile(join(dir, file), original + "# changed\n");
+      assert.notEqual(combined().stdout, base.stdout, file);
+      await writeFile(join(dir, file), original);
+    }
+  });
+});
+
+test("the combined digest refuses mutable references and an overlay that builds or runs other images", async () => {
+  await withOverlay(async (dir, combined) => {
+    assert.equal(combined("latest").status, 64);
+    assert.equal(combined(app, "service:latest").status, 64);
+    assert.equal(digest(["--stack", app, "--service", service]).status, 64);
+    for (const line of [
+      "build: .",
+      "image: postgres:18",
+      "image: ${SOURCE_TASTER_APP_IMAGE:?}",
+    ]) {
+      await writeFile(
+        join(dir, "compose.yaml"),
+        `services:\n  service-web:\n    ${line}\n`,
+      );
+      const refused = combined();
+      assert.equal(refused.status, 65, line);
+      assert.equal(refused.stdout, "");
+    }
+  });
+});
