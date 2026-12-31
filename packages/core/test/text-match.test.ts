@@ -661,3 +661,118 @@ await test("the containing work is no part of the title", async () => {
   assert.notEqual(result.verdict, "not-verifiable");
   assert.ok(!deviating.includes("title"));
 });
+
+await test("a journal agrees without the acronym in front of its name", async () => {
+  for (const name of [
+    "JIM – Journal of Invented Materials",
+    "JIM - Journal of Invented Materials",
+  ])
+    assert.equal(
+      await judged(article, { ...articleRecord, "container-title": name }),
+      correct,
+      name,
+    );
+  // One word after the dash is no journal name of its own.
+  assert.equal(
+    await judged(inJournal("Materials"), {
+      ...articleRecord,
+      "container-title": "Invented – Materials",
+    }),
+    deviates("container-title"),
+  );
+});
+
+await test("the number of a paper is no part of its title", async () => {
+  const numbered = {
+    ...articleRecord,
+    title: "146. Synthetic lattice growth under slow cooling",
+  };
+  assert.equal(await judged(article, numbered), correct);
+  // A printed number has to be the record's.
+  assert.equal(
+    await judged(article.replace("Synthetic", "146. Synthetic"), numbered),
+    correct,
+  );
+  assert.notEqual(
+    await judged(article.replace("Synthetic", "147 Synthetic"), numbered),
+    correct,
+  );
+  // "10 rules" counts something: only a chapter number may lack its point.
+  assert.equal(
+    match(article, {
+      ...articleRecord,
+      title: "10 Synthetic lattice growth under slow cooling",
+    }).details.title,
+    "differs",
+  );
+});
+
+await test("a chapter agrees without the number in front of its title", async () => {
+  assert.equal(
+    await judged(
+      "Epsilonsen, F. (2012). Invented glass blowing. In G. Zetaholm (Ed.), Handbook of synthetic crafts (pp. 33–58). Imaginary Press.",
+      {
+        type: "chapter",
+        title: "3 Invented glass blowing",
+        raw: { type: "book-chapter" },
+        author: [{ family: "Epsilonsen", given: "Frida" }],
+        "container-title": "Handbook of synthetic crafts",
+        issued: { literal: "2012" },
+        page: "33-58",
+      },
+    ),
+    correct,
+  );
+});
+
+await test("the series that a book Reference leaves out is no deviation", async () => {
+  const record: Found = {
+    type: "book",
+    raw: { type: "book" },
+    title: "The invented history of paper lanterns",
+    author: [{ family: "Deltaberg", given: "Emil" }],
+    "container-title": "Studies in Imaginary Light",
+    issued: { literal: "2015" },
+  };
+  const text =
+    "Deltaberg, E. (2015). The invented history of paper lanterns. Imaginary Press.";
+  assert.equal(await judged(text, record), correct);
+  // Neither a volume nor a page promises the name of the series.
+  for (const more of ["Vol. 2.", "S. 24–31."])
+    assert.equal(
+      match(`${text} ${more}`, record).details["container-title"],
+      "open",
+      more,
+    );
+});
+
+await test("a year that stands before the page is no volume", () => {
+  const { details } = match(
+    "Alphason, B., Betamann, C.: Synthetic lattice growth under slow cooling, in Proc. SPIE, 2019, p. 201.",
+  );
+  assert.notEqual(details.volume, "differs");
+  // A printed volume still counts.
+  assert.equal(
+    match(article.replace("14(3)", "2017(3)")).details.volume,
+    "differs",
+  );
+});
+
+await test("a journal that the parser joined to a question is no title", async () => {
+  const title = "Does synthetic lattice growth need slow cooling?";
+  const reference = parse(article);
+  const { deviating } = await verify(
+    {
+      ...reference,
+      originalText: `Alphason B, Betamann C (2019) ${title} J Inv Mater 14:201–219`,
+      csl: {
+        type: "article-journal",
+        title: `${title} J Inv Mater`,
+        author: articleRecord.author!,
+        issued: { literal: "2019" },
+      },
+    },
+    { crossref: [{ ...articleRecord, title }] },
+  );
+  assert.deepEqual(deviating, []);
+});

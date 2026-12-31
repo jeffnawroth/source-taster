@@ -168,8 +168,9 @@ export const nothingToSearch = (source: Evidence["source"]) => ({
   },
 });
 /**
- * A display name split at its last token into family and given names
- * (OpenAlex, Semantic Scholar and arXiv supply no structured names).
+ * A display name split into family and given names, at its comma or else at
+ * its last token (OpenAlex, Semantic Scholar and arXiv supply no structured
+ * names).
  */
 export function displayName(name: string) {
   // "Meiners, Anna-Lena", but neither "Roe, Jr." nor "Academies of Sciences,

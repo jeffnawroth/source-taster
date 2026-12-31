@@ -824,8 +824,8 @@ function recordOf(
       .filter((p): p is string => !!p),
     lastPage: digits(csl.page?.split(/[-–]+/u)[1]),
     journals: [
-      ...journals.map((name) => ({ name: repaired(name), short: false })),
-      ...shortened.map((name) => ({ name: repaired(name), short: true })),
+      ...journals.map((name) => ({ name, short: false })),
+      ...shortened.map((name) => ({ name, short: true })),
     ]
       .flatMap((j) =>
         namedAfter.test(j.name)
