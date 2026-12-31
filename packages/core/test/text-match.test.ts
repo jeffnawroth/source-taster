@@ -557,6 +557,44 @@ await test("the shape of the text decides whether it can be Not found", () => {
       "Deltaberg, E. Lanterns light the harbour. Lantern preprint, vol. 7, no. 5, 2018.",
       true,
     ],
+    // Chapters of the styles that print a small "in" or none at all.
+    [
+      '[5] E. Deltaberg and A. Roe, "Lanterns light the harbour," in Handbook of Invented Lamps, B. Alphason, Ed. Hoboken, NJ, USA: Wiley, 2018, ch. 6, pp. 141–168.',
+      true,
+    ],
+    [
+      "Emil Deltaberg, „Laternen im Hafen“, in Berta Alphason (Hg.), Erfundene Lampen: Licht im Norden (Berlin: De Gruyter, 2018), S. 157–182, ISBN 978-3-16-148410-0.",
+      true,
+    ],
+    [
+      "Deltaberg, Emil. “Lanterns Light the Harbour.” Invented Lamps: Light after 1900, edited by Berta Alphason and Anna Roe, Routledge, 2018, pp. 145–166.",
+      true,
+    ],
+    // A book with "in" in its title, an edited book and talks are none.
+    [
+      "Deltaberg, E. (2018). Lanterns in Europe, 1945–1990. Oxford University Press.",
+      false,
+    ],
+    [
+      "Deltaberg, Emil. “Lanterns” in Europe, 1945–1990. Oxford University Press, 2018.",
+      false,
+    ],
+    [
+      "Invented Lamps: Light after 1900, edited by Berta Alphason and Anna Roe, Routledge, 2018.",
+      false,
+    ],
+    [
+      "Deltaberg E, Roe A. Lanterns light the harbour. Abstract presented at: Invented Congress of Lamps; October 12-14, 2018; Lisbon, Portugal. Abstract 0417.",
+      false,
+    ],
+    [
+      "Deltaberg, E., & Roe, A. (2018, June 15–17). Lanterns light the harbour [Paper presentation]. Eighth Symposium on Invented Lamps, Utrecht, Netherlands.",
+      false,
+    ],
+    [
+      "Deltaberg, Emil, 'Lanterns Light the Harbour', paper presented at the Annual Conference of the Invented Lamp Society, Leeds, 4–7 July 2018.",
+      false,
+    ],
     ["Roe, A. (2019). Lamp. Gut, 12(3), 101.", false],
     [
       "Дельтаберг, Е. (2018). Фонари освещают гавань. Журнал материалов, 14(3), 201–219.",

@@ -11,7 +11,7 @@ import {
 import type { RetrievedCandidate } from "./verification.ts";
 
 /** Every outcome-changing edit of this module needs a new value. */
-export const textMatchRules = "text-match-535-5";
+export const textMatchRules = "text-match-535-6";
 /**
  * Which similar but unidentified records keep a Reference from being Not
  * found: every one, or only those that agree in this many of first author,
@@ -278,8 +278,20 @@ const enteredContributions = new Set([
   "chapter",
   "paper-conference",
 ]);
+/**
+ * A chapter whose "in" is no sentence of its own: “Title,” in Book, pp. 3–9.
+ * An "in" without the closing quote is part of a title: "Migration in Europe".
+ */
+const quotedPart = /(?:["“”»«]\s*,?|['’],)\s*in:?\s+\p{Lu}/u;
+/** MLA names the book without "in": “Title.” Book, edited by A. Roe, pp. 3–9. */
+const editedBy =
+  /\b(?:edited by|herausgegeben von|(?:hrsg|hg)\.? von)\s+\p{Lu}/iu;
+const chapterPages = (text: string) =>
+  printedPages.test(text) && (quotedPart.test(text) || editedBy.test(text));
 const inVolume = (text: string) =>
-  (inContainer.test(text) && pageRange.test(text)) || editors.test(text);
+  (inContainer.test(text) && pageRange.test(text)) ||
+  editors.test(text) ||
+  chapterPages(text);
 /** Volume, issue and page as only an article prints them: 12(3), 101. */
 const articleNumbers = new RegExp(
   String.raw`\b\d{1,4}\s*\(\s*\d{1,3}(?:[-–/]\d{1,3})?\s*\)\s*[:,]\s*(?:pp?\.?\s*)?[A-Za-z]{0,3}\d+${pageCount}`,
@@ -308,7 +320,7 @@ function hasContributionShape(full: string, text: string): boolean {
     return false;
   const numbered = volumeWord.test(text) && issueWord.test(text);
   if (preprint.test(full) && !numbered) return false;
-  const container = inContainer.test(text);
+  const container = inContainer.test(text) || chapterPages(text);
   const conference = proceedings.test(text);
   if (
     !conference &&
