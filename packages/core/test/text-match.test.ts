@@ -895,7 +895,7 @@ await test("a year printed as the number of a title is not the year of the work"
   );
 });
 
-await test("a year that is named as the volume is one", async () => {
+await test("a year that is named as the volume is one", () => {
   for (const volume of ["Jg. 2019, H. 3", "Bd. 2019"])
     assert.equal(
       match(
