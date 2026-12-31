@@ -13,9 +13,10 @@ test("a display name is split into family and given names", () => {
     ["Alphason, Berta", "Alphason", "Berta"],
     ["Alphason, Berta-Lena M.", "Alphason", "Berta-Lena M."],
     ["von der Alpha, Berta", "von der Alpha", "Berta"],
-    // Initials and degrees at the end are no family name.
+    // A degree at the end is no family name. Initials stay, because the first
+    // name may be the family name.
     ["Berta Alphason M.A.", "Alphason", "Berta M.A."],
-    ["B. C.", "C.", "B."],
+    ["Zhang Wei M.", "M.", "Zhang Wei"],
   ] as const)
     assert.deepEqual(
       displayName(name),
@@ -34,12 +35,13 @@ test("a comma before a suffix or inside a corporate name is no swapped name", ()
     assert.equal(displayName(name).family, name.split(" ").at(-1), name);
 });
 
-const container = async (source: Record<string, unknown>) => {
+const container = async (source: Record<string, unknown>, type = "article") => {
   const { candidate } = await openalexAdapter(
     (name, _url, _deadline, operation) =>
       Promise.resolve({
         body: {
           id: "https://openalex.org/W1",
+          type,
           title: "Synthetic lattice growth",
           doi: "https://doi.org/10.5555/lattice.1",
           primary_location: { source },
@@ -68,6 +70,12 @@ test("a repository that keeps a copy is not the journal", async () => {
     }),
     undefined,
   );
+  // A preprint or a thesis appears there.
+  for (const work of ["preprint", "dissertation"])
+    assert.equal(
+      await container({ display_name: "arXiv", type: "repository" }, work),
+      "arXiv",
+    );
   for (const type of ["journal", "conference", null])
     assert.equal(
       await container({ display_name: "Journal of Lamps", type }),

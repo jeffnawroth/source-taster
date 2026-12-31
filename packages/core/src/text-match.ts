@@ -756,14 +756,17 @@ const meeting = /\b(?:conference|symposium|workshop|congress|meeting)\b/iu;
 /** "Proceedings of the 12th …" and "2019 …" before the name of a meeting. */
 const meetingNumber =
   /^(?:(?:proceedings|of|the|annual|(?:19|20)\d{2}|\d+(?:st|nd|rd|th))\s+)+/iu;
+const partOfBook = /^book-(?:section|part)$/u;
+const yearAsVolume =
+  /\b(?:vol(?:ume)?|bd|band|jg|jahrgang)\b\.?\s*(?:1[5-9]|20)\d{2}\b/iu;
 /** "DDS – Die Deutsche Schule": references print the name without the "DDS". */
-const namedAfter = /^[^\s\-–—]+\s+[-–—]\s+(?=\S+\s+\S)/u;
+const namedAfter = /^(?=\S*\p{Lu}\S*\p{Lu})[^\s\-–—]+\s+[-–—]\s+(?=\S+\s+\S)/u;
 /** "146. Use of …" and "1 Inhalt und Zweck": the number of a paper or chapter. */
 const contributionNumber = /^\d{1,4}\.\s+(?=\p{L})/u;
-const chapterNumber = /^\d{1,4}(?:\.\d{1,2})*\.?\s+(?=\p{L})/u;
+const chapterNumber = /^\d{1,3}(?:\.\d{1,2})*\.?\s+(?=\p{Lu})/u;
 /**
  * The record's title without the number of the paper or chapter, where the
- * text prints the title without it. "12 rules" does not print "10 rules".
+ * text prints the title without it. "147. Lamps" does not print "146. Lamps".
  */
 function numberless(title: string, chapter: boolean, tokens: readonly Token[]) {
   const line = repaired(title).trim();
@@ -771,12 +774,15 @@ function numberless(title: string, chapter: boolean, tokens: readonly Token[]) {
   if (own === line) return title;
   const words = plain(spelledOut(own)).split(" ");
   if (words.length < 3) return title;
+  if (placesOf(plain(spelledOut(line)).split(" "), tokens).length) return title;
   const places = placesOf(words, tokens);
   return places.length &&
     places.every(
       (at) =>
         !/\d/u.test(tokens[at - 1]?.word ?? "") ||
-        /[^\s]/u.test(tokens[at]!.before),
+        // "2019. Lamps" and "(12) Lamps", but not "147. Lamps"
+        /^(?:1[5-9]|20)\d{2}$/u.test(tokens[at - 1]!.word) ||
+        /[^\s.]/u.test(tokens[at]!.before),
     )
     ? own
     : title;
@@ -1081,11 +1087,19 @@ export function titleExplained(
   // "un- der": a line break cut the word.
   if (joined(csl.title).includes(joined(own))) return true;
   // "…Chaos? Z Theor Prax 6:1–26": the parser joined the journal to the title.
-  const journalWords = joined(own).startsWith(joined(csl.title))
-    ? [csl["container-title"], ...list(raw["short-container-title"])]
-        .filter((v): v is string => typeof v === "string")
-        .flatMap((name) => plain(name).split(" "))
+  // "Lamps in men" does not name the "Journal of Mental Health".
+  const behind = joined(own).startsWith(joined(csl.title))
+    ? tokensOf(own).slice(plain(spelledOut(csl.title)).split(" ").length)
     : [];
+  const journalWords = [
+    csl["container-title"],
+    ...list(raw["short-container-title"]),
+  ]
+    .filter((v): v is string => typeof v === "string")
+    .filter((name) =>
+      printsJournal({ name, short: false }, behind, { first: 0 }),
+    )
+    .flatMap((name) => plain(name).split(" "));
   return plain(own.replace(/\bno\.?\s*(?=\d)/giu, " "))
     .split(" ")
     .every(
@@ -1325,12 +1339,22 @@ export function matchText(
             ));
       return opens && closes;
     });
-  // The series of a book is a detail that most references leave out.
-  const series = record.book && !bookForArticle && !container;
-  // "SPIE, 2000, p. 351": the year stands where a volume could.
-  const volumes = [...reference.volumes].filter(
-    (v) => v === record.volume || !record.years.includes(v),
-  );
+  // The series of a book is a detail that most references leave out. A
+  // printed containing work is none.
+  const series =
+    record.book &&
+    !bookForArticle &&
+    !container &&
+    !partOfBook.test(String(object(candidate.raw)["type"])) &&
+    !reference.issues.size &&
+    ![inContainer, quotedPart, editedBy].some((c) => c.test(reference.text));
+  // "SPIE, 2000, p. 351": the year stands where a volume could. "Bd. 2000"
+  // prints one.
+  const volumes = yearAsVolume.test(reference.text)
+    ? [...reference.volumes]
+    : [...reference.volumes].filter(
+        (v) => v === record.volume || !record.years.includes(v),
+      );
   const state = (stated: boolean, agrees: boolean): DetailAgreement =>
     !stated ? "open" : agrees ? "agrees" : "differs";
   // A number counts only where it can mean the detail: "13(12)" does not

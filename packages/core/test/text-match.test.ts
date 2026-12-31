@@ -666,6 +666,7 @@ await test("a journal agrees without the acronym in front of its name", async ()
   for (const name of [
     "JIM – Journal of Invented Materials",
     "JIM - Journal of Invented Materials",
+    "JoInMa – Journal of Invented Materials",
   ])
     assert.equal(
       await judged(article, { ...articleRecord, "container-title": name }),
@@ -775,4 +776,132 @@ await test("a journal that the parser joined to a question is no title", async (
     { crossref: [{ ...articleRecord, title }] },
   );
   assert.deepEqual(deviating, []);
+});
+
+await test("a word that only begins like the journal's name is no journal", async () => {
+  assert.equal(
+    await judged(
+      "Alphason, B., & Betamann, C. (2019). Depression and lantern light in men. Journal of Mental Health, 14(3), 201–219.",
+      {
+        ...articleRecord,
+        title: "Depression and lantern light",
+        "container-title": "Journal of Mental Health",
+      },
+    ),
+    deviates("title"),
+  );
+});
+
+await test("only an acronym may be missing before a journal", async () => {
+  assert.equal(
+    await judged(inJournal("European Journal"), {
+      ...articleRecord,
+      "container-title": "Chemistry – A European Journal",
+    }),
+    deviates("container-title"),
+  );
+});
+
+await test("a containing work that the record of a book lacks is a deviation", async () => {
+  const title = "The invented history of paper lanterns";
+  for (const text of [
+    `Deltaberg, Emil. “${title}.” Handbook of Darkness, edited by Gerd Zetaholm, Imaginary Press, 2015, pp. 24–31.`,
+    `Deltaberg, Emil. “${title}.” In Handbook of Darkness, edited by Gerd Zetaholm, 24–31. Berlin: Imaginary Press, 2015.`,
+    `E. Deltaberg, “${title},” in Handbook of Darkness, G. Zetaholm, Ed. Berlin: Imaginary Press, 2015, pp. 24–31.`,
+  ])
+    assert.match(
+      await judged(text, {
+        type: "book",
+        raw: { type: "book" },
+        title,
+        author: [{ family: "Deltaberg", given: "Emil" }],
+        "container-title": "Studies in Imaginary Light",
+        issued: { literal: "2015" },
+      }),
+      /^exists-with-deviations: .*container-title/u,
+      text,
+    );
+  const plainText = `Deltaberg, E. (2015). ${title}.`;
+  const container = (text: string, type = "book") =>
+    match(text, {
+      type: "book",
+      raw: { type },
+      title,
+      author: [{ family: "Deltaberg", given: "Emil" }],
+      "container-title": "Studies in Imaginary Light",
+      issued: { literal: "2015" },
+    }).details["container-title"];
+  assert.equal(container(`${plainText} S. 24–31.`), "open");
+  assert.equal(container(`${plainText} S. 24–31.`, "book-section"), "differs");
+  assert.equal(container(`${plainText} H. 3, S. 24–31.`), "differs");
+  assert.equal(container(`${plainText} In Darkness, S. 24–31.`), "differs");
+});
+
+await test("another number in front of a title is a deviation", async () => {
+  const numbered = (n: number) => ({
+    ...articleRecord,
+    title: `${n}. Synthetic lattice growth under slow cooling`,
+  });
+  for (const text of [article, din, nature])
+    assert.notEqual(
+      await judged(text.replace("Synthetic", "147. Synthetic"), numbered(146)),
+      correct,
+      text,
+    );
+  // A printed year in front of the title is not its number.
+  assert.equal(
+    await judged(article.replace("(2019).", "2019."), numbered(146)),
+    correct,
+  );
+  // "50 years of …" counts something.
+  assert.notEqual(
+    await judged(
+      "Epsilonsen, F. (2012). Years of invented glass blowing. In G. Zetaholm (Ed.), Handbook of synthetic crafts (pp. 33–58). Imaginary Press.",
+      {
+        type: "chapter",
+        title: "50 years of invented glass blowing",
+        raw: { type: "book-chapter" },
+        author: [{ family: "Epsilonsen", given: "Frida" }],
+        "container-title": "Handbook of synthetic crafts",
+        issued: { literal: "2012" },
+        page: "33-58",
+      },
+    ),
+    correct,
+  );
+});
+
+await test("a printed number stays a part of a short title", () => {
+  const { identified } = match(
+    "Gammason, D. (2019). 146. Use of lantern oils. Journal of Invented Materials, 201–219.",
+    {
+      type: "article-journal",
+      title: "146. Use of lantern oils",
+      "container-title": "Journal of Invented Materials",
+      issued: { literal: "2019" },
+      page: "201-219",
+    },
+  );
+  assert.equal(identified, true);
+});
+
+await test("a year printed as the number of a title is not the year of the work", async () => {
+  assert.equal(
+    await judged(
+      "B. Alphason and C. Betamann, “2019. The year of the paper lantern,” J. Inv. Mater., vol. 14, no. 3, pp. 201–219, 2017.",
+      { ...articleRecord, title: "2019. The year of the paper lantern" },
+    ),
+    deviates("issued"),
+  );
+});
+
+await test("a year that is named as the volume is one", async () => {
+  for (const volume of ["Jg. 2019, H. 3", "Bd. 2019"])
+    assert.equal(
+      match(
+        `Alphason, Berta/Betamann, Carl: Synthetic lattice growth under slow cooling, in: Journal of Invented Materials, ${volume}, S. 201-219.`,
+      ).details.volume,
+      "differs",
+      volume,
+    );
 });

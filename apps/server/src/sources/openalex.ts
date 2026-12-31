@@ -68,10 +68,14 @@ function project(
   if (!parsed.success) return;
   const m = parsed.data;
   const primary = m.primary_location?.source;
-  // PubMed, arXiv or a university's repository only keeps a copy: its name says
-  // nothing about where the work appeared.
-  const hostName =
-    primary?.type === "repository" ? undefined : primary?.display_name;
+  // PubMed or a university's repository only keeps a copy of an article: its
+  // name says nothing about where the work appeared. A preprint or a thesis
+  // appears there.
+  const copied =
+    primary?.type === "repository" &&
+    m.type !== "preprint" &&
+    m.type !== "dissertation";
+  const hostName = copied ? undefined : primary?.display_name;
   const ebookHost =
     (m.type === "book" || m.type === "book-chapter") &&
     /\s+ebooks\s*$/iu.test(hostName ?? "");

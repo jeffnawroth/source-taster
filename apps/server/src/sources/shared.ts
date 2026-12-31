@@ -181,9 +181,10 @@ export function displayName(name: string) {
     ) ?? [];
   if (family && given) return { family, given };
   const parts = name.trim().split(/\s+/u);
-  // "Michael Fellmann M.A.": initials are no family name.
-  const surname = parts.findLastIndex((p) => !/^(?:\p{Lu}\.-?)+$/u.test(p));
-  if (surname > 0) parts.push(...parts.splice(surname, 1));
+  // "Berta Alphason M.A.": a degree is no family name. Initials stay, because
+  // "Zhang Wei M." does not tell which of its names is the family name.
+  if (parts.length > 2 && /^[BM]\.(?:A|D|S|Sc|Eng)\.$/u.test(parts.at(-1)!))
+    parts.push(...parts.splice(-2, 1));
   return {
     family: parts.pop()!,
     ...(parts.length ? { given: parts.join(" ") } : {}),
