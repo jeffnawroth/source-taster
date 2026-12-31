@@ -58,7 +58,7 @@ for (const language of ["en", "de"] as const) {
     ).toBeVisible();
     await openEvidence(result);
     await expect(result).toContainText(
-      language === "en" ? "uncalibrated rules" : "unkalibrierte Regeln",
+      language === "en" ? "an aid, not proof" : "eine Hilfe, kein Beweis",
     );
     await expect(result).toContainText("doi.org");
     await expect(result).toContainText("crossref");
