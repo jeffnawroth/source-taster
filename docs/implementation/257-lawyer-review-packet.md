@@ -7,7 +7,8 @@ Part of #70. This is the agent part of the legal review that Q05 in the [technic
 | Change                                                                                                                                  | Why                                                                                          |
 | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | New version `draft-2026-12-29.1` for `legal-notice`, `privacy`, `terms` and `withdrawal`, in `de` and `en` (8 files). | The earlier drafts described paid Plans, the extension, AI extraction and a different host. The new ones describe only the free public preview. |
-| `apps/website/publication.json` points every document at the new version. | Version files are immutable, so a new version is the only way to change the text. |
+| New version `draft-2026-12-30.1` of `privacy` in `de` and `en` (#535). | A search now sends the text of the Reference instead of single fields. The data-source and transfer paragraphs say so, and ask people not to add personal notes to a Reference. |
+| `apps/website/publication.json` points every document at its newest version. | Version files are immutable, so a new version is the only way to change the text. |
 | All earlier versions are kept unchanged and stay addressable. | Earlier references to them must keep working. They are the starting point for the paid Plans texts. |
 
 Not changed: `reviews.*` (all `null`), `domain`, `supportAddress` and the seller fields (all `null`). The publication gate (`pnpm --filter @source-taster/website publication:check`) therefore still refuses to publish, which is intended. No seller, address, price, register number or provider contract was invented. Every missing value is a bracketed placeholder in the text.
@@ -108,6 +109,7 @@ The agent confirms these. The first five concern `jeffnawroth/source-taster-serv
 
 - The § 312 (1a) exception above, and whether the page title "Widerrufsbelehrung" fits a page without statutory instructions.
 - Art. 49 (1)(b) GDPR for Crossref, OpenAlex and Open Library. The EDPB reads the derogation narrowly, for occasional transfers. It also does not cleanly cover the data of authors, who are not a party to the contract.
+- Since #535 the whole Reference text goes to Crossref and Google Books, and its words go to OpenAlex and Open Library. Free text can hold more personal data than single fields.
 - Art. 6 (1)(b) GDPR for queries and Art. 14 information to named authors through the website only.
 - Content-free Check entries, deletion markers and Quota records have no fixed deletion period (Art. 5 (1)(e) GDPR).
 - Apple as mailbox provider without an Art. 28 GDPR contract.
@@ -188,7 +190,7 @@ The product launches as a public preview. The development-preview notices stay i
 
 ## Materials to hand over
 
-- This note, the eight launch texts `draft-2026-12-29.1` (or their approved successors) and the eight `draft-2026-11-20.1` files with the paid Plans wording.
+- This note, the eight launch texts (`draft-2026-12-30.1` for `privacy`, `draft-2026-12-29.1` for the others, or their approved successors) and the eight `draft-2026-11-20.1` files with the paid Plans wording.
 - [#253 register](253-provider-register.md) of providers, locations and transfers, with findings F-1 to F-11.
 - [#254 licence inventory](254-licence-inventory.md).
 - [ADR-0004](../adr/0004-owner-plan-quota.md), [ADR-0009](../adr/0009-payment-provider-tax-model.md), [ADR-0012](../adr/0012-hosting-operations.md), [ADR-0019](../adr/0019-transactional-email-catalog.md) and [ADR-0020](../adr/0020-website-documentation-help.md).

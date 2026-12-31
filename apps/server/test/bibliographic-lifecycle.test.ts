@@ -19,6 +19,7 @@ beforeEach(async () => {
   service = await lifecycleService({
     ...crossref.env,
     SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+    SOURCE_TASTER_TEST_FIELD_SEARCH: "true",
     SOURCE_TASTER_OPENALEX_ENABLED: "true",
     SOURCE_TASTER_OPENALEX_BASE_URL:
       openalex.env.SOURCE_TASTER_CROSSREF_BASE_URL,

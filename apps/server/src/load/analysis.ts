@@ -50,6 +50,13 @@ export interface ReferenceOutcome {
   status?: string;
   /** Transport-failure reasons recorded on the Reference's source evidence. */
   unavailable: string[];
+  /** The Verdict's reasons. */
+  reasons?: string[];
+  /**
+   * Every Data source in the evidence was asked and answered. Missing means
+   * not proven, for example because no Data source was asked.
+   */
+  searchCompleted?: boolean;
 }
 export interface ReferenceObservation {
   slot: number;
@@ -251,6 +258,15 @@ export const unaskedSources = (
 ) => enabledSources.filter((source) => !requests[source]);
 
 const identified = new Set(["correct", "exists-with-deviations"]);
+/**
+ * The completed negative search of a type that is never Not found, such as a
+ * book (ADR-0030). A court decision has the same reason but is not searched.
+ */
+const absentOutsideCoverage = (outcome: ReferenceOutcome) =>
+  outcome.verdict === "not-verifiable" &&
+  outcome.reasons?.length === 1 &&
+  outcome.reasons[0] === "outside-coverage" &&
+  outcome.searchCompleted === true;
 const mean = (values: number[]) =>
   values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 const percentile = (values: number[], p: number) => {
@@ -361,12 +377,12 @@ export function buildReport(input: ReportInput): LoadReport {
     } else if (reference.category === "not-findable") {
       if (
         outcome.kind !== "verdict" ||
-        outcome.verdict !== "not-found" ||
+        !(outcome.verdict === "not-found" || absentOutsideCoverage(outcome)) ||
         outcome.unavailable.length > 0
       ) {
         flag(
           "not-findable-search-incomplete",
-          "A Reference that cannot be found did not end Not found after a completed search; fast outage, Not verifiable and deadline results are not negative evidence.",
+          "A Reference that cannot be found did not end Not found, or Not verifiable for a type that is never Not found, after a completed search; a fast outage, a deadline and every other Not verifiable result are not negative evidence.",
         );
         bad.notFindable = true;
       }

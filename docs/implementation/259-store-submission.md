@@ -124,7 +124,7 @@ How it works
 - A Verdict states what the comparison found. It does not state that a Reference is true, and it does not replace reading the source.
 
 What leaves your browser
-- The text of the References you check is sent to the Source Taster service. The service contacts the data sources it needs with fields of the Reference, such as title, author names, year and identifiers.
+- The text of the References you check is sent to the Source Taster service. The service contacts the data sources it needs with the text of the Reference and its identifiers.
 - If you sign in, your e-mail address and a session credential are used. Preferences sync across browsers only if you allow it (Firefox asks separately).
 - The extension has no analytics, no advertising and loads no remote code.
 
@@ -147,7 +147,7 @@ So funktioniert es
 - Ein Befund sagt, was der Vergleich ergeben hat. Er sagt nicht, dass eine Referenz wahr ist, und ersetzt nicht das Lesen der Quelle.
 
 Was Ihren Browser verlässt
-- Der Text der Referenzen, die Sie prüfen, wird an den Source-Taster-Dienst gesendet. Der Dienst fragt die nötigen Datenquellen mit Angaben der Referenz ab, etwa Titel, Autorennamen, Jahr und Kennungen.
+- Der Text der Referenzen, die Sie prüfen, wird an den Source-Taster-Dienst gesendet. Der Dienst fragt die nötigen Datenquellen mit dem Text der Referenz und ihren Kennungen ab.
 - Wenn Sie sich anmelden, werden Ihre E-Mail-Adresse und ein Sitzungsnachweis verwendet. Einstellungen werden nur zwischen Browsern abgeglichen, wenn Sie das erlauben (Firefox fragt gesondert).
 - Die Erweiterung enthält keine Analyse, keine Werbung und lädt keinen Fremdcode.
 

@@ -21,7 +21,7 @@ Part of spec #458. Two operational checks run against the single-host stack from
 
 ## The synthetic Reference and its expected Verdict
 
-The Reference is a webpage without a DOI (`https://example.com/synthetic`). URL checks stay off unless the program settings set `SOURCE_TASTER_URL_ENABLED=true`, and the stack test never sets it. So the Verdict is `not-verifiable` and the evidence records `url` as `disabled` with reason `operator-disabled`. On a host that enables URL checks, the expected outcome changes, and the probe must be adapted there. Reaching this result calls no Data source. The check therefore stays deterministic in CI and costs nothing on a live host. It still covers the whole path:
+The Reference is an invented court decision with a date in 2099. Court decisions are outside the coverage of every Data source, so the Check asks none of them (ADR-0008, coverage first). The Verdict is `not-verifiable` with the reason `outside-coverage`, and the evidence is empty. The test checks all three. A webpage no longer works here: since #535 every other Reference is searched by its text, which calls Crossref. The result does not depend on which Data sources or URL checks a host enables. The check stays deterministic in CI and costs nothing on a live host. It still covers the whole path:
 
 - proxy, web, abuse entrance, Guest authority and Quota reservation;
 - queue, worker and the work authority;

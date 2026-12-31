@@ -65,9 +65,12 @@ Evidence-validity gates fail the run instead of excluding data: unmatched
 replay requests, a Check not ending `completed` (lease expiry, cancellation,
 run deadline), an unfinished Reference, a findable Reference
 without a `correct` or `exists-with-deviations` Verdict from complete evidence,
-and a not-findable Reference that is not `not-found` or whose evidence has any
-`unavailable` source (a fast outage, `rate-budget`, `deadline` or `timeout` is
-not a completed negative search; FA-UEB-41).
+and a not-findable Reference without a completed negative search (FA-UEB-41).
+A completed negative search ends `not-found`. For a type that is never Not found,
+such as a book (ADR-0030), it ends `not-verifiable` with `outside-coverage` as the
+only reason, and every source in the evidence was asked and answered. Any
+`unavailable` source (a fast outage, `rate-budget`, `deadline` or `timeout`), a
+disabled source and every other reason fail the run.
 
 Since #356 a Version 2 permit wait reports `rate-budget` only when it spends the
 source's `maxWaitMs`; a wait the Reference deadline ends first reports

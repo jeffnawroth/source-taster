@@ -77,22 +77,23 @@ queried (rows 17, 18, 22, 23 and 24). Rows 19, 20, 21, 25 and 26 are off
 
 These are not processors. They are independent recipients that the program
 queries on the user's behalf, so the privacy information has to name them as
-recipients. ADR-0007 routes by reference type. The query text is built from the
-Reference's own fields.
+recipients. ADR-0007 routes by reference type. Since #535 the query text is
+the Reference as it was entered, without web addresses, e-mail addresses, DOIs
+and the list number.
 
 What each adapter sends, from `apps/server/src/sources/*.ts` and
 `apps/server/src/config.ts`:
 
 | #   | Data source                           | Host contacted                                    | Sent in the request                                                          | Reference types               | Operator location (public information, confirm)  | Rights state                             |
 | --- | ------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------ | ---------------------------------------- |
-| 17  | OpenAlex                              | `api.openalex.org`                                | Title, author names (`raw_author_name.search`), year, DOI                    | Articles, books               | United States (non-profit)                       | Terms read 2026-12-13 (#390); see note   |
-| 18  | Crossref                              | `api.crossref.org`                                | `query.bibliographic`, `query.title`, `query.author`, DOI                    | Articles, books               | United States (non-profit)                       | open metadata; usage terms to confirm    |
+| 17  | OpenAlex                              | `api.openalex.org`                                | `title.search` with the words of the Reference text, DOI                     | Articles, books               | United States (non-profit)                       | Terms read 2026-12-13 (#390); see note   |
+| 18  | Crossref                              | `api.crossref.org`                                | `query.bibliographic` with the Reference text (up to 1,000 characters), a second search with title and author, DOI | Articles, books               | United States (non-profit)                       | open metadata; usage terms to confirm    |
 | 19  | Europe PMC                            | `www.ebi.ac.uk`                                   | Quoted title, author, year terms, identifiers                                | Articles                      | EMBL-EBI, United Kingdom                         | Terms read 2026-12-12 (#481); see note   |
 | 20  | Semantic Scholar                      | `api.semanticscholar.org`                         | Title and author family names, identifiers                                   | Articles                      | United States (Allen Institute for AI)           | #136 open: commercial use and storage    |
 | 21  | arXiv                                 | `export.arxiv.org`                                | Identifier only                                                              | Articles                      | United States                                    | Terms read 2026-12-12 (#481); see note   |
 | 22  | doi.org                               | `doi.org`                                         | Identifier only                                                              | Any with DOI                  | DOI Foundation resolver                          | confirm terms                            |
-| 23  | Open Library                          | `openlibrary.org`                                 | Title, author, ISBN                                                          | Books                         | Internet Archive, United States                  | Terms read 2026-12-13 (#138); see note   |
-| 24  | Google Books                          | `www.googleapis.com`                              | `q` with title, author, plain year term, ISBN                                | Books                         | Google, United States                            | Free launch only (#483); see note        |
+| 23  | Open Library                          | `openlibrary.org`                                 | Words of the Reference text as title and author terms, ISBN                  | Books                         | Internet Archive, United States                  | Terms read 2026-12-13 (#138); see note   |
+| 24  | Google Books                          | `www.googleapis.com`                              | `q` with the Reference text (up to 300 characters), ISBN                     | Books                         | Google, United States                            | Free launch only (#483); see note        |
 | 25  | Web pages cited by a Reference        | The cited host, resolved and fetched server-side  | A GET request to the user's URL. User-Agent `Source-Taster/0.0.0 (citation verification)`. HTTP and HTTPS only, at most 5 redirects, 5 MiB. | Web references                | Any host in the world                            | Live-only, nothing stored (#140); note   |
 | 26  | Internet Archive (Wayback)            | `archive.org` and `web.archive.org`               | The cited URL, for the availability lookup and the snapshot fetch            | Web references                | United States                                    | Free launch only (#140); see note        |
 | 27  | NLM J_Medline list                    | none at run time                                  | Nothing. A dated snapshot is bundled with the core.                          | Journal abbreviations         | United States                                    | NLM terms honoured in `NOTICE.md`        |
@@ -162,7 +163,8 @@ so they need no recording permission.
 
 ## 6. Findings: where the privacy drafts and the implementation disagree
 
-This table is historic. The launch texts are `draft-2026-12-29.1`; the
+This table is historic. The launch texts are `draft-2026-12-29.1`,
+for the privacy policy `draft-2026-12-30.1` (#535); the
 [review packet](257-lawyer-review-packet.md) says how they answer each finding.
 
 Compared against `apps/website/content/legal/en/privacy/draft-2026-10-26.1.json`

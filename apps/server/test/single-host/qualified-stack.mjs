@@ -5,8 +5,9 @@
 // under that configuration's ID. The record is synthetic (no measurement
 // passed) but built on the host like the deploy guard builds a real one, so a
 // Node or ICU difference between host and image, which changes the rules
-// version, refuses the start here. It stops at the synthetic webpage Check:
-// no Data source is called, and the contacts below are sent nowhere.
+// version, refuses the start here. Its synthetic Check
+// is a court decision, which asks no Data source, so the contacts below are
+// sent nowhere.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
@@ -129,6 +130,7 @@ export function registerQualifiedStack({
         JSON.stringify(check),
       );
       assert.equal(stored.verdict, "not-verifiable", JSON.stringify(stored));
+      assert.deepEqual(stored.evidence, []);
       assert.equal(
         check.references[0].results.at(-1).measuredConfigurationId,
         record.summary.id,

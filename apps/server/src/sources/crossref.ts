@@ -3,10 +3,35 @@ import { issuedYear } from "@source-taster/core";
 import type {
   BibliographicSource,
   DataSource,
+  QueryKind,
   RetrievedCandidate,
+  SourcePage,
 } from "@source-taster/core";
 import { searchResult, type SourceRequest } from "./shared.ts";
 import { z } from "zod";
+// Without the reference lists and licences a page is a tenth of the size.
+const projectedFields = [
+  "DOI",
+  "URL",
+  "ISBN",
+  "type",
+  "title",
+  "subtitle",
+  "author",
+  "editor",
+  "container-title",
+  "short-container-title",
+  "issued",
+  "published",
+  "published-print",
+  "published-online",
+  "volume",
+  "issue",
+  "page",
+  "article-number",
+  "publisher",
+  "updated-by",
+].join(",");
 export function crossrefAdapter(
   request: SourceRequest,
   base: string,
@@ -42,6 +67,16 @@ export function crossrefAdapter(
         : {}),
     };
   };
+  async function page(url: URL, kind: QueryKind, deadline: number): SourcePage {
+    const { body, evidence } = await request("crossref", url, deadline, kind);
+    const parsed = z
+      .object({ message: z.object({ items: z.array(z.unknown()) }) })
+      .safeParse(body);
+    const result = searchResult(evidence, parsed.data?.message.items, (m) =>
+      project(m, kind, evidence.observedAt),
+    );
+    return { ...result, candidates: result.candidates.map(identified) };
+  }
   return {
     name: "crossref",
     identifiers: ["doi"],
@@ -78,14 +113,14 @@ export function crossrefAdapter(
           );
       }
       url.searchParams.set("rows", "5");
-      const { body, evidence } = await request("crossref", url, deadline, kind);
-      const parsed = z
-        .object({ message: z.object({ items: z.array(z.unknown()) }) })
-        .safeParse(body);
-      const page = searchResult(evidence, parsed.data?.message.items, (m) =>
-        project(m, kind, evidence.observedAt),
-      );
-      return { ...page, candidates: page.candidates.map(identified) };
+      return page(url, kind, deadline);
+    },
+    searchText(text, deadline) {
+      const url = new URL("/works", base);
+      url.searchParams.set("query.bibliographic", text.slice(0, 1000));
+      url.searchParams.set("rows", "10");
+      url.searchParams.set("select", projectedFields);
+      return page(url, "combined", deadline);
     },
   };
 }

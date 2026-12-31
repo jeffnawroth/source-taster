@@ -311,9 +311,16 @@ export function syntheticWorkload(options: {
       return {
         id: `c${check}-r${slot}`,
         category,
-        originalText: `Alpha, A. (2021). ${title}. Synthetic ${book ? "Press" : "Journal"}.`,
+        originalText: `Alpha, A. (2021). ${title}. Synthetic ${book ? "Press" : "Journal, 12(3), 45-50"}.`,
         fields: {
-          ...(book ? { type: "book" } : {}),
+          ...(book
+            ? { type: "book" }
+            : {
+                "container-title": "Synthetic Journal",
+                volume: "12",
+                issue: "3",
+                page: "45-50",
+              }),
           title,
           author: [{ family: "Alpha", given: "Ada" }],
           issued: { literal: "2021" },
@@ -328,6 +335,10 @@ const spread = (index: number, count: number, length: number) =>
   Math.floor((index * count) / length);
 interface SyntheticFields extends Record<string, unknown> {
   type?: string;
+  "container-title"?: string;
+  volume?: string;
+  issue?: string;
+  page?: string;
   title: string;
   author: { family: string; given: string }[];
   issued: { literal: string };
@@ -346,8 +357,9 @@ const emptyBody = ({ source, url }: ReplayRequest) =>
   url.pathname === "/api/books" ? {} : emptyBodies[source];
 
 /**
- * Answers a Reference that is "present" from the first OpenAlex query that
- * names its title, and every other query with an empty result. The latencies
+ * Answers a Reference that is "present" from the first Crossref text query or
+ * OpenAlex query that names its title, and every other query with an empty
+ * result. The latencies
  * are chosen by the caller and are witnesses, not recorded values.
  */
 export function syntheticPolicy(latency: {
@@ -357,28 +369,58 @@ export function syntheticPolicy(latency: {
   return (request) => {
     const empty = emptyBody(request);
     if (empty === undefined) return undefined;
-    const filter = request.url.searchParams.get("filter") ?? "";
-    const title = /title\.search:([^,]*)/u.exec(filter)?.[1]?.trim();
-    if (request.source === "openalex" && title && /present/u.test(title)) {
+    const { searchParams } = request.url;
+    const query =
+      (request.source === "crossref" &&
+        searchParams.get("query.bibliographic")) ||
+      (request.source === "openalex" && searchParams.get("filter")) ||
+      "";
+    const title = /Witness present (?:book )?c\d+ r\d+/u.exec(query)?.[0];
+    if (title) {
       const number = Number.parseInt(
         createHash("sha256").update(title).digest("hex").slice(0, 8),
         16,
       );
+      const book = title.startsWith("Witness present book");
       return {
         status: 200,
         latencyMs: latency.findableLatencyMs,
-        body: {
-          results: [
-            {
-              id: `https://openalex.org/W${number}`,
-              title,
-              ...(/present book/u.test(title) ? { type: "book" } : {}),
-              publication_year: 2021,
-              authorships: [{ author: { display_name: "Ada Alpha" } }],
-              ids: {},
-            },
-          ],
-        },
+        body:
+          request.source === "crossref"
+            ? {
+                status: "ok",
+                message: {
+                  items: [
+                    {
+                      DOI: `10.5555/witness.${number}`,
+                      type: book ? "book" : "journal-article",
+                      title: [title],
+                      author: [{ family: "Alpha", given: "Ada" }],
+                      issued: { "date-parts": [[2021]] },
+                      ...(book
+                        ? { publisher: "Synthetic Press" }
+                        : {
+                            "container-title": ["Synthetic Journal"],
+                            volume: "12",
+                            issue: "3",
+                            page: "45-50",
+                          }),
+                    },
+                  ],
+                },
+              }
+            : {
+                results: [
+                  {
+                    id: `https://openalex.org/W${number}`,
+                    title,
+                    ...(book ? { type: "book" } : {}),
+                    publication_year: 2021,
+                    authorships: [{ author: { display_name: "Ada Alpha" } }],
+                    ids: {},
+                  },
+                ],
+              },
       };
     }
     return {

@@ -13,6 +13,8 @@ import {
   answered,
   displayName,
   mismatch,
+  nothingToSearch,
+  queryTerms,
   unreadable,
   type SourceRequest,
 } from "./shared.ts";
@@ -91,10 +93,11 @@ export function googlebooksAdapter(
     query: string,
     kind: QueryKind | "isbn",
     deadline: number,
+    limit = 5,
   ) {
     const url = new URL("/books/v1/volumes", base);
     url.searchParams.set("q", query);
-    url.searchParams.set("maxResults", "5");
+    url.searchParams.set("maxResults", String(limit));
     url.searchParams.set("printType", "books");
     const { body, evidence, cacheUntil } = await request(
       "googlebooks",
@@ -110,7 +113,7 @@ export function googlebooksAdapter(
     )
       return { items: [], evidence: unreadable(evidence) };
     return {
-      items: (parsed.data.items ?? []).slice(0, 5),
+      items: (parsed.data.items ?? []).slice(0, limit),
       cacheUntil,
       evidence: {
         ...evidence,
@@ -208,6 +211,24 @@ export function googlebooksAdapter(
         candidates:
           evidence.outcome === "candidate"
             ? items.map((m) => project(m, kind, evidence.observedAt))
+            : [],
+        evidence,
+      };
+    },
+    async searchText(text, deadline) {
+      // Plain lower-case words cannot form an operator such as OR or intitle:.
+      const query = queryTerms(text).toLowerCase().slice(0, 300).trim();
+      if (!query) return nothingToSearch("googlebooks");
+      const { items, evidence } = await retrieve(
+        query,
+        "combined",
+        deadline,
+        10,
+      );
+      return {
+        candidates:
+          evidence.outcome === "candidate"
+            ? items.map((m) => project(m, "combined", evidence.observedAt))
             : [],
         evidence,
       };

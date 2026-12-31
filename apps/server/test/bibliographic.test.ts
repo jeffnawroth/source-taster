@@ -28,6 +28,7 @@ beforeAll(async () => {
     {
       ...crossref.env,
       SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+      SOURCE_TASTER_TEST_FIELD_SEARCH: "true",
       SOURCE_TASTER_OPENALEX_ENABLED: "true",
       SOURCE_TASTER_OPENALEX_BASE_URL:
         openalex.env.SOURCE_TASTER_CROSSREF_BASE_URL,
@@ -1286,6 +1287,7 @@ it("shares the OpenAlex daily search cap across worker restarts and names it in 
   const cappedService = await startTestService(54890, 0, {
     ...crossref.env,
     SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+    SOURCE_TASTER_TEST_FIELD_SEARCH: "true",
     SOURCE_TASTER_OPENALEX_ENABLED: "true",
     SOURCE_TASTER_OPENALEX_BASE_URL:
       openalex.env.SOURCE_TASTER_CROSSREF_BASE_URL,
