@@ -56,8 +56,8 @@ import {
   type VerdictResult,
 } from "./verification.ts";
 
-export const textVerdictRules = "text-verdict-535-4";
-export const textSearchStrategy = "text-search-535-4";
+export const textVerdictRules = "text-verdict-535-5";
+export const textSearchStrategy = "text-search-535-5";
 const catalogues: readonly CandidateDataSource[] = [
   "openlibrary",
   "googlebooks",

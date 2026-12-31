@@ -39,7 +39,10 @@ const record = z.object({
   primary_location: z
     .object({
       source: z
-        .object({ display_name: z.string().nullable().optional() })
+        .object({
+          display_name: z.string().nullable().optional(),
+          type: z.string().nullable().optional(),
+        })
         .nullable()
         .optional(),
     })
@@ -64,7 +67,11 @@ function project(
   const parsed = record.safeParse(body);
   if (!parsed.success) return;
   const m = parsed.data;
-  const hostName = m.primary_location?.source?.display_name;
+  const primary = m.primary_location?.source;
+  // PubMed, arXiv or a university's repository only keeps a copy: its name says
+  // nothing about where the work appeared.
+  const hostName =
+    primary?.type === "repository" ? undefined : primary?.display_name;
   const ebookHost =
     (m.type === "book" || m.type === "book-chapter") &&
     /\s+ebooks\s*$/iu.test(hostName ?? "");

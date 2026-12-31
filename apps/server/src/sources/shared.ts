@@ -172,7 +172,17 @@ export const nothingToSearch = (source: Evidence["source"]) => ({
  * (OpenAlex, Semantic Scholar and arXiv supply no structured names).
  */
 export function displayName(name: string) {
+  // "Meiners, Anna-Lena", but neither "Roe, Jr." nor "Academies of Sciences,
+  // Engineering, and Medicine".
+  const [, family, given] =
+    /^((?:[^\s,]+\s+){0,2}[^\s,]+),\s*(?!(?:[Jj]r|[Ss]r|I{2,3}|IV|M\.?\s?D|P[Hh]\.?\s?D)(?![\p{L}\d]))(\p{Lu}[^\s,]*(?:\s+[^\s,]+){0,2})$/u.exec(
+      name.trim(),
+    ) ?? [];
+  if (family && given) return { family, given };
   const parts = name.trim().split(/\s+/u);
+  // "Michael Fellmann M.A.": initials are no family name.
+  const surname = parts.findLastIndex((p) => !/^(?:\p{Lu}\.-?)+$/u.test(p));
+  if (surname > 0) parts.push(...parts.splice(surname, 1));
   return {
     family: parts.pop()!,
     ...(parts.length ? { given: parts.join(" ") } : {}),

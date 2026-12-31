@@ -11,7 +11,7 @@ import {
 import type { RetrievedCandidate } from "./verification.ts";
 
 /** Every outcome-changing edit of this module needs a new value. */
-export const textMatchRules = "text-match-535-6";
+export const textMatchRules = "text-match-535-7";
 /**
  * Which similar but unidentified records keep a Reference from being Not
  * found: every one, or only those that agree in this many of first author,
@@ -756,11 +756,39 @@ const meeting = /\b(?:conference|symposium|workshop|congress|meeting)\b/iu;
 /** "Proceedings of the 12th …" and "2019 …" before the name of a meeting. */
 const meetingNumber =
   /^(?:(?:proceedings|of|the|annual|(?:19|20)\d{2}|\d+(?:st|nd|rd|th))\s+)+/iu;
+/** "DDS – Die Deutsche Schule": references print the name without the "DDS". */
+const namedAfter = /^[^\s\-–—]+\s+[-–—]\s+(?=\S+\s+\S)/u;
+/** "146. Use of …" and "1 Inhalt und Zweck": the number of a paper or chapter. */
+const contributionNumber = /^\d{1,4}\.\s+(?=\p{L})/u;
+const chapterNumber = /^\d{1,4}(?:\.\d{1,2})*\.?\s+(?=\p{L})/u;
+/**
+ * The record's title without the number of the paper or chapter, where the
+ * text prints the title without it. "12 rules" does not print "10 rules".
+ */
+function numberless(title: string, chapter: boolean, tokens: readonly Token[]) {
+  const line = repaired(title).trim();
+  const own = line.replace(chapter ? chapterNumber : contributionNumber, "");
+  if (own === line) return title;
+  const words = plain(spelledOut(own)).split(" ");
+  if (words.length < 3) return title;
+  const places = placesOf(words, tokens);
+  return places.length &&
+    places.every(
+      (at) =>
+        !/\d/u.test(tokens[at - 1]?.word ?? "") ||
+        /[^\s]/u.test(tokens[at]!.before),
+    )
+    ? own
+    : title;
+}
 /**
  * What the record prints. Print and online years and every journal title are
  * read from the received response, because CSL holds only one of each.
  */
-function recordOf(candidate: RetrievedCandidate): PrintedRecord {
+function recordOf(
+  candidate: RetrievedCandidate,
+  tokens: readonly Token[],
+): PrintedRecord {
   const { csl } = candidate,
     raw = object(candidate.raw);
   const crossref = candidate.source === "crossref";
@@ -778,7 +806,15 @@ function recordOf(candidate: RetrievedCandidate): PrintedRecord {
   const type = crossref ? raw["type"] : csl.type;
   const people = csl.author?.length ? csl.author : (csl.editor ?? []);
   return {
-    title: plain(spelledOut(csl.title)).slice(0, maximumTitle),
+    title: plain(
+      spelledOut(
+        numberless(
+          csl.title ?? "",
+          type === "book-chapter" || type === "chapter",
+          tokens,
+        ),
+      ),
+    ).slice(0, maximumTitle),
     authors: people.map((a) => familyNames(a.family ?? a.literal)),
     given: people.map((a) => plain(a.given)),
     years: recordYears(candidate),
@@ -788,9 +824,14 @@ function recordOf(candidate: RetrievedCandidate): PrintedRecord {
       .filter((p): p is string => !!p),
     lastPage: digits(csl.page?.split(/[-–]+/u)[1]),
     journals: [
-      ...journals.map((name) => ({ name, short: false })),
-      ...shortened.map((name) => ({ name, short: true })),
+      ...journals.map((name) => ({ name: repaired(name), short: false })),
+      ...shortened.map((name) => ({ name: repaired(name), short: true })),
     ]
+      .flatMap((j) =>
+        namedAfter.test(j.name)
+          ? [j, { ...j, name: j.name.replace(namedAfter, "") }]
+          : [j],
+      )
       // "Journal of Physics D: Applied Physics", "Nature (London)"
       .flatMap((j) => [
         j,
@@ -981,7 +1022,7 @@ export const printsTitle = (
   candidate: RetrievedCandidate,
 ) => {
   const { csl } = candidate;
-  const { journals, title } = recordOf(candidate);
+  const { journals, title } = recordOf(candidate, reference.tokens);
   const known = new Set(
     names(csl.author ?? csl.editor)
       .split(/[\s,;]+/u)
@@ -1039,6 +1080,12 @@ export function titleExplained(
   const [own = ""] = title.split(containing);
   // "un- der": a line break cut the word.
   if (joined(csl.title).includes(joined(own))) return true;
+  // "…Chaos? Z Theor Prax 6:1–26": the parser joined the journal to the title.
+  const journalWords = joined(own).startsWith(joined(csl.title))
+    ? [csl["container-title"], ...list(raw["short-container-title"])]
+        .filter((v): v is string => typeof v === "string")
+        .flatMap((name) => plain(name).split(" "))
+    : [];
   return plain(own.replace(/\bno\.?\s*(?=\d)/giu, " "))
     .split(" ")
     .every(
@@ -1047,6 +1094,7 @@ export function titleExplained(
         residue.test(word) ||
         known.has(word) ||
         functionWord.test(word) ||
+        journalWords.some((other) => other.startsWith(word)) ||
         // A word that the record writes in two, or the text hyphenates.
         (word.length > 5 && joined(csl.title).includes(word)) ||
         (word.length > 5 && misprint(word, together.split(" "))),
@@ -1123,7 +1171,7 @@ export function matchText(
   reference: PrintedReference,
   candidate: RetrievedCandidate,
 ): TextMatch {
-  const record = recordOf(candidate);
+  const record = recordOf(candidate, reference.tokens);
   const { numbers, vocabulary, words } = reference;
   const found = (spelled: readonly string[] | undefined) =>
     !!spelled?.some(
@@ -1277,6 +1325,12 @@ export function matchText(
             ));
       return opens && closes;
     });
+  // The series of a book is a detail that most references leave out.
+  const series = record.book && !bookForArticle && !container;
+  // "SPIE, 2000, p. 351": the year stands where a volume could.
+  const volumes = [...reference.volumes].filter(
+    (v) => v === record.volume || !record.years.includes(v),
+  );
   const state = (stated: boolean, agrees: boolean): DetailAgreement =>
     !stated ? "open" : agrees ? "agrees" : "differs";
   // A number counts only where it can mean the detail: "13(12)" does not
@@ -1307,12 +1361,13 @@ export function matchText(
       ),
     ),
     "container-title": state(
-      record.journals.length > 0 && (journal || reference.container),
+      record.journals.length > 0 &&
+        (journal || (reference.container && !series)),
       journal,
     ),
     volume: state(
-      !!record.volume && reference.volumes.size > 0,
-      reference.volumes.has(record.volume ?? ""),
+      !!record.volume && volumes.length > 0,
+      volumes.includes(record.volume ?? ""),
     ),
     issue: state(
       !!issue && reference.issues.size > 0,
