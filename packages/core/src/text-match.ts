@@ -11,7 +11,7 @@ import {
 import type { RetrievedCandidate } from "./verification.ts";
 
 /** Every outcome-changing edit of this module needs a new value. */
-export const textMatchRules = "text-match-535-8";
+export const textMatchRules = "text-match-535-9";
 /**
  * Which similar but unidentified records keep a Reference from being Not
  * found: every one, or only those that agree in this many of first author,
@@ -1162,6 +1162,8 @@ export interface TextMatch {
    * translated one.
    */
   sameContext: boolean;
+  /** The text prints a title, and the record has a comparable, different one. */
+  otherTitle: boolean;
 }
 /** Every place that prints these words goes on with the same sentence. */
 function partOfSentence(title: readonly string[], text: string): boolean {
@@ -1432,11 +1434,17 @@ export function matchText(
       nearYear &&
       journal &&
       (volume || page || record.authors.length > 1),
+    // Physics often prints no title, and "Correspondence" names no work.
+    otherTitle:
+      title < 0.75 &&
+      titleWords.length >= 4 &&
+      /\p{Script=Latin}/u.test(record.title) &&
+      (reference.fields.title?.match(/\p{L}+/gu)?.length ?? 0) >= 3,
   };
 }
 /** Another title by other authors at the same place speaks against the work. */
 const otherWork = (match: TextMatch) =>
-  match.titleWords > 0 && match.title < 0.75 && match.named && !match.anyAuthor;
+  match.otherTitle && match.named && !match.anyAuthor;
 /** A similar record that leaves open whether the cited work exists. */
 export const blocksNotFound = (match: TextMatch) =>
   (match.near && match.agreeing >= nearMatchAgreement && !otherWork(match)) ||

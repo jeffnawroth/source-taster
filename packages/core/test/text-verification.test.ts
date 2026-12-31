@@ -112,6 +112,12 @@ await test("an article is Not found when another work stands at its place", asyn
   });
   assert.equal(result.verdict, "not-found");
   assert.deepEqual(result.reasons, ["search-completed"]);
+  // Cited without its title, the article itself may stand there.
+  const untitled = await verify(
+    parse("OMEGA Collaboration, J. Invented Mater. 14, 201 (2019)."),
+    { crossref: [articleRecord] },
+  );
+  assert.deepEqual(untitled.result.reasons, ["ambiguous-identity"]);
 });
 
 const chapter =

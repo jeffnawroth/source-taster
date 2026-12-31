@@ -19,8 +19,12 @@ import {
   type Found,
 } from "./support/text-verification.ts";
 
-const match = (text: string, { raw = {}, ...csl }: Found = articleRecord) =>
-  matchText(printed(text), {
+const match = (
+  text: string,
+  { raw = {}, ...csl }: Found = articleRecord,
+  fields: Parameters<typeof printed>[1] = {},
+) =>
+  matchText(printed(text, fields), {
     id: "x",
     source: "crossref",
     origin: "combined",
@@ -479,21 +483,33 @@ await test("a different work at the cited place leaves nothing open", () => {
     title: "Migrating herons and the autonomy of ponds",
     author: [{ family: "Zetaholm", given: "Emil" }],
   };
-  const found = match(article, there);
-  assert.equal(found.agreeing, 3);
-  assert.equal(blocksNotFound(found), false);
+  const open = (text: string, record: Found) => {
+    const found = match(text, record, parse(text).csl);
+    assert.equal(found.agreeing, 3, text);
+    return blocksNotFound(found);
+  };
+  assert.equal(open(article, there), false);
   // It may still be the cited work.
   for (const [why, record] of Object.entries({
     "a printed author": { author: [...there.author!, { family: "Betamann" }] },
     "no title": { title: undefined },
     "no named author": { author: undefined },
     "an author in another script": { author: [{ family: "Цветков" }] },
+    "a title in another script": {
+      title: "Рост синтетических решёток при медленном охлаждении",
+    },
+    "a heading for a title": { title: "Correspondence" },
   }))
-    assert.equal(
-      blocksNotFound(match(article, { ...there, ...record })),
-      true,
-      why,
-    );
+    assert.equal(open(article, { ...there, ...record }), true, why);
+  // Without a printed title there is nothing to compare.
+  for (const text of [
+    "OMEGA Collaboration, J. Invented Mater. 14, 201 (2019).",
+    "OMEGA Collaboration. J Invented Mater. 2019;14:201-19.",
+    "Yu. Tsvetkov and V. Yakovlev, J. Invented Mater. 14, 201 (2019).",
+    "B. Alphasen et al., J. Invented Mater. 14, 201 (2019).",
+    "See Journal of Invented Materials 14, 201 (2019).",
+  ])
+    assert.equal(open(text, articleRecord), true, text);
 });
 
 await test("only a record that shares enough keeps a Reference open", () => {
@@ -508,7 +524,9 @@ await test("only a record that shares enough keeps a Reference open", () => {
   assert.equal(one.agreeing, 1);
   assert.equal(blocksNotFound(one), false);
   assert.equal(
-    blocksNotFound(match(article, { ...similar, volume: "14" })),
+    blocksNotFound(
+      match(article, { ...similar, volume: "14" }, parse(article).csl),
+    ),
     true,
   );
   // The translated title of the same work, whose record gives no page.
