@@ -68,6 +68,7 @@ import {
   isFalseAlarm,
   normalizeIdentifier,
   regressionChecks,
+  inventedByType,
   strata,
   type StratumValue,
   type GateMeasurement,
@@ -264,6 +265,7 @@ interface Session {
 }
 type LoggedRun = PathRun & {
   strata: StratumValue[];
+  inventedByType: ReturnType<typeof inventedByType>;
   regressions: ReturnType<typeof regressionChecks>;
   reruns: string[];
   misses: ReplayMiss[];
@@ -410,6 +412,7 @@ async function verifyAll(
       misses,
       targets: evaluatePath(records, outcomes, path).targets,
       strata: strata(records, outcomes, path),
+      inventedByType: inventedByType(records, outcomes),
       regressions: regressionChecks(records, outcomes),
       outcomes: Object.fromEntries(outcomes),
       structuredFields,
@@ -423,6 +426,7 @@ const gateRun = ({
   misses: _m,
   reruns: _r,
   strata: _s,
+  inventedByType: _i,
   regressions: _g,
   ...run
 }: LoggedRun): PathRun => run;

@@ -294,7 +294,8 @@ it("replays the book catalogs of a configuration that enables them, and only its
     "openalex",
     "openlibrary",
   ]);
-  // The absent book ends Not found only if every book catalog answered.
+  // An absent book is never Not found (ADR-0030). It counts as a completed
+  // negative search only if every book catalog answered.
   expect(report.invalidEvidence).toEqual([]);
   expect(report.evidence.unmatchedRequests).toBe(0);
   expect(report.evidence.requests.openlibrary).toBeGreaterThan(0);

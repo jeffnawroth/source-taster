@@ -112,7 +112,10 @@ describe("the reason a permit wait without a grant reports (#356)", () => {
         DATABASE_URL: "postgres://unused@127.0.0.1:9/unused",
         SOURCE_TASTER_DOI_PREVIEW: "uncalibrated",
         ...(preview
-          ? { SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated" }
+          ? {
+              SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW: "uncalibrated",
+              SOURCE_TASTER_TEST_FIELD_SEARCH: "true",
+            }
           : {}),
         SOURCE_TASTER_DOI_RESOLVER_BASE_URL: base,
         SOURCE_TASTER_CROSSREF_BASE_URL: base,

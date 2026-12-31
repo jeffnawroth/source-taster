@@ -20,6 +20,17 @@ Score both round toward 100%, but both retain the deviation flag, storage cap
 
 The browser creates real Checks using the complete Reference text, reads real
 SSE results and GET snapshots, checks the literal stored integers and two-decimal
-displays, switches DE/EN, and reads the same immutable result again. Candidate
-metadata supplies only the selected field and DOI; missing fields are explained
-and excluded, so these are the same two-field weighted means as the HTTP cases.
+displays, switches DE/EN, and reads the same immutable result again. Without the
+bibliographic preview, Candidate metadata supplies only the selected field and
+DOI; missing fields are explained and excluded, so these are the same two-field
+weighted means as the HTTP cases.
+
+With the bibliographic preview, a Check searches by the whole text (#535) and
+identifies a work only by its printed details. There the same fixtures serve
+complete records, and `fullScoreDisplay` is the mean over all seven weighted
+fields (30/25/15/15/10/3/2, together 100). Cases 1 and 4 lose 30 × 1/7 and give
+95.71 %, case 2 loses 30 × 1/3 and gives 90.00 %, case 7 loses 2 × 1/2 and gives
+99.00 %, and case 9 keeps the display cap of 99.99 %. The extension suites use
+these. The printed author is a neutral name: the text search looks for a
+record's title in the whole text, so an author called "Müller" would supply the
+title of cases 3 to 5.

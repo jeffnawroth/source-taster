@@ -6,6 +6,7 @@ import {
   createWebVerification,
   isWebReference,
   createBibliographicVerification,
+  createTextVerification,
   defaultSearchSettings,
   defaultOpenAlexDailySearchCap,
   referenceDeadlineMs,
@@ -54,6 +55,9 @@ export function referenceExecution(
 ) {
   const clock = context.clock ?? systemSourceClock;
   const bibliographic = !!config.bibliographicPreview;
+  // References are matched by their whole text (#535). The field search stays
+  // for the tests of the Data source edge until they are moved.
+  const byText = bibliographic && !config.fieldSearch;
   // Without the bibliographic preview, the DOI tracer keeps its default
   // pacing, and a permit wait bounded only by the Reference deadline
   // (ADR-0029).
@@ -107,8 +111,9 @@ export function referenceExecution(
     execution?: { startedAt: number },
   ) => {
     // Extended Crossref/OpenAlex book metadata only with the bibliographic
-    // preview.
-    const bookMetadata = bibliographic && isBookReference(reference.csl.type);
+    // preview. The text search does not know the type in advance.
+    const bookMetadata =
+      byText || (bibliographic && isBookReference(reference.csl.type));
     const adapters = createDoiAdapters({
       bookMetadata,
       resolverBase: config.resolverBase,
@@ -138,7 +143,7 @@ export function referenceExecution(
       rules,
     } as const;
     const verify = bibliographic
-      ? createBibliographicVerification({
+      ? (byText ? createTextVerification : createBibliographicVerification)({
           ...options,
           settings,
           settingsVersion,
@@ -196,15 +201,19 @@ export function referenceExecution(
           ],
         })
       : createDoiVerification(options);
+    // Without a web route, a web page is searched like any other Reference.
+    const web =
+      bibliographic &&
+      isWebReference(reference.csl.type) &&
+      (!byText || !!config.urlEnabled || !!config.internetarchiveEnabled);
     const outcome =
-      bibliographic && isWebReference(reference.csl.type) && !reference.csl.DOI
+      web && !reference.csl.DOI
         ? undefined
         : await verify(reference, execution);
     if (outcome?.kind === "verdict" && openalexSettings)
       Object.assign(outcome.searchConfiguration, openalexSettings);
     if (
-      bibliographic &&
-      isWebReference(reference.csl.type) &&
+      web &&
       (!reference.csl.DOI ||
         (outcome?.kind === "verdict" &&
           outcome.reasons.includes("url-verification-incomplete") &&

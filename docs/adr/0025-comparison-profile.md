@@ -195,3 +195,13 @@ Handed-off interfaces:
 - **Implementation:** the comparison module, the calibration runner over the declared grid, and the release and activation refusal for uncalibrated configurations.
 - **Reference test set and quality gate ([ADR-0006](0006-reference-test-set-quality-gate.md)):** include the acceptance cases above and record the calibration result with the gated configuration.
 - **[Final technical-concept synthesis and requirements traceability](https://github.com/jeffnawroth/source-taster/issues/60):** close G03 and update the FA-ABG-01/03/05 and section 8 rows.
+
+## Amendment (30 December 2026, #535)
+
+The Comparison profile, its arithmetic and the Field scores do not change. The value on the Reference's side does. If a value of the record is printed in the original text, that value is compared, even where the parser cut the field differently. A field keeps its parsed value, and so its deviation, when:
+
+- the text prints another value for it;
+- the parser found another title, so that a container's title is not taken for the title of the work;
+- the text prints an author whom the record does not name.
+
+For identity, the year may differ by one, because print and online year differ. For Correct it may not: the printed year must be one the record states, in print or online. Half agreement for a deviation of one year stays part of the Score. Scores no longer decide identity ([ADR-0008](0008-scoring-verdict-rules.md#amendment-30-december-2026-535)).

@@ -4,7 +4,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, expect, it } from "vitest";
-import { driveChecks } from "../scripts/load/driver.ts";
+import { driveChecks, outcomeOf } from "../scripts/load/driver.ts";
 
 const checkId = "11111111-1111-4111-8111-111111111111";
 let server: Server | undefined;
@@ -145,3 +145,40 @@ it("reports a Check that is still unfinished when the run ends", async () => {
   const [check] = await driveChecks({ apiUrl, workload, maxRunMs: 1_500 });
   expect(check!.failure).toBe("run-deadline");
 }, 30_000);
+
+type Outcome = Parameters<typeof outcomeOf>[0];
+type Evidence = Extract<Outcome, { kind: "verdict" }>["evidence"][number];
+/** An absent book as the API returns it, with this evidence. */
+const absentBook = (...evidence: Partial<Evidence>[]) =>
+  outcomeOf({
+    kind: "verdict",
+    verdict: "not-verifiable",
+    reasons: ["outside-coverage"],
+    evidence,
+  } as Outcome);
+const answered = { source: "crossref", outcome: "no-record" } as const;
+
+it("reports a search as completed when every Data source answered", () => {
+  expect(
+    absentBook(answered, { source: "openlibrary", outcome: "candidate" }),
+  ).toEqual({
+    kind: "verdict",
+    verdict: "not-verifiable",
+    reasons: ["outside-coverage"],
+    searchCompleted: true,
+    unavailable: [],
+  });
+});
+
+it.each<[string, Partial<Evidence>[]]>([
+  ["no Data source was asked", []],
+  ["one is disabled", [answered, { outcome: "disabled" }]],
+  ["one was skipped", [answered, { outcome: "skipped" }]],
+  ["one is unavailable", [answered, { outcome: "unavailable" }]],
+  [
+    "the text had no words to search for",
+    [answered, { outcome: "no-record", reason: "no-search-words" }],
+  ],
+])("does not report a completed search when %s", (_, evidence) => {
+  expect(absentBook(...evidence).searchCompleted).toBe(false);
+});

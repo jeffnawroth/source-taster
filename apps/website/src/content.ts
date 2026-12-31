@@ -195,6 +195,7 @@ export const pages: Record<Language, Page[]> = {
       paragraphs: [
         "The public preview resolves a supplied DOI through doi.org and compares the Crossref metadata. It also searches the data sources that fit the reference: Crossref, OpenAlex, Open Library and Google Books. It shows a verdict with icon, color and text, field differences and source evidence. When no data source covers a reference, or a source does not answer, the reference ends Not verifiable or Not checked instead of a guess. The separate structuring action does not start a check. The comparison rules are calibrated, and their accuracy was measured on an independent set of references before release. No measurement excludes a wrong result, so check the evidence.",
         "A status describes progress or an incomplete check. A verdict describes a fully checked reference. A verdict is not proof of deception. A human makes the decision and must review the underlying evidence.",
+        "Not found is only given for journal articles and for contributions to edited books and conference proceedings. Books, web pages, reports, theses and patents without a match end Not verifiable, because the data sources do not list them completely. Laws and court decisions are not checked against a data source.",
         "Do not rely on the public preview alone to decide whether a source exists or whether a person fabricated a reference.",
       ],
       claim: "skeleton",
@@ -325,6 +326,7 @@ export const pages: Record<Language, Page[]> = {
       paragraphs: [
         "Die öffentliche Vorschau löst eine angegebene DOI über doi.org auf und vergleicht die Crossref-Metadaten. Außerdem durchsucht sie die Datenquellen, die zur Referenz passen: Crossref, OpenAlex, Open Library und Google Books. Sie zeigt einen Befund mit Symbol, Farbe und Text, Feldabweichungen und Quellenbelegen. Wenn keine Datenquelle eine Referenz abdeckt oder eine Quelle nicht antwortet, endet die Referenz mit Nicht verifizierbar oder Nicht geprüft statt mit einer Vermutung. Die gesonderte Strukturierung startet keine Prüfung. Die Vergleichsregeln sind kalibriert, und ihre Genauigkeit wurde vor der Veröffentlichung an einer unabhängigen Sammlung von Referenzen gemessen. Keine Messung schließt ein falsches Ergebnis aus, prüfen Sie daher die Belege.",
         "Ein Status beschreibt den Fortschritt oder eine unvollständige Prüfung. Ein Befund beschreibt eine vollständig geprüfte Referenz. Ein Befund ist kein Beweis für Täuschung. Ein Mensch entscheidet und muss die zugrunde liegenden Belege prüfen.",
+        "Nicht gefunden gibt es nur bei Zeitschriftenartikeln und bei Beiträgen in Sammelbänden und Tagungsbänden. Bücher, Webseiten, Berichte, Abschlussarbeiten und Patente ohne Treffer enden mit Nicht verifizierbar, weil die Datenquellen sie nicht vollständig führen. Gesetze und Gerichtsentscheidungen werden mit keiner Datenquelle abgeglichen.",
         "Verlassen Sie sich nicht allein auf die öffentliche Vorschau, um über die Existenz einer Quelle oder eine erfundene Referenz zu entscheiden.",
       ],
       claim: "skeleton",

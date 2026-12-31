@@ -269,6 +269,49 @@ describe("load report", () => {
     expect(exitCodeFor(report)).toBe(1);
   });
 
+  const absentBook = {
+    kind: "verdict" as const,
+    verdict: "not-verifiable",
+    reasons: ["outside-coverage"],
+    searchCompleted: true,
+    unavailable: [] as string[],
+  };
+
+  it("accepts Not verifiable for a type that is never Not found once its search completed", () => {
+    const checks = launchChecks();
+    checks[0]!.references[1]!.outcome = absentBook;
+    const report = buildReport(input(checks));
+    expect(report.invalidEvidence).toEqual([]);
+    expect(target(report, "FA-UEB-41").status).toBe("met");
+    expect(report.outcome).toBe("passed");
+  });
+
+  it.each([
+    ["a search that did not complete", { searchCompleted: false }],
+    ["an outcome that does not say so", { searchCompleted: undefined }],
+    ["an outcome without reasons", { reasons: undefined }],
+    ["an unavailable Data source", { unavailable: ["timeout"] }],
+    ["an insufficient search", { reasons: ["insufficient-search"] }],
+    ["an outage", { reasons: ["sources-unavailable"] }],
+    ["an open match", { reasons: ["ambiguous-identity"] }],
+    [
+      "a second reason",
+      { reasons: ["outside-coverage", "insufficient-search"] },
+    ],
+  ])("rejects Not verifiable after %s", (_, change) => {
+    const checks = launchChecks();
+    checks[0]!.references[1]!.outcome = { ...absentBook, ...change };
+    const report = buildReport(input(checks));
+    expect(target(report, "FA-UEB-41").status).toBe("invalid-evidence");
+    expect(report.invalidEvidence).toContainEqual(
+      expect.objectContaining({
+        code: "not-findable-search-incomplete",
+        count: 1,
+      }),
+    );
+    expect(exitCodeFor(report)).toBe(1);
+  });
+
   it("does not accept a findable Reference that was not identified", () => {
     const checks = launchChecks();
     checks[0]!.references[0]!.outcome = {

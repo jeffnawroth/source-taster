@@ -49,6 +49,15 @@ The hosted runtime repeated the release check, so it needed git, the Reference t
 - **One mapping.** The Quality gate runner and the hosted runtime derive the service settings from a configuration file through the same module, so the host runs what was measured.
 - **Routes at launch.** For the routes named here, this replaces the list of launch gates in decision 3; it follows the decisions recorded on the linked issues. On: doi.org, Crossref, OpenAlex, Open Library and Google Books. Off: Europe PMC and arXiv ([#481](https://github.com/jeffnawroth/source-taster/issues/481)), web pages and Internet Archive ([#140](https://github.com/jeffnawroth/source-taster/issues/140)), Semantic Scholar (decision 3) and AI extraction ([#485](https://github.com/jeffnawroth/source-taster/issues/485)). A record cannot carry an AI model; turning AI on later needs a change to covered code and therefore a new measurement.
 
+## Amendment (30 December 2026, what can be Not found at launch)
+
+The first measured launch configuration missed the Quality gate on 29 December 2026 ([#535](https://github.com/jeffnawroth/source-taster/issues/535)). The [Owner decided on 30 December 2026](https://github.com/jeffnawroth/source-taster/issues/535#issuecomment-8212278487) to rebuild the search and to take out what does not work well yet, following the Owner rule of 12 December below: a feature is offered only when it works well.
+
+- **Not found only for contributions.** At launch only journal articles and similarly built contributions (chapters, conference papers) can be Not found. Books, web pages, reports, theses and patents without a match are Not verifiable, with a reason that says so. A work that is found is judged as before, whatever its type. DOI conflict and Mixed citation stay for every type that reaches them. There is no new Verdict.
+- **The gate follows the scope.** The [ADR-0006 amendment of the same day](0006-reference-test-set-quality-gate.md#amendment-30-december-2026-not-verifiable-for-invented-works-outside-not-found) records the changed definition openly as taken after a seen miss. The targets do not change, and launch still needs a passed gate.
+- **Relation to option B.** Option B below, a smaller declared scope, was rejected on 6 December. This decision takes a part of it: the product keeps every Reference type and every record, but no longer claims that an unmatched book, report or web page is invented. Invented contributions without an identifier, the core case that spoke against option B, stay in scope.
+- **What users read.** The website, the help and the reason shown with the Verdict say which types can be Not found.
+
 ## Considered options
 
 - **A. Complete and re-measure before launch.** Rejected for the launch date, kept as the parallel path. On today's evidence it cannot reach its invented-detection target, and its timing depends on third parties.

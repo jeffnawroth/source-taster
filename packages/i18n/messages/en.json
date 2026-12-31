@@ -92,7 +92,7 @@
   "verdict_short_not_found": "Not found",
   "verdict_short_not_verifiable": "Not verifiable",
   "doi_uncalibrated": "This result is an aid, not proof. Check the evidence before you decide.",
-  "reason_outside_coverage": "This source type is outside coverage; no DOI verification is required.",
+  "reason_outside_coverage": "The data sources do not list works of this type completely, or not at all. A missing match therefore says nothing about whether the source exists. Please check it yourself.",
   "reason_doi_nonexistent": "The neutral doi.org Handle resolver confirms that the supplied DOI does not exist.",
   "reason_foreign_doi": "The DOI points to a different source. Independent title and author evidence identifies the intended source.",
   "reason_resolution_incomplete": "Mandatory neutral DOI resolution is incomplete or unavailable. Crossref alone cannot establish DOI nonexistence.",

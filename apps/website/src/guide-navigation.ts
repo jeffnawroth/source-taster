@@ -8,6 +8,7 @@ export const guideNavigation = {
       sections: [
         "The current checking path",
         "Status and verdict",
+        "What can be Not found",
         "Human judgment",
       ],
     },
@@ -42,6 +43,7 @@ export const guideNavigation = {
       sections: [
         "Der aktuelle Prüfpfad",
         "Status und Befund",
+        "Was Nicht gefunden sein kann",
         "Menschliche Beurteilung",
       ],
     },

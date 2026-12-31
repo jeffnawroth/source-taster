@@ -435,6 +435,6 @@ test("the parser names its rule version", () => {
   );
   assert.deepEqual(references[0]?.structuring, {
     path: "parser",
-    version: "citation-styles/9",
+    version: "citation-styles/11",
   });
 });

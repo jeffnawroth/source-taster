@@ -33,11 +33,11 @@ Process and store Field scores and Scores to **six decimal places in percentage 
 
 A Score measures agreement; it is not a probability or identity proof. Highest Score defines Best match, while accepted identity evidence depends on Source type:
 
-| Evidence route | Minimum identity evidence |
-| --- | --- |
-| Supplied identifier | A verified DOI, ISBN, PMID or arXiv ID leads to that Candidate without strong identity counterevidence. Candidate metadata alone is not proof that the Reference supplied the identifier. |
-| Article/book without identifier proof | Strong title **and** author agreement, with a sufficient lead over different Sources. Title alone without authors is insufficient. |
-| Web | Same or verified canonical target URL plus matching title; HTTP 200 alone is insufficient. A matching archive must establish the cited original URL and title. |
+| Evidence route                        | Minimum identity evidence                                                                                                                                                                 |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Supplied identifier                   | A verified DOI, ISBN, PMID or arXiv ID leads to that Candidate without strong identity counterevidence. Candidate metadata alone is not proof that the Reference supplied the identifier. |
+| Article/book without identifier proof | Strong title **and** author agreement, with a sufficient lead over different Sources. Title alone without authors is insufficient.                                                        |
+| Web                                   | Same or verified canonical target URL plus matching title; HTTP 200 alone is insufficient. A matching archive must establish the cited original URL and title.                            |
 
 Identity/counterevidence and margin thresholds require calibration. Normalize supported identifiers without inferring undocumented provider capabilities. Use known identifiers to distinguish Sources; do not merge different editions merely because titles/authors resemble one another. A confirmed wrong ISBN with independently established intended identity yields Exists, with deviations. Unresolved identifier/edition identity yields Not verifiable; confirmed foreign/non-existent DOI keeps its dedicated Verdict.
 
@@ -59,14 +59,14 @@ Use the exact six product Verdicts. Explanations name compared/missing fields wi
 
 ### Web and archive outcomes
 
-| Observation | Outcome |
-| --- | --- |
-| Same/canonical live URL and matching title | Identity may be established; compare other fields normally. |
-| HTTP 200 alone | Insufficient identity evidence; Not verifiable. |
-| 403, 429, timeout or unclear/soft-404 response | Not verifiable; do not infer non-existence. |
+| Observation                                                            | Outcome                                                                                             |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Same/canonical live URL and matching title                             | Identity may be established; compare other fields normally.                                         |
+| HTTP 200 alone                                                         | Insufficient identity evidence; Not verifiable.                                                     |
+| 403, 429, timeout or unclear/soft-404 response                         | Not verifiable; do not infer non-existence.                                                         |
 | Definitive 404/410 plus completed archive lookup with no matching page | Not found, provided mandatory DOI verification is complete and no higher-priority evidence applies. |
-| 404/410 with unavailable/incomplete archive verification | Not verifiable. |
-| Archive proves original URL and matching title, original URL gone | Exists, with deviations; name the dead original URL and retain archive provenance. |
+| 404/410 with unavailable/incomplete archive verification               | Not verifiable.                                                                                     |
+| Archive proves original URL and matching title, original URL gone      | Exists, with deviations; name the dead original URL and retain archive provenance.                  |
 
 These rules use the existing URL → Internet Archive route. They do not add providers or permit extra retrieval after Early termination. Use retraction evidence already obtained/permitted in cache only. Retrieval, redirects and SSRF protections remain ADR-0007 responsibilities; a status string alone is not proof that an archive contains the cited page.
 
@@ -97,6 +97,7 @@ Two general identity rules widen the margin before the one-time Reference test s
   - the Reference carries no URL. The bibliographic route never checks a cited URL, so a URL always keeps absence open.
 
   A missing or undeterminable container is not a contradiction, and a container that agrees keeps the Candidate blocking. The plain rule still applies when a Candidate competes with an identified Best match, so this amendment cannot create a Correct or Exists, with deviations.
+
 - **Second record before Correct.** Before a Correct is final, compare each cited field that the identifying record lacks or that compares as `not-determinable` against a second record of the same DOI.
   - The compared fields are the weighted fields plus issue, PMID and PMCID. URLs keep their own rule.
   - An already retrieved Candidate of another Data source on the DOI route with the same DOI is used first. Otherwise one DOI lookup goes to the next Data source of the DOI route that has not answered a DOI lookup for this Reference, holds fewer Candidates than the recorded `candidateBudget` (five), has not spent its rate budget and has not failed. It is never a search.
@@ -104,7 +105,7 @@ Two general identity rules widen the margin before the one-time Reference test s
   - Agreement or contradiction from the identifying record is final for that field.
   - The Verdict stays Correct when the second record confirms the checked fields or offers no usable comparison. This also applies when no second record is available because of an outage, a spent budget or a disabled Data source. A failed lookup is still named as a failed Data source.
 
-  This bounded lookup is an exception to *No speculative later source is queried … after termination*: it can only lower a Correct, never extend the search or add retraction evidence.
+  This bounded lookup is an exception to _No speculative later source is queried … after termination_: it can only lower a Correct, never extend the search or add retraction evidence.
 
 The Scoring rules version moves to `article-verdict-484-1`, and the article, book and web-DOI Search strategy versions advance by one.
 
@@ -117,6 +118,29 @@ Not found still requires completed negative coverage and no other unresolved ide
 ## Amendment (14 December 2026, #484)
 
 The second-record rule above now also covers cited fields that compare as `not-determinable`, such as a page range that cannot be compared with the identifying record's page value. The Scoring rules version moves to `article-verdict-484-2` and the Search strategy versions move to `article-search-394-4`, `book-search-79-8` and `web-doi-search-80-4`. They supersede the versions named in the earlier amendments and are the current ones.
+
+## Amendment (30 December 2026, #535)
+
+Identity was derived from Field scores of parsed fields, so a wrongly parsed Reference lost its own work. A Candidate is now compared with the whole printed Reference. The [Owner decision](https://github.com/jeffnawroth/source-taster/issues/535#issuecomment-8212278487) also limits Not found. Where the sections above differ, this amendment wins; the web route, which is off at launch, keeps its rules.
+
+- **Identity by text.** For every record received, the rules look for its title, authors, year, volume, first page and journal in the printed text. It is the cited work when the title is printed together with the first author or two further details, or when first author, year, volume and first page all agree, or when most of a longer title and three details agree. A title alone still never establishes identity. A whole book is not taken for an article that names its title.
+- **Where a detail stands counts.** A volume, issue or page agrees only where the text prints one, the last page of a printed range counts as well, and authors must stand in the record's order with fitting initials and nobody added. A journal agrees by any name the record gives, also abbreviated, but not as a part of a longer name. That holds for its short form too: "J. Phys. Lett." does not print "J. Phys.". Every year that Crossref gives (print, online, issue) agrees.
+- **How a record is written is no deviation.** A repository that OpenAlex names as the place of a work keeps a copy and is not its journal, except for a preprint or a thesis. A name delivered as "Family, Given" is read that way. The printed text may leave out the acronym in front of a journal's name ("ABC – Journal of Lamps"), the number in front of the title of a paper or chapter, and the series of a book. Another number, or a containing work that the record of a book lacks, is a deviation.
+- **Deviations stay visible.** Fields are compared as before ([ADR-0025](0025-comparison-profile.md#amendment-30-december-2026-535)). A detail that the text prints differently from the identified record gives Exists, with deviations, also when the parser did not find that field.
+- **URL.** A printed URL that differs from the record's no longer makes an identified work Not verifiable. The web route's rules for web sources do not change.
+- **A DOI that nobody can delimit.** A line break or missing space may leave open where a printed DOI ends. Every form that the text allows is asked at doi.org, and the one that exists counts. When none exists, the search goes on as without a DOI. Only a DOI with a single possible form can give DOI conflict because it does not exist.
+- **DOI conflict and Mixed citation** keep their meaning and precedence. A DOI is foreign when its own record is neither the printed work nor similar to it, and another record with the printed title and first author carries a different DOI. Mixed citation needs one record with the printed title and none of its authors in the text, and a different work whose authors and numbers agree.
+- **Not found only for contributions.** All of these must hold:
+  1. The text is built like a journal article, a chapter or a conference paper. Books, web pages, reports, theses and patents are not, and neither are forms the rules do not know, such as mostly non-Latin text.
+  2. The searches named in the [ADR-0007 amendment](0007-search-strategy-latency.md#2026-12-30-amendment-on-searching-with-the-whole-reference) completed.
+  3. No record is the cited work.
+  4. No similar record leaves the question open. A similar record counts when at least two of first author, year, volume and first page also agree. A record with the same volume and first page and a year at most one apart does not count when its title is another one and the text names none of its authors: a different work stands where the cited one should be. This needs a title of at least three words that the parser finds in the text, and one of at least four words, in Latin script, in the record. Many physics styles print no title, and a heading such as "Correspondence" names no work.
+- **Otherwise Not verifiable**, with the reason: a similar record (`ambiguous-identity`), a type that is never Not found (`outside-coverage`) or an incomplete search (`insufficient-search`, `sources-unavailable`).
+- **Versions.** Scoring rules `text-verdict-535-5` with `text-match-535-9`, Search strategy `text-search-535-5`.
+
+**Known limits.** An invented chapter in a real edited book whose record names the same editors and year reads as Exists, with deviations, not as Not found. A first page that lies inside the real page range is not reported as wrong, as decided above. A printed subtitle that the record lacks is a deviation, because an added subtitle is a common sign of an invented title. A newspaper cited by volume and issue only, such as "Die Zeit, 74(12)", looks like a journal and can be Not found. A web or file address without a scheme, a known ending or a leading slash is not recognised as one and stays in the searched text. A one-word title that is spelled almost like the author's name ("Müller, A.: Mueller") reads as printed even when the record spells it differently. A wrong journal stays unseen when the only record of an article is a copy in a repository, and so does the wrong series of a book. A record that holds only a translated title, or names in another script, reads as a deviation or stays unidentified. When such a record's title is translated and its authors are also written differently from the printed ones, for example with one surname instead of two, the Reference can be Not found. So can a letter or an abstract without a record of its own, when the page is listed under another title and author.
+
+The numbers in point 4 and in the identity rule were chosen on the Development set and on natural samples of #535. Fresh samples tested the rules before the measurement; the last correction to point 4 came after them ([pre-registration](../implementation/535-preregistration.md)).
 
 ## Rejected shortcuts
 
