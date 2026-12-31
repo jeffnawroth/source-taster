@@ -441,14 +441,6 @@ kbd {
 .verdict-glyph[data-verdict="not-verifiable"] {
   color: var(--st-verdict-not-verifiable-mark);
 }
-.verdict-glyph path:not([fill]),
-.verdict-glyph ellipse {
-  fill: none;
-  stroke: var(--st-on-verdict-mark);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 
 /* Documentation index */
 .docs-C {
@@ -968,8 +960,7 @@ dialog[data-search] input {
   .verdict-glyph[data-verdict] {
     color: CanvasText !important;
   }
-  .verdict-glyph path:not([fill]),
-  .verdict-glyph ellipse {
+  .verdict-glyph [stroke="var(--st-on-verdict-mark)"] {
     stroke: Canvas !important;
   }
 }

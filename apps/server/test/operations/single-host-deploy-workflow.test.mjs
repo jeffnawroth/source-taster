@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
@@ -16,13 +17,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
-const workflow = parse(
-  await readFile(
-    new URL(
-      "../../../../.github/workflows/deploy-single-host.yml",
-      import.meta.url,
+const [workflow, routeCheck] = await Promise.all(
+  ["deploy-single-host.yml", "check-release-route.yml"].map(async (name) =>
+    parse(
+      await readFile(
+        new URL(`../../../../.github/workflows/${name}`, import.meta.url),
+        "utf8",
+      ),
     ),
-    "utf8",
   ),
 );
 
@@ -42,6 +44,38 @@ test("only a manual exact-commit release can use the protected single-host envir
     step.run?.includes("app-image.ts --publication"),
   );
   assert.ok(publication >= 0 && image > publication);
+  // Vite fixes the client mode at build time; its default is standalone.
+  const webApp = preparation.findIndex((step) =>
+    step.run?.includes('"@source-taster/web..."'),
+  );
+  assert.ok(webApp >= 0 && image > webApp);
+  assert.deepEqual(preparation[webApp].env, {
+    VITE_SOURCE_TASTER_MODE: "hosted",
+    VITE_SOURCE_TASTER_SERVICE_URL: "https://account.sourcetaster.com",
+    VITE_SOURCE_TASTER_SENSITIVE_ACCOUNT_ACTIONS: "enabled",
+  });
+  // The publication build refuses pages without the cancellation address.
+  const website = preparation.findIndex((step) =>
+    step.run?.includes("build:publication"),
+  );
+  assert.ok(website > webApp && image > website);
+  assert.deepEqual(preparation[website].env, {
+    SOURCE_TASTER_CANCELLATION_SERVICE_ORIGIN:
+      preparation[webApp].env.VITE_SOURCE_TASTER_SERVICE_URL,
+  });
+  // Docker 29 gives a loaded image another ID, so the ID is never approved.
+  const identities = preparation.flatMap(
+    (step) => step.run?.match(/image-identity\.sh/g) ?? [],
+  );
+  assert.equal(identities.length, 2);
+  // It also loads only one of several unnamed images of one archive.
+  const archives = preparation.flatMap(
+    (step) => step.run?.match(/(?<=docker save -o ).*/g) ?? [],
+  );
+  assert.deepEqual(archives, [
+    '"$RUNNER_TEMP/prepared/app.tar" "$app_image"',
+    '"$RUNNER_TEMP/prepared/extractor.tar" "$extractor_image"',
+  ]);
 
   for (const job of [workflow.jobs.prepare, workflow.jobs.deploy]) {
     const checkout = job.steps.find((step) =>
@@ -68,6 +102,31 @@ test("only a manual exact-commit release can use the protected single-host envir
   assert.equal(
     deploy[ssh].env.SSH_HOST_KEY,
     "${{ secrets.SINGLE_HOST_SSH_HOST_KEY }}",
+  );
+  const { route } = routeCheck.jobs;
+  assert.deepEqual(Object.keys(routeCheck.on), ["workflow_dispatch"]);
+  assert.equal(route.if, "github.ref == 'refs/heads/main'");
+  assert.equal(route.environment, workflow.jobs.deploy.environment);
+  assert.deepEqual(route.concurrency, workflow.jobs.deploy.concurrency);
+  assert.deepEqual(
+    route.steps.find((step) => step.run?.includes("release-over-ssh.sh")).env,
+    deploy[ssh].env,
+  );
+  // A cancelled job may be killed before the script closes its own route.
+  for (const steps of [route.steps, deploy]) {
+    const last = steps.findLastIndex((step) =>
+      step.run?.endsWith("release-route.mjs close"),
+    );
+    assert.ok(
+      last > steps.findIndex((s) => s.run?.includes("release-over-ssh.sh")),
+    );
+    assert.equal(steps[last].if, "always()");
+    assert.equal(steps[last].env.HCLOUD_TOKEN, deploy[ssh].env.HCLOUD_TOKEN);
+    assert.equal(steps[last].env.SSH_HOST, deploy[ssh].env.SSH_HOST);
+  }
+  assert.equal(
+    deploy[ssh].env.HCLOUD_TOKEN,
+    "${{ secrets.HCLOUD_DEPLOY_TOKEN }}",
   );
 });
 
@@ -122,9 +181,20 @@ test("the SSH release checks the approved fingerprint before connecting", async 
   await mkdir(join(dir, "bin"));
   await writeFile(
     join(dir, "bin/ssh"),
-    '#!/bin/sh\nprintf "%s\\n" "$@" > "$RUNNER_TEMP/ssh-args"\nexit 255\n',
+    '#!/bin/sh\necho ssh >> "$RUNNER_TEMP/route"\nprintf "%s\\n" "$@" > "$RUNNER_TEMP/ssh-args"\n[ ! -f "$RUNNER_TEMP/ssh-works" ] || exit 0\ntar -tf - > "$RUNNER_TEMP/ssh-files"\nexit 255\n',
     { mode: 0o700 },
   );
+  // Only the route talks to Hetzner; every other script runs for real.
+  await writeFile(
+    join(dir, "bin/node"),
+    `#!/bin/sh\ncase "$1" in */release-route.mjs) echo "$2" >> "$RUNNER_TEMP/route"; [ ! -f "$RUNNER_TEMP/fail-$2" ] ;; *) exec '${process.execPath}' "$@" ;; esac\n`,
+    { mode: 0o700 },
+  );
+  const routeEvents = async () => {
+    const text = await readFile(join(dir, "route"), "utf8").catch(() => "");
+    await rm(join(dir, "route"), { force: true });
+    return text.split("\n").filter(Boolean);
+  };
   const image = "sha256:" + "1".repeat(64);
   const stackDigest = spawnSync(
     process.execPath,
@@ -164,6 +234,8 @@ test("the SSH release checks the approved fingerprint before connecting", async 
     ...process.env,
     PATH: join(dir, "bin") + ":" + process.env.PATH,
     RUNNER_TEMP: dir,
+    // This test may itself run in GitHub Actions.
+    GITHUB_ACTIONS: "",
     OPS_DEPLOY_CONFIG: configFile,
     SSH_HOST: "preview.example.org",
     SSH_USER: "deploy",
@@ -175,8 +247,23 @@ test("the SSH release checks the approved fingerprint before connecting", async 
     join(dir, "prepared/stack.json"),
     JSON.stringify({ app: image, extractor: image, stackDigest }),
   );
-  await writeFile(join(dir, "prepared/images.tar"), "fixture");
-  function release() {
+  for (const name of ["app", "extractor"])
+    await writeFile(join(dir, `prepared/${name}.tar`), "fixture");
+  // What the guard wrote for the configuration that is about to be released.
+  const record = '{"synthetic":"qualification record"}';
+  const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  async function release(receipt = {}) {
+    await writeFile(join(dir, "qualification.json"), record);
+    await writeFile(
+      join(dir, "deployment-receipt.json"),
+      JSON.stringify({
+        complete: true,
+        profile: "normal",
+        configSha256: sha256(await readFile(configFile)),
+        qualificationSha256: sha256(record),
+        ...receipt,
+      }),
+    );
     return spawnSync("bash", [sshRelease], {
       cwd: dir,
       env,
@@ -190,7 +277,7 @@ test("the SSH release checks the approved fingerprint before connecting", async 
       sshHostKeyFingerprint: "SHA256:" + "A".repeat(43),
     }),
   );
-  const refused = release();
+  const refused = await release();
   assert.equal(refused.status, 78, refused.stderr);
   assert.match(refused.stderr, /"reason":"host-key-fingerprint"/);
   await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
@@ -207,7 +294,7 @@ test("the SSH release checks the approved fingerprint before connecting", async 
       stackDigest,
     }),
   );
-  const wrongExtractor = release();
+  const wrongExtractor = await release();
   assert.equal(wrongExtractor.status, 78, wrongExtractor.stderr);
   assert.match(wrongExtractor.stderr, /"reason":"isolation"/);
   await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
@@ -232,7 +319,7 @@ test("the SSH release checks the approved fingerprint before connecting", async 
       },
     }),
   );
-  const draftWebsite = release();
+  const draftWebsite = await release();
   assert.equal(draftWebsite.status, 78, draftWebsite.stderr);
   assert.match(draftWebsite.stderr, /"reason":"website-publication"/);
   await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
@@ -244,7 +331,7 @@ test("the SSH release checks the approved fingerprint before connecting", async 
       paidPlansActive: !config.paidPlansActive,
     }),
   );
-  const mismatchedPlans = release();
+  const mismatchedPlans = await release();
   assert.equal(mismatchedPlans.status, 78, mismatchedPlans.stderr);
   assert.match(mismatchedPlans.stderr, /"reason":"website-publication"/);
   await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
@@ -252,15 +339,130 @@ test("the SSH release checks the approved fingerprint before connecting", async 
     configFile,
     JSON.stringify({ ...config, sshHostKeyFingerprint: fingerprint }),
   );
-  const disconnected = release();
+  for (const apiKey of [undefined, " ", "REQUIRES_OPENALEX_API_KEY"]) {
+    const keyless = {
+      ...environment,
+      SOURCE_TASTER_OPENALEX_ENABLED: "true",
+      SOURCE_TASTER_OPENALEX_API_KEY: apiKey,
+    };
+    await writeFile(
+      configFile,
+      JSON.stringify({
+        ...config,
+        sshHostKeyFingerprint: fingerprint,
+        processes: {
+          web: { environment: keyless },
+          worker: { environment: keyless },
+        },
+      }),
+    );
+    const refusedKey = await release();
+    assert.equal(refusedKey.status, 78, refusedKey.stderr);
+    assert.match(refusedKey.stderr, /"reason":"source-key"/);
+  }
+  await writeFile(
+    configFile,
+    JSON.stringify({ ...config, sshHostKeyFingerprint: fingerprint }),
+  );
+  for (const [receipt, reason] of [
+    [{ complete: false }, "receipt"],
+    [{ configSha256: "b".repeat(64) }, "receipt"],
+    [{ qualificationSha256: "b".repeat(64) }, "qualification-record"],
+    [{ qualificationSha256: undefined }, "qualification-record"],
+  ]) {
+    const refusedReceipt = await release(receipt);
+    assert.equal(refusedReceipt.status, 78, refusedReceipt.stderr);
+    assert.ok(refusedReceipt.stderr.includes(`"reason":"${reason}"`));
+  }
+  await assert.rejects(readFile(join(dir, "ssh-args")), { code: "ENOENT" });
+  const sent = [
+    "app.tar",
+    "extractor.tar",
+    "Caddyfile",
+    "compose.yaml",
+    "extractor-seccomp.json",
+    "stack-digest.mjs",
+    "image-identity.sh",
+    "operational-probe.mjs",
+    "activate-release.sh",
+    "program.env",
+  ];
+  const sentFiles = async () =>
+    (await readFile(join(dir, "ssh-files"), "utf8")).trim().split("\n");
+  const preview = await release({
+    profile: "public-preview",
+    qualificationSha256: undefined,
+  });
+  assert.equal(preview.status, 255, preview.stderr);
+  assert.deepEqual(await sentFiles(), sent);
+  assert.match(await readFile(join(dir, "ssh-args"), "utf8"), / - *$/m);
+  const disconnected = await release();
   assert.equal(disconnected.status, 255, disconnected.stderr);
   const args = (await readFile(join(dir, "ssh-args"), "utf8")).split("\n");
+  assert.deepEqual(await sentFiles(), [...sent, "qualification.json"]);
+  assert.ok(
+    args
+      .at(-2)
+      .trimEnd()
+      .endsWith(` ${sha256(record)}`),
+    args.at(-2),
+  );
   assert.ok(args.includes("StrictHostKeyChecking=yes"));
   assert.ok(args.includes("GlobalKnownHostsFile=/dev/null"));
   assert.ok(args.includes("HostKeyAlgorithms=ssh-ed25519"));
+
+  // With a Hetzner token, port 22 is open only around the connection (#477).
+  await routeEvents();
+  env.GITHUB_ACTIONS = "true";
+  const withoutToken = await release();
+  assert.equal(withoutToken.status, 78, withoutToken.stderr);
+  assert.match(withoutToken.stderr, /"reason":"ssh-route"/);
+  assert.deepEqual(await routeEvents(), []);
+  env.HCLOUD_TOKEN = "fixture";
+  assert.equal((await release()).status, 255);
+  assert.deepEqual(await routeEvents(), ["open", "ssh", "close"]);
+  await writeFile(join(dir, "fail-open"), "");
+  const unreachable = await release();
+  assert.equal(unreachable.status, 78, unreachable.stderr);
+  assert.match(unreachable.stderr, /"reason":"ssh-route"/);
+  assert.deepEqual(await routeEvents(), ["open", "close"]);
+  await rm(join(dir, "fail-open"));
+  await writeFile(join(dir, "fail-close"), "");
+  assert.match((await release()).stderr, /::error::The deploy route may still/);
+  await rm(join(dir, "fail-close"));
+  await routeEvents();
+
+  const checkRoute = () =>
+    spawnSync("bash", [sshRelease, "route"], {
+      cwd: dir,
+      env: { ...env, OPS_DEPLOY_CONFIG: "" },
+      encoding: "utf8",
+    });
+  const noLogin = checkRoute();
+  assert.equal(noLogin.status, 78, noLogin.stderr);
+  assert.match(noLogin.stderr, /"reason":"ssh-login"/);
+  assert.equal((await routeEvents()).at(-1), "close");
+  await writeFile(join(dir, "ssh-works"), "");
+  const checked = checkRoute();
+  assert.equal(checked.status, 0, checked.stderr);
+  assert.deepEqual(JSON.parse(checked.stdout), {
+    code: "deployment-route-verified",
+    hostKey: fingerprint,
+  });
+  assert.deepEqual(await routeEvents(), [
+    "close",
+    "closed",
+    "open",
+    "ssh",
+    "close",
+    "closed",
+  ]);
+  await writeFile(join(dir, "fail-closed"), "");
+  assert.match(checkRoute().stderr, /"reason":"ssh-route-open"/);
+  assert.deepEqual(await routeEvents(), ["close", "closed"]);
 });
 
-test("the host verifies its loaded image IDs and stack bytes before starting Compose", async (t) => {
+test("the host verifies its loaded image identities and stack bytes before starting Compose", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "st-activate-release-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const bin = join(dir, "bin");
@@ -269,7 +471,6 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
     [bin, release, join(dir, "releases")].map((path) => mkdir(path)),
   );
   await writeFile(join(dir, "stack.env"), "");
-  await writeFile(join(release, "images.tar"), "fixture");
   await writeFile(
     join(release, "program.env"),
     "SOURCE_TASTER_LAUNCH_PROFILE='public-preview'\nSOURCE_TASTER_WEBSITE_HOST='preview.example.org'\nFIXTURE_LITERAL='a $b $$ # c = d'\n",
@@ -279,6 +480,9 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
     "compose.yaml",
     "extractor-seccomp.json",
     "stack-digest.mjs",
+    "image-identity.sh",
+    "operational-probe.mjs",
+    "activate-release.sh",
   ];
   for (const file of files)
     await writeFile(
@@ -287,13 +491,20 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
     );
   const app = "sha256:" + "1".repeat(64);
   const extractor = "sha256:" + "2".repeat(64);
+  // The stand-in for docker load prints the archive.
+  await writeFile(join(release, "app.tar"), `Loaded image ID: ${app}\n`);
+  await writeFile(
+    join(release, "extractor.tar"),
+    `Loaded image ID: ${extractor}\n`,
+  );
   const digest = spawnSync(
     process.execPath,
     ["stack-digest.mjs", "--app", app, "--extractor", extractor],
     { cwd: release, encoding: "utf8" },
   ).stdout.trim();
   const eventLog = join(dir, "events");
-  await writeFile(join(bin, "flock"), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+  for (const name of ["flock", "sleep"])
+    await writeFile(join(bin, name), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
   const programEnvironment = {
     SOURCE_TASTER_LAUNCH_PROFILE: "public-preview",
     SOURCE_TASTER_WEBSITE_HOST: "preview.example.org",
@@ -316,10 +527,17 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
       "#!/bin/bash",
       'cd "$(dirname "$0")/.."',
       'case "$1" in',
-      "  load) echo load >> events ;;",
+      '  load) echo load >> events; cat "$3" ;;',
       '  image) for arg in "$@"; do :; done; printf "%s\\n" "$arg" ;;',
+      // The classic image store: the image ID is the configuration digest.
+      `  save) saved=$(mktemp -d); echo '[{"Config":"blobs/sha256/'"\${2#sha256:}"'"}]' > "$saved/manifest.json"`,
+      '    tar -cf - -C "$saved" manifest.json; rm -r "$saved" ;;',
+      "  ps) echo container ;;",
+      "  inspect) echo web running 0 2027-01-01T00:00:00Z ;;",
       '  compose) case " $* " in',
+      '    *" up --detach --wait "*" postgres ") echo database >> events ;;',
       '    *" up --detach --wait "*) echo up >> events ;;',
+      '    *" exec -T postgres psql "*) cat > /dev/null ;;',
       "    *' config --format json '*) echo '" + rendered + "' ;;",
       "    *) exit 99 ;;",
       "  esac ;;",
@@ -348,7 +566,8 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
       "-C",
       release,
       ...files,
-      "images.tar",
+      "app.tar",
+      "extractor.tar",
       "program.env",
     ]);
     assert.equal(archive.status, 0, archive.stderr?.toString());
@@ -356,10 +575,13 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
       "bash",
       [
         join(root, "deploy/single-host/activate-release.sh"),
+        "verification",
         dir,
+        digest,
+        "a".repeat(64),
         app,
         extractor,
-        digest,
+        "-",
       ],
       {
         env: { ...process.env, PATH: bin + ":" + process.env.PATH },
@@ -374,7 +596,7 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
   const refused = activate();
   assert.equal(refused.status, 78, refused.stderr);
   assert.match(refused.stderr, /"reason":"stack-digest"/);
-  assert.equal(await readFile(eventLog, "utf8"), "load\n");
+  assert.equal(await readFile(eventLog, "utf8"), "load\nload\n");
   await writeFile(caddy, original);
   await writeFile(join(dir, "fail-legal"), "");
   const missingLegal = activate();
@@ -393,6 +615,8 @@ test("the host verifies its loaded image IDs and stack bytes before starting Com
     assert.equal((await stat(join(dir, "current", file))).mode & 0o777, mode);
   assert.deepEqual((await readFile(eventLog, "utf8")).trim().split("\n"), [
     "load",
+    "load",
+    "database",
     "up",
     "https://app.preview.example.org/health/ready",
     "https://app.preview.example.org/",

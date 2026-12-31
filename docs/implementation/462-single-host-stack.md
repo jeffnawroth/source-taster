@@ -16,14 +16,14 @@ The public preview (#458) runs on one EU host as a Docker Compose stack under [`
 
 `backend` and `docker-api` are internal networks without a route out. Only the proxy publishes ports. Web, worker, backup, migrate and docker-api run with a read-only root filesystem, all capabilities dropped and `no-new-privileges`; the proxy keeps only `NET_BIND_SERVICE`.
 
-Both own images are local image IDs (`sha256:<64 hex>`), never tags:
+Both own images are named by image ID (`sha256:<64 hex>`), never by tag:
 
 - the **app image** ([`deploy/single-host/app.Dockerfile`](../../deploy/single-host/app.Dockerfile)): the committed tree (`git archive HEAD`) plus the build outputs, Node 24.14.0, the pinned Docker CLI and `pg_dump` 18. [`apps/server/scripts/app-image.ts`](../../apps/server/scripts/app-image.ts) builds it from a clean commit only, labels it with the commit and writes `build-identity.json` (commit and verdict digest) into it, because the image has no git;
 - the **extractor image** ([`apps/server/extractor.Dockerfile`](../../apps/server/extractor.Dockerfile)), unchanged from #89.
 
 ### Preview profile
 
-Web and worker take their launch settings from the reviewed program environment. Leave `SOURCE_TASTER_LAUNCH_PROFILE` unset for a public release, which requires an activated, passed Measured configuration and its qualification record (`SOURCE_TASTER_QUALIFICATION_FILE` and `SOURCE_TASTER_QUALIFICATION_SHA256` in the host settings, [#515](https://github.com/jeffnawroth/source-taster/issues/515)). Compose mounts the record read-only into web and worker; it sets the routes and search settings, so leave those out of the program settings or state the same values. The program settings still carry the real Open Library and User-Agent contacts and, when the record enables Google Books, `SOURCE_TASTER_GOOGLEBOOKS_API_KEY` from the secret store; without them the program refuses to start. Every released commit is a new Measured configuration, so new Checks answer 503 after a deployment until the Operator activates it. For a non-public run on the real host, set `SOURCE_TASTER_LAUNCH_PROFILE=public-preview` and both `SOURCE_TASTER_DOI_PREVIEW` and `SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW` to `uncalibrated`. The [preview deployment example](../../deploy/single-host-preview.example.json) shows these settings. Enabled routes require rights records in both modes ([ADR-0030](../adr/0030-public-preview-launch.md)).
+Web and worker take their launch settings from the reviewed program environment. Leave `SOURCE_TASTER_LAUNCH_PROFILE` unset for a public release, which requires an activated, passed Measured configuration and its qualification record (`SOURCE_TASTER_QUALIFICATION_FILE` and `SOURCE_TASTER_QUALIFICATION_SHA256`, which the SSH release sets, [#515](https://github.com/jeffnawroth/source-taster/issues/515)). Compose mounts the record read-only into web and worker; it sets the routes and search settings, so leave those out of the program settings or state the same values. The program settings still carry the real Open Library and User-Agent contacts and, when the record enables Google Books, `SOURCE_TASTER_GOOGLEBOOKS_API_KEY` from the secret store; without them the program refuses to start. Every released commit is a new Measured configuration, so new Checks answer 503 after a deployment until the Operator activates it. For a non-public run on the real host, set `SOURCE_TASTER_LAUNCH_PROFILE=public-preview` and both `SOURCE_TASTER_DOI_PREVIEW` and `SOURCE_TASTER_BIBLIOGRAPHIC_PREVIEW` to `uncalibrated`. The [preview deployment example](../../deploy/single-host-preview.example.json) shows these settings. Enabled routes require rights records in both modes ([ADR-0030](../adr/0030-public-preview-launch.md)).
 
 ### Client address behind the proxy (#473)
 
@@ -65,6 +65,8 @@ Requirements: a Linux host with Docker Engine and the Compose plugin, ports 80 a
 
 5. Stop with `docker compose --env-file … -f deploy/single-host/compose.yaml down`. Add `--volumes` only to discard the database and the certificates.
 
+These steps are for a trial by hand. On a release host, the SSH release sets both images, the program settings and the qualification record per release, and [`activate-release.sh compose`](116-deployment-backup-status.md#work-on-the-host) runs Compose with them. Steps 4 and 5 are also only for a stack without the service overlay. Once `/srv/source-taster/combined` exists, starting this Compose file alone recreates the proxy without the service. Use the [combined service release](116-deployment-backup-status.md#combined-service-release) instead.
+
 For a local trial use `SOURCE_TASTER_SITE=localhost` and `SOURCE_TASTER_TLS=internal`, then trust Caddy's root for the request instead of disabling verification:
 
 ```sh
@@ -77,9 +79,17 @@ curl --fail --cacert .tmp/caddy-root.crt https://localhost/health/ready
 The stack digest is the identity a release packet pins (`stackDigest`, #461) and the host recomputes before it switches (#465). [`deploy/single-host/stack-digest.mjs`](../../deploy/single-host/stack-digest.mjs) prints it:
 
 ```sh
-node deploy/single-host/stack-digest.mjs --app sha256:<app image ID> --extractor sha256:<extractor image ID>
+node deploy/single-host/stack-digest.mjs --app sha256:<app image> --extractor sha256:<extractor image>
 # or with SOURCE_TASTER_APP_IMAGE and SOURCE_TASTER_DOCUMENT_IMAGE set
 ```
+
+For a release, pass the **image identity** of both images instead of the ID that Docker prints:
+
+```sh
+bash deploy/single-host/image-identity.sh <local image ID>
+```
+
+The identity is the digest of the image configuration, read from `docker save`. The configuration names every layer by digest, so the identity covers the whole image. A local image ID depends on the image store. The classic store uses the configuration digest, so there the ID and the identity are equal. The containerd store, the default of new Docker 29 installations, uses the manifest digest, so the same image gets another ID after `docker load`. A release is built on a runner and started on a host that may use different stores. That is why the approval binds the identity, and why the host looks up its own local ID by identity after loading.
 
 It is `sha256:` followed by the lowercase hex SHA-256 of this manifest, every line terminated by one LF and nothing else:
 
@@ -92,9 +102,9 @@ image app sha256:<64 hex>
 image extractor sha256:<64 hex>
 ```
 
-The app image ID is not reproducible across builds (package downloads and file times change it), so a host must not rebuild the images. Build them once from the released commit and move them to the host with `docker save` and `docker load`, which keep the image ID; the host then recomputes the same digest.
+The app image is not reproducible across builds (package downloads and file times change it), so a host must not rebuild the images. Build them once from the released commit and move them to the host with `docker save` and `docker load`, which keep the image identity. Save each image into its own archive: the classic store lists only the last of several images without a name in the `index.json` of the archive, and the containerd store loads only what that file lists. The host then recomputes the same digest.
 
-So it covers the exact bytes of the three stack files and the two local image IDs. Third-party images are covered through their digests inside `compose.yaml`. It does not cover the host settings, the secrets or the program settings; those are configuration, bound by the signed deployment configuration (`configSha256`). The script refuses (exit 64) an image reference that is not a local image ID, and (exit 65) a `compose.yaml` with a `build:` key or an `image:` that is neither digest-pinned nor one of the two own images. A host without Node can recompute the digest with coreutils:
+So it covers the exact bytes of the three stack files and the two images. Third-party images are covered through their digests inside `compose.yaml`. It does not cover the host settings, the secrets or the program settings; those are configuration, bound by the signed deployment configuration (`configSha256`). The script refuses (exit 64) an image reference that is not a `sha256:` digest, and (exit 65) a `compose.yaml` with a `build:` key or an `image:` that is neither digest-pinned nor one of the two own images. A host without Node can recompute the digest with coreutils:
 
 ```sh
 cd deploy/single-host && {
@@ -108,6 +118,26 @@ cd deploy/single-host && {
 ```
 
 `apps/server/test/operations/stack-digest.test.mjs` checks that the script and this recipe agree.
+
+### Combined stack digest
+
+A release that adds the service overlay pins a second digest on top of the stack digest, which itself stays unchanged. `--service-dir` names the directory with the overlay's `Caddyfile` and `compose.yaml`:
+
+```sh
+node deploy/single-host/stack-digest.mjs --stack sha256:<stack digest> --service sha256:<service image> --service-dir <overlay directory>
+```
+
+The manifest has the same form:
+
+```text
+source-taster-service-stack/1
+stack sha256:<64 hex>
+file Caddyfile <sha256 hex of the overlay Caddyfile>
+file compose.yaml <sha256 hex of the overlay compose.yaml>
+image service sha256:<64 hex>
+```
+
+The overlay may use `${SOURCE_TASTER_SERVICE_IMAGE:?}` and images pinned by digest; the script refuses anything else with the exit codes above. The [combined service release](116-deployment-backup-status.md#combined-service-release) describes how the host uses it.
 
 ## CI
 

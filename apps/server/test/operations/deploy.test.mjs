@@ -1382,6 +1382,12 @@ test("the deploy examples declare their audience and enable only routes with rig
       name,
     );
     assert.deepEqual(routesWithoutRights(enabledRoutes(environment)), []);
+    // release-over-ssh.sh refuses these placeholders.
+    for (const source of ["OPENALEX", "GOOGLEBOOKS"])
+      assert.match(
+        environment[`SOURCE_TASTER_${source}_API_KEY`],
+        /^REQUIRES_/,
+      );
   }
   // The Owner replaces the placeholders (#486); the guard refuses them.
   for (const file of ["single-host.example.json", "scalingo.example.json"])
