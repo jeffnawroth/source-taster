@@ -11,7 +11,7 @@ import {
 import type { RetrievedCandidate } from "./verification.ts";
 
 /** Every outcome-changing edit of this module needs a new value. */
-export const textMatchRules = "text-match-535-4";
+export const textMatchRules = "text-match-535-5";
 /**
  * Which similar but unidentified records keep a Reference from being Not
  * found: every one, or only those that agree in this many of first author,
@@ -387,7 +387,7 @@ function editsWithin(part: string, text: string): number {
 const similarity = (part: string, text: string) =>
   part ? 1 - editsWithin(part, text) / part.length : 0;
 const functionWord =
-  /^(?:of|the|and|in|for|on|de|der|la|et|und|a|an|fur|fuer|des|du|les|zur)$/u;
+  /^(?:of|the|and|in|for|on|de|der|die|das|dem|den|la|et|und|a|an|fur|fuer|des|du|les|zur)$/u;
 const abbreviates = (short: string, word: string) => {
   if (short[0] !== word[0]) return false;
   if (word.startsWith(short)) return true;
@@ -625,11 +625,15 @@ const pagePositions = [
   /(?<=\d\s*(?:\([^)]{1,12}\))?\s*[:,]\s*(?:pp?\.?\s*)?[A-Za-z]{0,5})(?<!\d)(\d+)/gu,
   /(\d+)\s*[-–—]+\s*[A-Za-z]{0,3}\d+/gu,
 ];
+/** The first number, without the zeros that some records put before "06". */
+const digits = (value: string | undefined) =>
+  value?.match(/\d+/u)?.[0].replace(/^0+(?=\d)/u, "");
 const positions = (text: string, patterns: readonly RegExp[]) =>
-  new Set(patterns.flatMap((p) => [...text.matchAll(p)].map((m) => m[1]!)));
+  new Set(
+    patterns.flatMap((p) => [...text.matchAll(p)].map((m) => digits(m[1])!)),
+  );
 const occurrences = (list: readonly string[], value: string) =>
   list.filter((v) => v === value).length;
-const digits = (value: string | undefined) => value?.match(/\d+/u)?.[0];
 
 export interface PrintedReference {
   text: string;
@@ -666,7 +670,7 @@ export function printed(text: string, fields: Csl = {}): PrintedReference {
     tokens: tokensOf(text),
     fields,
     vocabulary: new Set(words),
-    numbers: new Set(text.match(/\d+/gu) ?? []),
+    numbers: positions(text, [/(\d+)/gu]),
     numberList: text.match(/\d+/gu) ?? [],
     volumes,
     issues: positions(text, issuePositions),
@@ -797,7 +801,9 @@ function recordOf(candidate: RetrievedCandidate): PrintedRecord {
 function endsElsewhere(text: string, first?: string, last?: string): boolean {
   if (!first || !last) return false;
   const ends = [
-    ...text.matchAll(new RegExp(`(?<!\\d)${first}\\s*[-–—]+\\s*(\\d+)`, "gu")),
+    ...text.matchAll(
+      new RegExp(`(?<!\\d)0*${first}\\s*[-–—]+\\s*0*(\\d+)`, "gu"),
+    ),
   ].map(([, end]) =>
     end!.length < first.length
       ? first.slice(0, first.length - end!.length) + end
@@ -812,7 +818,7 @@ function endsElsewhere(text: string, first?: string, last?: string): boolean {
 const shortenedAuthors =
   /\bet\.? (?:al(?:ii|iae|ia)?|coll)\b|\bu\. ?a\.|(?:\band|&) (?:others|colleagues)\b|…|(?:\.\s?){3}/iu;
 const notAName =
-  /^(?:and|und|et|al|alii|coll|colleagues|others|eds?|hrsg|hg|jr|sr|ii|iii|in|van|von|der|den|de|del|della|di|da|dos|du|la|le|ter|ten|zu|zur|el|dr|prof)$/u;
+  /^(?:and|und|et|al|alii|coll|colleagues|others|eds?|editors?|hrsg|hg|herausgeber|jr|sr|ii|iii|in|van|von|der|den|de|del|della|di|da|dos|du|la|le|ter|ten|zu|zur|el|dr|prof)$/u;
 /**
  * The text prints every author of the record in the record's order with fitting
  * initials, and the parsed author list names nobody else.

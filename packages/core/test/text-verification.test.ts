@@ -708,3 +708,85 @@ await test("the follow-up search carries no address either", async () => {
   const followUp = calls.filter((c) => c.startsWith("crossref:title:"));
   assert.deepEqual(followUp, ["crossref:title:Another lantern title"]);
 });
+
+await test("a leading zero in the record is no deviation, another number is", async () => {
+  const zeros = [
+    { ...articleRecord, volume: "014", issue: "03", page: "0201-0219" },
+  ];
+  const same = await verify(parse(article), { crossref: zeros });
+  assert.equal(same.result.verdict, "correct");
+  for (const [from, to] of [
+    ["14(3)", "14(8)"],
+    ["14(3)", "17(3)"],
+    ["201–219", "201–239"],
+  ] as const) {
+    const { result } = await verify(parse(article.replace(from, to)), {
+      crossref: zeros,
+      openalex: zeros,
+    });
+    assert.equal(result.verdict, "exists-with-deviations", to);
+  }
+});
+
+await test("the German article 'die' may be left out of a shortened journal name", async () => {
+  const cited = article.replace(
+    "Journal of Invented Materials",
+    "Arch Erf Werk",
+  );
+  const record = (name: string) => [
+    { ...articleRecord, "container-title": name },
+  ];
+  const { result } = await verify(parse(cited), {
+    crossref: record("Archiv für die erfundenen Werkstoffe"),
+  });
+  assert.equal(result.verdict, "correct");
+  const other = record("Archiv für die alten Lampen");
+  const { deviating } = await verify(parse(cited), {
+    crossref: other,
+    openalex: other,
+  });
+  assert.deepEqual(deviating, ["container-title"]);
+});
+
+await test("the word 'editor' beside a name names nobody else", async () => {
+  const cited = (name: string) =>
+    parse(
+      `${name}, Berta, editor. Synthetic Lattice Growth under Slow Cooling. Lantern Press, 2019, https://doi.org/10.5555/lattice.9.`,
+    );
+  const book: Csl = {
+    type: "book",
+    title: "Synthetic Lattice Growth under Slow Cooling",
+    author: [{ family: "Alphason", given: "Berta" }],
+    issued: { literal: "2019" },
+    publisher: "Lantern Press",
+    DOI: "10.5555/lattice.9",
+  };
+  const options = { lookups: { crossref: book, openalex: book } };
+  const { result } = await verify(cited("Alphason"), {}, options);
+  assert.equal(result.verdict, "correct");
+  const other = await verify(cited("Gammafeld"), {}, options);
+  assert.notEqual(other.result.verdict, "correct");
+});
+
+await test("hyphenated initials belong to the name in every style", () => {
+  const authors = [
+    { family: "Alphason", given: "B.-C." },
+    { family: "Betamann", given: "D. E." },
+  ];
+  for (const text of [
+    "Alphason, B.-C.; Betamann, D. E. Synthetic Lattice Growth. J. Inv. Mater. 2019, 14, 201–219.",
+    "B.-C. Alphason and D. E. Betamann, “Synthetic lattice growth,” J. Inv. Mater., vol. 14, no. 3, pp. 201–219, 2019.",
+    "Alphason, B.-C., Betamann, D. E.: Synthetic lattice growth. J. Inv. Mater. 14(3), 201–219 (2019).",
+  ]) {
+    const { csl } = parse(text);
+    assert.deepEqual(csl.author, authors, text);
+    assert.equal(csl.title?.toLowerCase(), "synthetic lattice growth", text);
+  }
+  const { csl } = parse(
+    "Alphason B-C, Betamann DE. Synthetic lattice growth. J Inv Mater. 2019;14(3):201-219.",
+  );
+  assert.deepEqual(csl.author, [
+    { family: "Alphason", given: "B-C" },
+    { family: "Betamann", given: "DE" },
+  ]);
+});

@@ -226,16 +226,17 @@ const entryMarker =
   /^(?:(?:\[\d+\]|\(\d+\)|\d+[.)])\s+|[¹²³⁴⁵⁶⁷⁸⁹⁰]+\s*|[*†‡]+\s*)/u;
 // A name never begins with a space: otherwise the space after a comma has two
 // readings and a long author list takes exponential time (#535).
+// Initials may be hyphenated: "M.-G.", "M-G".
 const ieeeAuthors =
-  /^((?:\p{Lu}\.\s*)+[\p{L}\p{M}’'-][\p{L}\p{M}’' -]*(?:(?:,\s*(?:(?:and|und|&)\s+)?|\s+(?:and|und|&)\s+)(?:\p{Lu}\.\s*)+[\p{L}\p{M}’'-][\p{L}\p{M}’' -]*)*(?:,?\s+et al\.)?),\s+/du;
+  /^((?:\p{Lu}\.[\s‐-]*)+[\p{L}\p{M}’'-][\p{L}\p{M}’' -]*(?:(?:,\s*(?:(?:and|und|&)\s+)?|\s+(?:and|und|&)\s+)(?:\p{Lu}\.[\s‐-]*)+[\p{L}\p{M}’'-][\p{L}\p{M}’' -]*)*(?:,?\s+et al\.)?),\s+/du;
 const acsAuthors =
-  /^([\p{L}\p{M}’'-][\p{L}\p{M}’' -]*,\s*(?:\p{Lu}\.\s*)*\p{Lu}\.(?:;\s*[\p{L}\p{M}’'-][\p{L}\p{M}’' -]*,\s*(?:\p{Lu}\.\s*)*\p{Lu}\.)*)\s+/du;
+  /^([\p{L}\p{M}’'-][\p{L}\p{M}’' -]*,\s*(?:\p{Lu}\.[\s‐-]*)*\p{Lu}\.(?:;\s*[\p{L}\p{M}’'-][\p{L}\p{M}’' -]*,\s*(?:\p{Lu}\.[\s‐-]*)*\p{Lu}\.)*)\s+/du;
 const springerAuthors =
-  /^([\p{L}\p{M}’'-][\p{L}\p{M}’' -]*,\s*(?:\p{Lu}\.\s*)*\p{Lu}\.(?:,\s*[\p{L}\p{M}’'-][\p{L}\p{M}’' -]*,\s*(?:\p{Lu}\.\s*)*\p{Lu}\.)*):\s+/du;
+  /^([\p{L}\p{M}’'-][\p{L}\p{M}’' -]*,\s*(?:\p{Lu}\.[\s‐-]*)*\p{Lu}\.(?:,\s*[\p{L}\p{M}’'-][\p{L}\p{M}’' -]*,\s*(?:\p{Lu}\.[\s‐-]*)*\p{Lu}\.)*):\s+/du;
 const compactAuthors =
-  /^([\p{L}\p{M}’'-][\p{L}\p{M}’' -]*? \p{Lu}{1,4}(?:,\s*[\p{L}\p{M}’'-][\p{L}\p{M}’' -]*? \p{Lu}{1,4})*)(?:\.\s+|,\s*et al\.\s+)/du;
+  /^([\p{L}\p{M}’'-][\p{L}\p{M}’' -]*? \p{Lu}(?:[‐-]?\p{Lu}){0,3}(?:,\s*[\p{L}\p{M}’'-][\p{L}\p{M}’' -]*? \p{Lu}(?:[‐-]?\p{Lu}){0,3})*)(?:\.\s+|,\s*et al\.\s+)/du;
 const mlaInitialsAuthors =
-  /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.\s*)+,\s*and\s+(?:\p{Lu}\.\s*)+[\p{L}\p{M}’' -]+)\.\s+(?=[“„"‘'])/du;
+  /^([\p{L}\p{M}’' -]+,\s*(?:\p{Lu}\.[\s‐-]*)+,\s*and\s+(?:\p{Lu}\.[\s‐-]*)+[\p{L}\p{M}’' -]+)\.\s+(?=[“„"‘'])/du;
 // "Family, Given, et al." before a quoted or one-sentence MLA title: "et al."
 // ends the list and no further author is read (#479).
 const mlaTruncatedAuthors =
@@ -293,7 +294,7 @@ const authorSyntaxes: Record<
   },
   "initial-first": {
     split: (raw) => raw.split(/,?\s+(?:and|und|&)\s+|,\s*/u),
-    person: /^((?:\p{Lu}\.\s*)+)([\p{L}\p{M}’' -]+)$/du,
+    person: /^((?:\p{Lu}\.[\s‐-]*)+)([\p{L}\p{M}’' -]+)$/du,
     familyGroup: 2,
     givenGroup: 1,
   },
@@ -306,7 +307,7 @@ const authorSyntaxes: Record<
   },
   compact: {
     split: (raw) => raw.split(/,\s*/u),
-    person: /^(.+?) (\p{Lu}{1,4})$/du,
+    person: /^(.+?) (\p{Lu}(?:[‐-]?\p{Lu}){0,3})$/du,
     familyGroup: 1,
     givenGroup: 2,
   },
@@ -1412,7 +1413,7 @@ function parse(text: string, span: Span): StructuredReference | null {
     csl,
     fieldSources,
     ...(authorsTruncated ? { authorsTruncated } : {}),
-    structuring: { path: "parser", version: "citation-styles/10" },
+    structuring: { path: "parser", version: "citation-styles/11" },
   };
 }
 
