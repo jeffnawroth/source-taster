@@ -157,7 +157,7 @@ for (const language of ["en", "de"] as const)
       await choosePreferences(page, { language: language });
       const text =
         scenario === "mixed"
-          ? "Beta, B. (2009). Measured measurement. Nature Physics, 5, 11–12."
+          ? "Beta, B. (2021). Synthetic mixed citation article. Synthetic Journal, 1, 1–2."
           : scenario === "missing"
             ? "Zed, Z. (2021). Entirely synthetic missing article. Synthetic Journal, 1, 1–2."
             : "Alpha, A. (2021). Synthetic ambiguous article. Synthetic Journal, 1, 1–2.";
@@ -229,8 +229,8 @@ for (const language of ["en", "de"] as const)
       ).toEqual([]);
     });
 // ADR-0007 (#394 amendment): an outage of a source required for absence keeps
-// the Verdict at Not verifiable; an optional outage still permits Not found.
-// Either way the failed Data source stays named.
+// the Verdict at Not verifiable, and the failed Data source stays named. The
+// text search (#535) asks no optional source, so there is no optional outage.
 const outages = [
   {
     name: "required",
@@ -240,16 +240,6 @@ const outages = [
     failure: {
       en: "OpenAlex: returned an error or could not be reached",
       de: "OpenAlex: hat einen Fehler gemeldet oder war nicht erreichbar",
-    },
-  },
-  {
-    name: "optional",
-    title: "Synthetic unavailable article",
-    verdict: { en: "Not found", de: "Nicht gefunden" },
-    absent: { en: "Not verifiable", de: "Nicht verifizierbar" },
-    failure: {
-      en: "Europe PMC: returned an error or could not be reached",
-      de: "Europe PMC: hat einen Fehler gemeldet oder war nicht erreichbar",
     },
   },
 ] as const;

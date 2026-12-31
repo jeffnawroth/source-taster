@@ -10,8 +10,10 @@ import {
   displayName,
   lookupResult,
   noRecord,
+  nothingToSearch,
   queryTerms,
   searchResult,
+  searchWords,
   type SourceRequest,
 } from "./shared.ts";
 export const openalexOrigin = "https://api.openalex.org";
@@ -30,12 +32,17 @@ const record = z.object({
     })
     .optional(),
   authorships: z
-    .array(z.object({ author: z.object({ display_name: z.string() }) }))
+    .array(
+      z.object({ author: z.object({ display_name: z.string().nullable() }) }),
+    )
     .optional(),
   primary_location: z
     .object({
       source: z
-        .object({ display_name: z.string().nullable().optional() })
+        .object({
+          display_name: z.string().nullable().optional(),
+          type: z.string().nullable().optional(),
+        })
         .nullable()
         .optional(),
     })
@@ -48,6 +55,7 @@ const record = z.object({
       first_page: z.string().nullable().optional(),
       last_page: z.string().nullable().optional(),
     })
+    .nullable()
     .optional(),
 });
 function project(
@@ -59,7 +67,15 @@ function project(
   const parsed = record.safeParse(body);
   if (!parsed.success) return;
   const m = parsed.data;
-  const hostName = m.primary_location?.source?.display_name;
+  const primary = m.primary_location?.source;
+  // PubMed or a university's repository only keeps a copy of an article: its
+  // name says nothing about where the work appeared. A preprint or a thesis
+  // appears there.
+  const copied =
+    primary?.type === "repository" &&
+    m.type !== "preprint" &&
+    m.type !== "dissertation";
+  const hostName = copied ? undefined : primary?.display_name;
   const ebookHost =
     (m.type === "book" || m.type === "book-chapter") &&
     /\s+ebooks\s*$/iu.test(hostName ?? "");
@@ -95,8 +111,8 @@ function project(
       ...(m.ids?.pmcid ? { PMCID: normalizePmcid(m.ids.pmcid) } : {}),
       ...(m.authorships
         ? {
-            author: m.authorships.map((a) =>
-              displayName(a.author.display_name),
+            author: m.authorships.flatMap(({ author }) =>
+              author.display_name ? [displayName(author.display_name)] : [],
             ),
           }
         : {}),
@@ -186,6 +202,25 @@ export function openalexAdapter(
         .safeParse(body);
       return searchResult(evidence, parsed.data?.results, (m) =>
         project(m, kind, evidence.observedAt, bookMetadata),
+      );
+    },
+    async searchText(text, deadline) {
+      const words = searchWords(text);
+      if (!words.length) return nothingToSearch("openalex");
+      const url = endpoint("/works");
+      url.searchParams.set("filter", `title.search:${words.join("|")}`);
+      url.searchParams.set("per_page", "10");
+      const { body, evidence } = await request(
+        "openalex",
+        url,
+        deadline,
+        "combined",
+      );
+      const parsed = z
+        .object({ results: z.array(z.unknown()) })
+        .safeParse(body);
+      return searchResult(evidence, parsed.data?.results, (m) =>
+        project(m, "combined", evidence.observedAt, bookMetadata),
       );
     },
   };

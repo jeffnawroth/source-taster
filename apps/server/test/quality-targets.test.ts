@@ -231,6 +231,24 @@ describe("§14.4 exact-share pass rule", () => {
     });
   });
 
+  it("accepts Not verifiable for invented works only by the set's type label", () => {
+    const hits = (sourceType: string, value: "not-verifiable" | "correct") => {
+      const records = [
+        record("a", { class: "invented", sourceType, acceptedIdentifiers: [] }),
+      ];
+      return target(
+        evaluatePath(records, new Map([["a", verdict(value)]]), "parser"),
+        "invented-detection",
+      ).hits;
+    };
+    for (const type of ["book", "report", "webpage", "thesis", "patent"]) {
+      expect(hits(type, "not-verifiable"), type).toBe(1);
+      expect(hits(type, "correct"), type).toBe(0);
+    }
+    for (const type of ["article", "chapter", "conference"])
+      expect(hits(type, "not-verifiable"), type).toBe(0);
+  });
+
   it("marks a target with an empty denominator as unmeasured, never as passed", () => {
     const records = [record("a", { style: "mla" })];
     const outcomes = new Map([["a", correct("a")]]);

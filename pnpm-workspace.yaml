@@ -11,7 +11,7 @@ allowBuilds:
   core-js-pure: false
 # GHSA-g3hv-75wg-m249 (CVE-2026-118764): minimatch <11.0.1 amplifies globParts;
 # GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 are fixed in
-# 11.0.8, GHSA-3924-r96c-gp9w in 11.0.10.
+# 11.0.8, GHSA-3924-r96c-gp9w in 11.0.10, GHSA-p9q2-3w37-w9wr in 11.0.25.
 # eslint's @eslint/config-array and typescript-estree still range ^10, so the
 # patched release is forced exact until they publish a fixed range; drop this
 # override then. The audit blocks on every actual advisory and has no waiver.
@@ -26,7 +26,7 @@ allowBuilds:
 # css-select generation and css-what 8.1.0 for GHSA-2xp8-p559-r942,
 # GHSA-4x64-245j-54h4 and GHSA-9j36-46c5-8qff until SVGO updates its ranges.
 overrides:
-  minimatch: 11.0.10
+  minimatch: 11.0.28
   effect: 3.22.4
   mysql2: 3.25.0
   "svgo@4.1.0>css-select": 7.0.0

@@ -147,7 +147,7 @@ const cases = JSON.parse(
   id: number;
   doi: string;
   value: number;
-  scoreDisplay: string;
+  fullScoreDisplay: string;
   text: string;
 }[];
 /** Synthetic development witnesses, independent of either client's code.
@@ -158,7 +158,8 @@ export const witnesses: Witness[] = [
     text: c.text,
     marker: c.doi,
     verdict: c.value === 100000000 ? ("correct" as const) : ("exists" as const),
-    scores: [c.scoreDisplay],
+    // Both hosts run the text search, whose records carry every field.
+    scores: [c.fullScoreDisplay],
   })),
   {
     name: "ranked Candidates",

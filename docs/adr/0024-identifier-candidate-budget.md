@@ -84,3 +84,7 @@ Handed-off interfaces:
 - **Implementation:** the per-source slot allocator, identifier order and deduplication, refill from received results and the provenance fields in the search log and replay data.
 - **Reference test set and quality gate ([ADR-0006](0006-reference-test-set-quality-gate.md)):** include the replay cases above and measure the allocation's effect.
 - **[Final technical-concept synthesis and requirements traceability](https://github.com/jeffnawroth/source-taster/issues/60):** close G02 and update the FA-SUC-02/03/06 rows.
+
+## Amendment (30 December 2026)
+
+With the [search by the whole Reference](0007-search-strategy-latency.md#2026-12-30-amendment-on-searching-with-the-whole-reference) ([#535](https://github.com/jeffnawroth/source-taster/issues/535)) the slot sequence above no longer applies to the routes that are on at launch. Each search returns up to ten records, and all of them are compared with the text. The five strongest per Data source are kept and shown: the identified work and the two works of a Mixed citation first, then by strength of the match. The [identifier rules](#identifier-candidates) stay: a supplied DOI, ISBN or PMID is looked up first, and its record competes for the same five places.

@@ -7,6 +7,7 @@ import type {
 import {
   bookSearchOrder,
   issuedYear,
+  textSearchOrder,
   transportFailures,
 } from "@source-taster/core";
 
@@ -49,15 +50,22 @@ function candidatePattern(candidate: Candidate, strongField: number) {
 
 function coveragePatterns(outcome: VerdictResult): Pattern[] {
   const reasons = outcome.reasons;
-  const required = outcome.searchConfiguration.negativeCoverage
-    ? outcome.searchConfiguration.route === "book"
-      ? bookSearchOrder
-      : (["openalex", "crossref"] as const)
-    : [];
+  const { negativeCoverage, route } = outcome.searchConfiguration;
+  // The text search names every responsible Data source in its evidence.
+  const byText = outcome.searchConfiguration.textMatchRules !== undefined;
+  const required: readonly string[] = !negativeCoverage
+    ? []
+    : byText
+      ? textSearchOrder.filter((name) =>
+          outcome.evidence.some((e) => e.source === name),
+        )
+      : route === "book"
+        ? bookSearchOrder
+        : ["openalex", "crossref"];
   const absenceSearch = reasons.includes("insufficient-search");
   const webIncomplete = reasons.includes("url-verification-incomplete");
   const patterns: Pattern[] = [];
-  if (absenceSearch && required.length) {
+  if (absenceSearch && required.length && !byText) {
     const { csl } = outcome.reference;
     if (!csl.author?.length)
       patterns.push({ source: null, pattern: "missing-creator" });

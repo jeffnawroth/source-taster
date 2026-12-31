@@ -99,19 +99,20 @@ export const noRecord = (evidence: Evidence) => ({
   evidence: completed(evidence, "no-record"),
 });
 /**
- * A search page: every listed record must project, and an empty page is a
- * completed empty result.
+ * A search page. A row that names no readable work, such as one without a
+ * title, is left out; a page without any readable row is no answer. An empty
+ * page is a completed empty result.
  */
 export function searchResult(
   evidence: Evidence,
   records: unknown[] | undefined,
   project: (record: unknown) => RetrievedCandidate | null | undefined,
 ): { candidates: RetrievedCandidate[]; evidence: Evidence } {
-  const candidates = records?.map(project) ?? [];
-  if (!answered(evidence) || !records || candidates.some((c) => !c))
+  const candidates = (records ?? []).map(project).filter((c) => !!c);
+  if (!answered(evidence) || !records || (records.length && !candidates.length))
     return { candidates: [], evidence: unreadable(evidence) };
   return {
-    candidates: candidates as RetrievedCandidate[],
+    candidates,
     evidence: completed(
       evidence,
       candidates.length ? "candidate" : "no-record",
@@ -132,15 +133,58 @@ export function lookupResult(
 /** Query text without any provider's query operators, quotes or filters. */
 export const queryTerms = (text: string) =>
   text
+    .normalize("NFC")
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/gu, " ")
     .trim();
+const commonWords = new Set(
+  "the and for from with that this into their between using und der die das des von les dans para vol volume press university journal proceedings conference international edited editors edition retrieved available accessed http https www".split(
+    " ",
+  ),
+);
+/** The distinctive words of a printed Reference, for word-list searches. */
+export const searchWords = (text: string) =>
+  [
+    ...new Set(
+      queryTerms(text)
+        .toLowerCase()
+        .split(" ")
+        .filter(
+          (w) => w.length > 3 && !/\p{N}/u.test(w) && !commonWords.has(w),
+        ),
+    ),
+  ].slice(0, 30);
+/** No request was needed: the text has no word this source could search. */
+export const nothingToSearch = (source: Evidence["source"]) => ({
+  candidates: [],
+  evidence: {
+    source,
+    operation: "combined" as const,
+    outcome: "no-record" as const,
+    reason: "no-search-words",
+    attempts: 0,
+    durationMs: 0,
+    observedAt: new Date().toISOString(),
+  },
+});
 /**
- * A display name split at its last token into family and given names
- * (OpenAlex, Semantic Scholar and arXiv supply no structured names).
+ * A display name split into family and given names, at its comma or else at
+ * its last token (OpenAlex, Semantic Scholar and arXiv supply no structured
+ * names).
  */
 export function displayName(name: string) {
+  // "Meiners, Anna-Lena", but neither "Roe, Jr." nor "Academies of Sciences,
+  // Engineering, and Medicine".
+  const [, family, given] =
+    /^((?:[^\s,]+\s+){0,2}[^\s,]+),\s*(?!(?:[Jj]r|[Ss]r|I{2,3}|IV|M\.?\s?D|P[Hh]\.?\s?D)(?![\p{L}\d]))(\p{Lu}[^\s,]*(?:\s+[^\s,]+){0,2})$/u.exec(
+      name.trim(),
+    ) ?? [];
+  if (family && given) return { family, given };
   const parts = name.trim().split(/\s+/u);
+  // "Berta Alphason M.A.": a degree is no family name. Initials stay, because
+  // "Zhang Wei M." does not tell which of its names is the family name.
+  if (parts.length > 2 && /^[BM]\.(?:A|D|S|Sc|Eng)\.$/u.test(parts.at(-1)!))
+    parts.push(...parts.splice(-2, 1));
   return {
     family: parts.pop()!,
     ...(parts.length ? { given: parts.join(" ") } : {}),
