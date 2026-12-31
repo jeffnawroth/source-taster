@@ -100,6 +100,20 @@ await test("a similar record keeps an article from being Not found", async () =>
   assert.deepEqual(result.reasons, ["ambiguous-identity"]);
 });
 
+await test("an article is Not found when another work stands at its place", async () => {
+  const { result } = await verify(parse(article), {
+    crossref: [
+      {
+        ...articleRecord,
+        title: "Migrating herons and the autonomy of ponds",
+        author: [{ family: "Zetaholm", given: "Emil" }],
+      },
+    ],
+  });
+  assert.equal(result.verdict, "not-found");
+  assert.deepEqual(result.reasons, ["search-completed"]);
+});
+
 const chapter =
   "Epsilonsen, F. (2012). Invented glass blowing. In G. Zetaholm (Ed.), Handbook of synthetic crafts (pp. 33–58). Imaginary Press.";
 const book =

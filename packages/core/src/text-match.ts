@@ -11,7 +11,7 @@ import {
 import type { RetrievedCandidate } from "./verification.ts";
 
 /** Every outcome-changing edit of this module needs a new value. */
-export const textMatchRules = "text-match-535-7";
+export const textMatchRules = "text-match-535-8";
 /**
  * Which similar but unidentified records keep a Reference from being Not
  * found: every one, or only those that agree in this many of first author,
@@ -1434,6 +1434,10 @@ export function matchText(
       (volume || page || record.authors.length > 1),
   };
 }
+/** Another title by other authors at the same place speaks against the work. */
+const otherWork = (match: TextMatch) =>
+  match.titleWords > 0 && match.title < 0.75 && match.named && !match.anyAuthor;
 /** A similar record that leaves open whether the cited work exists. */
 export const blocksNotFound = (match: TextMatch) =>
-  (match.near && match.agreeing >= nearMatchAgreement) || match.sameContext;
+  (match.near && match.agreeing >= nearMatchAgreement && !otherWork(match)) ||
+  match.sameContext;

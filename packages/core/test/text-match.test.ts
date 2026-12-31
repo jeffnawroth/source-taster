@@ -473,6 +473,29 @@ await test("a title without its author needs further printed details", () => {
   );
 });
 
+await test("a different work at the cited place leaves nothing open", () => {
+  const there: Found = {
+    ...articleRecord,
+    title: "Migrating herons and the autonomy of ponds",
+    author: [{ family: "Zetaholm", given: "Emil" }],
+  };
+  const found = match(article, there);
+  assert.equal(found.agreeing, 3);
+  assert.equal(blocksNotFound(found), false);
+  // It may still be the cited work.
+  for (const [why, record] of Object.entries({
+    "a printed author": { author: [...there.author!, { family: "Betamann" }] },
+    "no title": { title: undefined },
+    "no named author": { author: undefined },
+    "an author in another script": { author: [{ family: "Цветков" }] },
+  }))
+    assert.equal(
+      blocksNotFound(match(article, { ...there, ...record })),
+      true,
+      why,
+    );
+});
+
 await test("only a record that shares enough keeps a Reference open", () => {
   const similar: Found = {
     type: "article-journal",
